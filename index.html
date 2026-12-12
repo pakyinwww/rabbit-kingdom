@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rabbit Kingdom — Cozy 3D Plush World</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene-canvas"></canvas>
+
+      <header class="hud-top">
+        <div class="hud-left">
+          <div class="title-card">
+            <span class="title-dot"></span>
+            <div>
+              <h1 id="app-title">Rabbit Kingdom</h1>
+              <p class="subtitle" id="app-subtitle">Sunlit Meadow &amp; Cottage Village</p>
+            </div>
+          </div>
+
+          <div class="lang-toggle" role="group" aria-label="Language switcher">
+            <button type="button" class="lang-btn" id="lang-zh" data-locale="zh-TW">繁中</button>
+            <button type="button" class="lang-btn" id="lang-en" data-locale="en">EN</button>
+          </div>
+        </div>
+
+        <nav class="rabbit-switcher" id="rabbit-switcher" aria-label="Switch rabbit doll"></nav>
+      </header>
+
+      <div class="bbq-prompt hidden" id="bbq-prompt">
+        <button type="button" class="bbq-btn primary" id="bbq-toggle-btn">按 E 燒嘢食 🔥</button>
+        <button type="button" class="bbq-btn secondary" id="bbq-swap-btn">換食材</button>
+        <span class="bbq-status" id="bbq-status"></span>
+      </div>
+
+      <div class="car-prompt hidden" id="car-prompt">
+        <button type="button" class="car-btn" id="car-toggle-btn">按 E 上車兜風 🚗</button>
+        <span class="car-status" id="car-status"></span>
+      </div>
+
+      <div class="bike-prompt hidden" id="bike-prompt">
+        <button type="button" class="bike-btn" id="bike-toggle-btn">按 E 踩單車 🚲</button>
+        <span class="bike-status" id="bike-status"></span>
+      </div>
+
+      <div class="bus-prompt hidden" id="bus-prompt">
+        <button type="button" class="bus-btn primary" id="bus-toggle-btn">按 E 揸兔兔觀光巴士 🚌</button>
+        <button type="button" class="bus-btn secondary hidden" id="bus-board-btn">叫兔仔上車 (G)</button>
+        <span class="bus-status" id="bus-status"></span>
+      </div>
+
+      <div class="cottage-prompt hidden" id="cottage-prompt">
+        <button type="button" class="cottage-btn" id="cottage-action-btn">按 E 入屋休息 🏠</button>
+        <span class="cottage-status" id="cottage-status"></span>
+      </div>
+
+      <aside class="hud-controls" id="hud-controls">
+        <div class="controls-row">
+          <kbd>W A S D</kbd><span id="ctrl-move">Move</span>
+          <kbd>Shift</kbd><span id="ctrl-sprint">Sprint</span>
+          <kbd>Space</kbd><span id="ctrl-hop">Hop</span>
+          <kbd>F</kbd><span id="ctrl-fly">Ear Helicopter 🚁</span>
+          <kbd>Drag</kbd><span id="ctrl-orbit">Orbit</span>
+          <kbd>Scroll</kbd><span id="ctrl-zoom">Zoom</span>
+          <kbd id="ctrl-click-key">Click Rabbit</kbd><span id="ctrl-switch">Switch</span>
+        </div>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

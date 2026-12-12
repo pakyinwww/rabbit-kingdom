@@ -1,0 +1,860 @@
+export type Locale = 'zh-TW' | 'en';
+
+export type BbqFoodId = 'marshmallow' | 'sausage' | 'corn' | 'carrot' | 'sweetPotato';
+
+export interface Translations {
+  pageTitle: string;
+  appTitle: string;
+  appSubtitle: string;
+  controls: {
+    move: string;
+    sprint: string;
+    hop: string;
+    fly: string;
+    orbit: string;
+    zoom: string;
+    clickRabbitKey: string;
+    switchRabbit: string;
+  };
+  bbq: {
+    promptStart: string;
+    promptStop: string;
+    swapFood: string;
+    roastingStatus: string;
+    readyPrefix: string;
+    foods: Record<BbqFoodId, string>;
+    npcLines: string[];
+  };
+  car: {
+    enterPrompt: string;
+    exitPrompt: string;
+    drivingHint: string;
+    honkText: string;
+    npcDriveLines: string[];
+  };
+  bike: {
+    enterPrompt: string;
+    exitPrompt: string;
+    ridingHint: string;
+    bellText: string;
+    npcRideLines: string[];
+  };
+  bus: {
+    enterPrompt: string;
+    exitPrompt: string;
+    boardBtn: string;
+    drivingHint: string;
+    honkText: string;
+    passengerLines: string[];
+  };
+  cottage: {
+    enterPrompt: string;
+    exitPrompt: string;
+    sleepPrompt: string;
+    wakePrompt: string;
+    sleepingStatus: string;
+  };
+  rabbitNames: Record<string, string>;
+  rabbitLines: Record<string, string[]>;
+  defaultLines: string[];
+  flyNpcLines: string[];
+  parkNpcLines: Record<'trampoline' | 'swing' | 'seesaw' | 'slide' | 'spinner', string[]>;
+  kungfuStanceLines: string[];
+  kungfuKickLines: string[];
+  laiseeAskLines: string[];
+  laiseeReplyLines: string[];
+  pushLines: Array<[string, string]>;
+  ringKungfuLines: Array<[string, string]>;
+  ringWeddingLines: Array<[string, string]>;
+  hugLines: Array<[string, string]>;
+  fightLines: Array<[string, string]>;
+}
+
+export const TRANSLATIONS: Record<Locale, Translations> = {
+  'zh-TW': {
+    pageTitle: '兔兔王國 — 3D 毛公仔治癒世界',
+    appTitle: '兔兔王國',
+    appSubtitle: '陽光草地與小屋村莊',
+    controls: {
+      move: '移動',
+      sprint: '奔跑',
+      hop: '跳躍',
+      fly: '耳仔直升機 🚁',
+      orbit: '旋轉視角',
+      zoom: '縮放',
+      clickRabbitKey: '點擊兔兔',
+      switchRabbit: '切換',
+    },
+    bbq: {
+      promptStart: '按 E 燒嘢食 🔥',
+      promptStop: '按 E 收起叉',
+      swapFood: '換食材',
+      roastingStatus: '吱吱聲燒緊：',
+      readyPrefix: '燒好啦！香噴噴嘅',
+      foods: {
+        marshmallow: '棉花糖 🍡',
+        sausage: '脆皮腸仔 🌭',
+        corn: '牛油粟米 🌽',
+        carrot: '蜜糖紅蘿蔔 🥕',
+        sweetPotato: '熱辣辣番薯 🍠',
+      },
+      npcLines: [
+        '好香呀！留條腸仔俾我！',
+        '小心燒燶粒棉花糖呀～',
+        '我都想食燒粟米！',
+        '嘩～燒嘢食最開心！',
+        '邊個燒燶咗條番薯呀？😂',
+        '加多啲蜜糖落條紅蘿蔔度！',
+        '燒完嘢食全身都係煙燻味～',
+        '呢度係全村最香嘅角落🔥',
+        '再唔翻面就變炭啦！',
+        '我有帶胃口，冇帶食物😋',
+      ],
+    },
+    car: {
+      enterPrompt: '按 E 上車兜風 🚗',
+      exitPrompt: '按 E 落車',
+      drivingHint: 'WASD 駕駛 · Shift 加速 · Space 響咹跳 📣',
+      honkText: '咇咇！兔兔車嚟啦！📣',
+      npcDriveLines: [
+        '咇咇！我揸車兜風啦！🚗',
+        '讓路讓路！兔兔老司機！',
+        '開篷車吹風好爽呀～💨',
+        '邊隻兔想搭順風車？',
+        '冇車牌照樣揸得咁穩！😂',
+        '秋名山兔神出動！！🏎️',
+        '雙手揸實軚盤，耳仔向後飛！',
+        '呢架車係咪免油費㗎？',
+      ],
+    },
+    bike: {
+      enterPrompt: '按 E 踩單車 🚲',
+      exitPrompt: '按 E 落單車',
+      ridingHint: 'WASD 踩車 · Shift 衝刺 · Space 響鈴跳 🔔',
+      bellText: '叮噹叮噹！借過借過！🔔',
+      npcRideLines: [
+        '叮噹叮噹！兔兔單車嚟啦！🚲',
+        '腳仔踩到好快呀～💨',
+        '花籃單車好適合草地兜風！',
+        '睇我單車飄移！🔔',
+        '踩單車當減肥（但陣間去BBQ）',
+        '個花籃裝唔裝得落吊頸兔？😂',
+        '落斜唔使踩，爽到飛起！',
+        '邊個撞我單車尾？！🔔',
+      ],
+    },
+    bus: {
+      enterPrompt: '按 E 揸兔兔觀光巴士 🚌',
+      exitPrompt: '按 E 落巴士',
+      boardBtn: '叫兔仔上車 (G)',
+      drivingHint: 'WASD 駕駛 · G 叫兔仔上車 · Space 響咹 📣',
+      honkText: '咇咇！兔兔觀光巴士出發！🚌📣',
+      passengerLines: [
+        '嘩～開篷觀光巴士好爽呀！🚌',
+        '下一站：BBQ 燒烤場！🔥',
+        '坐後座吹風最舒服～💨',
+        '司機哥哥開快啲呀！！',
+        '全村兔兔去旅行囉～🎉',
+        '睇左邊！有小鴨仔水塘🦆',
+      ],
+    },
+    cottage: {
+      enterPrompt: '按 E 入屋休息 🏠',
+      exitPrompt: '按 E 出返草地 🌿',
+      sleepPrompt: '按 E 上床訓覺 💤',
+      wakePrompt: '按 E 起身 ☀️',
+      sleepingStatus: '訓得好香呀… zZz 💤',
+    },
+    rabbitNames: {
+      barnaby: '巨B',
+      clover: '木咀兔',
+      bluebell: '訓覺兔',
+      maple: '花裙兔',
+      plum: '白雪雪兔',
+      willow: '蠢蠢',
+      bean: '吊頸兔',
+      peachy: '大B 2 號',
+      chloe: 'Say my name',
+      bride: '婚B',
+      groom: '結B',
+      ribbonWhite: '白色粗腳兔',
+      ribbonTan: '啡色粗腳兔',
+      shaggy: 'ROSE',
+      heartie: '大B',
+    },
+    rabbitLines: {
+      barnaby: [
+        '離開辦公椅透透氣～',
+        '邊個話我肥？我係毛多！',
+        '張辦公椅係我嘅王座！',
+        '跳得咁高會唔會變太空兔？',
+        '大兔兔都要跳高高！',
+        '係咪到下午茶時間？',
+        '做兔最緊要開心同有得瞓',
+        '巨B出巡中，請讓路～',
+        '我坐架開篷車啱啱好填滿晒😂',
+        '兩粒大木鈕係我嘅型格標誌！',
+        '有冇人見過我張辦公椅去咗邊？',
+        '腳大先企得穩呀嘛！',
+      ],
+      clover: [
+        '細細隻都要去冒險！',
+        '點解對腳咁短行極都唔到…',
+        '我唔係呆，我係思考兔生',
+        '木咀唔代表無思想㗎！',
+        '我條碎花裙靚唔靚～',
+        '細粒先容易食晒啲好嘢～',
+        '等等我呀大兔兔！',
+        '嘩，好多靚花花～',
+        '行兩步要抖三分鐘…',
+        '件麻布背心係我阿媽縫嘅（講笑）',
+        '誰動了我的碎花裙？！',
+        '我雖然木咀，但我心入面好多戲！',
+      ],
+      bluebell: [
+        '再瞓五分鐘…真係五分鐘咋',
+        'zZz…紅蘿蔔…zZz…',
+        '行咗三步好攰，要攤一攤',
+        '唔好叫醒我，除非有零食！',
+        '我條格仔巾係我嘅被仔！',
+        '數下我有幾粒圓鈕！',
+        '啱啱瞓醒仲想瞓～',
+        '同大家一齊跳跳下～',
+        '小屋張床我霸咗位啦！🛏️',
+        '夢見自己變咗一條大紅蘿蔔…',
+        '今日行程：瞓覺、食飯、再瞓覺',
+        '眼瞓到連耳仔都唔想郁…',
+      ],
+      maple: [
+        '我呢條係限量版復古花裙！',
+        '唔好踩爛我啲花呀！',
+        '今日造型100分滿分～',
+        '行路都要行得優雅啲',
+        '邊隻兔又喺度打交？',
+        '出嚟曬下太陽先！',
+        '我對白耳朵好軟熟～',
+        '今日啲風好舒服～',
+        '無褲着條連身裙先涼爽嘛！',
+        '轉個圈裙擺會飄起㗎～✨',
+        '去水塘邊影張文青相先！',
+        '啲鴨仔好似望緊我條花裙🦆',
+      ],
+      plum: [
+        '唔好整污糟我啲白毛呀！',
+        '跌落泥地我會喊㗎…',
+        '我係全村最白最滑嘅兔！',
+        '有冇人帶咗濕紙巾？',
+        '紫色圍裙加分加到爆～',
+        '陣間一齊返去午睡？',
+        '跟住朋友仔周圍行～',
+        '啲草地好軟綿綿呀！',
+        '行遠少少個BBQ爐，驚燻黑😂',
+        '白雪雪保養秘訣：日日曬太陽！',
+        '邊個用泥腳踩過嚟？！',
+        '紫色配格仔，永遠唔會過時～',
+      ],
+      willow: [
+        '咦？我頭先諗緊乜話？',
+        '我朵藍花係咪歪咗？',
+        '行行下唔記得咗要去邊…',
+        '左定右呀？不如原地轉圈！',
+        '訓覺兔！你又喺度瞓覺呀？',
+        '張枕頭真係好好瞓…',
+        '轉個圈睇下條裙～',
+        '今日好開心呀！',
+        '我叫蠢蠢但我其實好聰明…掛？',
+        '1+1等於…三隻紅蘿蔔！🥕',
+        '點解隻鴨仔識游水我唔識？',
+        '頭先邊個推我落地？！（已經唔記得）',
+      ],
+      bean: [
+        '我得手掌咁大隻咋！',
+        '巨B唔好踩親我呀！',
+        '啲草高過我個頭啦…',
+        '細粒一樣可以跳超高！',
+        '我要坐喺手掌心～',
+        '條間條衫配紫裙最可愛！',
+        '喂～向下望呀，我喺度！',
+        '迷你兔兔出動！',
+        '唔好再叫我吊頸兔啦（好啦叫啦）😂',
+        '我坐入單車花籃啱啱好！',
+        '一陣風吹過我會唔會飛走？💨',
+        '細細隻先係全村最強隱藏Boss！',
+      ],
+      peachy: [
+        '我頂粉紅耳仔帽好唔好睇？',
+        '唔好拉我粒粉紅波波呀！',
+        '戴住帽出街完全唔怕凍～',
+        '間條長袖衫最舒服啦！',
+        '睇我兩隻粉紅大耳仔！',
+        '兔兔戴兔仔帽，雙重可愛！',
+        '今日去唔去燒棉花糖呀？',
+        '拉一拉繩仔就暖笠笠～',
+        '我係大B 2號，唔好認錯大B！',
+        '大B有心心冷衫，我有粉紅帽！',
+        '兩粒波波搖下搖下好治癒～',
+        '戴住帽開耳仔直升機仲型！🚁',
+      ],
+      chloe: [
+        '我條白毛領好暖又時髦～',
+        '黑色長袖襯花裙最靚！',
+        '今日影相要擺個靚甫士～',
+        '好香呀，有人燒緊嘢食？',
+        'Say my name! 你記唔記得我個名？😎',
+        'You\'re goddamn right！我最型！',
+        '黑衫配白毛領，全村最潮！',
+        '唔好講笑，我其實係時裝總監～',
+        '拳館定教堂？我去行catwalk！',
+        '叫得出我個名先准同我抱抱！',
+      ],
+      bride: [
+        '我條白色婚紗閃令令呀✨',
+        '結B你去咗邊呀～？',
+        '唔好踩到我塊頭紗呀！',
+        '今日係最幸福嘅兔兔婚禮💍',
+        '教堂門口紅地氈正係我嘅伸展台！',
+        '記得封大利是呀，唔收散銀🧧',
+        '結B再唔過嚟影相我就上擂台！🥊',
+        '頭上粒珍珠閃到盲呀✨',
+        '邊隻兔想搶我個花球？💐',
+        '結完婚第一件事：去BBQ慶祝！',
+      ],
+      groom: [
+        '着住銀灰西裝係咪好型？',
+        '婚B今日最靚啦～💍',
+        '西裝骨骨都要跳高高！',
+        '袋巾唔可以歪㗎！',
+        '收齊人情今晚請全村食燒烤🧧',
+        '婚B話今晚輸咗擂台要洗碗…💦',
+        '新郎哥好忙㗎，又要迎賓又要收利是',
+        '銀灰西裝反光反到好似明星✨',
+        'PayMe / FPS / 現金全部歡迎！',
+        '婚B我錯啦唔好打我面呀😂',
+      ],
+      ribbonWhite: [
+        '橙色波點絲帶最搶眼～',
+        '啡色粗腳兔等等我呀！',
+        '唔著衫淨係綁絲帶最涼爽！',
+        '我哋係最夾嘅孖公仔～',
+        '粗腳唔係肥，係下盤穩！🥋',
+        '每日三百下無影腳，基本功！🦵',
+        '拳館個沙包俾我踢爆咗三個！',
+        '啡色粗腳兔，擂台見！！🥊',
+        '有冇兔想拜我為師？',
+        '我隻右腳踢出嚟有風聲㗎！💨',
+      ],
+      ribbonTan: [
+        '薄荷綠波點絲帶好清新～',
+        '白色粗腳兔一齊去玩啦！',
+        '自然毛毛先最舒服～',
+        '今日天氣啱晒曬太陽！',
+        '粗腳門掌門人在此！🥋',
+        '白色粗腳兔，你招飛腳仲未夠快！',
+        '練完功夫最啱食條燒紅蘿蔔🥕',
+        '紮馬紮到地都震呀！💥',
+        '邊個夠膽上擂台挑戰我？🥊',
+        '功夫兔都要記得飲多啲水～',
+      ],
+      shaggy: [
+        '我隻垂耳係我嘅招牌呀～',
+        '毛長長最啱攬住瞓覺！',
+        '深藍格仔蝴蝶結好紳士～',
+        '行慢啲呀，大毛球嚟緊啦！',
+        'ROSE 登場，自帶BGM～🌹',
+        '隻右耳懶得企起身，垂住最型！',
+        '我啲毛咁長，梳一次要三個鐘😂',
+        '去水塘邊吹吹風，做隻優雅大兔～',
+        '邊個話我似熊仔？我係兔！！',
+        '大腳板踩草地最舒服啦～',
+      ],
+      heartie: [
+        '我件心心冷衫好暖好軟熟❤️',
+        '兩條帽繩成日飄來飄去～',
+        '牛仔短褲配針織衫最潮！',
+        '入屋瞓定去燒嘢食好呢？',
+        '大B係正版，大B 2號係粉紅帽！',
+        '一隻眼睇世界一樣咁靚✨',
+        '我雖然左眼盲，但我直覺超準！',
+        '邊個又拉我條冷衫帽繩呀？😂',
+        '胸口啲心心係送俾大家嘅❤️',
+        '今日心情好，去開耳仔直升機！🚁',
+      ],
+    },
+    defaultLines: ['你好呀朋友！', '今日天氣真好～', '跳呀跳！'],
+    flyNpcLines: [
+      '耳仔直升機起飛啦！🚁',
+      '睇我飛上天呀～✨',
+      '喺上面望落去好靚！',
+      '螺旋槳全速轉動！🚁',
+      '塔台塔台，兔兔請求降落！',
+      '飛過屋頂啦！好似雀仔咁～',
+      '唔使買機票自己飛！✈️',
+    ],
+    parkNpcLines: {
+      trampoline: [
+        '彈床彈到上太空啦！🤸‍♀️',
+        'BOING!! 好高好刺激呀！',
+        '再彈高啲！睇見全條村啦！',
+      ],
+      spinner: [
+        '轉轉盤轉到好暈呀哈哈！🎠',
+        '好快呀！個世界喺度轉～',
+        '千祈唔好鬆手呀！🌀',
+      ],
+      swing: [
+        '千秋盪得好高呀～✨',
+        '吹住風盪千秋最治癒！',
+        '推高啲呀朋友仔！',
+      ],
+      seesaw: [
+        '蹺蹺板一上一下好好玩！',
+        '邊個過嚟同我玩蹺蹺板？',
+        '上嚟啦～我唔會重得過巨B㗎😂',
+      ],
+      slide: [
+        '滑梯好好玩呀！咻——🛝',
+        '再爬上去瀡多一次！',
+        '呢條粉紅滑梯超滑溜～',
+      ],
+    },
+    kungfuStanceLines: [
+      '佛山黃飛鴻在此！🥋',
+      '睇我經典起手式！',
+      '粗腳門功夫，請指教！',
+      '傲氣面對萬重浪～！🥋',
+      '男兒當自強！睇招！',
+      '氣沉丹田…準備起飛腳！',
+    ],
+    kungfuKickLines: [
+      '佛山無影腳！！🦵💥',
+      '接我一記飛腳！哈呀！！',
+      '粗腳神功！起飛腳！！🦵',
+      '無影連環腿！！💥',
+      '十連踢！睇唔清我隻腳啦！',
+      '粗腳旋風踢！！🌪️🦵',
+    ],
+    laiseeAskLines: [
+      '多謝晒！人情利是呢？🧧',
+      '人情收 PayMe 定現金呀？🧧',
+      '擺酒人情幾時俾呀～💍🧧',
+      '飲咗喜酒未？利是嚟！🧧',
+      '人情唔使多，公價就夠啦～🧧',
+      '快啲封封大利是俾我哋！🧧',
+      '掃個二維碼過數人情都得㗎📱🧧',
+      '人情簿記低咗你個名啦！😂',
+    ],
+    laiseeReplyLines: [
+      '哎呀唔記得帶銀包！💦',
+      '好啦好啦，俾封大利是你哋！🧧',
+      '又問人拎人情？！😂',
+      '遲啲轉數快過數俾你哋啦～',
+      '用十條紅蘿蔔頂人情得唔得？🥕',
+      '我件衫冇袋㗎邊有錢呀！😂',
+    ],
+    pushLines: [
+      ['嘿嘿！推你落地！😈', '哎呀！！邊個推我？！😵'],
+      ['輕輕推一推～💨', '嘩呀！跌咗落草地啦！💦'],
+      ['呢個位係我嘅！*推*', '救命呀我起唔返身！😂'],
+      ['突襲推推掌！', '唔好推呀好暈呀～😵'],
+      ['試下你軟唔軟熟！*推*', '喂！毛公仔都會痛㗎！'],
+      ['兔兔保齡球！*撞*', '全倒！！救命呀～🎳'],
+    ],
+    ringKungfuLines: [
+      ['擂台切磋！粗腳無影腳！🥊', '放馬過嚟！黃飛鴻傳人！🥋'],
+      ['今日邊個先係拳王？！💥', '睇我凌空飛腳KO你！🦵'],
+      ['叮叮叮！第一回合開始！🔔', '粗腳門絕招出擊！🥋'],
+      ['你隻腳粗定我隻腳粗？！', '打贏嗰個食晒啲燒烤！🍖'],
+    ],
+    ringWeddingLines: [
+      ['人情利是歸我管！🥊🧧', '唔得！一半一半先啱！💥'],
+      ['婚後第一場擂台賽！🔔', '敢唔敢同新娘打呀結B？！💍'],
+      ['今晚邊個洗碗？打過先算！🥊', '好！婚B接招啦！😂'],
+      ['唔准偷藏私房錢！！💥', '係買紅蘿蔔嘅錢嚟㗎！💦'],
+    ],
+    hugLines: [
+      ['*大大力攬住！*', '好軟好舒服呀～'],
+      ['暖笠笠抱抱！', '永遠係好朋友～'],
+      ['過嚟攬下先！', '嘻嘻，好毛茸茸～'],
+      ['抱抱時間～！', '最鍾意毛公仔攬攬！'],
+      ['借你啲毛暖下手～', '唔准鬆手呀！'],
+      ['充下電先～*攬*', '滿血復活！'],
+      ['今日份治癒抱抱送達！💕', '軟綿綿好幸福～'],
+      ['攬完唔准推我落地呀！', '應承你（暫時）哈哈～'],
+    ],
+    fightLines: [
+      ['喂！我條紅蘿蔔呀！', '係我嘅先啱！*拍*'],
+      ['*啪啪啪啪！*', '毛毛手掌防禦！'],
+      ['輪到我坐辦公椅啦！', '唔俾你！*篤篤*'],
+      ['接招啦！*噗*', '哈哈，枕頭大戰！'],
+      ['唔好扯我隻耳仔！', '係你郁手先㗎！'],
+      ['無敵兔兔連環拳！', '好軟完全唔痛哈哈！'],
+      ['我先見到架開篷車！', '邊個快手邊個贏！*拍*'],
+      ['停手停手，好痕呀！😂', '唔停！繼續毛毛攻擊！'],
+    ],
+  },
+  en: {
+    pageTitle: 'Rabbit Kingdom — Cozy 3D Plush World',
+    appTitle: 'Rabbit Kingdom',
+    appSubtitle: 'Sunlit Meadow & Cottage Village',
+    controls: {
+      move: 'Move',
+      sprint: 'Sprint',
+      hop: 'Hop',
+      fly: 'Ear Helicopter 🚁',
+      orbit: 'Orbit',
+      zoom: 'Zoom',
+      clickRabbitKey: 'Click Rabbit',
+      switchRabbit: 'Switch',
+    },
+    bbq: {
+      promptStart: 'Press E to BBQ 🔥',
+      promptStop: 'Press E to Stop',
+      swapFood: 'Swap Food',
+      roastingStatus: 'Sizzling: ',
+      readyPrefix: 'Toasted! Yummy ',
+      foods: {
+        marshmallow: 'Marshmallow 🍡',
+        sausage: 'Sausage 🌭',
+        corn: 'Butter Corn 🌽',
+        carrot: 'Honey Carrot 🥕',
+        sweetPotato: 'Sweet Potato 🍠',
+      },
+      npcLines: [
+        'Smells amazing! Save me a sausage!',
+        "Don't burn the marshmallow~",
+        'Ooh, roasted corn please!',
+        'BBQ time is the best time!',
+      ],
+    },
+    car: {
+      enterPrompt: 'Press E to Drive 🚗',
+      exitPrompt: 'Press E to Exit',
+      drivingHint: 'WASD Drive · Shift Boost · Space Honk-Hop 📣',
+      honkText: 'BEEP BEEP! Bunny coming through! 📣',
+      npcDriveLines: [
+        'Beep beep! Going for a cruise! 🚗',
+        'Make way! Bunny driver here!',
+        'Wind in my ears! So fast~ 💨',
+        'Anyone want a ride?!',
+      ],
+    },
+    bike: {
+      enterPrompt: 'Press E to Ride Bike 🚲',
+      exitPrompt: 'Press E to Dismount',
+      ridingHint: 'WASD Pedal · Shift Sprint · Space Ring Bell 🔔',
+      bellText: 'RING RING! Coming through! 🔔',
+      npcRideLines: [
+        'Ring ring! Bunny bike express! 🚲',
+        'Pedaling super fast~ 💨',
+        'Flower basket bike is the cutest!',
+        'Watch me cruise the meadow! 🔔',
+      ],
+    },
+    bus: {
+      enterPrompt: 'Press E to Drive Tour Bus 🚌',
+      exitPrompt: 'Press E to Exit Bus',
+      boardBtn: 'Board Bunnies (G)',
+      drivingHint: 'WASD Drive · G Board Bunnies · Space Honk 📣',
+      honkText: 'HONK HONK! Bunny Tour Bus! 🚌📣',
+      passengerLines: [
+        'Open-top bunny bus is the best! 🚌',
+        'Next stop: BBQ Campfire! 🔥',
+        'Wind in our ears in the back seat~ 💨',
+        'Faster, bunny driver!!',
+        'Village road trip time~ 🎉',
+        'Look! Duckies in the pond! 🦆',
+      ],
+    },
+    cottage: {
+      enterPrompt: 'Press E to Enter Cottage 🏠',
+      exitPrompt: 'Press E to Go Outside 🌿',
+      sleepPrompt: 'Press E to Sleep in Bed 💤',
+      wakePrompt: 'Press E to Wake Up ☀️',
+      sleepingStatus: 'Sleeping soundly... zZz 💤',
+    },
+    rabbitNames: {
+      barnaby: 'Giant B',
+      clover: 'Muzui',
+      bluebell: 'Sleepy',
+      maple: 'Floral',
+      plum: 'Snowy',
+      willow: 'Silly',
+      bean: 'Mini B',
+      peachy: 'Big B #2',
+      chloe: 'Say my name',
+      bride: 'Bride B',
+      groom: 'Groom B',
+      ribbonWhite: 'White Chubby-Legs',
+      ribbonTan: 'Brown Chubby-Legs',
+      shaggy: 'ROSE',
+      heartie: 'Big B',
+    },
+    rabbitLines: {
+      barnaby: [
+        'Break from the office chair~',
+        "I'm not chubby, I'm extra fluffy!",
+        'That office chair is MY throne!',
+        'If I jump higher, will I hit orbit?',
+        'Big hops for a big bunny!',
+        'Time for afternoon tea?',
+        'Giant B coming through~',
+        'Tallest plushie in the village!',
+      ],
+      clover: [
+        'Tiny paws, big adventures!',
+        'Why are my legs so short...',
+        "I'm not zoned out, I'm philosophizing!",
+        'Small bunny, huge snack appetite~',
+        'Look at my floral dress~',
+        'Sitting on the desk was fun!',
+        'Wait for me, big bunnies!',
+        'Ooh, pretty wildflowers~',
+      ],
+      bluebell: [
+        'Five more minutes... really!',
+        'zZz... carrots... zZz...',
+        'Walked 3 steps, need a nap!',
+        "Don't wake me unless snacks!",
+        'My gingham scarf is my blanket!',
+        'Count my three felt buttons!',
+        'Just rolled out of bed~',
+        'Hopping with the whole squad!',
+      ],
+      maple: [
+        'Limited-edition vintage floral!',
+        "Don't step on my flowers!",
+        '10/10 outfit today, obviously~',
+        'Must stroll with maximum elegance.',
+        'Who is play-fighting over there?',
+        'So nice out of the blanket!',
+        'Look at my fluffy white ears~',
+        'Warm sunshine feels lovely~',
+      ],
+      plum: [
+        "Don't get my white fur dirty!",
+        'If I trip in mud I will cry...',
+        'Whitest, fluffiest bunny in town!',
+        'Does anyone have a wet wipe?',
+        'My lavender pinafore is ready!',
+        'Group nap later, okay?',
+        'Following my bunny friends~',
+        'Such a soft meadow!',
+      ],
+      willow: [
+        'Wait... what was I thinking about?',
+        'Is my blue flower crooked?',
+        'Forgot where I was walking...',
+        'Left or right? Spin in circles!',
+        'Sleepy! Are you napping again?!',
+        'That pillow was so comfy...',
+        'Teal dress twirl~!',
+        'Best bunny buddy time!',
+      ],
+      bean: [
+        "I'm literally palm-sized!",
+        "Giant B, don't step on me!",
+        'The wildflowers are taller than me...',
+        'Tiny bunny, mega hops!',
+        'Carry me in your palm~',
+        'Stripes + lavender skirt = cute!',
+        "Hey! Look down, I'm right here!",
+        'Micro bunny on patrol!',
+      ],
+      peachy: [
+        'Like my pink bunny bonnet~?',
+        "Hey, don't tug my pom-poms!",
+        'So warm and snug in this hood~',
+        'Cozy stripes all day long!',
+        'A bunny wearing bunny ears = 2x cute!',
+        'Ready for roasted marshmallows~',
+        'Look at my floppy pink ears!',
+        'Snug as a plushie in a hood!',
+      ],
+      chloe: [
+        'Cozy white fur collar vibes~',
+        'Black sweater + floral skirt!',
+        'Ready for a meadow photoshoot~',
+        'Smells like BBQ over there!',
+        'Say my name!! 😎',
+        "You're goddamn right I'm stylish!",
+        'Meadow fashion director on duty~',
+      ],
+      bride: [
+        'My satin wedding gown sparkles ✨',
+        'Groom B, where did you hop off to~?',
+        "Careful, don't step on my veil!",
+        'Happiest bunny wedding day 💍',
+        'Red carpet at the chapel is MY runway!',
+        'No coins in the red packets please 🧧',
+        'Who wants to catch my bouquet?! 💐',
+      ],
+      groom: [
+        'Looking sharp in my silver tux!',
+        'Bride B looks gorgeous today~ 💍',
+        'Even in a suit, I still super-hop!',
+        'Pocket square must stay crisp!',
+        'Collecting red packets for the BBQ fund 🧧',
+        'Cash, PayMe, or carrots accepted! 😂',
+        'Wait, loser does the dishes tonight?! 💦',
+      ],
+      ribbonWhite: [
+        'Orange polka-dot bow power~',
+        'Brown Chubby-Legs, wait up!',
+        'Just a bow, maximum fluff!',
+        'Best twin plushies ever~',
+        '300 Shadowless Kicks before breakfast! 🥋',
+        'Already busted 3 punching bags at the gym!',
+        'See you in the boxing ring!! 🥊',
+      ],
+      ribbonTan: [
+        'Mint polka-dot bow is so fresh~',
+        "White Chubby-Legs, let's spar!",
+        'All-natural plushie fluff~',
+        'Perfect sunny afternoon!',
+        'Grandmaster of the Chubby-Legs Dojo! 🥋',
+        'Your flying kick needs more speed! 🦵',
+        'Who dares enter the boxing ring?! 🥊',
+      ],
+      shaggy: [
+        'One floppy ear is my signature~',
+        'Extra shaggy, extra huggable!',
+        'Navy gingham bow feels classy~',
+        'Big fluffy bunny strolling through!',
+        'ROSE has arrived with main-character energy 🌹',
+        'Takes 3 hours to brush all this fluff 😂',
+        "No, I'm NOT a teddy bear, I'm a bunny!",
+      ],
+      heartie: [
+        'My heart knit sweater is so cozy ❤️',
+        'My hoodie strings keep swaying~',
+        'Denim shorts + knitwear = chic!',
+        'Nap inside or BBQ outside?',
+        'Original Big B! Accept no substitutes~',
+        'One eye sees double the fun ✨',
+        "Who's tugging my hoodie strings?! 😂",
+      ],
+    },
+    defaultLines: ['Hello, friend!', 'What a lovely day~', 'Hop hop!'],
+    flyNpcLines: [
+      'Ear helicopter takeoff! 🚁',
+      'Look at me flying~ ✨',
+      'Great view from up here!',
+      'Propeller ears at max speed! 🚁',
+    ],
+    parkNpcLines: {
+      trampoline: [
+        'BOING!! Jumping to the clouds! 🤸‍♀️',
+        'This trampoline is SO bouncy!',
+        'Higher and higher!! Wheee~',
+      ],
+      spinner: [
+        'Spinning so fast! Dizzy~ 🎠',
+        'Best merry-go-round ever! 🌀',
+        'Hold on tight!! Wheee~',
+      ],
+      swing: [
+        'Swinging high in the breeze~ ✨',
+        'Push me higher!!',
+        'Swings are the coziest!',
+      ],
+      seesaw: [
+        'Up and down on the seesaw!',
+        'Anyone wanna seesaw with me?',
+        'Wheee, up we go!',
+      ],
+      slide: [
+        'Wheee down the rainbow slide! 🛝',
+        'Again! Again! One more slide!',
+        'This pink slide is super fast~',
+      ],
+    },
+    kungfuStanceLines: [
+      'Wong Fei-hung stance! 🥋',
+      'Behold my Kung Fu guard!',
+      'Chubby-Legs Kung Fu Master!',
+      'Ready for martial arts! 🥋',
+    ],
+    kungfuKickLines: [
+      'Shadowless Flying Kick!! 🦵💥',
+      'HI-YAH!! Flying kick!!',
+      'Chubby-Leg Hurricane Kick!! 🦵',
+      'Ultimate Kung Fu Leap!! 💥',
+    ],
+    laiseeAskLines: [
+      "Where's our wedding red packet? 🧧",
+      'Cash or PayMe for the wedding gift? 🧧',
+      "Red packet please! We're newlyweds~ 💍",
+      "Don't forget our wedding lai see! 🧧",
+      'Collecting wedding red packets! 🧧',
+    ],
+    laiseeReplyLines: [
+      'Uh oh, left my wallet at home! 💦',
+      "Fine, here's a big red packet! 🧧",
+      'Asking for wedding gifts again?! 😂',
+      "I'll transfer it later, promise~",
+    ],
+    pushLines: [
+      ['Hehe! *shove!* 😈', 'Whoa!! Who pushed me?! 😵'],
+      ['Just a tiny nudge~ 💨', 'Ack! Flat on the grass! 💦'],
+      ['My spot! *boop-push*', "Help, I'm a fallen plushie! 😂"],
+      ['Sneak push attack!', 'Hey, so dizzy~ 😵'],
+    ],
+    ringKungfuLines: [
+      ['Ring match! Shadowless Kick! 🥊', 'Bring it on, Kung Fu twin! 🥋'],
+      ['Who is the true champion?! 💥', 'Watch my flying kick! 🦵'],
+      ['DING DING! Round 1!! 🔔', 'Chubby-Legs Dojo pride! 🥋'],
+    ],
+    ringWeddingLines: [
+      ['I hold the wedding red packets! 🥊', 'No way, 50/50 split! 💥'],
+      ['Newlywed Championship Match! 🔔', 'Ready to rumble, Groom B?! 💍'],
+      ['Loser does the dishes tonight! 🥊', 'Game on, Bride B! 😂'],
+    ],
+    hugLines: [
+      ['*big plush hug!*', 'So soft and fluffy~'],
+      ['Warm bunny hug!', 'Best friends forever~'],
+      ['Come here, fluffy!', 'Hehe, cozy squeeze~'],
+      ['Hug time~!', 'Yay, plushie cuddle!'],
+      ['Sharing my fluff warmth~', "Don't let go!"],
+      ['Recharging battery *hug*', '100% cozy again!'],
+    ],
+    fightLines: [
+      ['Hey! My carrot!', 'No, MY carrot! *bop*'],
+      ['*bop bop bop!*', 'Fluffy paw defense!'],
+      ['My turn on the chair!', 'Never! *boop boop*'],
+      ['Take that! *poof*', 'Haha, pillow fight!'],
+      ['Hey, watch the ears!', 'You started it! *bop*'],
+      ['Ultimate plushie flurry!', 'Too soft, zero damage!'],
+    ],
+  },
+};
+
+const STORAGE_KEY = 'rabbit-kingdom-locale';
+
+let currentLocale: Locale = detectInitialLocale();
+
+function detectInitialLocale(): Locale {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (saved === 'zh-TW' || saved === 'en') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return navigator.language.toLowerCase().startsWith('zh') ? 'zh-TW' : 'en';
+}
+
+export function getLocale(): Locale {
+  return currentLocale;
+}
+
+export function setLocale(locale: Locale): void {
+  currentLocale = locale;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, locale);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function t(): Translations {
+  return TRANSLATIONS[currentLocale];
+}

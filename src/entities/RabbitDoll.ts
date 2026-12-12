@@ -1,0 +1,1640 @@
+import * as THREE from 'three';
+import type { BbqFoodId } from '../i18n/translations';
+import {
+  createClothingTexture,
+  createPlushFurTexture,
+  createShortsTexture,
+  getFabricBumpTexture,
+  getPlushBumpTexture,
+  type ShirtPattern,
+} from '../textures/proceduralTextures';
+
+export interface RabbitDollConfig {
+  id: string;
+  name: string;
+  furColor: string;
+  innerEarColor: string;
+  noseColor: string;
+  shirtColor: string;
+  shirtAccentColor: string;
+  shirtPattern: ShirtPattern;
+  bowColor: string;
+  shortsColor: string;
+  outfitStyle?:
+    | 'blouse'
+    | 'coat'
+    | 'vest'
+    | 'tunic'
+    | 'pinafore'
+    | 'dress'
+    | 'hoodie'
+    | 'knitHoodie'
+    | 'bride'
+    | 'suit'
+    | 'ribbon';
+  underShirtColor?: string;
+  vestColor?: string;
+  skirtColor?: string;
+  skirtPattern?: ShirtPattern;
+  furCollarColor?: string;
+  hoodColor?: string;
+  scarfColor?: string;
+  ribbonPattern?: 'polka' | 'gingham';
+  ribbonAccentColor?: string;
+  floppyRightEar?: boolean;
+  blindLeftEye?: boolean;
+  earBandColor?: string;
+  headFlower?: { petalColor: string; centerColor: string };
+  collarPatchColor?: string;
+  buttonColor?: string;
+  footPadColor?: string;
+  scale?: number;
+  seed?: number;
+}
+
+export type RabbitInteractionMode = 'none' | 'hug' | 'fight';
+export type RabbitExpression = 'neutral' | 'happy' | 'surprised' | 'angry' | 'sleepy' | 'blush';
+export type KungFuPose = 'none' | 'stance' | 'flyingKick';
+
+export interface RabbitAnimationInput {
+  dt: number;
+  elapsed: number;
+  speed: number; // horizontal speed (units/s)
+  maxSpeed: number;
+  verticalVelocity: number;
+  isGrounded: boolean;
+  justLanded: boolean;
+  interaction?: RabbitInteractionMode;
+  expression?: RabbitExpression;
+  roasting?: boolean;
+  driving?: boolean;
+  biking?: boolean;
+  sleeping?: boolean;
+  helicopter?: boolean;
+  kungfu?: KungFuPose;
+  laisee?: boolean;
+  pushing?: boolean;
+  knockedDown?: boolean;
+}
+
+/**
+ * Procedural 3D Le Sucre-inspired plush rabbit doll.
+ * Structured with articulated pivots (body, head, ears, arms, legs, tail)
+ * and a clean root group so external .glb meshes can be swapped in later if desired.
+ */
+export class RabbitDoll {
+  public readonly config: RabbitDollConfig;
+  public readonly root: THREE.Group;
+  public readonly visualRoot: THREE.Group;
+
+  private readonly bodyGroup: THREE.Group;
+  private readonly headGroup: THREE.Group;
+  private readonly earRotorGroup: THREE.Group;
+  private readonly leftEarPivot: THREE.Group;
+  private readonly rightEarPivot: THREE.Group;
+  private readonly leftArmPivot: THREE.Group;
+  private readonly rightArmPivot: THREE.Group;
+  private readonly leftLegPivot: THREE.Group;
+  private readonly rightLegPivot: THREE.Group;
+  private readonly tailMesh: THREE.Mesh;
+  private readonly selectionRing: THREE.Mesh;
+
+  // Expressive face parts
+  private readonly leftEye: THREE.Mesh;
+  private readonly rightEye: THREE.Mesh;
+  private readonly leftBrow: THREE.Mesh;
+  private readonly rightBrow: THREE.Mesh;
+  private readonly leftBlush: THREE.Mesh;
+  private readonly rightBlush: THREE.Mesh;
+  private readonly mouthDash: THREE.Mesh;
+  private readonly mouthSmile: THREE.Mesh;
+  private readonly mouthOpen: THREE.Mesh;
+
+  // BBQ roasting skewer attached to right paw
+  private readonly skewerGroup: THREE.Group;
+  private readonly skewerFoodSlot: THREE.Group;
+  private currentSkewerFood: BbqFoodId | null = null;
+
+  // Cute 3D wedding red packet (利是) held out when asking for 人情
+  private readonly laiseeMesh: THREE.Group;
+
+  private walkPhase = 0;
+  private earBounce = 0;
+  private earVelocity = 0;
+  private squashTimer = 0;
+  private idleOffset: number;
+  private autoExpression: RabbitExpression = 'neutral';
+  private expressionTimer: number;
+
+  constructor(config: RabbitDollConfig) {
+    this.config = config;
+    this.idleOffset = (config.seed ?? 1) * 1.73;
+    this.expressionTimer = 2.5 + ((config.seed ?? 1) % 5) * 1.1;
+
+    this.root = new THREE.Group();
+    this.root.name = `rabbit_${config.id}`;
+    this.root.userData.rabbitId = config.id;
+
+    this.visualRoot = new THREE.Group();
+    const scale = config.scale ?? 1;
+    this.visualRoot.scale.setScalar(scale);
+    this.root.add(this.visualRoot);
+
+    const plushBump = getPlushBumpTexture();
+    const fabricBump = getFabricBumpTexture();
+    const furTex = createPlushFurTexture(config.furColor, config.seed ?? 77);
+    const shirtTex = createClothingTexture(
+      config.shirtPattern,
+      config.shirtColor,
+      config.shirtAccentColor
+    );
+    const shortsTex = createShortsTexture(config.shortsColor);
+
+    const furSheenColor = new THREE.Color(config.furColor).lerp(new THREE.Color('#ffffff'), 0.45);
+    const furMaterial = new THREE.MeshPhysicalMaterial({
+      map: furTex,
+      bumpMap: plushBump,
+      bumpScale: 0.022,
+      roughness: 0.94,
+      metalness: 0.0,
+      sheen: 0.9,
+      sheenRoughness: 0.72,
+      sheenColor: furSheenColor,
+    });
+
+    const innerEarMaterial = new THREE.MeshPhysicalMaterial({
+      color: config.innerEarColor,
+      bumpMap: fabricBump,
+      bumpScale: 0.006,
+      roughness: 0.88,
+      sheen: 0.45,
+      sheenColor: new THREE.Color('#fff0f3'),
+    });
+
+    const isCoat = config.outfitStyle === 'coat';
+    const isVest = config.outfitStyle === 'vest';
+    const isTunic = config.outfitStyle === 'tunic';
+    const isPinafore = config.outfitStyle === 'pinafore';
+    const isDress = config.outfitStyle === 'dress';
+    const isHoodie = config.outfitStyle === 'hoodie';
+    const isKnitHoodie = config.outfitStyle === 'knitHoodie';
+    const isBride = config.outfitStyle === 'bride';
+    const isSuit = config.outfitStyle === 'suit';
+    const isRibbon = config.outfitStyle === 'ribbon';
+    const sleeveless = isVest || isTunic || isBride || isRibbon;
+    const longSleeves = isHoodie || isKnitHoodie || isSuit || Boolean(config.furCollarColor);
+    const noShorts = isVest || isDress || isHoodie || isBride || isRibbon;
+
+    const shirtMaterial = isRibbon
+      ? furMaterial
+      : new THREE.MeshPhysicalMaterial({
+          map: isBride || isSuit ? null : shirtTex,
+          color: isBride || isSuit ? config.shirtColor : '#ffffff',
+          bumpMap: isBride || isSuit ? null : isCoat ? plushBump : fabricBump,
+          bumpScale: isCoat ? 0.018 : 0.008,
+          roughness: isBride ? 0.32 : isSuit ? 0.36 : isCoat ? 0.94 : 0.86,
+          metalness: isSuit ? 0.14 : isBride ? 0.04 : 0.0,
+          sheen: isBride ? 0.7 : isCoat ? 0.65 : 0.35,
+          sheenRoughness: isBride ? 0.35 : 0.78,
+          sheenColor: new THREE.Color(isCoat ? config.shirtAccentColor : '#ffffff'),
+        });
+
+    const underShirtMaterial = config.underShirtColor
+      ? new THREE.MeshPhysicalMaterial({
+          color: config.underShirtColor,
+          bumpMap: fabricBump,
+          bumpScale: 0.007,
+          roughness: 0.9,
+          sheen: 0.25,
+          sheenColor: new THREE.Color('#dfe3e6'),
+        })
+      : null;
+
+    const footPadMaterial = config.footPadColor
+      ? new THREE.MeshStandardMaterial({
+          color: config.footPadColor,
+          roughness: 0.88,
+        })
+      : null;
+
+    const hoodMaterial = config.hoodColor
+      ? new THREE.MeshPhysicalMaterial({
+          color: config.hoodColor,
+          bumpMap: plushBump,
+          bumpScale: 0.015,
+          roughness: 0.9,
+          sheen: 0.8,
+          sheenRoughness: 0.72,
+          sheenColor: new THREE.Color('#ffe8ee'),
+        })
+      : null;
+
+    const shortsMaterial = isSuit
+      ? shirtMaterial
+      : new THREE.MeshPhysicalMaterial({
+          map: shortsTex,
+          bumpMap: fabricBump,
+          bumpScale: 0.009,
+          roughness: 0.88,
+          sheen: 0.28,
+          sheenColor: new THREE.Color('#e8f4fb'),
+        });
+
+    const bowMaterial = new THREE.MeshStandardMaterial({
+      color: config.bowColor,
+      roughness: 0.52,
+      metalness: 0.04,
+    });
+
+    const eyeMaterial = new THREE.MeshStandardMaterial({
+      color: '#1b1411',
+      roughness: 0.14,
+      metalness: 0.08,
+    });
+
+    const noseMaterial = new THREE.MeshPhysicalMaterial({
+      color: config.noseColor,
+      bumpMap: fabricBump,
+      bumpScale: 0.01,
+      roughness: 0.82,
+      sheen: 0.35,
+      sheenColor: new THREE.Color('#7a4b34'),
+    });
+
+    // Body group sits at hip height (legs hang down to y = 0)
+    this.bodyGroup = new THREE.Group();
+    this.bodyGroup.position.y = 0.66;
+    this.visualRoot.add(this.bodyGroup);
+
+    // --- LEGS (long slender plush legs + rounded feet) ---
+    this.leftLegPivot = this.createLeg(-0.145, furMaterial, noShorts ? shirtMaterial : shortsMaterial, footPadMaterial, noShorts);
+    this.rightLegPivot = this.createLeg(0.145, furMaterial, noShorts ? shirtMaterial : shortsMaterial, footPadMaterial, noShorts);
+    this.bodyGroup.add(this.leftLegPivot, this.rightLegPivot);
+
+    // --- SHORTS WAIST / PELVIS (or puffed floral bubble skirt / flared A-line dress) ---
+    if (isVest) {
+      const bubbleSkirt = new THREE.Mesh(
+        new THREE.SphereGeometry(0.355, 22, 18),
+        shirtMaterial
+      );
+      bubbleSkirt.position.y = 0.04;
+      bubbleSkirt.scale.set(1.06, 0.68, 0.96);
+      bubbleSkirt.castShadow = true;
+      bubbleSkirt.receiveShadow = true;
+      this.bodyGroup.add(bubbleSkirt);
+    } else if (isDress || isBride) {
+      // Flared one-piece, two-tone, floral, or bridal satin gown skirt (no shorts)
+      let skirtMat: THREE.Material = shirtMaterial;
+      if (config.skirtPattern) {
+        const skTex = createClothingTexture(
+          config.skirtPattern,
+          config.skirtColor ?? '#f6f3ea',
+          config.bowColor
+        );
+        skirtMat = new THREE.MeshPhysicalMaterial({
+          map: skTex,
+          bumpMap: fabricBump,
+          bumpScale: 0.008,
+          roughness: 0.86,
+          sheen: 0.3,
+          sheenColor: new THREE.Color('#ffffff'),
+        });
+      } else if (config.skirtColor) {
+        skirtMat = new THREE.MeshPhysicalMaterial({
+          color: config.skirtColor,
+          bumpMap: fabricBump,
+          bumpScale: 0.008,
+          roughness: 0.86,
+          sheen: 0.35,
+          sheenColor: new THREE.Color('#eef0ff'),
+        });
+      }
+      const dressSkirt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.285, isBride ? 0.48 : 0.435, isBride ? 0.56 : 0.42, 24),
+        skirtMat
+      );
+      dressSkirt.position.y = isBride ? -0.08 : -0.02;
+      dressSkirt.scale.set(1.05, 1, 0.92);
+      dressSkirt.castShadow = true;
+      dressSkirt.receiveShadow = true;
+      this.bodyGroup.add(dressSkirt);
+    } else if (isRibbon) {
+      // Naked full-fur plushie pelvis (no clothes on body!)
+      const plushBelly = new THREE.Mesh(new THREE.SphereGeometry(0.27, 18, 16), furMaterial);
+      plushBelly.position.y = 0.06;
+      plushBelly.scale.set(1.04, 0.95, 0.92);
+      plushBelly.castShadow = true;
+      plushBelly.receiveShadow = true;
+      this.bodyGroup.add(plushBelly);
+    } else if (isHoodie) {
+      // Cozy flared striped tunic hem (no shorts)
+      const tunicHem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.295, 0.365, 0.28, 22),
+        shirtMaterial
+      );
+      tunicHem.position.y = 0.03;
+      tunicHem.scale.set(1.04, 1, 0.89);
+      tunicHem.castShadow = true;
+      tunicHem.receiveShadow = true;
+      this.bodyGroup.add(tunicHem);
+    } else {
+      const pelvis = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.245, 0.275, 0.22, 20),
+        shortsMaterial
+      );
+      pelvis.position.y = 0.04;
+      pelvis.scale.set(1.06, 1, 0.88);
+      pelvis.castShadow = true;
+      pelvis.receiveShadow = true;
+      this.bodyGroup.add(pelvis);
+    }
+
+    // --- SHIRT TORSO (soft A-line flared blouse) ---
+    const shirtTorso = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.205, 0.31, 0.52, 24),
+      shirtMaterial
+    );
+    shirtTorso.position.y = 0.35;
+    shirtTorso.scale.set(1.04, 1, 0.88);
+    shirtTorso.castShadow = true;
+    shirtTorso.receiveShadow = true;
+    this.bodyGroup.add(shirtTorso);
+
+    // Soft shoulder dome to blend collar & sleeves
+    const collarDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.225, 20, 14),
+      shirtMaterial
+    );
+    collarDome.position.y = 0.56;
+    collarDome.scale.set(1.06, 0.65, 0.9);
+    collarDome.castShadow = true;
+    this.bodyGroup.add(collarDome);
+
+    // --- COLLAR DETAIL (ribbon bow for blouse, or turtleneck + 2 big wooden buttons for coat) ---
+    if (isCoat) {
+      if (underShirtMaterial) {
+        const turtleneck = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.165, 0.195, 0.14, 18),
+          underShirtMaterial
+        );
+        turtleneck.position.y = 0.62;
+        this.bodyGroup.add(turtleneck);
+      }
+
+      // Soft folded coat lapels
+      for (const side of [-1, 1]) {
+        const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.06), shirtMaterial);
+        lapel.position.set(side * 0.13, 0.59, 0.185);
+        lapel.rotation.z = side * 0.25;
+        lapel.rotation.y = side * 0.2;
+        this.bodyGroup.add(lapel);
+      }
+
+      // Two big warm wooden coat buttons slightly off-center like the photo
+      const btnMat = new THREE.MeshStandardMaterial({
+        color: config.buttonColor ?? '#e3c066',
+        roughness: 0.52,
+        metalness: 0.05,
+      });
+      const holeMat = new THREE.MeshStandardMaterial({ color: '#6b5225', roughness: 0.9 });
+      for (const [bx, by, bz] of [
+        [0.085, 0.52, 0.228],
+        [0.105, 0.31, 0.258],
+      ]) {
+        const btn = new THREE.Group();
+        btn.position.set(bx, by, bz);
+        btn.rotation.x = Math.PI / 2 - 0.16;
+        btn.rotation.z = -0.25;
+
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.022, 18), btnMat);
+        disc.castShadow = true;
+        btn.add(disc);
+
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.008, 8, 18), btnMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 0.01;
+        btn.add(rim);
+
+        for (const [hx, hz] of [
+          [-0.012, -0.012],
+          [0.012, -0.012],
+          [-0.012, 0.012],
+          [0.012, 0.012],
+        ]) {
+          const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.026, 6), holeMat);
+          hole.position.set(hx, 0.002, hz);
+          btn.add(hole);
+        }
+        this.bodyGroup.add(btn);
+      }
+    } else if (isVest) {
+      // Natural linen sleeveless tie-front vest layered over the floral dress
+      const vestMat = new THREE.MeshPhysicalMaterial({
+        color: config.vestColor ?? '#d6cbb8',
+        bumpMap: fabricBump,
+        bumpScale: 0.011,
+        roughness: 0.92,
+        sheen: 0.22,
+        sheenColor: new THREE.Color('#f5efe6'),
+      });
+
+      // Back panel of the vest wrapping around sides
+      const vestBack = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.222, 0.305, 0.44, 22, 1, true, Math.PI * 0.28, Math.PI * 1.44),
+        vestMat
+      );
+      vestBack.position.y = 0.39;
+      vestBack.scale.set(1.05, 1, 0.92);
+      vestBack.castShadow = true;
+      vestBack.receiveShadow = true;
+      this.bodyGroup.add(vestBack);
+
+      // Two rounded front vest panels flanking the open center
+      for (const side of [-1, 1]) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.39, 0.055), vestMat);
+        panel.position.set(side * 0.14, 0.395, 0.205);
+        panel.rotation.y = side * 0.34;
+        panel.rotation.x = -0.14;
+        panel.castShadow = true;
+        this.bodyGroup.add(panel);
+
+        // Soft rounded bottom corner of each vest panel
+        const hem = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), vestMat);
+        hem.position.set(side * 0.145, 0.22, 0.232);
+        hem.scale.set(1.0, 0.65, 0.42);
+        hem.rotation.y = side * 0.34;
+        this.bodyGroup.add(hem);
+      }
+
+      // Cute linen tie bow knotted at the front waist of the vest
+      const vestBow = this.createCollarBow(vestMat);
+      vestBow.position.set(0, 0.26, 0.268);
+      vestBow.scale.setScalar(1.35);
+      this.bodyGroup.add(vestBow);
+    } else if (isTunic) {
+      // Red-and-white gingham neckerchief tucked under the neckline
+      const scarfTex = createClothingTexture('gingham', config.scarfColor ?? '#c94343', '#ffffff');
+      const scarfMat = new THREE.MeshPhysicalMaterial({
+        map: scarfTex,
+        bumpMap: fabricBump,
+        bumpScale: 0.008,
+        roughness: 0.88,
+      });
+      const scarfRing = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.052, 12, 24), scarfMat);
+      scarfRing.rotation.x = Math.PI / 2;
+      scarfRing.position.y = 0.625;
+      scarfRing.castShadow = true;
+      this.bodyGroup.add(scarfRing);
+
+      // White scalloped lace trim beads around the front neckline
+      const laceMat = new THREE.MeshStandardMaterial({ color: '#f3f2ee', roughness: 0.9 });
+      for (let i = -4; i <= 4; i++) {
+        const angle = i * 0.24;
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), laceMat);
+        bead.position.set(Math.sin(angle) * 0.205, 0.575, Math.cos(angle) * 0.195);
+        this.bodyGroup.add(bead);
+      }
+
+      // Three big soft grey-white felt circle buttons stacked down the front center
+      const feltDotMat = new THREE.MeshStandardMaterial({
+        color: config.buttonColor ?? '#d2d4d6',
+        roughness: 0.95,
+      });
+      for (const [dy, dz] of [
+        [0.48, 0.236],
+        [0.35, 0.256],
+        [0.22, 0.275],
+      ]) {
+        const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.016, 16), feltDotMat);
+        dot.position.set(0, dy, dz);
+        dot.rotation.x = Math.PI / 2 - 0.16;
+        this.bodyGroup.add(dot);
+      }
+    } else if (isPinafore) {
+      // Dusty-lavender pinafore apron layered over the front of the gingham blouse
+      const apronMat = new THREE.MeshPhysicalMaterial({
+        color: config.vestColor ?? '#b598ad',
+        bumpMap: fabricBump,
+        bumpScale: 0.009,
+        roughness: 0.9,
+        sheen: 0.25,
+        sheenColor: new THREE.Color('#eadbe6'),
+      });
+      const apronBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.195, 0.305, 0.48, 20, 1, true, -Math.PI * 0.36, Math.PI * 0.72),
+        apronMat
+      );
+      apronBody.position.set(0, 0.34, 0.016);
+      apronBody.scale.set(1.04, 1, 0.91);
+      apronBody.castShadow = true;
+      this.bodyGroup.add(apronBody);
+
+      // Soft shoulder ruffles / straps of the pinafore
+      for (const side of [-1, 1]) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.16, 0.18), apronMat);
+        strap.position.set(side * 0.155, 0.56, 0.04);
+        strap.rotation.z = side * 0.12;
+        this.bodyGroup.add(strap);
+      }
+    } else if (isHoodie && hoodMaterial) {
+      // Pink fleece bonnet chin strap & two cute dangling pink pom-pom balls!
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.026, 10, 22), hoodMaterial);
+      strap.rotation.x = Math.PI / 2;
+      strap.position.y = 0.625;
+      this.bodyGroup.add(strap);
+
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), hoodMaterial);
+      knot.position.set(0, 0.59, 0.215);
+      this.bodyGroup.add(knot);
+
+      // Left pom-pom higher & closer to knot
+      const pom1 = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), hoodMaterial);
+      pom1.position.set(-0.068, 0.555, 0.235);
+      pom1.castShadow = true;
+      this.bodyGroup.add(pom1);
+
+      // Right string + lower dangling pom-pom
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.13, 8), hoodMaterial);
+      cord.position.set(0.01, 0.505, 0.232);
+      cord.rotation.z = 0.12;
+      this.bodyGroup.add(cord);
+
+      const pom2 = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 12), hoodMaterial);
+      pom2.position.set(0.018, 0.43, 0.245);
+      pom2.castShadow = true;
+      this.bodyGroup.add(pom2);
+    } else if (isKnitHoodie) {
+      // Cozy cream knit hood resting behind the neck + two long flat cream drawstrings in front
+      const knitMat = new THREE.MeshPhysicalMaterial({
+        color: config.shirtColor,
+        bumpMap: fabricBump,
+        bumpScale: 0.014,
+        roughness: 0.92,
+        sheen: 0.4,
+        sheenColor: new THREE.Color('#ffffff'),
+      });
+      const backHood = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.062, 10, 20), knitMat);
+      backHood.rotation.x = Math.PI / 2 - 0.18;
+      backHood.position.set(0, 0.61, -0.04);
+      backHood.castShadow = true;
+      this.bodyGroup.add(backHood);
+
+      for (const side of [-1, 1]) {
+        const stringLen = side === -1 ? 0.48 : 0.4;
+        const cord = new THREE.Mesh(new THREE.BoxGeometry(0.028, stringLen, 0.012), knitMat);
+        cord.position.set(side * 0.125, 0.56 - stringLen / 2, 0.245);
+        cord.rotation.z = side * 0.06;
+        cord.castShadow = true;
+        this.bodyGroup.add(cord);
+      }
+    } else if (config.furCollarColor) {
+      // Fluffy white shearling/fleece collar ring (e.g. 毛領兔)
+      const furCollarMat = new THREE.MeshPhysicalMaterial({
+        color: config.furCollarColor,
+        bumpMap: plushBump,
+        bumpScale: 0.02,
+        roughness: 0.94,
+        sheen: 0.85,
+        sheenColor: new THREE.Color('#ffffff'),
+      });
+      const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.068, 12, 24), furCollarMat);
+      collarRing.rotation.x = Math.PI / 2;
+      collarRing.position.y = 0.61;
+      collarRing.castShadow = true;
+      this.bodyGroup.add(collarRing);
+    } else if (isSuit) {
+      // Tuxedo white dress shirt V-neck, pocket square & 2 black buttons
+      const whiteShirtMat = new THREE.MeshStandardMaterial({ color: '#f7f6f2', roughness: 0.6 });
+      const shirtV = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 4), whiteShirtMat);
+      shirtV.rotation.z = Math.PI;
+      shirtV.rotation.y = Math.PI / 4;
+      shirtV.position.set(0, 0.56, 0.17);
+      shirtV.scale.set(1, 1, 0.45);
+      this.bodyGroup.add(shirtV);
+
+      const pocketSq = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.04, 0.015), whiteShirtMat);
+      pocketSq.position.set(0.145, 0.48, 0.215);
+      pocketSq.rotation.z = 0.18;
+      this.bodyGroup.add(pocketSq);
+
+      const btnMat = new THREE.MeshStandardMaterial({ color: '#1b1b1d', roughness: 0.35 });
+      for (const [by, bz] of [
+        [0.44, 0.232],
+        [0.31, 0.252],
+      ]) {
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.014, 12), btnMat);
+        b.rotation.x = Math.PI / 2;
+        b.position.set(0, by, bz);
+        this.bodyGroup.add(b);
+      }
+    } else if (isRibbon) {
+      // Big patterned neck ribbon bow (polka-dot or gingham) on a full-fur plushie!
+      const ribTex = createClothingTexture(
+        config.ribbonPattern ?? 'polka',
+        config.bowColor,
+        config.ribbonAccentColor ?? '#fff7ef'
+      );
+      const ribMat = new THREE.MeshStandardMaterial({ map: ribTex, roughness: 0.65 });
+      const neckBand = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.032, 10, 22), ribMat);
+      neckBand.rotation.x = Math.PI / 2;
+      neckBand.position.y = 0.62;
+      this.bodyGroup.add(neckBand);
+
+      const bigBow = this.createCollarBow(ribMat);
+      bigBow.position.set(0, 0.57, 0.225);
+      bigBow.scale.set(1.65, 1.85, 1.4);
+      this.bodyGroup.add(bigBow);
+    } else if (isBride) {
+      // Minimal satin bodice neckline (bridal veil & pearl bow are on the head!)
+    } else if (config.collarPatchColor) {
+      // Cute cream polka-dot bib/collar patch at the front neckline
+      const patchTex = createClothingTexture('polka', config.collarPatchColor, '#7a9ea8');
+      const patchMat = new THREE.MeshStandardMaterial({ map: patchTex, roughness: 0.85 });
+      const patch = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 14), patchMat);
+      patch.position.set(0, 0.56, 0.165);
+      patch.scale.set(1.0, 1.0, 0.45);
+      this.bodyGroup.add(patch);
+    } else if (isHoodie) {
+      // Cozy flared striped tunic hem (no shorts)
+      const tunicHem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.295, 0.365, 0.28, 22),
+        shirtMaterial
+      );
+      tunicHem.position.y = 0.03;
+      tunicHem.scale.set(1.04, 1, 0.89);
+      tunicHem.castShadow = true;
+      tunicHem.receiveShadow = true;
+      this.bodyGroup.add(tunicHem);
+    } else {
+      const bowGroup = this.createCollarBow(bowMaterial);
+      bowGroup.position.set(0, 0.605, 0.205);
+      this.bodyGroup.add(bowGroup);
+    }
+
+    // --- ARMS (ruffled cap sleeves, coat sleeve + under-sleeve, long sleeves, or sleeveless) ---
+    this.leftArmPivot = this.createArm(-1, furMaterial, shirtMaterial, isCoat, sleeveless, longSleeves, underShirtMaterial);
+    this.leftArmPivot.position.set(-0.225, 0.56, 0);
+    this.rightArmPivot = this.createArm(1, furMaterial, shirtMaterial, isCoat, sleeveless, longSleeves, underShirtMaterial);
+    this.rightArmPivot.position.set(0.225, 0.56, 0);
+    this.bodyGroup.add(this.leftArmPivot, this.rightArmPivot);
+
+    // --- BBQ ROASTING SKEWER (held in right paw when roasting) ---
+    this.skewerGroup = new THREE.Group();
+    this.skewerGroup.position.set(0.11, -0.52, 0.05);
+    this.skewerGroup.rotation.x = Math.PI * 0.44;
+    const stick = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.015, 0.92, 6),
+      new THREE.MeshStandardMaterial({ color: '#c49664', roughness: 0.85 })
+    );
+    stick.position.y = 0.42;
+    stick.castShadow = true;
+    this.skewerGroup.add(stick);
+    this.skewerFoodSlot = new THREE.Group();
+    this.skewerFoodSlot.position.y = 0.82;
+    this.skewerGroup.add(this.skewerFoodSlot);
+    this.skewerGroup.visible = false;
+    this.rightArmPivot.add(this.skewerGroup);
+
+    // --- WEDDING RED PACKET (利是) held in right paw for 婚B & 結B ---
+    this.laiseeMesh = new THREE.Group();
+    this.laiseeMesh.position.set(0.08, -0.54, 0.1);
+    this.laiseeMesh.rotation.x = 0.35;
+    const envelope = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.23, 0.025),
+      new THREE.MeshStandardMaterial({ color: '#d92b2b', roughness: 0.45 })
+    );
+    envelope.castShadow = true;
+    const goldSeal = new THREE.Mesh(
+      new THREE.BoxGeometry(0.068, 0.068, 0.03),
+      new THREE.MeshStandardMaterial({ color: '#f5cb4c', metalness: 0.55, roughness: 0.3 })
+    );
+    goldSeal.rotation.z = Math.PI / 4;
+    this.laiseeMesh.add(envelope, goldSeal);
+    this.laiseeMesh.visible = false;
+    this.rightArmPivot.add(this.laiseeMesh);
+
+    // --- FLUFFY COTTON TAIL ---
+    this.tailMesh = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 14), furMaterial);
+    this.tailMesh.position.set(0, 0.06, -0.26);
+    this.tailMesh.castShadow = true;
+    this.bodyGroup.add(this.tailMesh);
+
+    // --- HEAD (plush tall-oval Le Sucre head) ---
+    this.headGroup = new THREE.Group();
+    this.headGroup.position.set(0, 0.64, 0.01);
+    this.bodyGroup.add(this.headGroup);
+
+    const headMain = new THREE.Mesh(new THREE.SphereGeometry(0.365, 28, 24), furMaterial);
+    headMain.position.y = 0.34;
+    headMain.scale.set(0.95, 1.07, 0.94);
+    headMain.castShadow = true;
+    headMain.receiveShadow = true;
+    this.headGroup.add(headMain);
+
+    // Optional cozy fleece bunny-ear bonnet wrapping the head (framing the face cleanly)
+    if (hoodMaterial) {
+      const bonnet = new THREE.Mesh(new THREE.SphereGeometry(0.388, 28, 24), hoodMaterial);
+      bonnet.position.set(0, 0.35, -0.055);
+      bonnet.scale.set(0.97, 1.08, 0.93);
+      bonnet.castShadow = true;
+      bonnet.receiveShadow = true;
+      this.headGroup.add(bonnet);
+    }
+
+    // --- EYES (small glossy black beads, warmly spaced & nestled into fur) ---
+    const eyeGeo = new THREE.SphereGeometry(0.029, 12, 12);
+    const leftEyeMat = config.blindLeftEye
+      ? new THREE.MeshStandardMaterial({
+          color: '#e8e5dc',
+          roughness: 0.45,
+          metalness: 0.05,
+        })
+      : eyeMaterial;
+    this.leftEye = new THREE.Mesh(eyeGeo, leftEyeMat);
+    this.leftEye.position.set(-0.155, 0.405, 0.302);
+    if (config.blindLeftEye) {
+      // Subtle dark stitched outline ring around the pale blind eye (matching 大B's photo)
+      const stitchRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.032, 0.008, 8, 16),
+        eyeMaterial
+      );
+      stitchRing.position.z = 0.006;
+      this.leftEye.add(stitchRing);
+    }
+    this.rightEye = new THREE.Mesh(eyeGeo, eyeMaterial);
+    this.rightEye.position.set(0.155, 0.405, 0.302);
+    this.headGroup.add(this.leftEye, this.rightEye);
+
+    // --- EXPRESSIVE EYEBROWS (shown when angry / mischievous) ---
+    const browGeo = new THREE.BoxGeometry(0.068, 0.015, 0.015);
+    this.leftBrow = new THREE.Mesh(browGeo, noseMaterial);
+    this.leftBrow.position.set(-0.15, 0.46, 0.298);
+    this.leftBrow.rotation.z = -0.34;
+    this.leftBrow.visible = false;
+    this.rightBrow = new THREE.Mesh(browGeo, noseMaterial);
+    this.rightBrow.position.set(0.15, 0.46, 0.298);
+    this.rightBrow.rotation.z = 0.34;
+    this.rightBrow.visible = false;
+    this.headGroup.add(this.leftBrow, this.rightBrow);
+
+    // --- ROSY BLUSH CHEEKS (shown when happy / blushing / hugging) ---
+    const blushMat = new THREE.MeshStandardMaterial({
+      color: '#f598aa',
+      roughness: 0.9,
+      transparent: true,
+      opacity: 0.62,
+    });
+    const blushGeo = new THREE.SphereGeometry(0.056, 12, 10);
+    this.leftBlush = new THREE.Mesh(blushGeo, blushMat);
+    this.leftBlush.position.set(-0.205, 0.315, 0.268);
+    this.leftBlush.scale.set(1.15, 0.72, 0.32);
+    this.leftBlush.rotation.y = -0.42;
+    this.leftBlush.visible = false;
+    this.rightBlush = new THREE.Mesh(blushGeo, blushMat);
+    this.rightBlush.position.set(0.205, 0.315, 0.268);
+    this.rightBlush.scale.set(1.15, 0.72, 0.32);
+    this.rightBlush.rotation.y = 0.42;
+    this.rightBlush.visible = false;
+    this.headGroup.add(this.leftBlush, this.rightBlush);
+
+    // --- STITCHED BROWN OVAL NOSE (directly on the head surface) ---
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.072, 16, 14), noseMaterial);
+    nose.position.set(0, 0.295, 0.336);
+    nose.scale.set(1.22, 0.84, 0.52);
+    nose.castShadow = true;
+    this.headGroup.add(nose);
+
+    // --- MOUTH VARIANTS (more space below the nose, following the lower cheek curve) ---
+    const mouthGroup = new THREE.Group();
+    mouthGroup.position.set(0, 0.148, 0.298);
+    mouthGroup.rotation.x = 0.52;
+    this.headGroup.add(mouthGroup);
+
+    // Neutral / grumpy stitched dash
+    this.mouthDash = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.012, 0.014), noseMaterial);
+    mouthGroup.add(this.mouthDash);
+
+    // Happy curved smile arc
+    this.mouthSmile = new THREE.Mesh(
+      new THREE.TorusGeometry(0.032, 0.007, 8, 14, Math.PI),
+      noseMaterial
+    );
+    this.mouthSmile.rotation.z = Math.PI;
+    this.mouthSmile.position.y = 0.012;
+    this.mouthSmile.visible = false;
+    mouthGroup.add(this.mouthSmile);
+
+    // Surprised / sleepy little 'o' mouth
+    this.mouthOpen = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), noseMaterial);
+    this.mouthOpen.scale.set(0.95, 1.15, 0.45);
+    this.mouthOpen.visible = false;
+    mouthGroup.add(this.mouthOpen);
+
+    // --- EARS (tall upright plush ears — mounted on earRotorGroup for helicopter flight!) ---
+    this.earRotorGroup = new THREE.Group();
+    this.earRotorGroup.position.set(0, 0.67, -0.01);
+    this.headGroup.add(this.earRotorGroup);
+
+    const earOuterMat = hoodMaterial ?? furMaterial;
+    const earInnerMat = hoodMaterial ?? innerEarMaterial;
+    this.leftEarPivot = this.createEar(-1, earOuterMat, earInnerMat);
+    this.leftEarPivot.position.set(-0.125, 0, 0);
+    this.rightEarPivot = this.createEar(1, earOuterMat, earInnerMat);
+    this.rightEarPivot.position.set(0.125, 0, 0);
+
+    // Optional cute fabric hairband/ribbon wrapped around the base of the ear
+    if (config.earBandColor) {
+      const bandMat = new THREE.MeshStandardMaterial({
+        color: config.earBandColor,
+        roughness: 0.72,
+      });
+      const earBand = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.024, 10, 20), bandMat);
+      earBand.rotation.x = Math.PI / 2;
+      earBand.position.set(0, 0.09, 0);
+      earBand.scale.set(0.95, 0.62, 1.0);
+      this.rightEarPivot.add(earBand);
+    }
+
+    // Optional plush 5-petal flower head accessory nestled at the front base of her ear
+    if (config.headFlower) {
+      const flowerGroup = new THREE.Group();
+      const petalMat = new THREE.MeshPhysicalMaterial({
+        color: config.headFlower.petalColor,
+        bumpMap: plushBump,
+        bumpScale: 0.015,
+        roughness: 0.92,
+        sheen: 0.75,
+        sheenRoughness: 0.75,
+        sheenColor: new THREE.Color('#c2d8e8'),
+      });
+      const centerMat = new THREE.MeshPhysicalMaterial({
+        color: config.headFlower.centerColor,
+        bumpMap: plushBump,
+        bumpScale: 0.014,
+        roughness: 0.9,
+        sheen: 0.65,
+        sheenColor: new THREE.Color('#fff0ec'),
+      });
+
+      const petalGeo = new THREE.SphereGeometry(0.068, 14, 12);
+      for (let i = 0; i < 5; i++) {
+        const angle = (i * Math.PI * 2) / 5 + Math.PI / 2;
+        const petal = new THREE.Mesh(petalGeo, petalMat);
+        petal.position.set(Math.cos(angle) * 0.088, Math.sin(angle) * 0.088, 0);
+        petal.scale.set(1.0, 1.0, 0.56);
+        petal.castShadow = true;
+        flowerGroup.add(petal);
+      }
+
+      const center = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 12), centerMat);
+      center.position.z = 0.028;
+      center.scale.set(1.0, 1.0, 0.68);
+      center.castShadow = true;
+      flowerGroup.add(center);
+
+      // Position right at the front base of her ear, gently angled outward like the photo
+      flowerGroup.position.set(0.155, 0.64, 0.165);
+      flowerGroup.rotation.set(-0.28, 0.24, -0.14);
+      this.headGroup.add(flowerGroup);
+    }
+
+    // Optional sheer white wedding veil + pearl satin bow between the ears for Bride bunny!
+    if (isBride) {
+      const veilMat = new THREE.MeshPhysicalMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.52,
+        roughness: 0.45,
+        side: THREE.DoubleSide,
+      });
+      const veil = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.42, 0.92, 18, 1, true, Math.PI * 0.65, Math.PI * 0.7),
+        veilMat
+      );
+      veil.position.set(0, 0.24, -0.18);
+      veil.rotation.x = 0.12;
+      this.headGroup.add(veil);
+
+      const satinMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.28 });
+      const headBow = this.createCollarBow(satinMat);
+      headBow.position.set(0.06, 0.68, 0.18);
+      headBow.scale.setScalar(1.25);
+      this.headGroup.add(headBow);
+
+      const pearl = new THREE.Mesh(
+        new THREE.SphereGeometry(0.036, 12, 12),
+        new THREE.MeshPhysicalMaterial({ color: '#fffdf8', roughness: 0.12, metalness: 0.15, clearcoat: 1 })
+      );
+      pearl.position.set(0.06, 0.685, 0.205);
+      this.headGroup.add(pearl);
+    }
+
+    // Optional charming floppy right ear (e.g. 垂耳毛毛兔)
+    if (config.floppyRightEar) {
+      this.rightEarPivot.rotation.z = -1.25;
+      this.rightEarPivot.rotation.x = 0.28;
+    }
+
+    this.earRotorGroup.add(this.leftEarPivot, this.rightEarPivot);
+
+    // --- SUBTLE ACTIVE SELECTION RING ON GROUND ---
+    const ringGeo = new THREE.RingGeometry(0.46, 0.56, 36);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: '#ff9cb3',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.75,
+      depthWrite: false,
+    });
+    this.selectionRing = new THREE.Mesh(ringGeo, ringMat);
+    this.selectionRing.rotation.x = -Math.PI / 2;
+    this.selectionRing.position.y = 0.03;
+    this.selectionRing.visible = false;
+    this.root.add(this.selectionRing);
+
+    // Tag all child meshes for easy raycasting to this rabbit
+    this.root.traverse((obj) => {
+      obj.userData.rabbitId = config.id;
+    });
+  }
+
+  private createLeg(
+    xOffset: number,
+    furMat: THREE.Material,
+    shortsMat: THREE.Material,
+    footPadMat: THREE.Material | null,
+    isBloomer = false
+  ): THREE.Group {
+    const pivot = new THREE.Group();
+    pivot.position.set(xOffset, -0.01, 0);
+
+    if (!isBloomer) {
+      // Upper shorts leg sleeve
+      const shortLeg = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.122, 0.128, 0.21, 16),
+        shortsMat
+      );
+      shortLeg.position.y = -0.105;
+      shortLeg.castShadow = true;
+      pivot.add(shortLeg);
+
+      // Rolled cuff at bottom of shorts
+      const cuff = new THREE.Mesh(
+        new THREE.TorusGeometry(0.124, 0.024, 10, 20),
+        shortsMat
+      );
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.y = -0.205;
+      cuff.castShadow = true;
+      pivot.add(cuff);
+    }
+
+    // Slender plush lower leg
+    const lowerLeg = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.088, 0.34, 8, 14),
+      furMat
+    );
+    lowerLeg.position.y = -0.39;
+    lowerLeg.castShadow = true;
+    lowerLeg.receiveShadow = true;
+    pivot.add(lowerLeg);
+
+    // Cozy rounded plush foot pointing forward
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.112, 16, 14), furMat);
+    foot.position.set(0, -0.585, 0.075);
+    foot.scale.set(0.92, 0.68, 1.38);
+    foot.castShadow = true;
+    foot.receiveShadow = true;
+    pivot.add(foot);
+
+    // Optional smooth cream fabric sole pad on bottom of foot
+    if (footPadMat) {
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 10), footPadMat);
+      pad.position.set(0, -0.642, 0.082);
+      pad.scale.set(0.84, 0.26, 1.25);
+      pivot.add(pad);
+    }
+
+    return pivot;
+  }
+
+  private createArm(
+    side: -1 | 1,
+    furMat: THREE.Material,
+    shirtMat: THREE.Material,
+    isCoat: boolean,
+    isVest: boolean,
+    isHoodie: boolean,
+    underShirtMat: THREE.Material | null
+  ): THREE.Group {
+    const pivot = new THREE.Group();
+
+    if (isCoat) {
+      // Cozy short wool coat sleeve
+      const coatShoulder = new THREE.Mesh(new THREE.SphereGeometry(0.118, 14, 12), shirtMat);
+      coatShoulder.position.set(side * 0.025, -0.03, 0);
+      coatShoulder.castShadow = true;
+      pivot.add(coatShoulder);
+
+      const coatSleeve = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.102, 0.112, 0.23, 14),
+        shirtMat
+      );
+      coatSleeve.position.set(side * 0.038, -0.145, 0);
+      coatSleeve.rotation.z = side * 0.14;
+      coatSleeve.castShadow = true;
+      pivot.add(coatSleeve);
+
+      // Heather-grey long under-shirt sleeve extending down the forearm
+      if (underShirtMat) {
+        const underSleeve = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.085, 0.082, 0.22, 14),
+          underShirtMat
+        );
+        underSleeve.position.set(side * 0.062, -0.32, 0);
+        underSleeve.rotation.z = side * 0.14;
+        underSleeve.castShadow = true;
+        pivot.add(underSleeve);
+      }
+    } else if (isHoodie) {
+      // Long cozy striped hoodie sleeve leaving plush paws peeking out
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.116, 14, 12), shirtMat);
+      shoulder.position.set(side * 0.025, -0.03, 0);
+      shoulder.castShadow = true;
+      pivot.add(shoulder);
+
+      const longSleeve = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.098, 0.096, 0.42, 14),
+        shirtMat
+      );
+      longSleeve.position.set(side * 0.048, -0.23, 0);
+      longSleeve.rotation.z = side * 0.14;
+      longSleeve.castShadow = true;
+      pivot.add(longSleeve);
+    } else if (!isVest) {
+      // Ruffled cap sleeve at shoulder
+      const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.118, 14, 12), shirtMat);
+      sleeve.position.set(side * 0.03, -0.03, 0);
+      sleeve.scale.set(1.05, 0.9, 1.0);
+      sleeve.castShadow = true;
+      pivot.add(sleeve);
+    }
+
+    // Long slender plush arm
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.44, 8, 14), furMat);
+    arm.position.set(side * 0.055, -0.3, 0);
+    arm.rotation.z = side * 0.14;
+    arm.castShadow = true;
+    arm.receiveShadow = true;
+    pivot.add(arm);
+
+    // Slight resting outward angle like the plushie photo
+    pivot.rotation.z = side * 0.18;
+    return pivot;
+  }
+
+  private createEar(
+    side: -1 | 1,
+    furMat: THREE.Material,
+    innerEarMat: THREE.Material
+  ): THREE.Group {
+    const pivot = new THREE.Group();
+
+    // Outer plush ear
+    const outer = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.34, 10, 16), furMat);
+    outer.position.y = 0.24;
+    outer.scale.set(0.95, 1.08, 0.54);
+    outer.castShadow = true;
+    outer.receiveShadow = true;
+    pivot.add(outer);
+
+    // Pale pink inner ear lining
+    const inner = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.24, 8, 12), innerEarMat);
+    inner.position.set(0, 0.23, 0.038);
+    inner.scale.set(0.92, 1.0, 0.35);
+    pivot.add(inner);
+
+    // Slight charming outward tilt
+    pivot.rotation.z = -side * 0.1;
+    pivot.rotation.y = side * 0.08;
+    return pivot;
+  }
+
+  private createCollarBow(bowMat: THREE.Material): THREE.Group {
+    const bow = new THREE.Group();
+
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), bowMat);
+    bow.add(knot);
+
+    const loopGeo = new THREE.BoxGeometry(0.085, 0.042, 0.02);
+    const leftLoop = new THREE.Mesh(loopGeo, bowMat);
+    leftLoop.position.set(-0.052, 0.008, 0);
+    leftLoop.rotation.z = 0.24;
+    const rightLoop = new THREE.Mesh(loopGeo, bowMat);
+    rightLoop.position.set(0.052, 0.008, 0);
+    rightLoop.rotation.z = -0.24;
+
+    const tailGeo = new THREE.BoxGeometry(0.028, 0.085, 0.012);
+    const leftTail = new THREE.Mesh(tailGeo, bowMat);
+    leftTail.position.set(-0.026, -0.05, 0.004);
+    leftTail.rotation.z = -0.22;
+    const rightTail = new THREE.Mesh(tailGeo, bowMat);
+    rightTail.position.set(0.026, -0.05, 0.004);
+    rightTail.rotation.z = 0.22;
+
+    bow.add(leftLoop, rightLoop, leftTail, rightTail);
+    return bow;
+  }
+
+  public setSelected(selected: boolean): void {
+    this.selectionRing.visible = selected;
+  }
+
+  /** Shows or hides the 3D BBQ roasting skewer with the selected food on the tip. */
+  public setRoastingFood(food: BbqFoodId | null): void {
+    if (food === this.currentSkewerFood) return;
+    this.currentSkewerFood = food;
+    this.skewerGroup.visible = food !== null;
+
+    while (this.skewerFoodSlot.children.length > 0) {
+      this.skewerFoodSlot.remove(this.skewerFoodSlot.children[0]);
+    }
+    if (!food) return;
+
+    if (food === 'marshmallow') {
+      const m = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.072, 0.072, 0.14, 12),
+        new THREE.MeshStandardMaterial({ color: '#fff6eb', roughness: 0.72 })
+      );
+      m.castShadow = true;
+      this.skewerFoodSlot.add(m);
+    } else if (food === 'sausage') {
+      const s = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.055, 0.16, 8, 12),
+        new THREE.MeshStandardMaterial({ color: '#c44d38', roughness: 0.45 })
+      );
+      s.castShadow = true;
+      this.skewerFoodSlot.add(s);
+    } else if (food === 'corn') {
+      const c = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.068, 0.18, 8, 12),
+        new THREE.MeshStandardMaterial({ color: '#f5cc45', roughness: 0.62 })
+      );
+      c.castShadow = true;
+      this.skewerFoodSlot.add(c);
+    } else if (food === 'carrot') {
+      const c = new THREE.Mesh(
+        new THREE.ConeGeometry(0.065, 0.24, 10),
+        new THREE.MeshStandardMaterial({ color: '#f28533', roughness: 0.68 })
+      );
+      c.rotation.x = Math.PI;
+      c.castShadow = true;
+      this.skewerFoodSlot.add(c);
+    } else if (food === 'sweetPotato') {
+      const p = new THREE.Mesh(
+        new THREE.SphereGeometry(0.095, 12, 10),
+        new THREE.MeshStandardMaterial({ color: '#8f4758', roughness: 0.84 })
+      );
+      p.scale.set(0.85, 1.35, 0.85);
+      p.castShadow = true;
+      this.skewerFoodSlot.add(p);
+    }
+  }
+
+  public updateAnimation(input: RabbitAnimationInput): void {
+    const {
+      dt,
+      elapsed,
+      speed,
+      maxSpeed,
+      verticalVelocity,
+      isGrounded,
+      justLanded,
+      interaction = 'none',
+      roasting = false,
+      driving = false,
+      biking = false,
+      sleeping = false,
+      helicopter = false,
+      kungfu = 'none',
+      laisee = false,
+      pushing = false,
+      knockedDown = false,
+    } = input;
+    const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 1.5);
+    const isMoving = speed > 0.15;
+
+    // Advance walk cycle
+    if (isMoving && isGrounded) {
+      this.walkPhase += dt * (7.5 + moveFactor * 5.5);
+    } else if (!isGrounded) {
+      // Gentle airtime anticipation
+      this.walkPhase += dt * 2.5;
+    }
+
+    // Trigger landing squash & ear spring impulse
+    if (justLanded) {
+      this.squashTimer = 0.22;
+      this.earVelocity -= 6.5;
+    }
+
+    // Spring-damper for ear bounce
+    const targetEarPitch =
+      interaction === 'fight'
+        ? -0.25 + Math.sin(elapsed * 22 + this.idleOffset) * 0.22
+        : isGrounded
+          ? -moveFactor * 0.16
+          : THREE.MathUtils.clamp(-verticalVelocity * 0.09, -0.55, 0.45);
+    const springK = 36;
+    const damping = 6.2;
+    const accel = (targetEarPitch - this.earBounce) * springK - this.earVelocity * damping;
+    this.earVelocity += accel * dt;
+    this.earBounce += this.earVelocity * dt;
+
+    // Gentle idle breathing
+    const breath = Math.sin(elapsed * 2.3 + this.idleOffset);
+    const stride = isGrounded && isMoving ? Math.sin(this.walkPhase) : 0;
+    const bounce = isGrounded && isMoving ? Math.abs(Math.cos(this.walkPhase)) : 0;
+
+    // Limb targets (override arms & posture during hugs or playful fights)
+    let leftLegTarget = isGrounded
+      ? stride * 0.58 * Math.min(moveFactor, 1.15)
+      : THREE.MathUtils.clamp(-verticalVelocity * 0.06, -0.35, 0.35);
+    let rightLegTarget = -leftLegTarget;
+
+    let leftArmX = isGrounded
+      ? -stride * 0.48 * Math.min(moveFactor, 1.15)
+      : -0.35;
+    let rightArmX = -leftArmX;
+    let leftArmZ = -(isGrounded ? 0.18 + moveFactor * 0.08 : 0.42);
+    let rightArmZ = -leftArmZ;
+
+    let bodyPitch = isGrounded ? moveFactor * 0.1 : -verticalVelocity * 0.025;
+    let bodyRoll =
+      isGrounded && isMoving ? Math.cos(this.walkPhase) * 0.055 * Math.min(moveFactor, 1) : 0;
+    let headRoll = breath * 0.03 + (isMoving ? -bodyRoll * 0.6 : 0);
+    let headPitch = isGrounded ? breath * 0.02 : -verticalVelocity * 0.02;
+
+    this.laiseeMesh.visible = laisee;
+
+    if (knockedDown) {
+      // Dramatic plushie tumble flat on the ground, paws & legs flailing helplessly!
+      const flail = Math.sin(elapsed * 18 + this.idleOffset);
+      leftArmX = -0.9 + flail * 0.65;
+      rightArmX = -0.9 - flail * 0.65;
+      leftArmZ = -0.75;
+      rightArmZ = 0.75;
+      leftLegTarget = flail * 0.55;
+      rightLegTarget = -flail * 0.55;
+      bodyPitch = 0;
+      bodyRoll = flail * 0.1;
+      headRoll = flail * 0.16;
+    } else if (pushing) {
+      // Mischievous double-paw shove forward!
+      leftArmX = -1.62;
+      rightArmX = -1.62;
+      leftArmZ = -0.15;
+      rightArmZ = 0.15;
+      bodyPitch = 0.26;
+      leftLegTarget = -0.25;
+      rightLegTarget = 0.3;
+    } else if (laisee) {
+      // Eagerly reaching both paws out to ask for 人情利是!
+      const bob = Math.sin(elapsed * 7.5) * 0.14;
+      leftArmX = -1.35 + bob;
+      rightArmX = -1.35 - bob;
+      leftArmZ = 0.22;
+      rightArmZ = -0.22;
+      bodyPitch = 0.12;
+      headRoll = Math.sin(elapsed * 4.5) * 0.14;
+    } else if (kungfu === 'stance') {
+      // Classic Wong Fei-hung martial arts guard stance!
+      leftArmX = -1.78;
+      leftArmZ = -0.25;
+      rightArmX = -0.45;
+      rightArmZ = 0.72;
+      leftLegTarget = -0.32;
+      rightLegTarget = 0.28;
+      bodyPitch = 0.08;
+      bodyRoll = -0.14;
+      headRoll = 0.1;
+    } else if (kungfu === 'flyingKick') {
+      // Iconic Shadowless Flying Kick (佛山無影腳)!
+      const rapidKick = Math.sin(elapsed * 26);
+      leftLegTarget = rapidKick > 0 ? -1.68 : -0.35;
+      rightLegTarget = rapidKick > 0 ? -0.35 : -1.68;
+      leftArmX = -0.9;
+      rightArmX = 0.55;
+      leftArmZ = -0.85;
+      rightArmZ = 0.85;
+      bodyPitch = -0.34;
+      bodyRoll = rapidKick * 0.18;
+      headRoll = -rapidKick * 0.1;
+    } else if (helicopter) {
+      // Helicopter bunny flight pose: arms out like wings, legs dangling happily!
+      leftArmX = -0.25;
+      rightArmX = -0.25;
+      leftArmZ = -1.15;
+      rightArmZ = 1.15;
+      leftLegTarget = Math.sin(elapsed * 8) * 0.22;
+      rightLegTarget = -Math.sin(elapsed * 8) * 0.22;
+      bodyPitch = Math.min(moveFactor, 1) * 0.28;
+    } else if (interaction === 'hug') {
+      // Warm affectionate hug: arms reach forward & wrap inward, gentle cozy sway
+      const sway = Math.sin(elapsed * 3.1) * 0.09;
+      leftArmX = -1.25;
+      rightArmX = -1.25;
+      leftArmZ = 0.28;
+      rightArmZ = -0.28;
+      bodyPitch = 0.08;
+      bodyRoll = sway;
+      headRoll = 0.18 + sway * 0.7;
+      headPitch = 0.08;
+      leftLegTarget = 0;
+      rightLegTarget = 0;
+    } else if (interaction === 'fight') {
+      // Silly cartoon plushie slap-fight: fast alternating paw flurries!
+      const flurry = Math.sin(elapsed * 19 + this.idleOffset);
+      leftArmX = -1.15 + flurry * 0.72;
+      rightArmX = -1.15 - flurry * 0.72;
+      leftArmZ = -0.22 - Math.abs(flurry) * 0.15;
+      rightArmZ = 0.22 + Math.abs(flurry) * 0.15;
+      bodyPitch = 0.16 + Math.sin(elapsed * 12) * 0.06;
+      bodyRoll = flurry * 0.12;
+      headRoll = -flurry * 0.14;
+      headPitch = -0.06;
+      leftLegTarget = flurry * 0.25;
+      rightLegTarget = -flurry * 0.25;
+    } else if (sleeping) {
+      // Snuggly sleeping pose on the bed: paws resting softly on tummy, peaceful slow breath
+      leftLegTarget = 0;
+      rightLegTarget = 0;
+      leftArmX = -0.65;
+      rightArmX = -0.65;
+      leftArmZ = 0.25;
+      rightArmZ = -0.25;
+      bodyPitch = 0;
+      bodyRoll = 0;
+      headRoll = 0.14;
+      headPitch = 0.04;
+    } else if (biking) {
+      // Cozy bicycle pedaling pose: paws gripping handlebars, legs pedaling!
+      const pedal = Math.sin(elapsed * (3 + moveFactor * 11));
+      leftLegTarget = -0.85 + pedal * 0.48 * Math.min(moveFactor + 0.15, 1.2);
+      rightLegTarget = -0.85 - pedal * 0.48 * Math.min(moveFactor + 0.15, 1.2);
+      leftArmX = -1.25;
+      rightArmX = -1.25;
+      leftArmZ = -0.18;
+      rightArmZ = 0.18;
+      bodyPitch = 0.18;
+      bodyRoll = pedal * 0.04 * Math.min(moveFactor, 1);
+    } else if (driving) {
+      // Cozy seated driving pose: legs forward, both paws gripping steering wheel!
+      leftLegTarget = -1.25;
+      rightLegTarget = -1.25;
+      leftArmX = -1.15;
+      rightArmX = -1.15;
+      leftArmZ = 0.14;
+      rightArmZ = -0.14;
+      bodyPitch = -0.05;
+      bodyRoll = Math.sin(elapsed * 4.5) * 0.025 * Math.min(moveFactor, 1);
+    } else if (roasting) {
+      // Seated cozy BBQ pose: bunny sits down on the stool with legs forward & roasts skewer over fire!
+      leftLegTarget = -1.32;
+      rightLegTarget = -1.32;
+      rightArmX = -1.18 + Math.sin(elapsed * 3.4) * 0.1;
+      rightArmZ = 0.08;
+      leftArmX = -0.35;
+      this.skewerGroup.rotation.y = Math.sin(elapsed * 2.5) * 0.55;
+      bodyPitch = 0.05;
+    }
+
+    this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, leftLegTarget, 1 - Math.exp(-16 * dt));
+    this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, rightLegTarget, 1 - Math.exp(-16 * dt));
+
+    this.leftArmPivot.rotation.x = THREE.MathUtils.lerp(this.leftArmPivot.rotation.x, leftArmX, 1 - Math.exp(-18 * dt));
+    this.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rightArmPivot.rotation.x, rightArmX, 1 - Math.exp(-18 * dt));
+
+    this.leftArmPivot.rotation.z = THREE.MathUtils.lerp(this.leftArmPivot.rotation.z, leftArmZ, 1 - Math.exp(-14 * dt));
+    this.rightArmPivot.rotation.z = THREE.MathUtils.lerp(this.rightArmPivot.rotation.z, rightArmZ, 1 - Math.exp(-14 * dt));
+
+    // Body bob & forward lean
+    const targetBodyY = 0.66 + bounce * 0.08 * Math.min(moveFactor, 1.2) + breath * 0.012;
+    this.bodyGroup.position.y = THREE.MathUtils.lerp(this.bodyGroup.position.y, targetBodyY, 1 - Math.exp(-18 * dt));
+    this.bodyGroup.rotation.x = THREE.MathUtils.lerp(this.bodyGroup.rotation.x, bodyPitch, 1 - Math.exp(-12 * dt));
+    this.bodyGroup.rotation.z = THREE.MathUtils.lerp(this.bodyGroup.rotation.z, bodyRoll, 1 - Math.exp(-12 * dt));
+
+    // Subtle head bob & ear springiness
+    this.headGroup.rotation.z = THREE.MathUtils.lerp(this.headGroup.rotation.z, headRoll, 1 - Math.exp(-12 * dt));
+    this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, headPitch, 1 - Math.exp(-12 * dt));
+
+    const earSway = Math.sin(elapsed * 1.9 + this.idleOffset) * 0.04;
+    this.laiseeMesh.visible = laisee;
+
+    if (knockedDown) {
+      // Dramatic plushie tumble flat on the ground, paws & legs flailing helplessly!
+      const flail = Math.sin(elapsed * 18 + this.idleOffset);
+      leftArmX = -0.9 + flail * 0.65;
+      rightArmX = -0.9 - flail * 0.65;
+      leftArmZ = -0.75;
+      rightArmZ = 0.75;
+      leftLegTarget = flail * 0.55;
+      rightLegTarget = -flail * 0.55;
+      bodyPitch = 0;
+      bodyRoll = flail * 0.1;
+      headRoll = flail * 0.16;
+    } else if (pushing) {
+      // Mischievous double-paw shove forward!
+      leftArmX = -1.62;
+      rightArmX = -1.62;
+      leftArmZ = -0.15;
+      rightArmZ = 0.15;
+      bodyPitch = 0.26;
+      leftLegTarget = -0.25;
+      rightLegTarget = 0.3;
+    } else if (laisee) {
+      // Eagerly reaching both paws out to ask for 人情利是!
+      const bob = Math.sin(elapsed * 7.5) * 0.14;
+      leftArmX = -1.35 + bob;
+      rightArmX = -1.35 - bob;
+      leftArmZ = 0.22;
+      rightArmZ = -0.22;
+      bodyPitch = 0.12;
+      headRoll = Math.sin(elapsed * 4.5) * 0.14;
+    } else if (kungfu === 'stance') {
+      // Classic Wong Fei-hung martial arts guard stance!
+      leftArmX = -1.78;
+      leftArmZ = -0.25;
+      rightArmX = -0.45;
+      rightArmZ = 0.72;
+      leftLegTarget = -0.32;
+      rightLegTarget = 0.28;
+      bodyPitch = 0.08;
+      bodyRoll = -0.14;
+      headRoll = 0.1;
+    } else if (kungfu === 'flyingKick') {
+      // Iconic Shadowless Flying Kick (佛山無影腳)!
+      const rapidKick = Math.sin(elapsed * 26);
+      leftLegTarget = rapidKick > 0 ? -1.68 : -0.35;
+      rightLegTarget = rapidKick > 0 ? -0.35 : -1.68;
+      leftArmX = -0.9;
+      rightArmX = 0.55;
+      leftArmZ = -0.85;
+      rightArmZ = 0.85;
+      bodyPitch = -0.34;
+      bodyRoll = rapidKick * 0.18;
+      headRoll = -rapidKick * 0.1;
+    } else if (helicopter) {
+      // Splay ears horizontally like propeller blades and spin rapidly!
+      const splayAlpha = 1 - Math.exp(-14 * dt);
+      this.leftEarPivot.rotation.z = THREE.MathUtils.lerp(this.leftEarPivot.rotation.z, 1.38, splayAlpha);
+      this.rightEarPivot.rotation.z = THREE.MathUtils.lerp(this.rightEarPivot.rotation.z, -1.38, splayAlpha);
+      this.leftEarPivot.rotation.x = THREE.MathUtils.lerp(this.leftEarPivot.rotation.x, 0.15, splayAlpha);
+      this.rightEarPivot.rotation.x = THREE.MathUtils.lerp(this.rightEarPivot.rotation.x, -0.15, splayAlpha);
+      this.earRotorGroup.rotation.y += dt * 26;
+    } else {
+      const restLeftZ = 0.1;
+      const restRightZ = this.config.floppyRightEar ? -1.25 : -0.1;
+      const restRightX = this.config.floppyRightEar ? 0.28 : this.earBounce - earSway * 0.8;
+      const returnAlpha = 1 - Math.exp(-10 * dt);
+      this.leftEarPivot.rotation.z = THREE.MathUtils.lerp(this.leftEarPivot.rotation.z, restLeftZ, returnAlpha);
+      this.rightEarPivot.rotation.z = THREE.MathUtils.lerp(this.rightEarPivot.rotation.z, restRightZ, returnAlpha);
+      this.leftEarPivot.rotation.x = THREE.MathUtils.lerp(this.leftEarPivot.rotation.x, this.earBounce + earSway, returnAlpha);
+      this.rightEarPivot.rotation.x = THREE.MathUtils.lerp(this.rightEarPivot.rotation.x, restRightX, returnAlpha);
+      // Smoothly unwind rotor back to front-facing 0
+      const rotorDiff = Math.atan2(
+        Math.sin(-this.earRotorGroup.rotation.y),
+        Math.cos(-this.earRotorGroup.rotation.y)
+      );
+      this.earRotorGroup.rotation.y += rotorDiff * (1 - Math.exp(-10 * dt));
+    }
+
+    // Fluffy tail wiggle
+    this.tailMesh.rotation.y = Math.sin(elapsed * 6 + this.idleOffset) * (0.12 + moveFactor * 0.2);
+
+    // Squash & stretch on hop / land
+    const baseScale = this.config.scale ?? 1;
+    let sy = 1;
+    let sxz = 1;
+    if (this.squashTimer > 0) {
+      this.squashTimer = Math.max(0, this.squashTimer - dt);
+      const t = Math.sin((this.squashTimer / 0.22) * Math.PI);
+      sy = 1 - t * 0.14;
+      sxz = 1 + t * 0.09;
+    } else if (!isGrounded) {
+      const stretch = THREE.MathUtils.clamp(Math.abs(verticalVelocity) * 0.02, 0, 0.14);
+      sy = 1 + stretch;
+      sxz = 1 - stretch * 0.5;
+    }
+    this.visualRoot.scale.set(baseScale * sxz, baseScale * sy, baseScale * sxz);
+
+    // Smoothly lie down when tucked in bed or knocked down on the ground, upright otherwise
+    const targetLieAngle = sleeping || knockedDown ? -Math.PI / 2 : 0;
+    this.visualRoot.rotation.x = THREE.MathUtils.lerp(
+      this.visualRoot.rotation.x,
+      targetLieAngle,
+      1 - Math.exp(-(knockedDown ? 15 : 10) * dt)
+    );
+    const targetVisualY = knockedDown ? 0.26 : 0;
+    this.visualRoot.position.y = THREE.MathUtils.lerp(
+      this.visualRoot.position.y,
+      targetVisualY,
+      1 - Math.exp(-14 * dt)
+    );
+
+    // Subtle pulse on selection ring
+    if (this.selectionRing.visible) {
+      const pulse = 1 + Math.sin(elapsed * 3.4) * 0.05;
+      this.selectionRing.scale.setScalar(pulse);
+    }
+
+    // --- FACIAL EXPRESSION CYCLE & CONTEXTUAL OVERRIDES ---
+    this.expressionTimer -= dt;
+    if (this.expressionTimer <= 0) {
+      const pool: RabbitExpression[] = ['neutral', 'happy', 'surprised', 'sleepy', 'blush', 'angry'];
+      this.autoExpression = pool[Math.floor(Math.random() * pool.length)];
+      this.expressionTimer = 3.2 + Math.random() * 4.5;
+    }
+
+    let expr: RabbitExpression = input.expression ?? this.autoExpression;
+    if (sleeping) {
+      expr = 'sleepy';
+    } else if (knockedDown) {
+      expr = 'surprised';
+    } else if (pushing) {
+      expr = 'angry';
+    } else if (laisee) {
+      expr = 'blush';
+    } else if (kungfu !== 'none') {
+      expr = 'angry';
+    } else if (helicopter) {
+      expr = 'happy';
+    } else if (interaction === 'hug') {
+      expr = 'blush';
+    } else if (interaction === 'fight') {
+      expr = 'angry';
+    } else if (roasting || ((driving || biking) && moveFactor > 0.35)) {
+      expr = 'happy';
+    } else if (!isGrounded && verticalVelocity > 4.5) {
+      expr = 'surprised';
+    }
+    this.applyExpression(expr, dt);
+  }
+
+  private applyExpression(expr: RabbitExpression, dt: number): void {
+    const lerpRate = 1 - Math.exp(-14 * dt);
+
+    let eyeSX = 1;
+    let eyeSY = 1;
+    let showBrows = false;
+    let showBlush = false;
+    let mouthMode: 'dash' | 'smile' | 'open' = 'dash';
+
+    switch (expr) {
+      case 'happy':
+        eyeSX = 1.28;
+        eyeSY = 0.42;
+        showBlush = true;
+        mouthMode = 'smile';
+        break;
+      case 'blush':
+        eyeSX = 1.12;
+        eyeSY = 1.12;
+        showBlush = true;
+        mouthMode = 'smile';
+        break;
+      case 'surprised':
+        eyeSX = 1.38;
+        eyeSY = 1.38;
+        mouthMode = 'open';
+        break;
+      case 'angry':
+        eyeSX = 1.15;
+        eyeSY = 0.72;
+        showBrows = true;
+        mouthMode = 'dash';
+        break;
+      case 'sleepy':
+        eyeSX = 1.38;
+        eyeSY = 0.26;
+        mouthMode = 'open';
+        break;
+      default:
+        break;
+    }
+
+    this.leftEye.scale.x = THREE.MathUtils.lerp(this.leftEye.scale.x, eyeSX, lerpRate);
+    this.leftEye.scale.y = THREE.MathUtils.lerp(this.leftEye.scale.y, eyeSY, lerpRate);
+    this.rightEye.scale.x = THREE.MathUtils.lerp(this.rightEye.scale.x, eyeSX, lerpRate);
+    this.rightEye.scale.y = THREE.MathUtils.lerp(this.rightEye.scale.y, eyeSY, lerpRate);
+
+    this.leftBrow.visible = showBrows;
+    this.rightBrow.visible = showBrows;
+    this.leftBlush.visible = showBlush;
+    this.rightBlush.visible = showBlush;
+
+    this.mouthDash.visible = mouthMode === 'dash';
+    this.mouthSmile.visible = mouthMode === 'smile';
+    this.mouthOpen.visible = mouthMode === 'open';
+  }
+}

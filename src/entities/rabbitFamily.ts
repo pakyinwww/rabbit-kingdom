@@ -1,0 +1,1277 @@
+import * as THREE from 'three';
+import {
+  RabbitDoll,
+  type KungFuPose,
+  type RabbitDollConfig,
+  type RabbitInteractionMode,
+} from './RabbitDoll';
+import { DialogueCloud } from './DialogueCloud';
+import { t, type BbqFoodId } from '../i18n/translations';
+import { getTerrainHeight } from '../world/terrain';
+import {
+  resolveCircleCollisions,
+  type CircleCollider,
+  type ParkPlaySpot,
+  type ParkSpotKind,
+} from '../world/CottageVillage';
+
+export const RABBIT_FAMILY_CONFIGS: RabbitDollConfig[] = [
+  {
+    // Giant cozy plush rabbit from the user's office chair photo
+    id: 'barnaby',
+    name: '巨B',
+    furColor: '#dccbb3',
+    innerEarColor: '#f4efe4',
+    noseColor: '#1d1917',
+    shirtColor: '#275669',
+    shirtAccentColor: '#3d748a',
+    shirtPattern: 'wool',
+    bowColor: '#e3c066',
+    shortsColor: '#6d5037',
+    outfitStyle: 'coat',
+    underShirtColor: '#999c9c',
+    buttonColor: '#e3c066',
+    footPadColor: '#efe7d6',
+    scale: 1.28,
+    seed: 606,
+  },
+  {
+    // Petite floral-dress & linen-vest plush rabbit from the user's photo
+    id: 'clover',
+    name: '木咀兔',
+    furColor: '#d4bfa8',
+    innerEarColor: '#f6f4ef',
+    noseColor: '#1d1917',
+    shirtColor: '#f6f3ea',
+    shirtAccentColor: '#5b8db8',
+    shirtPattern: 'floral',
+    bowColor: '#d6cbb8',
+    shortsColor: '#f6f3ea',
+    outfitStyle: 'vest',
+    vestColor: '#d6cbb8',
+    scale: 0.72,
+    seed: 707,
+  },
+  {
+    // Bedtime bunny in sky-blue felt tunic, 3 grey dots, lace collar & red gingham scarf
+    id: 'bluebell',
+    name: '訓覺兔',
+    furColor: '#f3f1ea',
+    innerEarColor: '#e8c2c7',
+    noseColor: '#4a2718',
+    shirtColor: '#6690c2',
+    shirtAccentColor: '#7ea4d1',
+    shirtPattern: 'wool',
+    bowColor: '#c94343',
+    shortsColor: '#6690c2',
+    outfitStyle: 'tunic',
+    scarfColor: '#c94343',
+    buttonColor: '#d2d4d6',
+    scale: 0.88,
+    seed: 808,
+  },
+  {
+    // Bedtime white bunny in dark autumn-floral vintage dress
+    id: 'maple',
+    name: '花裙兔',
+    furColor: '#f5f4f0',
+    innerEarColor: '#e4daec',
+    noseColor: '#593622',
+    shirtColor: '#3b281c',
+    shirtAccentColor: '#c95b48',
+    shirtPattern: 'darkFloral',
+    bowColor: '#c95b48',
+    shortsColor: '#3b281c',
+    outfitStyle: 'dress',
+    scale: 1.04,
+    seed: 909,
+  },
+  {
+    // Bedtime bunny in brown gingham blouse with dusty-lavender pinafore apron
+    id: 'plum',
+    name: '白雪雪兔',
+    furColor: '#ece5d4',
+    innerEarColor: '#ecc5c9',
+    noseColor: '#4d2b1b',
+    shirtColor: '#f2eadc',
+    shirtAccentColor: '#6c5343',
+    shirtPattern: 'gingham',
+    bowColor: '#b598ad',
+    shortsColor: '#9e8496',
+    outfitStyle: 'pinafore',
+    vestColor: '#b598ad',
+    scale: 0.9,
+    seed: 1010,
+  },
+  {
+    // Slender warm-taupe bunny in dusty-teal tunic, ear ribbon & dark denim shorts
+    id: 'willow',
+    name: '蠢蠢',
+    furColor: '#cfbca8',
+    innerEarColor: '#ebe3d6',
+    noseColor: '#1c1816',
+    shirtColor: '#3b7a8c',
+    shirtAccentColor: '#4c8fa1',
+    shirtPattern: 'wool',
+    bowColor: '#3b7a8c',
+    shortsColor: '#364d6b',
+    headFlower: { petalColor: '#7b9bb0', centerColor: '#e8c6be' },
+    collarPatchColor: '#f4efe6',
+    scale: 1.08,
+    seed: 1111,
+  },
+  {
+    // Palm-sized micro baby bunny in blue-white striped tee & pastel lavender-blue skirt
+    id: 'bean',
+    name: '吊頸兔',
+    furColor: '#d6c18e',
+    innerEarColor: '#f2ebd9',
+    noseColor: '#1c1816',
+    shirtColor: '#ffffff',
+    shirtAccentColor: '#9ac5dc',
+    shirtPattern: 'stripes',
+    bowColor: '#a3a8db',
+    shortsColor: '#a3a8db',
+    outfitStyle: 'dress',
+    skirtColor: '#a3a8db',
+    scale: 0.42,
+    seed: 1212,
+  },
+  {
+    // Cozy bunny wearing soft pink fleece bunny-ear bonnet with 2 pom-poms & brown-white striped hoodie
+    id: 'peachy',
+    name: '大B 2 號',
+    furColor: '#e3d3b8',
+    innerEarColor: '#f2bfc8',
+    noseColor: '#1b1817',
+    shirtColor: '#fff9f2',
+    shirtAccentColor: '#a9816b',
+    shirtPattern: 'stripes',
+    bowColor: '#f2bfc8',
+    shortsColor: '#e3d3b8',
+    outfitStyle: 'hoodie',
+    hoodColor: '#f2bfc8',
+    scale: 1.05,
+    seed: 1313,
+  },
+  {
+    // Photo 1: Petite bunny in black long-sleeve sweater, fluffy white fur collar & coral floral skirt
+    id: 'chloe',
+    name: 'Say my name',
+    furColor: '#d4bc9c',
+    innerEarColor: '#f2ebd9',
+    noseColor: '#1b1817',
+    shirtColor: '#24272b',
+    shirtAccentColor: '#353940',
+    shirtPattern: 'wool',
+    bowColor: '#e07a6c',
+    shortsColor: '#f6f1e7',
+    outfitStyle: 'dress',
+    furCollarColor: '#f5f2ea',
+    skirtColor: '#f6f1e7',
+    skirtPattern: 'floral',
+    scale: 0.78,
+    seed: 1414,
+  },
+  {
+    // Photo 2: Wedding Bride bunny in shimmering white satin gown, sheer veil & pearl bow
+    id: 'bride',
+    name: '婚B',
+    furColor: '#f3efe6',
+    innerEarColor: '#efc2ca',
+    noseColor: '#4d2917',
+    shirtColor: '#fbfaf7',
+    shirtAccentColor: '#ffffff',
+    shirtPattern: 'wool',
+    bowColor: '#ffffff',
+    shortsColor: '#fbfaf7',
+    outfitStyle: 'bride',
+    scale: 0.98,
+    seed: 1515,
+  },
+  {
+    // Photo 3: Wedding Groom bunny in glossy charcoal-silver satin tuxedo
+    id: 'groom',
+    name: '結B',
+    furColor: '#dec9ab',
+    innerEarColor: '#f4efe4',
+    noseColor: '#1b1817',
+    shirtColor: '#5c6063',
+    shirtAccentColor: '#767b80',
+    shirtPattern: 'wool',
+    bowColor: '#1b1b1d',
+    shortsColor: '#5c6063',
+    outfitStyle: 'suit',
+    scale: 1.0,
+    seed: 1616,
+  },
+  {
+    // Photo 4 (left): White plush bunny with orange-peach polka-dot neck ribbon
+    id: 'ribbonWhite',
+    name: '白色粗腳兔',
+    furColor: '#f5f2ea',
+    innerEarColor: '#f2c4cb',
+    noseColor: '#4c2616',
+    shirtColor: '#f5f2ea',
+    shirtAccentColor: '#f5f2ea',
+    shirtPattern: 'wool',
+    bowColor: '#e87858',
+    ribbonPattern: 'polka',
+    ribbonAccentColor: '#fff2e6',
+    shortsColor: '#f5f2ea',
+    outfitStyle: 'ribbon',
+    scale: 0.86,
+    seed: 1717,
+  },
+  {
+    // Photo 4 (right): Caramel-tan plush bunny with mint-teal polka-dot neck ribbon
+    id: 'ribbonTan',
+    name: '啡色粗腳兔',
+    furColor: '#cdb293',
+    innerEarColor: '#efe5d6',
+    noseColor: '#1b1817',
+    shirtColor: '#cdb293',
+    shirtAccentColor: '#cdb293',
+    shirtPattern: 'wool',
+    bowColor: '#69a69f',
+    ribbonPattern: 'polka',
+    ribbonAccentColor: '#f7f4e8',
+    shortsColor: '#cdb293',
+    outfitStyle: 'ribbon',
+    scale: 0.86,
+    seed: 1818,
+  },
+  {
+    // Photo 5: Big shaggy floppy-ear bunny with navy-white gingham neck bow & cream footpads
+    id: 'shaggy',
+    name: 'ROSE',
+    furColor: '#d4c0a3',
+    innerEarColor: '#f0e8da',
+    noseColor: '#1b1817',
+    shirtColor: '#d4c0a3',
+    shirtAccentColor: '#d4c0a3',
+    shirtPattern: 'wool',
+    bowColor: '#2d3b52',
+    ribbonPattern: 'gingham',
+    ribbonAccentColor: '#f7f5f0',
+    shortsColor: '#d4c0a3',
+    outfitStyle: 'ribbon',
+    footPadColor: '#efe7d6',
+    floppyRightEar: true,
+    scale: 1.18,
+    seed: 1919,
+  },
+  {
+    // Cozy white plush bunny in cream knit heart-pattern hoodie with long drawstrings & denim shorts
+    id: 'heartie',
+    name: '大B',
+    furColor: '#f4f0e4',
+    innerEarColor: '#efc4cc',
+    noseColor: '#593822',
+    shirtColor: '#f3ece0',
+    shirtAccentColor: '#c96775',
+    shirtPattern: 'knitHearts',
+    bowColor: '#f3ece0',
+    shortsColor: '#2f4b6e',
+    outfitStyle: 'knitHoodie',
+    blindLeftEye: true,
+    scale: 1.04,
+    seed: 2020,
+  },
+];
+
+export interface RabbitActor {
+  doll: RabbitDoll;
+  dialogueCloud: DialogueCloud;
+  homePos: THREE.Vector3;
+  velocity: THREE.Vector3;
+  verticalVelocity: number;
+  isGrounded: boolean;
+  // Gentle autonomous wandering state
+  wanderTarget: THREE.Vector3;
+  pauseTimer: number;
+  hopCooldown: number;
+  // Social interaction (hug / plushie play-fight)
+  interactionMode: RabbitInteractionMode;
+  partner: RabbitActor | null;
+  interactionTimer: number;
+  interactionCooldown: number;
+  // Autonomous BBQ roasting & NPC car driving
+  bbqState: 'none' | 'walking' | 'roasting';
+  bbqSpotTarget: THREE.Vector3;
+  bbqSeatIndex: number;
+  bbqTimer: number;
+  bbqCooldown: number;
+  parkState: 'none' | 'walking' | 'playing';
+  parkSpotKind: ParkSpotKind;
+  parkSpotTarget: THREE.Vector3;
+  parkSpotIndex: number;
+  parkTimer: number;
+  parkCooldown: number;
+  flyTimer: number;
+  flyCooldown: number;
+  flyAltitude: number;
+  kungfuPose: KungFuPose;
+  kungfuTimer: number;
+  kungfuCooldown: number;
+  laiseeTimer: number;
+  laiseeCooldown: number;
+  laiseeTargetPos: THREE.Vector3 | null;
+  pushTimer: number;
+  knockedDownTimer: number;
+  knockVelocity: THREE.Vector3;
+  inRingMatch: boolean;
+  ringCornerPos: THREE.Vector3;
+  isNpcDriving: boolean;
+  isNpcBiking: boolean;
+  isOnBus: boolean;
+}
+
+const SPAWN_POINTS: Array<[number, number, number]> = [
+  [0, 0, 2.8],       // Barnaby in the sunny village plaza
+  [-2.6, 0, 1.4],    // Clover nearby
+  [2.5, 0, -0.8],    // Bluebell right in the plaza
+  [-2.8, 0, -2.4],   // Maple near the plaza
+  [3.6, 0, 2.2],     // Plum right nearby
+  [0.6, 0, -2.4],    // Willow right beside Bluebell!
+  [-1.1, 0, 2.4],    // Tiny Bean right beside Giant B in the plaza!
+  [1.6, 0, 3.0],     // Peachy (pink-bonnet bunny) right in the plaza!
+  [-3.8, 0, -0.5],   // 毛領兔 near the west lane
+  [4.2, 0, -2.6],    // 新娘兔 near east plaza
+  [5.3, 0, -2.2],    // 新郎兔 right beside 新娘兔!
+  [-4.4, 0, 3.4],    // 橙絲帶白兔
+  [-5.4, 0, 3.8],    // 綠絲帶啡兔 right beside twin!
+  [2.8, 0, 5.4],     // 垂耳毛毛兔 near south plaza
+  [-0.8, 0, 4.6],    // 心心冷衫兔 right in the sunny plaza!
+];
+
+export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
+  return RABBIT_FAMILY_CONFIGS.map((config, idx) => {
+    const doll = new RabbitDoll(config);
+    const dialogueCloud = new DialogueCloud(
+      config.id,
+      config.shirtColor,
+      config.scale ?? 1,
+      config.seed ?? idx + 1
+    );
+    doll.root.add(dialogueCloud.sprite);
+
+    const [x, , z] = SPAWN_POINTS[idx] ?? [idx * 2, 0, 0];
+    const y = getTerrainHeight(x, z);
+    doll.root.position.set(x, y, z);
+    doll.root.rotation.y = idx === 0 ? 0 : idx * 1.1;
+    scene.add(doll.root);
+
+    return {
+      doll,
+      dialogueCloud,
+      homePos: new THREE.Vector3(x, y, z),
+      velocity: new THREE.Vector3(),
+      verticalVelocity: 0,
+      isGrounded: true,
+      wanderTarget: new THREE.Vector3(x, y, z),
+      pauseTimer: 1.5 + idx * 0.9,
+      hopCooldown: 3 + idx * 1.7,
+      interactionMode: 'none',
+      partner: null,
+      interactionTimer: 0,
+      interactionCooldown: 1.5 + (idx % 3) * 1.1,
+      bbqState: 'none',
+      bbqSpotTarget: new THREE.Vector3(),
+      bbqSeatIndex: -1,
+      bbqTimer: 0,
+      bbqCooldown: 2.5 + idx * 2.2,
+      parkState: 'none',
+      parkSpotKind: 'trampoline',
+      parkSpotTarget: new THREE.Vector3(),
+      parkSpotIndex: -1,
+      parkTimer: 0,
+      parkCooldown: idx % 3 === 1 ? 1.5 + idx * 0.6 : 6.0 + idx * 1.8,
+      flyTimer: 0,
+      flyCooldown: 4.5 + idx * 3.1,
+      flyAltitude: 4.0,
+      kungfuPose: 'none',
+      kungfuTimer: 0,
+      kungfuCooldown: config.id === 'ribbonWhite' ? 2.5 : config.id === 'ribbonTan' ? 4.2 : 999,
+      laiseeTimer: 0,
+      laiseeCooldown: config.id === 'bride' ? 3.0 : config.id === 'groom' ? 4.8 : 999,
+      laiseeTargetPos: null,
+      pushTimer: 0,
+      knockedDownTimer: 0,
+      knockVelocity: new THREE.Vector3(),
+      inRingMatch: false,
+      ringCornerPos: new THREE.Vector3(),
+      isNpcDriving: false,
+      isNpcBiking: false,
+      isOnBus: false,
+    };
+  });
+}
+
+const NPC_BBQ_FOODS: BbqFoodId[] = ['marshmallow', 'sausage', 'corn', 'carrot', 'sweetPotato'];
+
+export function cancelNpcBbq(actor: RabbitActor): void {
+  if (actor.bbqState !== 'none') {
+    actor.bbqState = 'none';
+    actor.bbqSeatIndex = -1;
+    actor.bbqTimer = 0;
+    actor.bbqCooldown = 14 + Math.random() * 10;
+    actor.doll.setRoastingFood(null);
+  }
+}
+
+export function cancelNpcPark(actor: RabbitActor): void {
+  if (actor.parkState !== 'none') {
+    actor.parkState = 'none';
+    actor.parkSpotIndex = -1;
+    actor.parkTimer = 0;
+    actor.parkCooldown = 12 + Math.random() * 12;
+  }
+}
+
+let ringMatchCooldown = 5.0;
+let ringMatchNextIsWedding = false;
+
+function clearInteraction(actor: RabbitActor): void {
+  const other = actor.partner;
+  const wasRing = actor.inRingMatch;
+  actor.interactionMode = 'none';
+  actor.partner = null;
+  actor.interactionTimer = 0;
+  actor.interactionCooldown = 7 + Math.random() * 5;
+  actor.pauseTimer = 0.2;
+  actor.inRingMatch = false;
+
+  if (wasRing) {
+    // Hop neatly outside the boxing ring after the bout finishes
+    const exitX = actor.doll.root.position.x + 2.8;
+    const exitZ = actor.doll.root.position.z;
+    actor.doll.root.position.set(exitX, getTerrainHeight(exitX, exitZ), exitZ);
+    ringMatchCooldown = 16 + Math.random() * 10;
+  }
+
+  if (other && other.partner === actor) {
+    const otherWasRing = other.inRingMatch;
+    other.interactionMode = 'none';
+    other.partner = null;
+    other.interactionTimer = 0;
+    other.interactionCooldown = 7 + Math.random() * 5;
+    other.pauseTimer = 0.2;
+    other.inRingMatch = false;
+    if (otherWasRing) {
+      const ox = other.doll.root.position.x + 2.8;
+      const oz = other.doll.root.position.z + 1.1;
+      other.doll.root.position.set(ox, getTerrainHeight(ox, oz), oz);
+    }
+  }
+}
+
+/** Triggers a playful shove from `pusher` knocking `victim` flat onto the grass! */
+export function triggerBunnyShove(pusher: RabbitActor, victim: RabbitActor): void {
+  cancelNpcBbq(victim);
+  if (victim.interactionMode !== 'none') clearInteraction(victim);
+
+  const dx = victim.doll.root.position.x - pusher.doll.root.position.x;
+  const dz = victim.doll.root.position.z - pusher.doll.root.position.z;
+  const dist = Math.max(0.01, Math.hypot(dx, dz));
+  const nx = dx / dist;
+  const nz = dz / dist;
+
+  pusher.doll.root.rotation.y = Math.atan2(nx, nz);
+  pusher.pushTimer = 0.72;
+  pusher.interactionCooldown = 7 + Math.random() * 4;
+
+  victim.doll.root.rotation.y = Math.atan2(-nx, -nz);
+  victim.knockedDownTimer = 2.6 + Math.random() * 0.9;
+  victim.knockVelocity.set(nx * 5.8, 0, nz * 5.8);
+  victim.verticalVelocity = 4.2;
+  victim.isGrounded = false;
+  victim.interactionCooldown = 8 + Math.random() * 4;
+
+  const tr = t();
+  const [pushLine, fallLine] = tr.pushLines[Math.floor(Math.random() * tr.pushLines.length)];
+  pusher.dialogueCloud.showTemporaryLine(pushLine, 2.8);
+  victim.dialogueCloud.showTemporaryLine(fallLine, victim.knockedDownTimer + 0.5);
+}
+
+/**
+ * Soft plushie-to-plushie collision so bunnies don't clip through each other.
+ * Automatically skips bunnies that are hugging, seated/driving/biking, or jumping overhead.
+ */
+export function resolveRabbitCollisions(
+  rabbits: RabbitActor[],
+  activeIndex: number,
+  playerInVehicle: boolean,
+  playerRoasting: boolean
+): void {
+  for (let i = 0; i < rabbits.length; i++) {
+    const a = rabbits[i];
+    const aInVehicle =
+      a.isNpcDriving || a.isNpcBiking || a.isOnBus || (i === activeIndex && playerInVehicle);
+    if (aInVehicle) continue;
+    const aSeated = a.bbqState === 'roasting' || (i === activeIndex && playerRoasting);
+
+    for (let j = i + 1; j < rabbits.length; j++) {
+      const b = rabbits[j];
+      const bInVehicle =
+        b.isNpcDriving || b.isNpcBiking || b.isOnBus || (j === activeIndex && playerInVehicle);
+      if (bInVehicle) continue;
+
+      // Allow hugging bunnies to cuddle close, and don't shove already-knocked-down bunnies!
+      if (a.interactionMode === 'hug' && a.partner === b) continue;
+      if (a.knockedDownTimer > 0 || b.knockedDownTimer > 0) continue;
+
+      const posA = a.doll.root.position;
+      const posB = b.doll.root.position;
+
+      // Skip if one bunny is jumping or helicopter-flying overhead
+      if (Math.abs(posA.y - posB.y) > 1.15) continue;
+
+      const bSeated = b.bbqState === 'roasting' || (j === activeIndex && playerRoasting);
+      const rA = 0.4 * (a.doll.config.scale ?? 1);
+      const rB = 0.4 * (b.doll.config.scale ?? 1);
+      const minDist = rA + rB;
+
+      const dx = posB.x - posA.x;
+      const dz = posB.z - posA.z;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < minDist * minDist && distSq > 1e-6) {
+        const dist = Math.sqrt(distSq);
+        const overlap = (minDist - dist) * 0.72; // soft plushy push-apart
+        const nx = dx / dist;
+        const nz = dz / dist;
+
+        if (aSeated && !bSeated) {
+          posB.x += nx * overlap;
+          posB.z += nz * overlap;
+        } else if (bSeated && !aSeated) {
+          posA.x -= nx * overlap;
+          posA.z -= nz * overlap;
+        } else if (!aSeated && !bSeated) {
+          posA.x -= nx * overlap * 0.5;
+          posA.z -= nz * overlap * 0.5;
+          posB.x += nx * overlap * 0.5;
+          posB.z += nz * overlap * 0.5;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Checks proximity between non-controlled rabbits and triggers hugs or playful plushie fights.
+ */
+export function updateRabbitInteractions(
+  rabbits: RabbitActor[],
+  activeIndex: number,
+  dt: number,
+  bbqSpot?: THREE.Vector3,
+  bbqSeats?: THREE.Vector3[],
+  playerBbqSeatIndex = -1,
+  boxingRingCenter?: THREE.Vector3,
+  parkPlaySpots?: ParkPlaySpot[]
+): void {
+  // Cancel interaction / BBQ / Park if participant became player-controlled
+  const activeActor = rabbits[activeIndex];
+  if (activeActor) {
+    if (activeActor.interactionMode !== 'none') {
+      clearInteraction(activeActor);
+    }
+    if (activeActor.bbqState !== 'none') {
+      cancelNpcBbq(activeActor);
+    }
+    if (activeActor.parkState !== 'none') {
+      cancelNpcPark(activeActor);
+    }
+    activeActor.knockedDownTimer = 0;
+    activeActor.pushTimer = 0;
+  }
+
+  // Advance cooldowns & active interaction timers
+  let activeBbqCount = 0;
+  let activeParkCount = 0;
+  for (let i = 0; i < rabbits.length; i++) {
+    const r = rabbits[i];
+    if (r.interactionCooldown > 0) {
+      r.interactionCooldown = Math.max(0, r.interactionCooldown - dt);
+    }
+    if (r.bbqCooldown > 0) {
+      r.bbqCooldown = Math.max(0, r.bbqCooldown - dt);
+    }
+    if (r.parkCooldown > 0) {
+      r.parkCooldown = Math.max(0, r.parkCooldown - dt);
+    }
+    if (r.bbqState !== 'none') {
+      activeBbqCount++;
+    }
+    if (r.parkState !== 'none') {
+      activeParkCount++;
+    }
+    if (r.interactionMode !== 'none') {
+      r.interactionTimer -= dt;
+      if (r.interactionTimer <= 0 || !r.partner || r.isNpcDriving || r.isNpcBiking || r.isOnBus) {
+        clearInteraction(r);
+      }
+    }
+  }
+
+  // Schedule periodic Boxing Ring bouts: either (白色粗腳兔 vs 啡色粗腳兔) or (結B vs 婚B)!
+  if (boxingRingCenter) {
+    const anyInRing = rabbits.some((r) => r.inRingMatch);
+    if (!anyInRing) {
+      ringMatchCooldown -= dt;
+      if (ringMatchCooldown <= 0) {
+        const pairIds: [string, string] = ringMatchNextIsWedding
+          ? ['groom', 'bride']
+          : ['ribbonWhite', 'ribbonTan'];
+        ringMatchNextIsWedding = !ringMatchNextIsWedding;
+
+        const idxA = rabbits.findIndex((r) => r.doll.config.id === pairIds[0]);
+        const idxB = rabbits.findIndex((r) => r.doll.config.id === pairIds[1]);
+        const a = idxA >= 0 ? rabbits[idxA] : null;
+        const b = idxB >= 0 ? rabbits[idxB] : null;
+
+        if (
+          a &&
+          b &&
+          idxA !== activeIndex &&
+          idxB !== activeIndex &&
+          !a.isNpcDriving &&
+          !a.isNpcBiking &&
+          !a.isOnBus &&
+          !b.isNpcDriving &&
+          !b.isNpcBiking &&
+          !b.isOnBus
+        ) {
+          cancelNpcBbq(a);
+          cancelNpcBbq(b);
+          cancelNpcPark(a);
+          cancelNpcPark(b);
+          if (a.interactionMode !== 'none') clearInteraction(a);
+          if (b.interactionMode !== 'none') clearInteraction(b);
+
+          const duration = 9.5 + Math.random() * 3.0;
+          a.inRingMatch = true;
+          b.inRingMatch = true;
+          a.interactionMode = 'fight';
+          b.interactionMode = 'fight';
+          a.partner = b;
+          b.partner = a;
+          a.interactionTimer = duration;
+          b.interactionTimer = duration;
+          a.knockedDownTimer = 0;
+          b.knockedDownTimer = 0;
+          a.laiseeTimer = 0;
+          b.laiseeTimer = 0;
+
+          // Place them in opposing corners on the boxing ring canvas!
+          a.ringCornerPos.set(boxingRingCenter.x - 0.85, boxingRingCenter.y, boxingRingCenter.z);
+          b.ringCornerPos.set(boxingRingCenter.x + 0.85, boxingRingCenter.y, boxingRingCenter.z);
+          a.doll.root.position.copy(a.ringCornerPos);
+          b.doll.root.position.copy(b.ringCornerPos);
+
+          const tr = t();
+          const pool = pairIds[0] === 'groom' ? tr.ringWeddingLines : tr.ringKungfuLines;
+          const [lineA, lineB] = pool[Math.floor(Math.random() * pool.length)];
+          a.dialogueCloud.showTemporaryLine(lineA, 5.5);
+          b.dialogueCloud.showTemporaryLine(lineB, 5.5);
+        } else {
+          ringMatchCooldown = 5.0;
+        }
+      }
+    }
+  }
+
+  // Let up to 4 non-controlled bunnies head up to the North Playground Park to play!
+  if (parkPlaySpots && parkPlaySpots.length > 0 && activeParkCount < 4) {
+    const usedParkSpots = new Set<number>();
+    for (const r of rabbits) {
+      if (r.parkState !== 'none' && r.parkSpotIndex >= 0) {
+        usedParkSpots.add(r.parkSpotIndex);
+      }
+    }
+
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.interactionMode !== 'none' ||
+        r.bbqState !== 'none' ||
+        r.parkState !== 'none' ||
+        r.parkCooldown > 0
+      ) {
+        continue;
+      }
+      // Pick an unoccupied playground attraction
+      let chosen = -1;
+      const startOffset = Math.floor(Math.random() * parkPlaySpots.length);
+      for (let k = 0; k < parkPlaySpots.length; k++) {
+        const sIdx = (startOffset + k) % parkPlaySpots.length;
+        if (!usedParkSpots.has(sIdx)) {
+          chosen = sIdx;
+          break;
+        }
+      }
+      if (chosen === -1) break;
+
+      usedParkSpots.add(chosen);
+      r.parkSpotIndex = chosen;
+      r.parkSpotKind = parkPlaySpots[chosen].kind;
+      r.parkSpotTarget.copy(parkPlaySpots[chosen].pos);
+      r.parkState = 'walking';
+      r.parkTimer = 10 + Math.random() * 5;
+      activeParkCount++;
+      if (activeParkCount >= 4) break;
+    }
+  }
+
+  // Let up to 4 non-controlled bunnies sit on open stools around the BBQ firepit!
+  if (bbqSpot && bbqSeats && bbqSeats.length > 0 && activeBbqCount < 4) {
+    const usedSeats = new Set<number>();
+    if (playerBbqSeatIndex >= 0) usedSeats.add(playerBbqSeatIndex);
+    for (const r of rabbits) {
+      if (r.bbqState !== 'none' && r.bbqSeatIndex >= 0) {
+        usedSeats.add(r.bbqSeatIndex);
+      }
+    }
+
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.interactionMode !== 'none' ||
+        r.bbqState !== 'none' ||
+        r.parkState !== 'none' ||
+        r.bbqCooldown > 0
+      ) {
+        continue;
+      }
+      // Find an unoccupied BBQ stool
+      let openIdx = -1;
+      for (let s = 0; s < bbqSeats.length; s++) {
+        if (!usedSeats.has(s)) {
+          openIdx = s;
+          break;
+        }
+      }
+      if (openIdx === -1) break;
+
+      usedSeats.add(openIdx);
+      r.bbqSeatIndex = openIdx;
+      r.bbqSpotTarget.copy(bbqSeats[openIdx]);
+      r.bbqState = 'walking';
+      r.bbqTimer = 7.5 + Math.random() * 4.0;
+      activeBbqCount++;
+      if (activeBbqCount >= 4) break;
+    }
+  }
+
+  // Pair up nearby idle/wandering non-controlled rabbits (and let 婚B / 結B ask for 人情利是!)
+  for (let i = 0; i < rabbits.length; i++) {
+    if (i === activeIndex) continue;
+    const a = rabbits[i];
+    if (a.laiseeCooldown > 0) {
+      a.laiseeCooldown = Math.max(0, a.laiseeCooldown - dt);
+    }
+    if (a.laiseeTimer > 0) {
+      a.laiseeTimer -= dt;
+      if (a.laiseeTimer <= 0) {
+        a.laiseeTimer = 0;
+        a.laiseeTargetPos = null;
+        a.laiseeCooldown = 6.5 + Math.random() * 5.0;
+      }
+    }
+
+    // 婚B (bride) & 結B (groom) frequently ask nearby bunnies (including the player!) for wedding red packets!
+    const isNewlywed = a.doll.config.id === 'bride' || a.doll.config.id === 'groom';
+    if (
+      isNewlywed &&
+      !a.isNpcDriving &&
+      !a.isNpcBiking &&
+      !a.isOnBus &&
+      a.bbqState === 'none' &&
+      a.interactionMode === 'none' &&
+      a.laiseeTimer <= 0 &&
+      a.laiseeCooldown <= 0
+    ) {
+      let nearestTarget: RabbitActor | null = null;
+      let bestDist = 4.6;
+      for (let k = 0; k < rabbits.length; k++) {
+        if (k === i) continue;
+        const other = rabbits[k];
+        if (other.doll.config.id === 'bride' || other.doll.config.id === 'groom') continue;
+        if (other.isNpcDriving || other.isNpcBiking || other.isOnBus) continue;
+        const d = a.doll.root.position.distanceTo(other.doll.root.position);
+        if (d < bestDist) {
+          bestDist = d;
+          nearestTarget = other;
+        }
+      }
+      if (nearestTarget) {
+        a.laiseeTimer = 3.8 + Math.random() * 1.4;
+        a.laiseeTargetPos = nearestTarget.doll.root.position;
+        const tr = t();
+        const askLine = tr.laiseeAskLines[Math.floor(Math.random() * tr.laiseeAskLines.length)];
+        a.dialogueCloud.showTemporaryLine(askLine, a.laiseeTimer);
+        if (nearestTarget !== rabbits[activeIndex]) {
+          const replyLine =
+            tr.laiseeReplyLines[Math.floor(Math.random() * tr.laiseeReplyLines.length)];
+          nearestTarget.dialogueCloud.showTemporaryLine(replyLine, 3.6);
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < rabbits.length; i++) {
+    if (i === activeIndex) continue;
+    const a = rabbits[i];
+    if (
+      a.isNpcDriving ||
+      a.isNpcBiking ||
+      a.isOnBus ||
+      a.bbqState !== 'none' ||
+      a.laiseeTimer > 0 ||
+      a.knockedDownTimer > 0 ||
+      a.pushTimer > 0 ||
+      a.interactionMode !== 'none' ||
+      a.interactionCooldown > 0
+    ) {
+      continue;
+    }
+
+    for (let j = i + 1; j < rabbits.length; j++) {
+      if (j === activeIndex) continue;
+      const b = rabbits[j];
+      if (
+        b.isNpcDriving ||
+        b.isNpcBiking ||
+        b.isOnBus ||
+        b.bbqState !== 'none' ||
+        b.laiseeTimer > 0 ||
+        b.knockedDownTimer > 0 ||
+        b.pushTimer > 0 ||
+        b.interactionMode !== 'none' ||
+        b.interactionCooldown > 0
+      ) {
+        continue;
+      }
+
+      const dist = a.doll.root.position.distanceTo(b.doll.root.position);
+      if (dist < 2.75) {
+        const roll = Math.random();
+        if (roll < 0.34) {
+          // Cheeky bunny shove! Knock the other bunny flat onto the grass!
+          if (Math.random() < 0.5) {
+            triggerBunnyShove(a, b);
+          } else {
+            triggerBunnyShove(b, a);
+          }
+          break;
+        }
+
+        const mode: RabbitInteractionMode = roll < 0.68 ? 'hug' : 'fight';
+        const duration = mode === 'hug' ? 4.0 + Math.random() * 1.4 : 3.4 + Math.random() * 1.2;
+
+        a.interactionMode = mode;
+        b.interactionMode = mode;
+        a.partner = b;
+        b.partner = a;
+        a.interactionTimer = duration;
+        b.interactionTimer = duration;
+
+        const tr = t();
+        const pool = mode === 'hug' ? tr.hugLines : tr.fightLines;
+        const [lineA, lineB] = pool[Math.floor(Math.random() * pool.length)];
+        a.dialogueCloud.showTemporaryLine(lineA, duration);
+        b.dialogueCloud.showTemporaryLine(lineB, duration);
+        break;
+      }
+    }
+  }
+}
+
+const GRAVITY = 22;
+
+/**
+ * Updates gentle AI wandering for non-player rabbit dolls so the village feels alive.
+ */
+export function updateAutonomousRabbit(
+  actor: RabbitActor,
+  dt: number,
+  elapsed: number,
+  colliders: CircleCollider[],
+  bbqSpot?: THREE.Vector3
+): void {
+  const pos = actor.doll.root.position;
+  let horizontalSpeed = 0;
+
+  // Kung Fu masters: 白色粗腳兔 (ribbonWhite) & 啡色粗腳兔 (ribbonTan) frequently perform Wong Fei-hung stances & flying kicks!
+  const isKungFuMaster =
+    actor.doll.config.id === 'ribbonWhite' || actor.doll.config.id === 'ribbonTan';
+
+  if (
+    isKungFuMaster &&
+    actor.bbqState === 'none' &&
+    actor.interactionMode === 'none' &&
+    actor.flyTimer <= 0 &&
+    !actor.isNpcDriving &&
+    !actor.isNpcBiking
+  ) {
+    if (actor.knockedDownTimer > 0) {
+    actor.knockedDownTimer = Math.max(0, actor.knockedDownTimer - dt);
+    pos.x += actor.knockVelocity.x * dt;
+    pos.z += actor.knockVelocity.z * dt;
+    actor.knockVelocity.multiplyScalar(Math.exp(-5.5 * dt));
+  } else if (actor.pushTimer > 0) {
+    actor.pushTimer = Math.max(0, actor.pushTimer - dt);
+  } else if (actor.laiseeTimer > 0 && actor.laiseeTargetPos) {
+    // Turn toward the target bunny and eagerly ask for 人情利是!
+    const dx = actor.laiseeTargetPos.x - pos.x;
+    const dz = actor.laiseeTargetPos.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.01) {
+      const targetYaw = Math.atan2(dx, dz);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-9 * dt));
+      if (dist > 1.7) {
+        const chaseSpeed = 2.5;
+        pos.x += (dx / dist) * chaseSpeed * dt;
+        pos.z += (dz / dist) * chaseSpeed * dt;
+        horizontalSpeed = chaseSpeed;
+      }
+    }
+  } else if (actor.kungfuPose !== 'none') {
+      actor.kungfuTimer -= dt;
+      if (actor.kungfuPose === 'stance' && actor.kungfuTimer <= 0) {
+        // Transition from Wong Fei-hung stance straight into an epic Flying Kick!
+        actor.kungfuPose = 'flyingKick';
+        actor.kungfuTimer = 1.05;
+        actor.verticalVelocity = 9.4;
+        actor.isGrounded = false;
+        const lines = t().kungfuKickLines;
+        actor.dialogueCloud.showTemporaryLine(
+          lines[Math.floor(Math.random() * lines.length)],
+          2.6
+        );
+      } else if (actor.kungfuPose === 'flyingKick') {
+        // Dash forward through the air during the flying kick!
+        const kickSpeed = 5.4;
+        pos.x += Math.sin(actor.doll.root.rotation.y) * kickSpeed * dt;
+        pos.z += Math.cos(actor.doll.root.rotation.y) * kickSpeed * dt;
+        horizontalSpeed = kickSpeed;
+        if (actor.kungfuTimer <= 0) {
+          actor.kungfuPose = 'none';
+          actor.kungfuCooldown = 5.0 + Math.random() * 4.5;
+        }
+      }
+    } else {
+      actor.kungfuCooldown -= dt;
+      if (actor.kungfuCooldown <= 0 && actor.isGrounded) {
+        actor.kungfuPose = 'stance';
+        actor.kungfuTimer = 1.45;
+        const lines = t().kungfuStanceLines;
+        actor.dialogueCloud.showTemporaryLine(
+          lines[Math.floor(Math.random() * lines.length)],
+          2.2
+        );
+      }
+    }
+  } else {
+    actor.kungfuPose = 'none';
+  }
+
+  if (actor.knockedDownTimer > 0) {
+    actor.knockedDownTimer = Math.max(0, actor.knockedDownTimer - dt);
+    pos.x += actor.knockVelocity.x * dt;
+    pos.z += actor.knockVelocity.z * dt;
+    actor.knockVelocity.multiplyScalar(Math.exp(-5.5 * dt));
+  } else if (actor.pushTimer > 0) {
+    actor.pushTimer = Math.max(0, actor.pushTimer - dt);
+  } else if (actor.laiseeTimer > 0 && actor.laiseeTargetPos) {
+    // Turn toward the target bunny and eagerly ask for 人情利是!
+    const dx = actor.laiseeTargetPos.x - pos.x;
+    const dz = actor.laiseeTargetPos.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.01) {
+      const targetYaw = Math.atan2(dx, dz);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-9 * dt));
+      if (dist > 1.7) {
+        const chaseSpeed = 2.5;
+        pos.x += (dx / dist) * chaseSpeed * dt;
+        pos.z += (dz / dist) * chaseSpeed * dt;
+        horizontalSpeed = chaseSpeed;
+      }
+    }
+  } else if (actor.kungfuPose !== 'none') {
+    // Pause normal wandering while showing off Kung Fu!
+  } else if (actor.parkState === 'walking') {
+    const dx = actor.parkSpotTarget.x - pos.x;
+    const dz = actor.parkSpotTarget.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.75) {
+      actor.parkState = 'playing';
+      const lines = t().parkNpcLines[actor.parkSpotKind];
+      actor.dialogueCloud.showTemporaryLine(
+        lines[Math.floor(Math.random() * lines.length)],
+        4.6
+      );
+    } else {
+      const speed = 3.2;
+      horizontalSpeed = speed;
+      const nx = dx / dist;
+      const nz = dz / dist;
+      pos.x += nx * speed * dt;
+      pos.z += nz * speed * dt;
+      const targetYaw = Math.atan2(nx, nz);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-7 * dt));
+    }
+  } else if (actor.parkState === 'playing') {
+    actor.parkTimer -= dt;
+    if (actor.parkSpotKind === 'trampoline') {
+      // Continuously BOING!! sky-high on the playground trampoline!
+      pos.x = THREE.MathUtils.lerp(pos.x, actor.parkSpotTarget.x, 1 - Math.exp(-8 * dt));
+      pos.z = THREE.MathUtils.lerp(pos.z, actor.parkSpotTarget.z, 1 - Math.exp(-8 * dt));
+      if (actor.isGrounded) {
+        actor.verticalVelocity = 15.8 + Math.random() * 2.4;
+        actor.isGrounded = false;
+      }
+    } else if (actor.parkSpotKind === 'spinner') {
+      // Ride around on the spinning merry-go-round!
+      const ang = elapsed * 0.85 + actor.parkSpotIndex;
+      pos.x = actor.parkSpotTarget.x + Math.cos(ang) * 0.9;
+      pos.z = actor.parkSpotTarget.z + Math.sin(ang) * 0.9;
+      actor.doll.root.rotation.y = -ang;
+    } else {
+      // Playful joyful hopping around the swing / seesaw / slide!
+      actor.hopCooldown -= dt;
+      if (actor.hopCooldown <= 0 && actor.isGrounded) {
+        actor.verticalVelocity = 6.8;
+        actor.isGrounded = false;
+        actor.hopCooldown = 1.1 + Math.random() * 0.9;
+      }
+    }
+    if (actor.parkTimer <= 0) {
+      cancelNpcPark(actor);
+    }
+  } else if (actor.bbqState === 'walking') {
+    const dx = actor.bbqSpotTarget.x - pos.x;
+    const dz = actor.bbqSpotTarget.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.5) {
+      actor.bbqState = 'roasting';
+      const food = NPC_BBQ_FOODS[Math.floor(Math.random() * NPC_BBQ_FOODS.length)];
+      actor.doll.setRoastingFood(food);
+      const tr = t();
+      const bbqLine = tr.bbq.npcLines[Math.floor(Math.random() * tr.bbq.npcLines.length)];
+      actor.dialogueCloud.showTemporaryLine(bbqLine, Math.min(actor.bbqTimer, 5.0));
+    } else {
+      const speed = 2.6;
+      horizontalSpeed = speed;
+      const nx = dx / dist;
+      const nz = dz / dist;
+      pos.x += nx * speed * dt;
+      pos.z += nz * speed * dt;
+      const targetYaw = Math.atan2(nx, nz);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-7 * dt));
+    }
+  } else if (actor.bbqState === 'roasting') {
+    // Sit neatly on the wooden stool facing the campfire and happily roast food!
+    pos.x = THREE.MathUtils.lerp(pos.x, actor.bbqSpotTarget.x, 1 - Math.exp(-10 * dt));
+    pos.z = THREE.MathUtils.lerp(pos.z, actor.bbqSpotTarget.z, 1 - Math.exp(-10 * dt));
+    if (bbqSpot) {
+      const targetYaw = Math.atan2(bbqSpot.x - pos.x, bbqSpot.z - pos.z);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-8 * dt));
+    }
+    actor.bbqTimer -= dt;
+    if (actor.bbqTimer <= 0) {
+      cancelNpcBbq(actor);
+    }
+  } else if (actor.interactionMode !== 'none' && actor.partner) {
+    // Face partner and keep cozy hug distance or playful spar distance
+    const partnerPos = actor.partner.doll.root.position;
+    const dx = partnerPos.x - pos.x;
+    const dz = partnerPos.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+
+    if (dist > 1e-4) {
+      const targetYaw = Math.atan2(dx, dz);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+
+      const avgScale = ((actor.doll.config.scale ?? 1) + (actor.partner.doll.config.scale ?? 1)) * 0.5;
+      const desiredDist = (actor.interactionMode === 'hug' ? 0.72 : 1.08) * avgScale;
+      const gap = dist - desiredDist;
+      if (Math.abs(gap) > 0.06) {
+        const stepSpeed = THREE.MathUtils.clamp(gap * 2.2, -2.0, 2.4);
+        pos.x += (dx / dist) * stepSpeed * dt;
+        pos.z += (dz / dist) * stepSpeed * dt;
+        horizontalSpeed = Math.abs(stepSpeed);
+      }
+    }
+
+    // Playful bouncy hops while play-fighting!
+    if (actor.interactionMode === 'fight') {
+      actor.hopCooldown -= dt;
+      if (actor.hopCooldown <= 0 && actor.isGrounded) {
+        actor.verticalVelocity = 5.4 + Math.random() * 1.8;
+        actor.isGrounded = false;
+        actor.hopCooldown = 0.55 + Math.random() * 0.45;
+      }
+    }
+  } else if (actor.pauseTimer > 0) {
+    actor.pauseTimer -= dt;
+    if (actor.pauseTimer <= 0) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 2.5 + Math.random() * 5.5;
+      actor.wanderTarget.set(
+        THREE.MathUtils.clamp(actor.homePos.x + Math.cos(angle) * dist, -24, 24),
+        0,
+        THREE.MathUtils.clamp(actor.homePos.z + Math.sin(angle) * dist, -24, 24)
+      );
+    }
+  } else {
+    const dx = actor.wanderTarget.x - pos.x;
+    const dz = actor.wanderTarget.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+
+    if (dist < 0.45) {
+      actor.pauseTimer = 2.2 + Math.random() * 3.2;
+    } else {
+      const speed = 2.1;
+      horizontalSpeed = speed;
+      const nx = dx / dist;
+      const nz = dz / dist;
+
+      pos.x += nx * speed * dt;
+      pos.z += nz * speed * dt;
+
+      // Smoothly turn toward movement direction
+      const targetYaw = Math.atan2(nx, nz);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-6 * dt));
+
+      // Occasional cheerful hop while strolling
+      actor.hopCooldown -= dt;
+      if (actor.hopCooldown <= 0 && actor.isGrounded) {
+        actor.verticalVelocity = 6.2;
+        actor.isGrounded = false;
+        actor.hopCooldown = 4.5 + Math.random() * 5.5;
+      }
+    }
+  }
+
+  // Keep outside obstacles
+  resolveCircleCollisions(pos, 0.45, colliders);
+
+  // Vertical hop, occasional NPC helicopter-ear flight, & terrain grounding
+  const groundY = actor.inRingMatch
+    ? actor.ringCornerPos.y
+    : actor.bbqState === 'roasting'
+      ? actor.bbqSpotTarget.y
+      : actor.parkState === 'playing' &&
+          (actor.parkSpotKind === 'trampoline' || actor.parkSpotKind === 'spinner')
+        ? actor.parkSpotTarget.y
+        : getTerrainHeight(pos.x, pos.z);
+  let justLanded = false;
+
+  // Occasionally spin ears like a helicopter and hover-glide for a few seconds!
+  const canFly =
+    actor.bbqState === 'none' &&
+    actor.parkState === 'none' &&
+    actor.interactionMode === 'none' &&
+    actor.kungfuPose === 'none' &&
+    actor.laiseeTimer <= 0 &&
+    actor.knockedDownTimer <= 0 &&
+    actor.pushTimer <= 0 &&
+    !actor.isNpcDriving &&
+    !actor.isNpcBiking;
+
+  if (!canFly) {
+    actor.flyTimer = 0;
+  } else if (actor.flyTimer > 0) {
+    actor.flyTimer -= dt;
+    if (actor.flyTimer <= 0) {
+      actor.flyTimer = 0;
+      actor.flyCooldown = 15 + Math.random() * 14;
+    }
+  } else {
+    actor.flyCooldown -= dt;
+    if (actor.flyCooldown <= 0) {
+      actor.flyTimer = 3.6 + Math.random() * 2.4;
+      actor.flyAltitude = 3.2 + Math.random() * 3.2;
+      actor.isGrounded = false;
+      const lines = t().flyNpcLines;
+      actor.dialogueCloud.showTemporaryLine(
+        lines[Math.floor(Math.random() * lines.length)],
+        Math.min(actor.flyTimer + 0.6, 4.5)
+      );
+    }
+  }
+
+  const isFlying = actor.flyTimer > 0;
+  if (isFlying) {
+    const desiredY = groundY + actor.flyAltitude + Math.sin(elapsed * 3.2) * 0.35;
+    actor.verticalVelocity = (desiredY - pos.y) * 2.8;
+    pos.y += actor.verticalVelocity * dt;
+    actor.isGrounded = false;
+  } else if (!actor.isGrounded || pos.y > groundY + 0.005) {
+    actor.verticalVelocity -= GRAVITY * dt;
+    pos.y += actor.verticalVelocity * dt;
+    if (pos.y <= groundY) {
+      pos.y = groundY;
+      actor.verticalVelocity = 0;
+      actor.isGrounded = true;
+      justLanded = true;
+    }
+  } else {
+    pos.y = groundY;
+  }
+
+  actor.doll.updateAnimation({
+    dt,
+    elapsed,
+    speed: horizontalSpeed,
+    maxSpeed: 3.5,
+    verticalVelocity: actor.verticalVelocity,
+    isGrounded: actor.isGrounded,
+    justLanded,
+    interaction: actor.interactionMode,
+    roasting: actor.bbqState === 'roasting',
+    helicopter: isFlying,
+    kungfu: actor.kungfuPose,
+    laisee: actor.laiseeTimer > 0,
+    pushing: actor.pushTimer > 0,
+    knockedDown: actor.knockedDownTimer > 0,
+  });
+}

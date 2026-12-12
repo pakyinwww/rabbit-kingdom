@@ -1,0 +1,119 @@
+import * as THREE from 'three';
+import { getTerrainHeight } from '../world/terrain';
+
+/**
+ * Smooth third-person orbit camera that follows the active rabbit doll.
+ * Dragging orbits yaw/pitch; mouse wheel adjusts zoom distance.
+ */
+export class OrbitFollowCamera {
+  public yaw = 0.25;
+  public pitch = 0.34;
+  public distance = 7.4;
+
+  private readonly minPitch = 0.08;
+  private readonly maxPitch = 1.18;
+  private readonly minDistance = 3.2;
+  private readonly maxDistance = 16.5;
+
+  private isDragging = false;
+  private dragDistance = 0;
+  private lastX = 0;
+  private lastY = 0;
+
+  private readonly currentTarget = new THREE.Vector3();
+  private readonly desiredTarget = new THREE.Vector3();
+  private readonly desiredPos = new THREE.Vector3();
+  private initialized = false;
+
+  constructor(
+    private readonly camera: THREE.PerspectiveCamera,
+    private readonly domElement: HTMLCanvasElement
+  ) {
+    this.domElement.addEventListener('pointerdown', this.onPointerDown);
+    window.addEventListener('pointermove', this.onPointerMove);
+    window.addEventListener('pointerup', this.onPointerUp);
+    this.domElement.addEventListener('wheel', this.onWheel, { passive: false });
+    this.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  /** Returns true if the last pointer interaction was a clean click (not a camera drag). */
+  public wasClick(): boolean {
+    return this.dragDistance < 6;
+  }
+
+  private readonly onPointerDown = (e: PointerEvent): void => {
+    this.isDragging = true;
+    this.dragDistance = 0;
+    this.lastX = e.clientX;
+    this.lastY = e.clientY;
+    this.domElement.classList.add('dragging');
+  };
+
+  private readonly onPointerMove = (e: PointerEvent): void => {
+    if (!this.isDragging) return;
+    const dx = e.clientX - this.lastX;
+    const dy = e.clientY - this.lastY;
+    this.lastX = e.clientX;
+    this.lastY = e.clientY;
+    this.dragDistance += Math.hypot(dx, dy);
+
+    this.yaw -= dx * 0.0065;
+    this.pitch = THREE.MathUtils.clamp(
+      this.pitch + dy * 0.0055,
+      this.minPitch,
+      this.maxPitch
+    );
+  };
+
+  private readonly onPointerUp = (): void => {
+    this.isDragging = false;
+    this.domElement.classList.remove('dragging');
+  };
+
+  private readonly onWheel = (e: WheelEvent): void => {
+    e.preventDefault();
+    this.distance = THREE.MathUtils.clamp(
+      this.distance + e.deltaY * 0.005,
+      this.minDistance,
+      this.maxDistance
+    );
+  };
+
+  public update(targetWorldPos: THREE.Vector3, dt: number, indoorMode = false): void {
+    this.desiredTarget.set(
+      targetWorldPos.x,
+      targetWorldPos.y + 1.25,
+      targetWorldPos.z
+    );
+
+    if (!this.initialized) {
+      this.currentTarget.copy(this.desiredTarget);
+      this.initialized = true;
+    } else {
+      const followAlpha = 1 - Math.exp(-8.5 * dt);
+      this.currentTarget.lerp(this.desiredTarget, followAlpha);
+    }
+
+    const effectiveDist = indoorMode ? Math.min(this.distance, 6.2) : this.distance;
+    const horiz = Math.cos(this.pitch) * effectiveDist;
+    const vert = Math.sin(this.pitch) * effectiveDist;
+
+    this.desiredPos.set(
+      this.currentTarget.x + Math.sin(this.yaw) * horiz,
+      this.currentTarget.y + vert,
+      this.currentTarget.z + Math.cos(this.yaw) * horiz
+    );
+
+    // Prevent camera from dipping below the rolling meadow terrain (or room floor)
+    const groundClearance = indoorMode
+      ? 0.55
+      : getTerrainHeight(this.desiredPos.x, this.desiredPos.z) + 0.65;
+    if (this.desiredPos.y < groundClearance) {
+      this.desiredPos.y = groundClearance;
+    }
+
+    const posAlpha = 1 - Math.exp(-12 * dt);
+    this.camera.position.lerp(this.desiredPos, posAlpha);
+    this.camera.lookAt(this.currentTarget);
+  }
+}

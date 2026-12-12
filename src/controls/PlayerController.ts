@@ -1,0 +1,218 @@
+import * as THREE from 'three';
+import type { KungFuPose } from '../entities/RabbitDoll';
+import type { RabbitActor } from '../entities/rabbitFamily';
+import { getTerrainHeight } from '../world/terrain';
+import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
+
+const WALK_SPEED = 4.6;
+const SPRINT_SPEED = 7.6;
+const HOP_VELOCITY = 17.5;
+const DOUBLE_HOP_VELOCITY = 15.0;
+const GRAVITY = 20.0;
+
+/**
+ * Third-person keyboard controller for the currently selected rabbit doll.
+ * WASD / Arrows to move relative to camera, Shift to sprint, Space to super-hop (and double-hop!).
+ */
+export class PlayerController {
+  private readonly keys = new Set<string>();
+  private hopQueued = false;
+  private airHopsRemaining = 1;
+  private heliToggle = false;
+  private spaceHoldTime = 0;
+  private kungfuPose: KungFuPose = 'none';
+  private kungfuTimer = 0;
+  private readonly moveDir = new THREE.Vector3();
+
+  constructor() {
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onBlur);
+  }
+
+  private readonly onKeyDown = (e: KeyboardEvent): void => {
+    const code = e.code;
+    this.keys.add(code);
+    if (code === 'Space') {
+      e.preventDefault();
+      if (!e.repeat) {
+        this.hopQueued = true;
+      }
+    } else if (code === 'KeyF' && !e.repeat) {
+      this.heliToggle = !this.heliToggle;
+    } else if (code === 'KeyK' && !e.repeat) {
+      this.kungfuPose = 'stance';
+      this.kungfuTimer = 0.65;
+    }
+  };
+
+  private readonly onKeyUp = (e: KeyboardEvent): void => {
+    this.keys.delete(e.code);
+    if (e.code === 'Space') {
+      this.spaceHoldTime = 0;
+    }
+  };
+
+  private readonly onBlur = (): void => {
+    this.keys.clear();
+    this.hopQueued = false;
+    this.heliToggle = false;
+    this.spaceHoldTime = 0;
+  };
+
+  public update(
+    actor: RabbitActor,
+    cameraYaw: number,
+    dt: number,
+    elapsed: number,
+    colliders: CircleCollider[],
+    roasting = false,
+    indoorBounds?: { halfW: number; halfD: number }
+  ): void {
+    const forward =
+      (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
+      (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
+    const right =
+      (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
+      (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
+    const sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+
+    // Compute camera-relative ground movement vector
+    const sinY = Math.sin(cameraYaw);
+    const cosY = Math.cos(cameraYaw);
+    this.moveDir.set(
+      -sinY * forward + cosY * right,
+      0,
+      -cosY * forward - sinY * right
+    );
+
+    const hasInput = this.moveDir.lengthSq() > 0.001;
+    const maxSpeed = sprinting ? SPRINT_SPEED : WALK_SPEED;
+
+    if (hasInput) {
+      this.moveDir.normalize();
+      const targetVx = this.moveDir.x * maxSpeed;
+      const targetVz = this.moveDir.z * maxSpeed;
+      const accel = 1 - Math.exp(-12 * dt);
+      actor.velocity.x = THREE.MathUtils.lerp(actor.velocity.x, targetVx, accel);
+      actor.velocity.z = THREE.MathUtils.lerp(actor.velocity.z, targetVz, accel);
+
+      // Smooth shortest-arc facing rotation
+      const targetYaw = Math.atan2(this.moveDir.x, this.moveDir.z);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-13 * dt));
+    } else {
+      const friction = 1 - Math.exp(-11 * dt);
+      actor.velocity.x = THREE.MathUtils.lerp(actor.velocity.x, 0, friction);
+      actor.velocity.z = THREE.MathUtils.lerp(actor.velocity.z, 0, friction);
+    }
+
+    const pos = actor.doll.root.position;
+    pos.x += actor.velocity.x * dt;
+    pos.z += actor.velocity.z * dt;
+
+    if (indoorBounds) {
+      pos.x = THREE.MathUtils.clamp(pos.x, -indoorBounds.halfW, indoorBounds.halfW);
+      pos.z = THREE.MathUtils.clamp(pos.z, -indoorBounds.halfD, indoorBounds.halfD);
+    } else {
+      resolveCircleCollisions(pos, 0.45, colliders);
+    }
+
+    // Super-hop & mid-air double-hop
+    if (this.hopQueued) {
+      if (actor.isGrounded) {
+        actor.verticalVelocity = indoorBounds ? 9.5 : HOP_VELOCITY;
+        actor.isGrounded = false;
+        this.airHopsRemaining = indoorBounds ? 0 : 1;
+      } else if (this.airHopsRemaining > 0) {
+        actor.verticalVelocity = DOUBLE_HOP_VELOCITY;
+        this.airHopsRemaining -= 1;
+      }
+      this.hopQueued = false;
+    }
+
+    const groundY = indoorBounds ? 0 : getTerrainHeight(pos.x, pos.z);
+    let justLanded = false;
+
+    // Helicopter ears flight: press F to toggle, or hold Space in mid-air!
+    const holdingSpace = this.keys.has('Space');
+    if (holdingSpace) {
+      this.spaceHoldTime += dt;
+    } else {
+      this.spaceHoldTime = 0;
+    }
+    const isHelicopter =
+      !indoorBounds &&
+      (this.heliToggle || (!actor.isGrounded && holdingSpace && this.spaceHoldTime > 0.24));
+
+    if (isHelicopter) {
+      actor.isGrounded = false;
+      const targetRise = holdingSpace ? 8.5 : this.heliToggle ? 0.6 : -2.2;
+      actor.verticalVelocity = THREE.MathUtils.lerp(
+        actor.verticalVelocity,
+        targetRise,
+        1 - Math.exp(-7 * dt)
+      );
+      pos.y = Math.min(28, pos.y + actor.verticalVelocity * dt);
+      if (pos.y <= groundY) {
+        pos.y = groundY;
+        actor.verticalVelocity = 0;
+        actor.isGrounded = true;
+        this.airHopsRemaining = 1;
+        this.heliToggle = false;
+        justLanded = true;
+      }
+    } else if (!actor.isGrounded || pos.y > groundY + 0.005) {
+      actor.verticalVelocity -= GRAVITY * dt;
+      pos.y += actor.verticalVelocity * dt;
+      if (pos.y <= groundY) {
+        pos.y = groundY;
+        actor.verticalVelocity = 0;
+        actor.isGrounded = true;
+        this.airHopsRemaining = 1;
+        justLanded = true;
+      }
+    } else {
+      pos.y = groundY;
+      this.airHopsRemaining = 1;
+    }
+
+    // Update home anchor gently so if the user switches away, this rabbit hangs out nearby
+    actor.homePos.set(pos.x, pos.y, pos.z);
+
+    // Player Kung Fu combo (K key): Wong Fei-hung stance -> Shadowless Flying Kick!
+    if (this.kungfuPose !== 'none') {
+      this.kungfuTimer -= dt;
+      if (this.kungfuPose === 'stance' && this.kungfuTimer <= 0) {
+        this.kungfuPose = 'flyingKick';
+        this.kungfuTimer = 0.95;
+        actor.verticalVelocity = 11.5;
+        actor.isGrounded = false;
+      } else if (this.kungfuPose === 'flyingKick') {
+        const dash = 7.2;
+        pos.x += Math.sin(actor.doll.root.rotation.y) * dash * dt;
+        pos.z += Math.cos(actor.doll.root.rotation.y) * dash * dt;
+        if (this.kungfuTimer <= 0) {
+          this.kungfuPose = 'none';
+        }
+      }
+    }
+
+    const horizontalSpeed = Math.hypot(actor.velocity.x, actor.velocity.z);
+    actor.doll.updateAnimation({
+      dt,
+      elapsed,
+      speed: horizontalSpeed,
+      maxSpeed: WALK_SPEED,
+      verticalVelocity: actor.verticalVelocity,
+      isGrounded: actor.isGrounded,
+      justLanded,
+      roasting,
+      helicopter: isHelicopter,
+      kungfu: this.kungfuPose,
+    });
+  }
+}
