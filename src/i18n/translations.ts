@@ -63,6 +63,8 @@ export interface Translations {
   kungfuKickLines: string[];
   laiseeAskLines: string[];
   laiseeReplyLines: string[];
+  hitByVehicleLines: string[];
+  vehicleLaunchLines: string[];
   pushLines: Array<[string, string]>;
   ringKungfuLines: Array<[string, string]>;
   ringWeddingLines: Array<[string, string]>;
@@ -451,6 +453,17 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       '用十條紅蘿蔔頂人情得唔得？🥕',
       '我件衫冇袋㗎邊有錢呀！😂',
     ],
+    hitByVehicleLines: [
+      '嘩呀！！被車撞飛上天啦！！🚀💫',
+      '救命呀！兔兔變飛彈啦！！💥',
+      '司機唔睇路㗎？！飛得好高呀😵',
+      '哎呀！空中轉體三周半！🌀',
+    ],
+    vehicleLaunchLines: [
+      '救命呀連人帶車飛起咗！！🚗🚀',
+      '大車欺負細車呀！！💥',
+      '我架車識飛啦！！✈️😂',
+    ],
     pushLines: [
       ['嘿嘿！推你落地！😈', '哎呀！！邊個推我？！😵'],
       ['輕輕推一推～💨', '嘩呀！跌咗落草地啦！💦'],
@@ -792,6 +805,17 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       "Fine, here's a big red packet! 🧧",
       'Asking for wedding gifts again?! 😂',
       "I'll transfer it later, promise~",
+    ],
+    hitByVehicleLines: [
+      'WHOA!! Launched into orbit!! 🚀💫',
+      'Watch where you drive!! Flying bunny!! 💥',
+      'Aaaah! Plushie liftoff!! 😵',
+      '360 mid-air tumble!! 🌀',
+    ],
+    vehicleLaunchLines: [
+      'HELP! Me AND my ride are flying!! 🚗🚀',
+      'Big bus bullying tiny vehicles!! 💥',
+      'Guess my ride is an airplane now!! ✈️😂',
     ],
     pushLines: [
       ['Hehe! *shove!* 😈', 'Whoa!! Who pushed me?! 😵'],

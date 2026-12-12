@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 
-export const WORLD_RADIUS = 58;
-export const POND_CENTER = { x: 7.4, z: 11.2 };
-export const POND_RADIUS = 3.5;
+export const WORLD_RADIUS = 84;
+export const POND_CENTER = { x: 11.2, z: 13.2 };
+export const POND_RADIUS = 3.6;
 
 /**
  * Smooth continuous terrain height function.
- * Keeps the central village plaza gently flat while rolling into soft hills around the meadow,
+ * Keeps the central village & big north park valley gently flat while rolling into soft hills around the meadow,
  * and carves a gentle basin for the village pond.
  */
 export function getTerrainHeight(x: number, z: number): number {
   const dist = Math.hypot(x, z);
-  const plazaBlend = THREE.MathUtils.smoothstep(dist, 12, 28);
+  const plazaBlend = THREE.MathUtils.smoothstep(dist, 36, 58);
 
   const hills =
-    Math.sin(x * 0.075) * Math.cos(z * 0.068) * 1.85 +
-    Math.sin((x + z) * 0.045) * 1.15 +
-    Math.cos(x * 0.14 - z * 0.11) * 0.45;
+    Math.sin(x * 0.06) * Math.cos(z * 0.055) * 1.85 +
+    Math.sin((x + z) * 0.038) * 1.15 +
+    Math.cos(x * 0.11 - z * 0.09) * 0.45;
 
   // Gentle bowl rim near the far edge of the meadow
-  const outerRise = THREE.MathUtils.smoothstep(dist, 36, 62) * 4.2;
+  const outerRise = THREE.MathUtils.smoothstep(dist, 60, 88) * 4.5;
 
   let h = Math.max(0, (hills + 1.2) * plazaBlend + outerRise);
 
@@ -40,15 +40,15 @@ interface PathSegment {
 }
 
 const VILLAGE_PATHS: PathSegment[] = [
-  // Main north-south lane
-  { ax: 0, az: -17, bx: 0, bz: 18, width: 2.3 },
-  // East-west lane
-  { ax: -17, az: 0, bx: 17, bz: 0, width: 2.2 },
-  // Diagonal spurs to cottages
-  { ax: -2, az: -2, bx: -12.5, bz: -11.5, width: 1.85 },
-  { ax: 2, az: -2, bx: 12.5, bz: -10.5, width: 1.85 },
-  { ax: -2, az: 2, bx: -12.0, bz: 11.5, width: 1.85 },
-  { ax: 2, az: 2, bx: 12.0, bz: 11.5, width: 1.85 },
+  // Main north-south lane (leads straight north to the spacious Playground Park)
+  { ax: 0, az: -26, bx: 0, bz: 22, width: 2.5 },
+  // East-west lane (connects Boxing Gym to Wedding Chapel)
+  { ax: -26, az: 0, bx: 26, bz: 0, width: 2.3 },
+  // Diagonal spurs to the 4 spacious cottages
+  { ax: -2, az: -2, bx: -18.5, bz: -16.8, width: 1.9 },
+  { ax: 2, az: -2, bx: 18.5, bz: -15.8, width: 1.9 },
+  { ax: -2, az: 2, bx: -18.0, bz: 16.8, width: 1.9 },
+  { ax: 2, az: 2, bx: 18.0, bz: 16.8, width: 1.9 },
 ];
 
 function distToSegment(px: number, pz: number, seg: PathSegment): number {

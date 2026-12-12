@@ -6,11 +6,13 @@ import {
   cancelNpcBbq,
   createRabbitFamily,
   resolveRabbitCollisions,
+  setOnBluebellHit,
   triggerBunnyShove,
   updateAutonomousRabbit,
   updateRabbitInteractions,
   type RabbitActor,
 } from './entities/rabbitFamily';
+import { ThorScarfEvent } from './entities/ThorScarfEvent';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
 import { CozyCar } from './entities/CozyCar';
@@ -125,6 +127,8 @@ function init(): void {
   scene.add(bike.root);
   const bus = new CozyBus(-3.6, -7.2, 0.35);
   scene.add(bus.root);
+  const thorScarf = new ThorScarfEvent(scene);
+  setOnBluebellHit((actor) => thorScarf.trigger(actor));
 
   let activeIndex = 0;
 
@@ -312,12 +316,12 @@ function init(): void {
 
   // Autonomous NPC car driving state
   const CAR_LOOP_WAYPOINTS = [
-    new THREE.Vector3(8.5, 0, 6.2),
-    new THREE.Vector3(9.5, 0, -6.5),
-    new THREE.Vector3(0.5, 0, -9.8),
-    new THREE.Vector3(-9.2, 0, -6.2),
-    new THREE.Vector3(-9.5, 0, 2.5),
-    new THREE.Vector3(0.8, 0, 9.2),
+    new THREE.Vector3(11.5, 0, 7.5),
+    new THREE.Vector3(12.5, 0, -9.5),
+    new THREE.Vector3(0.5, 0, -13.0),
+    new THREE.Vector3(-12.2, 0, -9.2),
+    new THREE.Vector3(-12.5, 0, 3.5),
+    new THREE.Vector3(0.8, 0, 12.2),
   ];
   let npcDriver: RabbitActor | null = null;
   let npcDriveTimer = 0;
@@ -545,16 +549,19 @@ function init(): void {
 
   // --- Multi-Bunny Pastel Tour Bus (1 Driver + up to 4 Passenger Bunnies!) ---
   const BUS_LOOP_WAYPOINTS = [
-    new THREE.Vector3(-4.0, 0, -9.5),
-    new THREE.Vector3(8.5, 0, -8.5),
-    new THREE.Vector3(10.5, 0, 4.5),
-    new THREE.Vector3(0.0, 0, 9.5),
-    new THREE.Vector3(-10.2, 0, 3.5),
-    new THREE.Vector3(-10.0, 0, -6.5),
+    new THREE.Vector3(-4.5, 0, -12.5),
+    new THREE.Vector3(12.0, 0, -11.5),
+    new THREE.Vector3(14.0, 0, 5.5),
+    new THREE.Vector3(0.0, 0, 12.5),
+    new THREE.Vector3(-14.0, 0, 4.5),
+    new THREE.Vector3(-13.5, 0, -8.5),
   ];
   let isDrivingBus = false;
   let nearBus = false;
   let busHonkTimer = 0;
+  let playerSlidePhase: 'none' | 'climbing' | 'sliding' = 'none';
+  let playerSlideProgress = 0;
+  let playerSlideCooldown = 0;
   let busPassengers: RabbitActor[] = [];
   let npcBusDriver: RabbitActor | null = null;
   let npcBusTimer = 0;
@@ -841,6 +848,7 @@ function init(): void {
     exitBike();
     exitBus();
     stopRoasting();
+    playerSlidePhase = 'none';
     activeIndex = index;
     rabbits.forEach((actor, idx) => {
       actor.doll.setSelected(idx === activeIndex);
@@ -1228,7 +1236,55 @@ function init(): void {
       }
     }
 
-    if (isDrivingBus) {
+    if (playerSlideCooldown > 0) {
+      playerSlideCooldown = Math.max(0, playerSlideCooldown - dt);
+    }
+
+    if (playerSlidePhase !== 'none') {
+      // Player bunny is climbing up the wooden stairs (梯級) and sliding down the pink chute!
+      const sp = village.slidePath;
+      activeActor.doll.root.rotation.y = sp.slideYaw;
+      if (playerSlidePhase === 'climbing') {
+        playerSlideProgress += dt / 1.5;
+        const p = Math.min(1, playerSlideProgress);
+        activeActor.doll.root.position.lerpVectors(sp.stairsBottom, sp.topPlatform, p);
+        activeActor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 3.0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+        });
+        if (playerSlideProgress >= 1) {
+          playerSlidePhase = 'sliding';
+          playerSlideProgress = 0;
+        }
+      } else {
+        playerSlideProgress += dt / 1.05;
+        const p = Math.min(1, playerSlideProgress);
+        const eased = p * p * (1.8 - 0.8 * p);
+        activeActor.doll.root.position.lerpVectors(sp.chuteTop, sp.chuteBottom, eased);
+        activeActor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sliding: true,
+        });
+        if (playerSlideProgress >= 1) {
+          playerSlidePhase = 'none';
+          playerSlideProgress = 0;
+          playerSlideCooldown = 2.0;
+          activeActor.verticalVelocity = 4.5;
+          activeActor.isGrounded = false;
+        }
+      }
+    } else if (isDrivingBus) {
       activeActor.doll.updateAnimation({
         dt,
         elapsed,
@@ -1304,8 +1360,8 @@ function init(): void {
           ? bike.root.position
           : activeActor.doll.root.position;
 
-    // Super-bouncy park trampoline! Stepping onto it launches your bunny sky-high!
-    if (!isDriving && !isBiking && !isDrivingBus && !isRoasting) {
+    // Super-bouncy park trampoline & automatic climb-and-slide when stepping onto the slide stairs!
+    if (!isDriving && !isBiking && !isDrivingBus && !isRoasting && playerSlidePhase === 'none') {
       const distToTramp = Math.hypot(
         activePos.x - village.trampolineSpot.x,
         activePos.z - village.trampolineSpot.z
@@ -1313,6 +1369,18 @@ function init(): void {
       if (distToTramp < 1.65 && activeActor.isGrounded) {
         activeActor.verticalVelocity = 21.0;
         activeActor.isGrounded = false;
+      }
+
+      if (playerSlideCooldown <= 0 && activeActor.isGrounded) {
+        const distToStairs = Math.hypot(
+          activePos.x - village.slidePath.stairsBottom.x,
+          activePos.z - village.slidePath.stairsBottom.z
+        );
+        if (distToStairs < 1.55) {
+          playerSlidePhase = 'climbing';
+          playerSlideProgress = 0;
+          activeActor.velocity.set(0, 0, 0);
+        }
       }
     }
 
@@ -1441,7 +1509,15 @@ function init(): void {
             driving: true,
           });
         } else {
-          updateAutonomousRabbit(actor, dt, elapsed, village.colliders, village.bbqSpot);
+          updateAutonomousRabbit(
+            actor,
+            dt,
+            elapsed,
+            village.colliders,
+            village.bbqSpot,
+            village.slidePath,
+            thorScarf.isLightningFor(actor)
+          );
         }
       }
       const actorWorldPos = actor.isOnBus
@@ -1452,11 +1528,155 @@ function init(): void {
             ? bike.root.position
             : actor.doll.root.position;
       const distToPlayer = isPlayer ? 0 : actorWorldPos.distanceTo(activePos);
-      actor.dialogueCloud.update(dt, elapsed, isPlayer, distToPlayer);
+      // Keep dialogue cloud visible even if player is controlling 訓覺兔 during the sacred Thor Shawl chant!
+      const hideCloud = isPlayer && !thorScarf.isActiveFor(actor);
+      actor.dialogueCloud.update(dt, elapsed, hideCloud, distToPlayer);
     }
+
+    thorScarf.update(dt, elapsed);
 
     // Soft plushie-to-plushie collision so bunnies don't clip through each other
     resolveRabbitCollisions(rabbits, activeIndex, isDriving || isBiking || isDrivingBus, isRoasting);
+
+    // --- Vehicle Physical Space & Launch-Into-The-Air Collisions ---
+    // Size hierarchy: Bus (3) > Car (2) > Bike (1) > Bunny on foot (0)
+    const vehicles = [
+      {
+        kind: 'bus' as const,
+        tier: 3,
+        radius: 1.95,
+        pos: bus.root.position,
+        speed: bus.speed,
+        stop: () => {
+          bus.speed *= 0.2;
+        },
+        launch: null as ((vx: number, vy: number, vz: number) => void) | null,
+        rider: isDrivingBus ? activeActor : npcBusDriver,
+      },
+      {
+        kind: 'car' as const,
+        tier: 2,
+        radius: 1.4,
+        pos: car.root.position,
+        speed: car.speed,
+        stop: () => {
+          car.speed *= 0.2;
+        },
+        launch: (vx: number, vy: number, vz: number) => car.launch(vx, vy, vz),
+        rider: isDriving ? activeActor : npcDriver,
+      },
+      {
+        kind: 'bike' as const,
+        tier: 1,
+        radius: 0.85,
+        pos: bike.root.position,
+        speed: bike.speed,
+        stop: () => {
+          bike.speed *= 0.2;
+        },
+        launch: (vx: number, vy: number, vz: number) => bike.launch(vx, vy, vz),
+        rider: isBiking ? activeActor : npcBiker,
+      },
+    ];
+
+    // 1. Vehicle <-> Vehicle collisions (vehicles occupy real space; bigger moving vehicle launches smaller vehicle + rider!)
+    for (let i = 0; i < vehicles.length; i++) {
+      for (let j = i + 1; j < vehicles.length; j++) {
+        const big = vehicles[i]; // sorted descending by tier: bus > car > bike
+        const small = vehicles[j];
+        if (Math.abs(big.pos.y - small.pos.y) > 1.8) continue;
+
+        const dx = small.pos.x - big.pos.x;
+        const dz = small.pos.z - big.pos.z;
+        const minDist = big.radius + small.radius;
+        const distSq = dx * dx + dz * dz;
+        if (distSq < minDist * minDist && distSq > 1e-6) {
+          const dist = Math.sqrt(distSq);
+          const nx = dx / dist;
+          const nz = dz / dist;
+          const overlap = minDist - dist;
+
+          // Separate vehicles so they never clip through each other
+          small.pos.x += nx * overlap * 0.8;
+          small.pos.z += nz * overlap * 0.8;
+          big.pos.x -= nx * overlap * 0.2;
+          big.pos.z -= nz * overlap * 0.2;
+
+          if (Math.abs(big.speed) > 1.8 && small.launch) {
+            const impact = THREE.MathUtils.clamp(Math.abs(big.speed) * 1.15, 7.5, 16);
+            small.launch(nx * impact, 12.5 + Math.random() * 2.5, nz * impact);
+            if (small.rider && small.rider !== activeActor) {
+              const lines = t().vehicleLaunchLines;
+              small.rider.dialogueCloud.showTemporaryLine(
+                lines[Math.floor(Math.random() * lines.length)],
+                3.4
+              );
+            }
+          } else {
+            // Smaller vehicle bumped a bigger parked/slow vehicle -> bounce off cleanly
+            small.stop();
+          }
+        }
+      }
+    }
+
+    // 2. Vehicle <-> Bunny on foot collisions (moving vehicles launch bunnies flying into the sky!)
+    for (const v of vehicles) {
+      for (let i = 0; i < rabbits.length; i++) {
+        const actor = rabbits[i];
+        const isPlayer = i === activeIndex;
+        const onAnyVehicle =
+          actor.isNpcDriving ||
+          actor.isNpcBiking ||
+          actor.isOnBus ||
+          (isPlayer && (isDriving || isBiking || isDrivingBus));
+        if (onAnyVehicle) continue;
+
+        const rPos = actor.doll.root.position;
+        if (Math.abs(rPos.y - v.pos.y) > 1.6) continue;
+
+        const dx = rPos.x - v.pos.x;
+        const dz = rPos.z - v.pos.z;
+        const minDist = v.radius + 0.45 * (actor.doll.config.scale ?? 1);
+        const distSq = dx * dx + dz * dz;
+        if (distSq < minDist * minDist && distSq > 1e-6) {
+          const dist = Math.sqrt(distSq);
+          const nx = dx / dist;
+          const nz = dz / dist;
+          const push = minDist - dist;
+          rPos.x += nx * push;
+          rPos.z += nz * push;
+
+          if (Math.abs(v.speed) > 2.0) {
+            const launchSpeed = THREE.MathUtils.clamp(Math.abs(v.speed) * 1.05, 6.5, 14);
+            if (isPlayer) {
+              if (isRoasting) stopRoasting();
+              actor.velocity.set(nx * launchSpeed, 0, nz * launchSpeed);
+              actor.verticalVelocity = 12.5 + v.tier * 1.2;
+              actor.isGrounded = false;
+              if (actor.doll.config.id === 'bluebell') {
+                thorScarf.trigger(actor);
+              }
+            } else if (actor.knockedDownTimer <= 0.4) {
+              cancelNpcBbq(actor);
+              actor.knockVelocity.set(nx * launchSpeed, 0, nz * launchSpeed);
+              actor.verticalVelocity = 12.0 + v.tier * 1.4;
+              actor.isGrounded = false;
+              actor.knockedDownTimer = actor.doll.config.id === 'bluebell' ? 3.8 : 2.8;
+              if (actor.doll.config.id === 'bluebell') {
+                thorScarf.trigger(actor);
+              } else {
+                const lines = t().hitByVehicleLines;
+                actor.dialogueCloud.showTemporaryLine(
+                  lines[Math.floor(Math.random() * lines.length)],
+                  3.2
+                );
+              }
+            }
+          }
+        }
+      }
+    }
 
     village.update(dt, elapsed);
     followCamera.update(activePos, dt);

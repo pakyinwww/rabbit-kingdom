@@ -82,6 +82,15 @@ export type ParkSpotKind = 'trampoline' | 'swing' | 'seesaw' | 'slide' | 'spinne
 export interface ParkPlaySpot {
   kind: ParkSpotKind;
   pos: THREE.Vector3;
+  seatObject?: THREE.Object3D;
+}
+
+export interface SlidePathData {
+  stairsBottom: THREE.Vector3;
+  topPlatform: THREE.Vector3;
+  chuteTop: THREE.Vector3;
+  chuteBottom: THREE.Vector3;
+  slideYaw: number;
 }
 
 export interface VillageWorld {
@@ -92,6 +101,7 @@ export interface VillageWorld {
   boxingRingCenter: THREE.Vector3;
   trampolineSpot: THREE.Vector3;
   parkPlaySpots: ParkPlaySpot[];
+  slidePath: SlidePathData;
   cottageDoors: CottageDoorSpot[];
   update: (dt: number, elapsed: number) => void;
 }
@@ -126,11 +136,11 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   // 1. Sunlit Rolling Meadow Terrain with Vertex-Colored Paths
   buildTerrainMesh(root);
 
-  // 2. Four Cozy Pastel Storybook Cottages
+  // 2. Four Cozy Pastel Storybook Cottages (widely spaced for an open, breezy village)
   const cottages = [
     {
-      x: -14.5,
-      z: -13.5,
+      x: -21.5,
+      z: -19.5,
       rotY: Math.PI * 0.22,
       wallColor: '#fff5e6',
       roofColor: '#df7e78',
@@ -140,8 +150,8 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       seed: 11,
     },
     {
-      x: 14.5,
-      z: -12.5,
+      x: 21.5,
+      z: -18.5,
       rotY: -Math.PI * 0.24,
       wallColor: '#fff3c9',
       roofColor: '#7ea888',
@@ -151,8 +161,8 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       seed: 22,
     },
     {
-      x: -14.2,
-      z: 13.5,
+      x: -21.0,
+      z: 19.5,
       rotY: Math.PI * 0.76,
       wallColor: '#ffe8de',
       roofColor: '#7e9ec2',
@@ -162,8 +172,8 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       seed: 33,
     },
     {
-      x: 14.2,
-      z: 13.5,
+      x: 21.0,
+      z: 19.5,
       rotY: -Math.PI * 0.78,
       wallColor: '#e8f4ea',
       roofColor: '#b986a7',
@@ -229,6 +239,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     boxingRingCenter,
     trampolineSpot: park.trampolineSpot,
     parkPlaySpots: park.playSpots,
+    slidePath: park.slidePath,
     cottageDoors,
     update(dt: number, elapsed: number) {
       park.update(dt, elapsed);
@@ -639,35 +650,35 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
   const foliagePalette = ['#7ac278', '#8ccf7f', '#6cb474', '#9cd483', '#f4b5c4'];
 
   const treeSpots: Array<[number, number, number]> = [
-    // Curated ring around cottages & paths
-    [-21, -8, 1.15],
-    [-19, -20, 1.25],
-    [-7, -21, 1.05],
-    [8, -20, 1.2],
-    [21, -16, 1.15],
-    [22, -4, 1.1],
-    [21, 9, 1.25],
-    [19, 21, 1.15],
-    [6, 21, 1.05],
-    [-7, 22, 1.2],
-    [-21, 18, 1.18],
-    [-22, 5, 1.1],
+    // Curated outer ring framing the spacious cottages, gym, chapel & park
+    [-31, -13, 1.15],
+    [-29, -28, 1.25],
+    [-14, -36, 1.1],
+    [14, -36, 1.2],
+    [30, -26, 1.15],
+    [32, -11, 1.1],
+    [32, 12, 1.25],
+    [29, 28, 1.15],
+    [10, 29, 1.05],
+    [-11, 29, 1.2],
+    [-30, 26, 1.18],
+    [-32, 11, 1.1],
   ];
 
   // Add outer meadow grove trees
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 38; i++) {
     const angle = rand() * Math.PI * 2;
-    const dist = 25 + rand() * 26;
+    const dist = 36 + rand() * 28;
     treeSpots.push([Math.cos(angle) * dist, Math.sin(angle) * dist, 0.9 + rand() * 0.55]);
   }
 
   for (let idx = 0; idx < treeSpots.length; idx++) {
     const [x, z, scale] = treeSpots[idx];
     if (getPathFactor(x, z) > 0.25) continue;
-    if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.z) < POND_RADIUS + 2.2) continue;
-    if (Math.hypot(x - -21.5, z - -0.5) < 7.8) continue;
-    if (Math.hypot(x - 21.5, z - 0.0) < 7.8) continue;
-    if (Math.hypot(x - 0, z - -20.0) < 8.8) continue;
+    if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.z) < POND_RADIUS + 2.6) continue;
+    if (Math.hypot(x - -30.5, z - -1.2) < 9.5) continue;
+    if (Math.hypot(x - 30.5, z - 0.0) < 9.5) continue;
+    if (Math.hypot(x - 0, z - -39.5) < 20.0) continue;
 
     const tree = new THREE.Group();
     const y = getTerrainHeight(x, z);
@@ -732,10 +743,10 @@ function buildMeadowFlora(
     const cz = Math.sin(angle) * dist;
 
     if (getPathFactor(cx, cz) > 0.22) continue;
-    if (Math.hypot(cx - POND_CENTER.x, cz - POND_CENTER.z) < POND_RADIUS + 1.1) continue;
-    if (Math.hypot(cx - -21.5, cz - -0.5) < 6.8) continue;
-    if (Math.hypot(cx - 21.5, cz - 0.0) < 6.8) continue;
-    if (Math.hypot(cx - 0, cz - -20.0) < 8.2) continue;
+    if (Math.hypot(cx - POND_CENTER.x, cz - POND_CENTER.z) < POND_RADIUS + 1.4) continue;
+    if (Math.hypot(cx - -30.5, cz - -1.2) < 8.2) continue;
+    if (Math.hypot(cx - 30.5, cz - 0.0) < 8.2) continue;
+    if (Math.hypot(cx - 0, cz - -39.5) < 18.8) continue;
     let blocked = false;
     for (const col of colliders) {
       if (Math.hypot(cx - col.x, cz - col.z) < col.radius + 0.6) {
@@ -812,8 +823,8 @@ function buildBbqArea(
   sparks: SparkActor[],
   smokePuffs: SmokePuff[]
 ): { center: THREE.Vector3; seats: THREE.Vector3[]; fireLight: THREE.PointLight } {
-  const bx = -6.6;
-  const bz = 8.4;
+  const bx = -9.8;
+  const bz = 10.6;
   const by = getTerrainHeight(bx, bz);
   const center = new THREE.Vector3(bx, by, bz);
 
@@ -1192,7 +1203,7 @@ function buildVillagePond(
  * Builds the Rabbit Kingdom Boxing & Kung Fu Gym (拳館) with an outdoor boxing ring & punching bag!
  */
 function buildBoxingGym(parent: THREE.Object3D, colliders: CircleCollider[]): THREE.Vector3 {
-  const gx = -21.5;
+  const gx = -30.5;
   const gz = -1.2;
   const gy = getTerrainHeight(gx, gz);
 
@@ -1302,9 +1313,9 @@ function buildBoxingGym(parent: THREE.Object3D, colliders: CircleCollider[]): TH
   parent.add(gym);
   colliders.push({ x: gx, z: gz, radius: 4.35, height: 6.2 });
 
-  // --- Outdoor Mini Boxing Ring (right beside the gym so bunnies can hop in & spar!) ---
-  const rx = -15.2;
-  const rz = 3.2;
+  // --- Outdoor Mini Boxing Ring (spaciously beside the gym so bunnies can hop in & spar!) ---
+  const rx = -22.2;
+  const rz = 4.2;
   const ry = getTerrainHeight(rx, rz);
   const ring = new THREE.Group();
   ring.position.set(rx, ry, rz);
@@ -1368,7 +1379,7 @@ function buildBoxingGym(parent: THREE.Object3D, colliders: CircleCollider[]): TH
  * Builds a romantic white storybook Wedding Chapel (教堂) with bell steeple, rose window & floral arch!
  */
 function buildWeddingChapel(parent: THREE.Object3D, colliders: CircleCollider[]): void {
-  const cx = 21.5;
+  const cx = 30.5;
   const cz = 0.0;
   const cy = getTerrainHeight(cx, cz);
 
@@ -1520,14 +1531,15 @@ function buildWeddingChapel(parent: THREE.Object3D, colliders: CircleCollider[])
  */
 function buildPlaygroundPark(
   parent: THREE.Object3D,
-  colliders: CircleCollider[]
+  _colliders: CircleCollider[]
 ): {
   trampolineSpot: THREE.Vector3;
   playSpots: ParkPlaySpot[];
+  slidePath: SlidePathData;
   update: (dt: number, elapsed: number) => void;
 } {
   const px = 0.0;
-  const pz = -20.2;
+  const pz = -39.5;
   const py = getTerrainHeight(px, pz);
 
   const park = new THREE.Group();
@@ -1542,37 +1554,37 @@ function buildPlaygroundPark(
   const lavenderMat = new THREE.MeshStandardMaterial({ color: '#bba4e3', roughness: 0.55 });
   const chromeMat = new THREE.MeshStandardMaterial({ color: '#e4e9ed', metalness: 0.72, roughness: 0.25 });
 
-  // Soft pastel sandy-cream playground ground circle
+  // Extra-large, spacious pastel sandy-cream playground ground circle
   const sandPad = new THREE.Mesh(
-    new THREE.CylinderGeometry(7.2, 7.6, 0.08, 36),
+    new THREE.CylinderGeometry(17.5, 18.2, 0.08, 52),
     new THREE.MeshStandardMaterial({ color: '#eedab9', roughness: 0.96 })
   );
   sandPad.position.y = 0.02;
   sandPad.receiveShadow = true;
   park.add(sandPad);
 
-  // Cute festive bunting entrance posts on south edge of the park
-  for (const bx of [-3.2, 3.2]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 2.8, 10), woodMat);
-    post.position.set(bx, 1.4, 6.2);
+  // Cute festive bunting entrance posts on south edge of the big park
+  for (const bx of [-4.8, 4.8]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 3.2, 10), woodMat);
+    post.position.set(bx, 1.6, 15.6);
     post.castShadow = true;
     park.add(post);
   }
   const flagColors = [pinkMat, yellowMat, mintMat, skyMat, lavenderMat];
-  for (let i = 0; i < 9; i++) {
-    const t = i / 8 - 0.5;
-    const fx = t * 6.0;
-    const sag = (0.25 - t * t) * 1.1;
-    const flag = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.36, 3), flagColors[i % flagColors.length]);
+  for (let i = 0; i < 13; i++) {
+    const t = i / 12 - 0.5;
+    const fx = t * 9.0;
+    const sag = (0.25 - t * t) * 1.4;
+    const flag = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.4, 3), flagColors[i % flagColors.length]);
     flag.rotation.x = Math.PI;
-    flag.position.set(fx, 2.65 - sag, 6.2);
+    flag.position.set(fx, 3.05 - sag, 15.6);
     park.add(flag);
   }
 
-  // --- 1. PASTEL RAINBOW SLIDE (滑梯) ---
+  // --- 1. PASTEL RAINBOW SLIDE (滑梯 — Far west clearing) ---
   const slideGroup = new THREE.Group();
-  slideGroup.position.set(-3.6, 0, 0.5);
-  slideGroup.rotation.y = 0.45;
+  slideGroup.position.set(-11.2, 0, 2.5);
+  slideGroup.rotation.y = 0.5;
 
   // Platform & 4 stilts
   const plat = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 1.4), yellowMat);
@@ -1594,23 +1606,48 @@ function buildPlaygroundPark(
     slideGroup.add(rail);
   }
 
-  // Climbing ladder rungs at the back
-  for (let r = 0; r < 5; r++) {
-    const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.15, 8), mintMat);
-    rung.rotation.z = Math.PI / 2;
-    rung.position.set(0, 0.42 + r * 0.42, -1.78 + r * 0.05);
-    slideGroup.add(rung);
+  // Solid wooden staircase steps (梯級) leading up to the platform from the back
+  const stepCount = 6;
+  for (let r = 0; r < stepCount; r++) {
+    const stepT = (r + 1) / stepCount;
+    const stepY = stepT * 2.1 - 0.1;
+    const stepZ = -3.3 + stepT * 1.85;
+    const stepBlock = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.22, 0.42), woodMat);
+    stepBlock.position.set(0, stepY, stepZ);
+    stepBlock.castShadow = true;
+    stepBlock.receiveShadow = true;
+    slideGroup.add(stepBlock);
+
+    // Side stair support riser
+    const riser = new THREE.Mesh(new THREE.BoxGeometry(1.18, stepY, 0.34), darkWoodMat);
+    riser.position.set(0, stepY / 2, stepZ);
+    riser.receiveShadow = true;
+    slideGroup.add(riser);
+  }
+
+  // Sloped handrails along both sides of the wooden staircase
+  for (const side of [-0.64, 0.64]) {
+    const stairRail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 2.75), skyMat);
+    stairRail.position.set(side, 1.75, -2.42);
+    stairRail.rotation.x = -0.82;
+    stairRail.castShadow = true;
+    slideGroup.add(stairRail);
+
+    const lowPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.065, 1.0, 8), woodMat);
+    lowPost.position.set(side, 0.5, -3.45);
+    lowPost.castShadow = true;
+    slideGroup.add(lowPost);
   }
 
   // Smooth sloped coral-pink slide chute + raised edges
-  const chute = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.12, 3.45), pinkMat);
+  const chute = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.12, 3.45), pinkMat);
   chute.position.set(0, 1.16, 1.05);
   chute.rotation.x = 0.62;
   chute.castShadow = true;
   chute.receiveShadow = true;
   slideGroup.add(chute);
 
-  for (const side of [-0.56, 0.56]) {
+  for (const side of [-0.58, 0.58]) {
     const edge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 3.45), yellowMat);
     edge.position.set(side, 1.24, 1.05);
     edge.rotation.x = 0.62;
@@ -1619,12 +1656,27 @@ function buildPlaygroundPark(
   }
 
   park.add(slideGroup);
-  colliders.push({ x: px - 3.6, z: pz + 0.5, radius: 1.45, height: 2.9 });
 
-  // --- 2. DOUBLE WOODEN SWING SET (雙人千秋) ---
+  // Compute exact world-space coordinates for climbing the stairs & sliding down the chute!
+  const slideWorldOrigin = new THREE.Vector3(px - 11.2, py, pz + 2.5);
+  const slideYaw = slideGroup.rotation.y;
+  const toSlideWorld = (lx: number, ly: number, lz: number): THREE.Vector3 =>
+    new THREE.Vector3(lx, ly, lz)
+      .applyAxisAngle(new THREE.Vector3(0, 1, 0), slideYaw)
+      .add(slideWorldOrigin);
+
+  const slidePath: SlidePathData = {
+    stairsBottom: toSlideWorld(0, 0, -3.55),
+    topPlatform: toSlideWorld(0, 2.28, -0.95),
+    chuteTop: toSlideWorld(0, 2.12, -0.2),
+    chuteBottom: toSlideWorld(0, 0.12, 2.75),
+    slideYaw,
+  };
+
+  // --- 2. DOUBLE WOODEN SWING SET (雙人千秋 — Far east clearing) ---
   const swingGroup = new THREE.Group();
-  swingGroup.position.set(3.6, 0, 0.6);
-  swingGroup.rotation.y = -0.4;
+  swingGroup.position.set(11.2, 0, 2.5);
+  swingGroup.rotation.y = -0.45;
 
   const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 4.1, 10), woodMat);
   topBar.rotation.z = Math.PI / 2;
@@ -1644,6 +1696,7 @@ function buildPlaygroundPark(
   }
 
   const swingPivots: THREE.Group[] = [];
+  const swingSeatAnchors: THREE.Group[] = [];
   const ropeMat = new THREE.MeshStandardMaterial({ color: '#e8dcc8', roughness: 0.9 });
   const seatMats = [yellowMat, mintMat];
   for (let i = 0; i < 2; i++) {
@@ -1661,14 +1714,20 @@ function buildPlaygroundPark(
     seat.castShadow = true;
     pivot.add(seat);
 
+    // Real moving seat anchor mounted directly to the swinging seat!
+    const anchor = new THREE.Group();
+    anchor.position.set(0, -2.42, 0);
+    pivot.add(anchor);
+    swingSeatAnchors.push(anchor);
+
     swingGroup.add(pivot);
     swingPivots.push(pivot);
   }
   park.add(swingGroup);
 
-  // --- 3. PASTEL SEESAW (蹺蹺板) ---
+  // --- 3. PASTEL SEESAW (蹺蹺板 — Wide front-center clearing) ---
   const seesawGroup = new THREE.Group();
-  seesawGroup.position.set(-0.2, 0, 3.2);
+  seesawGroup.position.set(0.0, 0, 9.2);
 
   const fulcrum = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.72, 4), darkWoodMat);
   fulcrum.rotation.y = Math.PI / 4;
@@ -1683,6 +1742,7 @@ function buildPlaygroundPark(
   plank.receiveShadow = true;
   seesawPlankPivot.add(plank);
 
+  const seesawSeatAnchors: THREE.Group[] = [];
   for (const side of [-1, 1]) {
     const seat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.54), side === -1 ? pinkMat : yellowMat);
     seat.position.set(side * 1.55, 0.1, 0);
@@ -1690,12 +1750,19 @@ function buildPlaygroundPark(
     handle.position.set(side * 1.12, 0.16, 0);
     handle.rotation.y = Math.PI / 2;
     seesawPlankPivot.add(seat, handle);
+
+    // Real moving seat anchor facing inward toward the other seesaw rider!
+    const anchor = new THREE.Group();
+    anchor.position.set(side * 1.55, -0.02, 0);
+    anchor.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
+    seesawPlankPivot.add(anchor);
+    seesawSeatAnchors.push(anchor);
   }
   seesawGroup.add(seesawPlankPivot);
   park.add(seesawGroup);
 
-  // --- 4. SUPER-BOUNCY BUNNY TRAMPOLINE (超級彈床) ---
-  const trampLocal = new THREE.Vector3(-0.3, 0, -2.8);
+  // --- 4. SUPER-BOUNCY BUNNY TRAMPOLINE (超級彈床 — Wide back-left clearing) ---
+  const trampLocal = new THREE.Vector3(-7.8, 0, -8.8);
   const trampGroup = new THREE.Group();
   trampGroup.position.copy(trampLocal);
 
@@ -1724,9 +1791,9 @@ function buildPlaygroundPark(
 
   const trampolineSpot = new THREE.Vector3(px + trampLocal.x, py + 0.62, pz + trampLocal.z);
 
-  // --- 5. SPINNING MERRY-GO-ROUND (旋轉轉轉盤) ---
+  // --- 5. SPINNING MERRY-GO-ROUND (旋轉轉轉盤 — Wide back-right clearing) ---
   const spinnerGroup = new THREE.Group();
-  spinnerGroup.position.set(3.8, 0, -3.2);
+  spinnerGroup.position.set(8.4, 0, -8.8);
 
   const spinDisk = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.6, 0.16, 24), lavenderMat);
   spinDisk.position.y = 0.26;
@@ -1743,29 +1810,50 @@ function buildPlaygroundPark(
   wheelTop.position.y = 1.12;
   spinnerGroup.add(wheelTop);
 
+  const spinnerSeatAnchors: THREE.Group[] = [];
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2;
     const rail = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.035, 8, 14, Math.PI), chromeMat);
     rail.position.set(Math.cos(a) * 0.85, 0.34, Math.sin(a) * 0.85);
     rail.rotation.y = -a + Math.PI / 2;
     spinnerGroup.add(rail);
+
+    if (i < 2) {
+      // Mount rider seat directly on the spinning disk facing the center wheel!
+      const sAnchor = new THREE.Group();
+      const sa = a + Math.PI / 4;
+      sAnchor.position.set(Math.cos(sa) * 0.92, 0.14, Math.sin(sa) * 0.92);
+      sAnchor.rotation.y = Math.atan2(-Math.cos(sa), -Math.sin(sa));
+      spinnerGroup.add(sAnchor);
+      spinnerSeatAnchors.push(sAnchor);
+    }
   }
   park.add(spinnerGroup);
 
   parent.add(park);
+  park.updateMatrixWorld(true);
+
+  const worldPosOf = (obj: THREE.Object3D): THREE.Vector3 => {
+    const v = new THREE.Vector3();
+    obj.getWorldPosition(v);
+    return v;
+  };
 
   const playSpots: ParkPlaySpot[] = [
     { kind: 'trampoline', pos: trampolineSpot.clone() },
-    { kind: 'spinner', pos: new THREE.Vector3(px + 3.8, py + 0.34, pz - 3.2) },
-    { kind: 'swing', pos: new THREE.Vector3(px + 3.1, py, pz + 1.4) },
-    { kind: 'seesaw', pos: new THREE.Vector3(px - 1.6, py, pz + 3.2) },
-    { kind: 'seesaw', pos: new THREE.Vector3(px + 1.2, py, pz + 3.2) },
-    { kind: 'slide', pos: new THREE.Vector3(px - 2.6, py, pz + 2.4) },
+    { kind: 'spinner', pos: worldPosOf(spinnerSeatAnchors[0]), seatObject: spinnerSeatAnchors[0] },
+    { kind: 'spinner', pos: worldPosOf(spinnerSeatAnchors[1]), seatObject: spinnerSeatAnchors[1] },
+    { kind: 'swing', pos: worldPosOf(swingSeatAnchors[0]), seatObject: swingSeatAnchors[0] },
+    { kind: 'swing', pos: worldPosOf(swingSeatAnchors[1]), seatObject: swingSeatAnchors[1] },
+    { kind: 'seesaw', pos: worldPosOf(seesawSeatAnchors[0]), seatObject: seesawSeatAnchors[0] },
+    { kind: 'seesaw', pos: worldPosOf(seesawSeatAnchors[1]), seatObject: seesawSeatAnchors[1] },
+    { kind: 'slide', pos: slidePath.stairsBottom.clone() },
   ];
 
   return {
     trampolineSpot,
     playSpots,
+    slidePath,
     update(dt: number, elapsed: number) {
       // Gentle swaying swings
       swingPivots[0].rotation.x = Math.sin(elapsed * 2.2) * 0.42;

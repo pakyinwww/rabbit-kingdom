@@ -69,13 +69,23 @@ function renderCloudTexture(text: string, accentHex: string): THREE.CanvasTextur
   ctx.fill();
   ctx.restore();
 
-  // Cozy readable storybook text (with Traditional Chinese font fallback)
+  // Cozy readable storybook text (automatically wraps long chants onto 2 crisp lines!)
   ctx.save();
-  ctx.font = '800 28px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
   ctx.fillStyle = '#4b3a32';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, width / 2 + 6, 101, 330);
+  if (text.length > 26) {
+    ctx.font = '800 18px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
+    const words = text.split(' ');
+    const mid = Math.ceil(words.length / 2);
+    const line1 = words.slice(0, mid).join(' ');
+    const line2 = words.slice(mid).join(' ');
+    ctx.fillText(line1, width / 2 + 6, 86, 338);
+    ctx.fillText(line2, width / 2 + 6, 114, 338);
+  } else {
+    ctx.font = '800 28px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
+    ctx.fillText(text, width / 2 + 6, 101, 330);
+  }
   ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);

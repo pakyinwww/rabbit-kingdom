@@ -28,6 +28,8 @@ export class CozyCar {
   public steerAngle = 0;
   public verticalVelocity = 0;
   public isGrounded = true;
+  public readonly knockVelocity = new THREE.Vector3();
+  private launchCooldown = 0;
 
   private readonly keys = new Set<string>();
   private hopQueued = false;
@@ -259,6 +261,16 @@ export class CozyCar {
     return false;
   }
 
+  /** Launches this car (and its driver!) flying through the air when bumped by a bigger vehicle! */
+  public launch(vx: number, vy: number, vz: number): void {
+    if (this.launchCooldown > 0) return;
+    this.knockVelocity.set(vx, 0, vz);
+    this.verticalVelocity = vy;
+    this.isGrounded = false;
+    this.speed *= 0.25;
+    this.launchCooldown = 1.2;
+  }
+
   public update(
     dt: number,
     isDriven: boolean,
@@ -343,14 +355,19 @@ export class CozyCar {
       this.root.rotation.y += steerInput * TURN_RATE * speedTurnFactor * dirSign * dt;
     }
 
-    // Move car along facing direction (+Z local)
+    if (this.launchCooldown > 0) {
+      this.launchCooldown = Math.max(0, this.launchCooldown - dt);
+    }
+
     const forwardX = Math.sin(this.root.rotation.y);
     const forwardZ = Math.cos(this.root.rotation.y);
     const prevX = this.root.position.x;
     const prevZ = this.root.position.z;
 
-    this.root.position.x += forwardX * this.speed * dt;
-    this.root.position.z += forwardZ * this.speed * dt;
+    this.root.position.x += (forwardX * this.speed + this.knockVelocity.x) * dt;
+    this.root.position.z += (forwardZ * this.speed + this.knockVelocity.z) * dt;
+    this.knockVelocity.multiplyScalar(Math.exp(-3.2 * dt));
+    if (this.knockVelocity.lengthSq() < 0.01) this.knockVelocity.set(0, 0, 0);
 
     resolveCircleCollisions(this.root.position, 1.35, colliders);
 

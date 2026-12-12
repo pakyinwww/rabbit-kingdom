@@ -75,6 +75,9 @@ export interface RabbitAnimationInput {
   laisee?: boolean;
   pushing?: boolean;
   knockedDown?: boolean;
+  sliding?: boolean;
+  sitting?: boolean;
+  thorStrike?: boolean;
 }
 
 /**
@@ -117,6 +120,9 @@ export class RabbitDoll {
 
   // Cute 3D wedding red packet (利是) held out when asking for 人情
   private readonly laiseeMesh: THREE.Group;
+
+  // Optional removable gingham neckerchief (for 訓覺兔's Thor-Shawl Easter egg!)
+  private scarfMesh: THREE.Object3D | null = null;
 
   private walkPhase = 0;
   private earBounce = 0;
@@ -484,6 +490,7 @@ export class RabbitDoll {
       scarfRing.rotation.x = Math.PI / 2;
       scarfRing.position.y = 0.625;
       scarfRing.castShadow = true;
+      this.scarfMesh = scarfRing;
       this.bodyGroup.add(scarfRing);
 
       // White scalloped lace trim beads around the front neckline
@@ -1150,6 +1157,13 @@ export class RabbitDoll {
     this.selectionRing.visible = selected;
   }
 
+  /** Shows or hides the gingham neckerchief (used when 訓覺兔 drops & recalls its Shawl!). */
+  public setScarfVisible(visible: boolean): void {
+    if (this.scarfMesh) {
+      this.scarfMesh.visible = visible;
+    }
+  }
+
   /** Shows or hides the 3D BBQ roasting skewer with the selected food on the tip. */
   public setRoastingFood(food: BbqFoodId | null): void {
     if (food === this.currentSkewerFood) return;
@@ -1220,6 +1234,9 @@ export class RabbitDoll {
       laisee = false,
       pushing = false,
       knockedDown = false,
+      sliding = false,
+      sitting = false,
+      thorStrike = false,
     } = input;
     const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 1.5);
     const isMoving = speed > 0.15;
@@ -1277,7 +1294,20 @@ export class RabbitDoll {
 
     this.laiseeMesh.visible = laisee;
 
-    if (knockedDown) {
+    if (thorStrike) {
+      // Heroic Thor lightning power-up pose: arms raised high to the sky + electric tremble!
+      const zap = Math.sin(elapsed * 52) * 0.12;
+      leftArmX = -2.65 + zap;
+      rightArmX = -2.65 - zap;
+      leftArmZ = -0.35;
+      rightArmZ = 0.35;
+      leftLegTarget = -0.15;
+      rightLegTarget = 0.15;
+      bodyPitch = -0.12;
+      bodyRoll = zap * 0.6;
+      headRoll = -zap;
+      headPitch = -0.22;
+    } else if (knockedDown) {
       // Dramatic plushie tumble flat on the ground, paws & legs flailing helplessly!
       const flail = Math.sin(elapsed * 18 + this.idleOffset);
       leftArmX = -0.9 + flail * 0.65;
@@ -1377,6 +1407,26 @@ export class RabbitDoll {
       bodyRoll = 0;
       headRoll = 0.14;
       headPitch = 0.04;
+    } else if (sliding) {
+      // Wheee!! Seated sliding down the chute: legs straight forward, arms raised high in joy!
+      leftLegTarget = -1.42;
+      rightLegTarget = -1.42;
+      leftArmX = -2.45 + Math.sin(elapsed * 12) * 0.16;
+      rightArmX = -2.45 - Math.sin(elapsed * 12) * 0.16;
+      leftArmZ = -0.35;
+      rightArmZ = 0.35;
+      bodyPitch = -0.32;
+      headRoll = Math.sin(elapsed * 8) * 0.08;
+    } else if (sitting) {
+      // Cozy seated playground pose (swings / seesaw / spinner): legs bent forward, paws holding rails/ropes!
+      leftLegTarget = -1.3;
+      rightLegTarget = -1.3;
+      leftArmX = -1.15;
+      rightArmX = -1.15;
+      leftArmZ = -0.18;
+      rightArmZ = 0.18;
+      bodyPitch = 0.04;
+      headRoll = Math.sin(elapsed * 3.0 + this.idleOffset) * 0.07;
     } else if (biking) {
       // Cozy bicycle pedaling pose: paws gripping handlebars, legs pedaling!
       const pedal = Math.sin(elapsed * (3 + moveFactor * 11));
@@ -1431,7 +1481,20 @@ export class RabbitDoll {
     const earSway = Math.sin(elapsed * 1.9 + this.idleOffset) * 0.04;
     this.laiseeMesh.visible = laisee;
 
-    if (knockedDown) {
+    if (thorStrike) {
+      // Heroic Thor lightning power-up pose: arms raised high to the sky + electric tremble!
+      const zap = Math.sin(elapsed * 52) * 0.12;
+      leftArmX = -2.65 + zap;
+      rightArmX = -2.65 - zap;
+      leftArmZ = -0.35;
+      rightArmZ = 0.35;
+      leftLegTarget = -0.15;
+      rightLegTarget = 0.15;
+      bodyPitch = -0.12;
+      bodyRoll = zap * 0.6;
+      headRoll = -zap;
+      headPitch = -0.22;
+    } else if (knockedDown) {
       // Dramatic plushie tumble flat on the ground, paws & legs flailing helplessly!
       const flail = Math.sin(elapsed * 18 + this.idleOffset);
       leftArmX = -0.9 + flail * 0.65;
@@ -1557,12 +1620,16 @@ export class RabbitDoll {
     }
 
     let expr: RabbitExpression = input.expression ?? this.autoExpression;
-    if (sleeping) {
+    if (thorStrike) {
+      expr = 'surprised';
+    } else if (sleeping) {
       expr = 'sleepy';
     } else if (knockedDown) {
       expr = 'surprised';
     } else if (pushing) {
       expr = 'angry';
+    } else if (sliding || sitting) {
+      expr = 'happy';
     } else if (laisee) {
       expr = 'blush';
     } else if (kungfu !== 'none') {

@@ -13,6 +13,7 @@ import {
   type CircleCollider,
   type ParkPlaySpot,
   type ParkSpotKind,
+  type SlidePathData,
 } from '../world/CottageVillage';
 
 export const RABBIT_FAMILY_CONFIGS: RabbitDollConfig[] = [
@@ -305,9 +306,12 @@ export interface RabbitActor {
   parkState: 'none' | 'walking' | 'playing';
   parkSpotKind: ParkSpotKind;
   parkSpotTarget: THREE.Vector3;
+  parkSeatObject: THREE.Object3D | null;
   parkSpotIndex: number;
   parkTimer: number;
   parkCooldown: number;
+  slidePhase: 'none' | 'climbing' | 'sliding';
+  slideProgress: number;
   flyTimer: number;
   flyCooldown: number;
   flyAltitude: number;
@@ -384,9 +388,12 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       parkState: 'none',
       parkSpotKind: 'trampoline',
       parkSpotTarget: new THREE.Vector3(),
+      parkSeatObject: null,
       parkSpotIndex: -1,
       parkTimer: 0,
       parkCooldown: idx % 3 === 1 ? 1.5 + idx * 0.6 : 6.0 + idx * 1.8,
+      slidePhase: 'none',
+      slideProgress: 0,
       flyTimer: 0,
       flyCooldown: 4.5 + idx * 3.1,
       flyAltitude: 4.0,
@@ -424,7 +431,10 @@ export function cancelNpcPark(actor: RabbitActor): void {
   if (actor.parkState !== 'none') {
     actor.parkState = 'none';
     actor.parkSpotIndex = -1;
+    actor.parkSeatObject = null;
     actor.parkTimer = 0;
+    actor.slidePhase = 'none';
+    actor.slideProgress = 0;
     actor.parkCooldown = 12 + Math.random() * 12;
   }
 }
@@ -466,6 +476,12 @@ function clearInteraction(actor: RabbitActor): void {
   }
 }
 
+let onBluebellHitCallback: ((actor: RabbitActor) => void) | null = null;
+
+export function setOnBluebellHit(cb: (actor: RabbitActor) => void): void {
+  onBluebellHitCallback = cb;
+}
+
 /** Triggers a playful shove from `pusher` knocking `victim` flat onto the grass! */
 export function triggerBunnyShove(pusher: RabbitActor, victim: RabbitActor): void {
   cancelNpcBbq(victim);
@@ -482,7 +498,7 @@ export function triggerBunnyShove(pusher: RabbitActor, victim: RabbitActor): voi
   pusher.interactionCooldown = 7 + Math.random() * 4;
 
   victim.doll.root.rotation.y = Math.atan2(-nx, -nz);
-  victim.knockedDownTimer = 2.6 + Math.random() * 0.9;
+  victim.knockedDownTimer = 3.6;
   victim.knockVelocity.set(nx * 5.8, 0, nz * 5.8);
   victim.verticalVelocity = 4.2;
   victim.isGrounded = false;
@@ -491,7 +507,11 @@ export function triggerBunnyShove(pusher: RabbitActor, victim: RabbitActor): voi
   const tr = t();
   const [pushLine, fallLine] = tr.pushLines[Math.floor(Math.random() * tr.pushLines.length)];
   pusher.dialogueCloud.showTemporaryLine(pushLine, 2.8);
-  victim.dialogueCloud.showTemporaryLine(fallLine, victim.knockedDownTimer + 0.5);
+  victim.dialogueCloud.showTemporaryLine(fallLine, 1.4);
+
+  if (victim.doll.config.id === 'bluebell') {
+    onBluebellHitCallback?.(victim);
+  }
 }
 
 /**
@@ -509,7 +529,10 @@ export function resolveRabbitCollisions(
     const aInVehicle =
       a.isNpcDriving || a.isNpcBiking || a.isOnBus || (i === activeIndex && playerInVehicle);
     if (aInVehicle) continue;
-    const aSeated = a.bbqState === 'roasting' || (i === activeIndex && playerRoasting);
+    const aSeated =
+      a.bbqState === 'roasting' ||
+      (a.parkState === 'playing' && a.parkSeatObject !== null) ||
+      (i === activeIndex && playerRoasting);
 
     for (let j = i + 1; j < rabbits.length; j++) {
       const b = rabbits[j];
@@ -527,7 +550,10 @@ export function resolveRabbitCollisions(
       // Skip if one bunny is jumping or helicopter-flying overhead
       if (Math.abs(posA.y - posB.y) > 1.15) continue;
 
-      const bSeated = b.bbqState === 'roasting' || (j === activeIndex && playerRoasting);
+      const bSeated =
+        b.bbqState === 'roasting' ||
+        (b.parkState === 'playing' && b.parkSeatObject !== null) ||
+        (j === activeIndex && playerRoasting);
       const rA = 0.4 * (a.doll.config.scale ?? 1);
       const rB = 0.4 * (b.doll.config.scale ?? 1);
       const minDist = rA + rB;
@@ -682,8 +708,8 @@ export function updateRabbitInteractions(
     }
   }
 
-  // Let up to 4 non-controlled bunnies head up to the North Playground Park to play!
-  if (parkPlaySpots && parkPlaySpots.length > 0 && activeParkCount < 4) {
+  // Let up to 6 non-controlled bunnies head up to the North Playground Park to play!
+  if (parkPlaySpots && parkPlaySpots.length > 0 && activeParkCount < 6) {
     const usedParkSpots = new Set<number>();
     for (const r of rabbits) {
       if (r.parkState !== 'none' && r.parkSpotIndex >= 0) {
@@ -721,10 +747,11 @@ export function updateRabbitInteractions(
       r.parkSpotIndex = chosen;
       r.parkSpotKind = parkPlaySpots[chosen].kind;
       r.parkSpotTarget.copy(parkPlaySpots[chosen].pos);
+      r.parkSeatObject = parkPlaySpots[chosen].seatObject ?? null;
       r.parkState = 'walking';
-      r.parkTimer = 10 + Math.random() * 5;
+      r.parkTimer = 11 + Math.random() * 5;
       activeParkCount++;
-      if (activeParkCount >= 4) break;
+      if (activeParkCount >= 6) break;
     }
   }
 
@@ -906,7 +933,9 @@ export function updateAutonomousRabbit(
   dt: number,
   elapsed: number,
   colliders: CircleCollider[],
-  bbqSpot?: THREE.Vector3
+  bbqSpot?: THREE.Vector3,
+  slidePath?: SlidePathData,
+  thorStrike = false
 ): void {
   const pos = actor.doll.root.position;
   let horizontalSpeed = 0;
@@ -1023,6 +1052,10 @@ export function updateAutonomousRabbit(
     const dist = Math.hypot(dx, dz);
     if (dist < 0.75) {
       actor.parkState = 'playing';
+      if (actor.parkSpotKind === 'slide') {
+        actor.slidePhase = 'climbing';
+        actor.slideProgress = 0;
+      }
       const lines = t().parkNpcLines[actor.parkSpotKind];
       actor.dialogueCloud.showTemporaryLine(
         lines[Math.floor(Math.random() * lines.length)],
@@ -1052,12 +1085,38 @@ export function updateAutonomousRabbit(
         actor.verticalVelocity = 15.8 + Math.random() * 2.4;
         actor.isGrounded = false;
       }
-    } else if (actor.parkSpotKind === 'spinner') {
-      // Ride around on the spinning merry-go-round!
-      const ang = elapsed * 0.85 + actor.parkSpotIndex;
-      pos.x = actor.parkSpotTarget.x + Math.cos(ang) * 0.9;
-      pos.z = actor.parkSpotTarget.z + Math.sin(ang) * 0.9;
-      actor.doll.root.rotation.y = -ang;
+    } else if (actor.parkSeatObject) {
+      // Really sit right onto the moving 3D Swing seat, Seesaw seat, or Spinning Merry-Go-Round!
+      actor.parkSeatObject.getWorldPosition(pos);
+      const fwd = new THREE.Vector3();
+      actor.parkSeatObject.getWorldDirection(fwd);
+      actor.doll.root.rotation.y = Math.atan2(fwd.x, fwd.z);
+    } else if (actor.parkSpotKind === 'slide' && slidePath) {
+      // Really climb up the wooden stairs (梯級) and then slide down the pink chute!
+      actor.doll.root.rotation.y = slidePath.slideYaw;
+      if (actor.slidePhase === 'climbing') {
+        actor.slideProgress += dt / 1.75;
+        const p = Math.min(1, actor.slideProgress);
+        pos.lerpVectors(slidePath.stairsBottom, slidePath.topPlatform, p);
+        horizontalSpeed = 2.6;
+        if (actor.slideProgress >= 1) {
+          actor.slidePhase = 'sliding';
+          actor.slideProgress = 0;
+          const lines = t().parkNpcLines.slide;
+          actor.dialogueCloud.showTemporaryLine(lines[0], 2.8);
+        }
+      } else if (actor.slidePhase === 'sliding') {
+        actor.slideProgress += dt / 1.15;
+        const p = Math.min(1, actor.slideProgress);
+        const eased = p * p * (1.8 - 0.8 * p);
+        pos.lerpVectors(slidePath.chuteTop, slidePath.chuteBottom, eased);
+        horizontalSpeed = 0;
+        if (actor.slideProgress >= 1) {
+          actor.slidePhase = 'none';
+          actor.slideProgress = 0;
+          cancelNpcPark(actor);
+        }
+      }
     } else {
       // Playful joyful hopping around the swing / seesaw / slide!
       actor.hopCooldown -= dt;
@@ -1195,12 +1254,13 @@ export function updateAutonomousRabbit(
   resolveCircleCollisions(pos, 0.45, colliders);
 
   // Vertical hop, occasional NPC helicopter-ear flight, & terrain grounding
+  const onSeatRide = actor.parkState === 'playing' && actor.parkSeatObject !== null;
+  const onSlide = actor.parkState === 'playing' && actor.parkSpotKind === 'slide' && actor.slidePhase !== 'none';
   const groundY = actor.inRingMatch
     ? actor.ringCornerPos.y
     : actor.bbqState === 'roasting'
       ? actor.bbqSpotTarget.y
-      : actor.parkState === 'playing' &&
-          (actor.parkSpotKind === 'trampoline' || actor.parkSpotKind === 'spinner')
+      : actor.parkState === 'playing' && actor.parkSpotKind === 'trampoline'
         ? actor.parkSpotTarget.y
         : getTerrainHeight(pos.x, pos.z);
   let justLanded = false;
@@ -1240,7 +1300,10 @@ export function updateAutonomousRabbit(
   }
 
   const isFlying = actor.flyTimer > 0;
-  if (isFlying) {
+  if (onSlide || onSeatRide) {
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+  } else if (isFlying) {
     const desiredY = groundY + actor.flyAltitude + Math.sin(elapsed * 3.2) * 0.35;
     actor.verticalVelocity = (desiredY - pos.y) * 2.8;
     pos.y += actor.verticalVelocity * dt;
@@ -1273,5 +1336,8 @@ export function updateAutonomousRabbit(
     laisee: actor.laiseeTimer > 0,
     pushing: actor.pushTimer > 0,
     knockedDown: actor.knockedDownTimer > 0,
+    sliding: actor.slidePhase === 'sliding',
+    sitting: onSeatRide,
+    thorStrike,
   });
 }
