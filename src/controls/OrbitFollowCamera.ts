@@ -15,10 +15,11 @@ export class OrbitFollowCamera {
   private readonly minDistance = 3.2;
   private readonly maxDistance = 16.5;
 
-  private isDragging = false;
+  private readonly activePointers = new Map<number, { x: number; y: number }>();
   private dragDistance = 0;
-  private lastX = 0;
-  private lastY = 0;
+  private hadMultiTouch = false;
+  private lastPointerType = 'mouse';
+  private lastPinchDistance: number | null = null;
 
   private readonly currentTarget = new THREE.Vector3();
   private readonly desiredTarget = new THREE.Vector3();
@@ -32,42 +33,83 @@ export class OrbitFollowCamera {
     this.domElement.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerUp);
     this.domElement.addEventListener('wheel', this.onWheel, { passive: false });
     this.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  /** Returns true if the last pointer interaction was a clean click (not a camera drag). */
+  /** Returns true if the last pointer interaction was a clean click/tap (not a camera drag or pinch). */
   public wasClick(): boolean {
-    return this.dragDistance < 6;
+    if (this.hadMultiTouch) return false;
+    const threshold = this.lastPointerType === 'touch' ? 12 : 6;
+    return this.dragDistance < threshold;
+  }
+
+  private getPinchDistance(): number {
+    const pts = Array.from(this.activePointers.values());
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
   }
 
   private readonly onPointerDown = (e: PointerEvent): void => {
-    this.isDragging = true;
-    this.dragDistance = 0;
-    this.lastX = e.clientX;
-    this.lastY = e.clientY;
+    this.lastPointerType = e.pointerType;
+    if (this.activePointers.size === 0) {
+      this.dragDistance = 0;
+      this.hadMultiTouch = false;
+    }
+    this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.activePointers.size >= 2) {
+      this.hadMultiTouch = true;
+      this.lastPinchDistance = this.getPinchDistance();
+    } else {
+      this.lastPinchDistance = null;
+    }
     this.domElement.classList.add('dragging');
   };
 
   private readonly onPointerMove = (e: PointerEvent): void => {
-    if (!this.isDragging) return;
-    const dx = e.clientX - this.lastX;
-    const dy = e.clientY - this.lastY;
-    this.lastX = e.clientX;
-    this.lastY = e.clientY;
+    const prev = this.activePointers.get(e.pointerId);
+    if (!prev) return;
+
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    prev.x = e.clientX;
+    prev.y = e.clientY;
     this.dragDistance += Math.hypot(dx, dy);
 
-    this.yaw -= dx * 0.0065;
+    if (this.activePointers.size >= 2) {
+      const pinchDist = this.getPinchDistance();
+      if (this.lastPinchDistance !== null && pinchDist > 0) {
+        const delta = this.lastPinchDistance - pinchDist;
+        this.distance = THREE.MathUtils.clamp(
+          this.distance + delta * 0.025,
+          this.minDistance,
+          this.maxDistance
+        );
+      }
+      this.lastPinchDistance = pinchDist;
+      return;
+    }
+
+    const sensitivityYaw = e.pointerType === 'touch' ? 0.0075 : 0.0065;
+    const sensitivityPitch = e.pointerType === 'touch' ? 0.006 : 0.0055;
+    this.yaw -= dx * sensitivityYaw;
     this.pitch = THREE.MathUtils.clamp(
-      this.pitch + dy * 0.0055,
+      this.pitch + dy * sensitivityPitch,
       this.minPitch,
       this.maxPitch
     );
   };
 
-  private readonly onPointerUp = (): void => {
-    this.isDragging = false;
-    this.domElement.classList.remove('dragging');
+  private readonly onPointerUp = (e: PointerEvent): void => {
+    if (!this.activePointers.has(e.pointerId)) return;
+    this.activePointers.delete(e.pointerId);
+    if (this.activePointers.size < 2) {
+      this.lastPinchDistance = null;
+    }
+    if (this.activePointers.size === 0) {
+      this.domElement.classList.remove('dragging');
+    }
   };
 
   private readonly onWheel = (e: WheelEvent): void => {

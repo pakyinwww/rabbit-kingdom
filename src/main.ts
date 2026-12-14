@@ -15,6 +15,7 @@ import {
 import { ThorScarfEvent } from './entities/ThorScarfEvent';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
+import { MobileControls } from './controls/MobileControls';
 import { CozyCar } from './entities/CozyCar';
 import { CozyBike } from './entities/CozyBike';
 import { CozyBus } from './entities/CozyBus';
@@ -63,13 +64,16 @@ function init(): void {
   const canvas = document.getElementById('scene-canvas') as HTMLCanvasElement;
   const switcherEl = document.getElementById('rabbit-switcher') as HTMLElement;
 
+  const isMobileDevice =
+    window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 820;
+
   // --- Renderer ---
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !isMobileDevice || window.devicePixelRatio < 2,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileDevice ? 1.5 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -86,8 +90,10 @@ function init(): void {
   createSkyDome(scene);
 
   // --- Camera ---
+  const getResponsiveFov = (): number =>
+    window.innerWidth / Math.max(1, window.innerHeight) < 0.85 ? 58 : 50;
   const camera = new THREE.PerspectiveCamera(
-    50,
+    getResponsiveFov(),
     window.innerWidth / window.innerHeight,
     0.1,
     220
@@ -100,7 +106,8 @@ function init(): void {
   const sunLight = new THREE.DirectionalLight('#fff2d9', 1.95);
   sunLight.position.set(22, 30, 18);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  const shadowSize = isMobileDevice ? 1024 : 2048;
+  sunLight.shadow.mapSize.set(shadowSize, shadowSize);
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = 90;
   sunLight.shadow.camera.left = -32;
@@ -135,6 +142,50 @@ function init(): void {
   // --- Controls ---
   const followCamera = new OrbitFollowCamera(camera, canvas);
   const playerController = new PlayerController();
+  let mobileHonkQueued = false;
+
+  function triggerPlayerShove(): void {
+    if (isIndoors || isDriving || isBiking || isDrivingBus) return;
+    const player = rabbits[activeIndex];
+    let target: RabbitActor | null = null;
+    let bestDist = 2.8;
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (r.isNpcDriving || r.isNpcBiking || r.isOnBus || r.knockedDownTimer > 0) continue;
+      const d = r.doll.root.position.distanceTo(player.doll.root.position);
+      if (d < bestDist) {
+        bestDist = d;
+        target = r;
+      }
+    }
+    if (target) {
+      triggerBunnyShove(player, target);
+    }
+  }
+
+  const mobileControls = new MobileControls({
+    onHopOrHonk: () => {
+      if (isDriving || isBiking || isDrivingBus) {
+        mobileHonkQueued = true;
+      } else if (!isSleeping) {
+        playerController.queueHop();
+      }
+    },
+    onToggleHelicopter: () => {
+      if (!isIndoors && !isDriving && !isBiking && !isDrivingBus) {
+        playerController.toggleHelicopter();
+      }
+    },
+    onKungFu: () => {
+      if (!isIndoors && !isDriving && !isBiking && !isDrivingBus && !isRoasting) {
+        playerController.triggerKungFu();
+      }
+    },
+    onShove: () => {
+      triggerPlayerShove();
+    },
+  });
 
   // --- HUD Switcher Pills & i18n ---
   const pillButtons: HTMLButtonElement[] = [];
@@ -889,6 +940,7 @@ function init(): void {
     ctrlZoomEl.textContent = tr.controls.zoom;
     ctrlClickKeyEl.textContent = tr.controls.clickRabbitKey;
     ctrlSwitchEl.textContent = tr.controls.switchRabbit;
+    mobileControls.setLabels(tr.mobile);
 
     langZhBtn.classList.toggle('active', locale === 'zh-TW');
     langEnBtn.classList.toggle('active', locale === 'en');
@@ -941,24 +993,8 @@ function init(): void {
       boardNearbyBunniesOntoBus(4);
     } else if (e.code === 'KeyR' && !e.repeat && nearBbq) {
       swapBbqFood();
-    } else if (e.code === 'KeyP' && !e.repeat && !isIndoors && !isDriving && !isBiking) {
-      // Let the player playfully shove the nearest bunny onto the grass!
-      const player = rabbits[activeIndex];
-      let target: RabbitActor | null = null;
-      let bestDist = 2.8;
-      for (let i = 0; i < rabbits.length; i++) {
-        if (i === activeIndex) continue;
-        const r = rabbits[i];
-        if (r.isNpcDriving || r.isNpcBiking || r.knockedDownTimer > 0) continue;
-        const d = r.doll.root.position.distanceTo(player.doll.root.position);
-        if (d < bestDist) {
-          bestDist = d;
-          target = r;
-        }
-      }
-      if (target) {
-        triggerBunnyShove(player, target);
-      }
+    } else if (e.code === 'KeyP' && !e.repeat) {
+      triggerPlayerShove();
     }
   });
 
@@ -988,12 +1024,14 @@ function init(): void {
   });
 
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
     const picked = pickRabbitAtEvent(e);
     canvas.classList.toggle('hovering-rabbit', picked !== -1);
   });
 
   // --- Resize Handling ---
   window.addEventListener('resize', () => {
+    camera.fov = getResponsiveFov();
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1008,6 +1046,34 @@ function init(): void {
     const elapsed = clock.elapsedTime;
 
     const activeActor = rabbits[activeIndex];
+
+    // Feed touch / virtual joystick inputs into player controller & vehicles
+    const controlMode = isIndoors
+      ? 'indoor'
+      : isDrivingBus
+        ? 'bus'
+        : isDriving
+          ? 'car'
+          : isBiking
+            ? 'bike'
+            : 'foot';
+    mobileControls.setMode(controlMode, playerController.isHelicopterToggled());
+
+    const touchHonkNow = mobileHonkQueued;
+    mobileHonkQueued = false;
+    const vehicleTouchInput = {
+      throttle: mobileControls.moveY,
+      steer: -mobileControls.moveX,
+      boost: mobileControls.sprinting,
+      honk: touchHonkNow,
+    };
+
+    playerController.setTouchInput(
+      mobileControls.moveX,
+      mobileControls.moveY,
+      mobileControls.sprinting,
+      mobileControls.holdingJump
+    );
 
     if (isIndoors) {
       // Cozy indoor bedroom loop
@@ -1103,10 +1169,16 @@ function init(): void {
         }
       }
     } else {
-      car.update(dt, true, village.colliders, () => {
-        honkBannerTimer = 1.4;
-        updateCarHudText();
-      });
+      car.update(
+        dt,
+        true,
+        village.colliders,
+        () => {
+          honkBannerTimer = 1.4;
+          updateCarHudText();
+        },
+        vehicleTouchInput
+      );
     }
 
     if (honkBannerTimer > 0) {
@@ -1163,10 +1235,16 @@ function init(): void {
         }
       }
     } else {
-      bike.update(dt, true, village.colliders, () => {
-        bellBannerTimer = 1.4;
-        updateBikeHudText();
-      });
+      bike.update(
+        dt,
+        true,
+        village.colliders,
+        () => {
+          bellBannerTimer = 1.4;
+          updateBikeHudText();
+        },
+        vehicleTouchInput
+      );
     }
 
     if (bellBannerTimer > 0) {
@@ -1223,10 +1301,16 @@ function init(): void {
         }
       }
     } else {
-      bus.update(dt, true, village.colliders, () => {
-        busHonkTimer = 1.4;
-        updateBusHudText();
-      });
+      bus.update(
+        dt,
+        true,
+        village.colliders,
+        () => {
+          busHonkTimer = 1.4;
+          updateBusHudText();
+        },
+        vehicleTouchInput
+      );
     }
 
     if (busHonkTimer > 0) {

@@ -16,6 +16,16 @@ export interface Translations {
     clickRabbitKey: string;
     switchRabbit: string;
   };
+  mobile: {
+    hop: string;
+    honk: string;
+    bell: string;
+    sprint: string;
+    boost: string;
+    fly: string;
+    kungfu: string;
+    shove: string;
+  };
   bbq: {
     promptStart: string;
     promptStop: string;
@@ -86,6 +96,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       zoom: '縮放',
       clickRabbitKey: '點擊兔兔',
       switchRabbit: '切換',
+    },
+    mobile: {
+      hop: '跳躍',
+      honk: '響咹',
+      bell: '響鈴',
+      sprint: '奔跑',
+      boost: '加速',
+      fly: '直升機',
+      kungfu: '功夫',
+      shove: '推推',
     },
     bbq: {
       promptStart: '按 E 燒嘢食 🔥',
@@ -518,6 +538,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       zoom: 'Zoom',
       clickRabbitKey: 'Click Rabbit',
       switchRabbit: 'Switch',
+    },
+    mobile: {
+      hop: 'Hop',
+      honk: 'Honk',
+      bell: 'Bell',
+      sprint: 'Sprint',
+      boost: 'Boost',
+      fly: 'Fly',
+      kungfu: 'Kung Fu',
+      shove: 'Shove',
     },
     bbq: {
       promptStart: 'Press E to BBQ 🔥',

@@ -2,7 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#cde7f5" />
     <title>Rabbit Kingdom — Cozy 3D Plush World</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -72,6 +78,43 @@
           <kbd id="ctrl-click-key">Click Rabbit</kbd><span id="ctrl-switch">Switch</span>
         </div>
       </aside>
+
+      <div class="mobile-controls" id="mobile-controls" aria-label="Touch controls">
+        <div class="mobile-joystick" id="mobile-joystick" aria-label="Move joystick">
+          <span class="joy-arrow joy-up"></span>
+          <span class="joy-arrow joy-down"></span>
+          <span class="joy-arrow joy-left"></span>
+          <span class="joy-arrow joy-right"></span>
+          <div class="mobile-joystick-knob" id="mobile-joystick-knob"></div>
+        </div>
+
+        <div class="mobile-action-pad">
+          <div class="mobile-action-secondary">
+            <button type="button" class="m-btn m-btn-sm" id="mobile-btn-fly">
+              <span class="m-btn-icon">🚁</span>
+              <span class="m-btn-label">直升機</span>
+            </button>
+            <button type="button" class="m-btn m-btn-sm" id="mobile-btn-kungfu">
+              <span class="m-btn-icon">🥋</span>
+              <span class="m-btn-label">功夫</span>
+            </button>
+            <button type="button" class="m-btn m-btn-sm" id="mobile-btn-shove">
+              <span class="m-btn-icon">👋</span>
+              <span class="m-btn-label">推推</span>
+            </button>
+          </div>
+          <div class="mobile-action-primary">
+            <button type="button" class="m-btn m-btn-md" id="mobile-btn-sprint">
+              <span class="m-btn-icon">⚡</span>
+              <span class="m-btn-label">奔跑</span>
+            </button>
+            <button type="button" class="m-btn m-btn-lg" id="mobile-btn-hop">
+              <span class="m-btn-icon">⬆️</span>
+              <span class="m-btn-label">跳躍</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

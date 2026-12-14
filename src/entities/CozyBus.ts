@@ -267,18 +267,25 @@ export class CozyBus {
     dt: number,
     isDriven: boolean,
     colliders: CircleCollider[],
-    onHonk?: () => void
+    onHonk?: () => void,
+    touchInput?: { throttle: number; steer: number; boost: boolean; honk: boolean }
   ): void {
+    const kbThrottle =
+      (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
+      (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
+    const kbSteer =
+      (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) -
+      (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0);
     const throttle = isDriven
-      ? (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
-        (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0)
+      ? THREE.MathUtils.clamp(kbThrottle + (touchInput?.throttle ?? 0), -1, 1)
       : 0;
     const steerInput = isDriven
-      ? (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) -
-        (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0)
+      ? THREE.MathUtils.clamp(kbSteer + (touchInput?.steer ?? 0), -1, 1)
       : 0;
-    const boosting = isDriven && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
-    const honkNow = isDriven && this.consumeHop();
+    const boosting =
+      isDriven &&
+      (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || Boolean(touchInput?.boost));
+    const honkNow = isDriven && (this.consumeHop() || Boolean(touchInput?.honk));
     if (!isDriven) this.hopQueued = false;
 
     this.stepPhysics(dt, throttle, steerInput, boosting, honkNow, colliders, onHonk);

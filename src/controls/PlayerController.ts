@@ -24,6 +24,37 @@ export class PlayerController {
   private kungfuTimer = 0;
   private readonly moveDir = new THREE.Vector3();
 
+  // Touch / virtual joystick inputs (combined with keyboard)
+  private touchMoveX = 0;
+  private touchMoveY = 0;
+  private touchSprint = false;
+  private touchHoldJump = false;
+
+  public setTouchInput(moveX: number, moveY: number, sprint: boolean, holdJump: boolean): void {
+    this.touchMoveX = moveX;
+    this.touchMoveY = moveY;
+    this.touchSprint = sprint;
+    this.touchHoldJump = holdJump;
+  }
+
+  public queueHop(): void {
+    this.hopQueued = true;
+  }
+
+  public toggleHelicopter(): boolean {
+    this.heliToggle = !this.heliToggle;
+    return this.heliToggle;
+  }
+
+  public isHelicopterToggled(): boolean {
+    return this.heliToggle;
+  }
+
+  public triggerKungFu(): void {
+    this.kungfuPose = 'stance';
+    this.kungfuTimer = 0.65;
+  }
+
   constructor() {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
@@ -58,6 +89,10 @@ export class PlayerController {
     this.hopQueued = false;
     this.heliToggle = false;
     this.spaceHoldTime = 0;
+    this.touchMoveX = 0;
+    this.touchMoveY = 0;
+    this.touchSprint = false;
+    this.touchHoldJump = false;
   };
 
   public update(
@@ -69,13 +104,16 @@ export class PlayerController {
     roasting = false,
     indoorBounds?: { halfW: number; halfD: number }
   ): void {
-    const forward =
+    const kbForward =
       (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
       (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
-    const right =
+    const kbRight =
       (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
       (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
-    const sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const forward = THREE.MathUtils.clamp(kbForward + this.touchMoveY, -1, 1);
+    const right = THREE.MathUtils.clamp(kbRight + this.touchMoveX, -1, 1);
+    const sprinting =
+      this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchSprint;
 
     // Compute camera-relative ground movement vector
     const sinY = Math.sin(cameraYaw);
@@ -86,8 +124,9 @@ export class PlayerController {
       -cosY * forward - sinY * right
     );
 
-    const hasInput = this.moveDir.lengthSq() > 0.001;
-    const maxSpeed = sprinting ? SPRINT_SPEED : WALK_SPEED;
+    const inputMag = Math.min(1, this.moveDir.length());
+    const hasInput = inputMag > 0.04;
+    const maxSpeed = (sprinting ? SPRINT_SPEED : WALK_SPEED) * inputMag;
 
     if (hasInput) {
       this.moveDir.normalize();
@@ -137,8 +176,8 @@ export class PlayerController {
     const groundY = indoorBounds ? 0 : getTerrainHeight(pos.x, pos.z);
     let justLanded = false;
 
-    // Helicopter ears flight: press F to toggle, or hold Space in mid-air!
-    const holdingSpace = this.keys.has('Space');
+    // Helicopter ears flight: press F to toggle, or hold Space/Hop in mid-air!
+    const holdingSpace = this.keys.has('Space') || this.touchHoldJump;
     if (holdingSpace) {
       this.spaceHoldTime += dt;
     } else {
