@@ -1406,6 +1406,7 @@ function init(): void {
         getVehicleRoot(tr.vehicle).position.z - pos.z
       );
       const isHeartieRunningToBus = actor === heartieActor && tr.vehicle === 'bus';
+      const isRunningToBus = tr.vehicle === 'bus' && !tr.isPlayer;
       if (dist > (isHeartieRunningToBus ? 110 : 48)) {
         actor.vehicleTransition = null;
         return;
@@ -1418,7 +1419,7 @@ function init(): void {
         tr.startYaw = actor.doll.root.rotation.y;
         return;
       }
-      const speed = isHeartieRunningToBus ? 8.8 : 3.2;
+      const speed = isHeartieRunningToBus ? 8.8 : isRunningToBus ? 8.2 : 3.2;
       const nx = dx / dist;
       const nz = dz / dist;
       pos.x += nx * speed * dt;
@@ -1430,7 +1431,7 @@ function init(): void {
         Math.sin(targetYaw - actor.doll.root.rotation.y),
         Math.cos(targetYaw - actor.doll.root.rotation.y)
       );
-      actor.doll.root.rotation.y += diff * (1 - Math.exp(-(isHeartieRunningToBus ? 13 : 9) * dt));
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-(isRunningToBus ? 13 : 9) * dt));
       actor.doll.updateAnimation({
         dt,
         elapsed,
@@ -1439,7 +1440,7 @@ function init(): void {
         verticalVelocity: 0,
         isGrounded: true,
         justLanded: false,
-        expression: isHeartieRunningToBus ? 'happy' : undefined,
+        expression: isRunningToBus ? 'happy' : undefined,
       });
     } else if (tr.phase === 'boarding') {
       // If another bunny took the seat mid-hop, abort gracefully
