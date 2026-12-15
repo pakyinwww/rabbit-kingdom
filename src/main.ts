@@ -207,6 +207,8 @@ function init(): void {
   const ctrlSprintEl = document.getElementById('ctrl-sprint') as HTMLElement;
   const ctrlHopEl = document.getElementById('ctrl-hop') as HTMLElement;
   const ctrlFlyEl = document.getElementById('ctrl-fly') as HTMLElement;
+  const ctrlKungfuEl = document.getElementById('ctrl-kungfu') as HTMLElement;
+  const ctrlShoveEl = document.getElementById('ctrl-shove') as HTMLElement;
   const ctrlOrbitEl = document.getElementById('ctrl-orbit') as HTMLElement;
   const ctrlZoomEl = document.getElementById('ctrl-zoom') as HTMLElement;
   const ctrlClickKeyEl = document.getElementById('ctrl-click-key') as HTMLElement;
@@ -1458,6 +1460,8 @@ function init(): void {
     ctrlSprintEl.textContent = tr.controls.sprint;
     ctrlHopEl.textContent = tr.controls.hop;
     ctrlFlyEl.textContent = tr.controls.fly;
+    ctrlKungfuEl.textContent = tr.controls.kungfu;
+    ctrlShoveEl.textContent = tr.controls.shove;
     ctrlOrbitEl.textContent = tr.controls.orbit;
     ctrlZoomEl.textContent = tr.controls.zoom;
     ctrlClickKeyEl.textContent = tr.controls.clickRabbitKey;

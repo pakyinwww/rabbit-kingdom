@@ -766,6 +766,8 @@ export function updateRabbitInteractions(
         if (r.chapelDutyActive) {
           cancelNpcBbq(r);
           cancelNpcPark(r);
+          r.laiseeTimer = 0;
+          r.laiseeTargetPos = null;
           r.chapelPhotoCallTimer = 1.6 + Math.random() * 2.5;
         }
       }
@@ -843,6 +845,8 @@ export function updateRabbitInteractions(
           b.knockedDownTimer = 0;
           a.laiseeTimer = 0;
           b.laiseeTimer = 0;
+          a.laiseeTargetPos = null;
+          b.laiseeTargetPos = null;
 
           a.ringCornerPos.set(boxingRingCenter.x - 0.85, boxingRingCenter.y, boxingRingCenter.z);
           b.ringCornerPos.set(boxingRingCenter.x + 0.85, boxingRingCenter.y, boxingRingCenter.z);
@@ -975,13 +979,22 @@ export function updateRabbitInteractions(
 
     // 婚B (bride) & 結B (groom) frequently ask nearby bunnies (including the player!) for wedding red packets!
     const isNewlywed = a.doll.config.id === 'bride' || a.doll.config.id === 'groom';
+    const nearBoxingRing =
+      boxingRingCenter !== undefined &&
+      Math.hypot(
+        a.doll.root.position.x - boxingRingCenter.x,
+        a.doll.root.position.z - boxingRingCenter.z
+      ) < 4.5;
     if (
       isNewlywed &&
+      !a.chapelDutyActive &&
+      !nearBoxingRing &&
       !a.isNpcDriving &&
       !a.isNpcBiking &&
       !a.isOnBus &&
       !a.vehicleTransition &&
       !a.inRingMatch &&
+      a.ringState === 'none' &&
       a.bbqState === 'none' &&
       a.interactionMode === 'none' &&
       a.laiseeTimer <= 0 &&
@@ -993,7 +1006,7 @@ export function updateRabbitInteractions(
         if (k === i) continue;
         const other = rabbits[k];
         if (other.doll.config.id === 'bride' || other.doll.config.id === 'groom') continue;
-        if (other.isNpcDriving || other.isNpcBiking || other.isOnBus) continue;
+        if (other.isNpcDriving || other.isNpcBiking || other.isOnBus || other.inRingMatch) continue;
         const d = a.doll.root.position.distanceTo(other.doll.root.position);
         if (d < bestDist) {
           bestDist = d;

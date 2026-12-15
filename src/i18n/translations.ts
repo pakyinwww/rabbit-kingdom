@@ -11,6 +11,8 @@ export interface Translations {
     sprint: string;
     hop: string;
     fly: string;
+    kungfu: string;
+    shove: string;
     orbit: string;
     zoom: string;
     clickRabbitKey: string;
@@ -97,6 +99,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sprint: '奔跑',
       hop: '跳躍',
       fly: '耳仔直升機 🚁',
+      kungfu: '功夫 🥋',
+      shove: '推推 👋',
       orbit: '旋轉視角',
       zoom: '縮放',
       clickRabbitKey: '點擊兔兔',
@@ -536,10 +540,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ['你隻腳粗定我隻腳粗？！', '打贏嗰個食晒啲燒烤！🍖'],
     ],
     ringWeddingLines: [
-      ['人情利是歸我管！🥊🧧', '唔得！一半一半先啱！💥'],
+      ['花球拋去邊？擂台見真章！🥊💐', '結B唔會讓賽㗎！💥'],
       ['婚後第一場擂台賽！🔔', '敢唔敢同新娘打呀結B？！💍'],
       ['今晚邊個洗碗？打過先算！🥊', '好！婚B接招啦！😂'],
-      ['唔准偷藏私房錢！！💥', '係買紅蘿蔔嘅錢嚟㗎！💦'],
+      ['結婚蛋糕歸邊個食多啲？！🎂', '一拳定勝負啦！🥊'],
     ],
     hugLines: [
       ['*大大力攬住！*', '好軟好舒服呀～'],
@@ -571,6 +575,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sprint: 'Sprint',
       hop: 'Hop',
       fly: 'Ear Helicopter 🚁',
+      kungfu: 'Kung Fu 🥋',
+      shove: 'Shove 👋',
       orbit: 'Orbit',
       zoom: 'Zoom',
       clickRabbitKey: 'Click Rabbit',
@@ -927,7 +933,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ['DING DING! Round 1!! 🔔', 'Chubby-Legs Dojo pride! 🥋'],
     ],
     ringWeddingLines: [
-      ['I hold the wedding red packets! 🥊', 'No way, 50/50 split! 💥'],
+      ['Who gets the wedding cake?! 🥊🎂', 'Groom B never holds back! 💥'],
       ['Newlywed Championship Match! 🔔', 'Ready to rumble, Groom B?! 💍'],
       ['Loser does the dishes tonight! 🥊', 'Game on, Bride B! 😂'],
     ],
