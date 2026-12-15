@@ -51,9 +51,13 @@ export interface Translations {
   };
   bus: {
     enterPrompt: string;
+    passengerPrompt: string;
+    switchToPassenger: string;
+    switchToDriver: string;
     exitPrompt: string;
     boardBtn: string;
     drivingHint: string;
+    passengerHint: string;
     honkText: string;
     passengerLines: string[];
   };
@@ -166,10 +170,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ],
     },
     bus: {
-      enterPrompt: '按 E 揸兔兔觀光巴士 🚌',
+      enterPrompt: '按 E 坐司機位 🚌',
+      passengerPrompt: '按 R 坐乘客位 💺',
+      switchToPassenger: '按 R 轉坐乘客位 💺',
+      switchToDriver: '按 R 轉坐司機位 🚌',
       exitPrompt: '按 E 落巴士',
       boardBtn: '叫兔仔上車 (G)',
-      drivingHint: 'WASD 駕駛 · G 叫兔仔上車 · Space 響咹 📣',
+      drivingHint: 'WASD 駕駛 · R 轉乘客位 · G 叫兔仔上車 · Space 響咹 📣',
+      passengerHint: '巴士觀光中～ R 轉司機位 · G 叫兔仔上車 · E 落巴士 🚌',
       honkText: '咇咇！兔兔觀光巴士出發！🚌📣',
       passengerLines: [
         '嘩～開篷觀光巴士好爽呀！🚌',
@@ -613,10 +621,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ],
     },
     bus: {
-      enterPrompt: 'Press E to Drive Tour Bus 🚌',
+      enterPrompt: 'Press E: Driver Seat 🚌',
+      passengerPrompt: 'Press R: Passenger Seat 💺',
+      switchToPassenger: 'Press R: Passenger Seat 💺',
+      switchToDriver: 'Press R: Driver Seat 🚌',
       exitPrompt: 'Press E to Exit Bus',
       boardBtn: 'Board Bunnies (G)',
-      drivingHint: 'WASD Drive · G Board Bunnies · Space Honk 📣',
+      drivingHint: 'WASD Drive · R Passenger · G Board Bunnies · Space Honk 📣',
+      passengerHint: 'Touring as passenger~ R Driver · G Board · E Exit 🚌',
       honkText: 'HONK HONK! Bunny Tour Bus! 🚌📣',
       passengerLines: [
         'Open-top bunny bus is the best! 🚌',

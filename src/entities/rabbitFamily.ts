@@ -331,6 +331,32 @@ export const RABBIT_FAMILY_CONFIGS: RabbitDollConfig[] = [
   },
 ];
 
+export type VehicleKind = 'car' | 'bike' | 'bus';
+export type VehicleTransitionPhase =
+  | 'walkingTo'
+  | 'boarding'
+  | 'dismounting'
+  | 'walkingAway';
+
+export interface VehicleTransition {
+  phase: VehicleTransitionPhase;
+  vehicle: VehicleKind;
+  seatRole: 'driver' | 'passenger';
+  seatIndex: number;
+  progress: number;
+  duration: number;
+  startPos: THREE.Vector3;
+  startYaw: number;
+  endPos: THREE.Vector3;
+  endYaw: number;
+  walkAwayTarget: THREE.Vector3;
+  hopHeight: number;
+  isPlayer: boolean;
+  timer: number;
+}
+
+export type RingState = 'none' | 'walkingTo' | 'climbingIn' | 'fighting' | 'climbingOut';
+
 export interface RabbitActor {
   doll: RabbitDoll;
   dialogueCloud: DialogueCloud;
@@ -376,10 +402,16 @@ export interface RabbitActor {
   knockedDownTimer: number;
   knockVelocity: THREE.Vector3;
   inRingMatch: boolean;
+  ringState: RingState;
   ringCornerPos: THREE.Vector3;
+  ringEntryPos: THREE.Vector3;
+  ringAnimProgress: number;
+  ringAnimStartPos: THREE.Vector3;
   isNpcDriving: boolean;
   isNpcBiking: boolean;
   isOnBus: boolean;
+  vehicleTransition: VehicleTransition | null;
+  vehicleSafeTimer: number;
 }
 
 const SPAWN_POINTS: Array<[number, number, number]> = [
@@ -464,10 +496,16 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       knockedDownTimer: 0,
       knockVelocity: new THREE.Vector3(),
       inRingMatch: false,
+      ringState: 'none',
       ringCornerPos: new THREE.Vector3(),
+      ringEntryPos: new THREE.Vector3(),
+      ringAnimProgress: 0,
+      ringAnimStartPos: new THREE.Vector3(),
       isNpcDriving: false,
       isNpcBiking: false,
       isOnBus: false,
+      vehicleTransition: null,
+      vehicleSafeTimer: 0,
     };
   });
 }
@@ -499,36 +537,44 @@ export function cancelNpcPark(actor: RabbitActor): void {
 let ringMatchCooldown = 5.0;
 let ringMatchNextIsWedding = false;
 
-function clearInteraction(actor: RabbitActor): void {
+function clearInteraction(actor: RabbitActor, gracefulRingExit = true): void {
   const other = actor.partner;
-  const wasRing = actor.inRingMatch;
+  const wasRingFighting = actor.inRingMatch && (actor.ringState === 'fighting' || actor.ringState === 'climbingIn');
   actor.interactionMode = 'none';
   actor.partner = null;
   actor.interactionTimer = 0;
   actor.interactionCooldown = 7 + Math.random() * 5;
   actor.pauseTimer = 0.2;
-  actor.inRingMatch = false;
 
-  if (wasRing) {
-    // Hop neatly outside the boxing ring after the bout finishes
-    const exitX = actor.doll.root.position.x + 2.8;
-    const exitZ = actor.doll.root.position.z;
-    actor.doll.root.position.set(exitX, getTerrainHeight(exitX, exitZ), exitZ);
+  if (actor.inRingMatch) {
     ringMatchCooldown = 16 + Math.random() * 10;
+    if (wasRingFighting && gracefulRingExit) {
+      // Smoothly hop over the ropes back out to the ringside instead of teleporting!
+      actor.ringState = 'climbingOut';
+      actor.ringAnimProgress = 0;
+      actor.ringAnimStartPos.copy(actor.doll.root.position);
+    } else {
+      actor.inRingMatch = false;
+      actor.ringState = 'none';
+    }
   }
 
   if (other && other.partner === actor) {
-    const otherWasRing = other.inRingMatch;
+    const otherWasFighting = other.inRingMatch && (other.ringState === 'fighting' || other.ringState === 'climbingIn');
     other.interactionMode = 'none';
     other.partner = null;
     other.interactionTimer = 0;
     other.interactionCooldown = 7 + Math.random() * 5;
     other.pauseTimer = 0.2;
-    other.inRingMatch = false;
-    if (otherWasRing) {
-      const ox = other.doll.root.position.x + 2.8;
-      const oz = other.doll.root.position.z + 1.1;
-      other.doll.root.position.set(ox, getTerrainHeight(ox, oz), oz);
+    if (other.inRingMatch) {
+      if (otherWasFighting) {
+        other.ringState = 'climbingOut';
+        other.ringAnimProgress = 0;
+        other.ringAnimStartPos.copy(other.doll.root.position);
+      } else {
+        other.inRingMatch = false;
+        other.ringState = 'none';
+      }
     }
   }
 }
@@ -584,7 +630,12 @@ export function resolveRabbitCollisions(
   for (let i = 0; i < rabbits.length; i++) {
     const a = rabbits[i];
     const aInVehicle =
-      a.isNpcDriving || a.isNpcBiking || a.isOnBus || (i === activeIndex && playerInVehicle);
+      a.isNpcDriving ||
+      a.isNpcBiking ||
+      a.isOnBus ||
+      a.vehicleTransition?.phase === 'boarding' ||
+      a.vehicleTransition?.phase === 'dismounting' ||
+      (i === activeIndex && playerInVehicle);
     if (aInVehicle) continue;
     const aSeated =
       (a.staysAtHome && i !== activeIndex) ||
@@ -595,7 +646,12 @@ export function resolveRabbitCollisions(
     for (let j = i + 1; j < rabbits.length; j++) {
       const b = rabbits[j];
       const bInVehicle =
-        b.isNpcDriving || b.isNpcBiking || b.isOnBus || (j === activeIndex && playerInVehicle);
+        b.isNpcDriving ||
+        b.isNpcBiking ||
+        b.isOnBus ||
+        b.vehicleTransition?.phase === 'boarding' ||
+        b.vehicleTransition?.phase === 'dismounting' ||
+        (j === activeIndex && playerInVehicle);
       if (bInVehicle) continue;
 
       // Allow hugging bunnies to cuddle close, and don't shove already-knocked-down bunnies!
@@ -659,8 +715,8 @@ export function updateRabbitInteractions(
   // Cancel interaction / BBQ / Park if participant became player-controlled
   const activeActor = rabbits[activeIndex];
   if (activeActor) {
-    if (activeActor.interactionMode !== 'none') {
-      clearInteraction(activeActor);
+    if (activeActor.interactionMode !== 'none' || activeActor.inRingMatch) {
+      clearInteraction(activeActor, false);
     }
     if (activeActor.bbqState !== 'none') {
       cancelNpcBbq(activeActor);
@@ -692,9 +748,16 @@ export function updateRabbitInteractions(
     if (r.parkState !== 'none') {
       activeParkCount++;
     }
-    if (r.interactionMode !== 'none') {
+    if (r.interactionMode !== 'none' || (r.inRingMatch && r.ringState !== 'climbingOut')) {
       r.interactionTimer -= dt;
-      if (r.interactionTimer <= 0 || !r.partner || r.isNpcDriving || r.isNpcBiking || r.isOnBus) {
+      if (
+        r.interactionTimer <= 0 ||
+        !r.partner ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.vehicleTransition !== null
+      ) {
         clearInteraction(r);
       }
     }
@@ -724,9 +787,11 @@ export function updateRabbitInteractions(
           !a.isNpcDriving &&
           !a.isNpcBiking &&
           !a.isOnBus &&
+          !a.vehicleTransition &&
           !b.isNpcDriving &&
           !b.isNpcBiking &&
-          !b.isOnBus
+          !b.isOnBus &&
+          !b.vehicleTransition
         ) {
           cancelNpcBbq(a);
           cancelNpcBbq(b);
@@ -735,31 +800,29 @@ export function updateRabbitInteractions(
           if (a.interactionMode !== 'none') clearInteraction(a);
           if (b.interactionMode !== 'none') clearInteraction(b);
 
-          const duration = 9.5 + Math.random() * 3.0;
+          // Walk smoothly to the boxing ring first instead of teleporting!
           a.inRingMatch = true;
           b.inRingMatch = true;
-          a.interactionMode = 'fight';
-          b.interactionMode = 'fight';
+          a.ringState = 'walkingTo';
+          b.ringState = 'walkingTo';
+          a.interactionMode = 'none';
+          b.interactionMode = 'none';
           a.partner = b;
           b.partner = a;
-          a.interactionTimer = duration;
-          b.interactionTimer = duration;
+          a.interactionTimer = 28;
+          b.interactionTimer = 28;
           a.knockedDownTimer = 0;
           b.knockedDownTimer = 0;
           a.laiseeTimer = 0;
           b.laiseeTimer = 0;
 
-          // Place them in opposing corners on the boxing ring canvas!
           a.ringCornerPos.set(boxingRingCenter.x - 0.85, boxingRingCenter.y, boxingRingCenter.z);
           b.ringCornerPos.set(boxingRingCenter.x + 0.85, boxingRingCenter.y, boxingRingCenter.z);
-          a.doll.root.position.copy(a.ringCornerPos);
-          b.doll.root.position.copy(b.ringCornerPos);
-
-          const tr = t();
-          const pool = pairIds[0] === 'groom' ? tr.ringWeddingLines : tr.ringKungfuLines;
-          const [lineA, lineB] = pool[Math.floor(Math.random() * pool.length)];
-          a.dialogueCloud.showTemporaryLine(lineA, 5.5);
-          b.dialogueCloud.showTemporaryLine(lineB, 5.5);
+          const entryX = boxingRingCenter.x + 2.65;
+          const entryZA = boxingRingCenter.z - 0.85;
+          const entryZB = boxingRingCenter.z + 0.85;
+          a.ringEntryPos.set(entryX, getTerrainHeight(entryX, entryZA), entryZA);
+          b.ringEntryPos.set(entryX, getTerrainHeight(entryX, entryZB), entryZB);
         } else {
           ringMatchCooldown = 5.0;
         }
@@ -784,6 +847,8 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.vehicleTransition !== null ||
+        r.inRingMatch ||
         r.interactionMode !== 'none' ||
         r.bbqState !== 'none' ||
         r.parkState !== 'none' ||
@@ -833,6 +898,8 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.vehicleTransition !== null ||
+        r.inRingMatch ||
         r.interactionMode !== 'none' ||
         r.bbqState !== 'none' ||
         r.parkState !== 'none' ||
@@ -883,6 +950,8 @@ export function updateRabbitInteractions(
       !a.isNpcDriving &&
       !a.isNpcBiking &&
       !a.isOnBus &&
+      !a.vehicleTransition &&
+      !a.inRingMatch &&
       a.bbqState === 'none' &&
       a.interactionMode === 'none' &&
       a.laiseeTimer <= 0 &&
@@ -924,6 +993,8 @@ export function updateRabbitInteractions(
       a.isNpcDriving ||
       a.isNpcBiking ||
       a.isOnBus ||
+      a.vehicleTransition !== null ||
+      a.inRingMatch ||
       a.bbqState !== 'none' ||
       a.laiseeTimer > 0 ||
       a.knockedDownTimer > 0 ||
@@ -942,6 +1013,8 @@ export function updateRabbitInteractions(
         b.isNpcDriving ||
         b.isNpcBiking ||
         b.isOnBus ||
+        b.vehicleTransition !== null ||
+        b.inRingMatch ||
         b.bbqState !== 'none' ||
         b.laiseeTimer > 0 ||
         b.knockedDownTimer > 0 ||
@@ -1022,6 +1095,7 @@ export function updateAutonomousRabbit(
     isKungFuMaster &&
     actor.bbqState === 'none' &&
     actor.interactionMode === 'none' &&
+    !actor.inRingMatch &&
     actor.flyTimer <= 0 &&
     !actor.isNpcDriving &&
     !actor.isNpcBiking
@@ -1030,7 +1104,7 @@ export function updateAutonomousRabbit(
     actor.knockedDownTimer = Math.max(0, actor.knockedDownTimer - dt);
     pos.x += actor.knockVelocity.x * dt;
     pos.z += actor.knockVelocity.z * dt;
-    actor.knockVelocity.multiplyScalar(Math.exp(-5.5 * dt));
+    actor.knockVelocity.multiplyScalar(Math.exp((actor.isGrounded ? -5.5 : -1.0) * dt));
   } else if (actor.pushTimer > 0) {
     actor.pushTimer = Math.max(0, actor.pushTimer - dt);
   } else if (actor.laiseeTimer > 0 && actor.laiseeTargetPos) {
@@ -1096,7 +1170,7 @@ export function updateAutonomousRabbit(
     actor.knockedDownTimer = Math.max(0, actor.knockedDownTimer - dt);
     pos.x += actor.knockVelocity.x * dt;
     pos.z += actor.knockVelocity.z * dt;
-    actor.knockVelocity.multiplyScalar(Math.exp(-5.5 * dt));
+    actor.knockVelocity.multiplyScalar(Math.exp((actor.isGrounded ? -5.5 : -1.0) * dt));
   } else if (actor.pushTimer > 0) {
     actor.pushTimer = Math.max(0, actor.pushTimer - dt);
   } else if (actor.laiseeTimer > 0 && actor.laiseeTargetPos) {
@@ -1120,6 +1194,105 @@ export function updateAutonomousRabbit(
     }
   } else if (actor.kungfuPose !== 'none') {
     // Pause normal wandering while showing off Kung Fu!
+  } else if (actor.inRingMatch && actor.ringState === 'walkingTo') {
+    // Walk unhurriedly over to the boxing ring instead of teleporting!
+    const dx = actor.ringEntryPos.x - pos.x;
+    const dz = actor.ringEntryPos.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.65) {
+      actor.ringState = 'climbingIn';
+      actor.ringAnimProgress = 0;
+      actor.ringAnimStartPos.copy(pos);
+    } else {
+      const speed = 2.6;
+      horizontalSpeed = speed;
+      const nx = dx / dist;
+      const nz = dz / dist;
+      pos.x += nx * speed * dt;
+      pos.z += nz * speed * dt;
+      const targetYaw = Math.atan2(nx, nz);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-7 * dt));
+    }
+  } else if (actor.inRingMatch && actor.ringState === 'climbingIn') {
+    actor.ringAnimProgress += dt / 0.55;
+    const p = Math.min(1, actor.ringAnimProgress);
+    const eased = p * p * (3 - 2 * p);
+    pos.lerpVectors(actor.ringAnimStartPos, actor.ringCornerPos, eased);
+    pos.y += Math.sin(p * Math.PI) * 0.95;
+    const dx = actor.ringCornerPos.x - actor.ringAnimStartPos.x;
+    const dz = actor.ringCornerPos.z - actor.ringAnimStartPos.z;
+    if (Math.hypot(dx, dz) > 0.01) {
+      const targetYaw = Math.atan2(dx, dz);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+    }
+    if (actor.ringAnimProgress >= 1) {
+      pos.copy(actor.ringCornerPos);
+      actor.ringState = 'fighting';
+      actor.verticalVelocity = 0;
+      actor.isGrounded = true;
+      // Once both bunnies have arrived on the canvas, begin the bout!
+      const partner = actor.partner;
+      if (partner && partner.inRingMatch && partner.ringState === 'fighting' && actor.interactionMode === 'none') {
+        const duration = 9.5 + Math.random() * 3.0;
+        actor.interactionMode = 'fight';
+        partner.interactionMode = 'fight';
+        actor.interactionTimer = duration;
+        partner.interactionTimer = duration;
+        const tr = t();
+        const isWedding =
+          actor.doll.config.id === 'groom' ||
+          actor.doll.config.id === 'bride' ||
+          partner.doll.config.id === 'groom' ||
+          partner.doll.config.id === 'bride';
+        const pool = isWedding ? tr.ringWeddingLines : tr.ringKungfuLines;
+        const [lineA, lineB] = pool[Math.floor(Math.random() * pool.length)];
+        actor.dialogueCloud.showTemporaryLine(lineA, 5.5);
+        partner.dialogueCloud.showTemporaryLine(lineB, 5.5);
+      }
+    }
+  } else if (actor.inRingMatch && actor.ringState === 'climbingOut') {
+    actor.ringAnimProgress += dt / 0.55;
+    const p = Math.min(1, actor.ringAnimProgress);
+    const eased = p * p * (3 - 2 * p);
+    pos.lerpVectors(actor.ringAnimStartPos, actor.ringEntryPos, eased);
+    pos.y += Math.sin(p * Math.PI) * 0.85;
+    const dx = actor.ringEntryPos.x - actor.ringAnimStartPos.x;
+    const dz = actor.ringEntryPos.z - actor.ringAnimStartPos.z;
+    if (Math.hypot(dx, dz) > 0.01) {
+      const targetYaw = Math.atan2(dx, dz);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+    }
+    if (actor.ringAnimProgress >= 1) {
+      pos.copy(actor.ringEntryPos);
+      actor.inRingMatch = false;
+      actor.ringState = 'none';
+      actor.homePos.copy(actor.ringEntryPos);
+      actor.verticalVelocity = 0;
+      actor.isGrounded = true;
+    }
+  } else if (actor.inRingMatch && actor.ringState === 'fighting' && actor.interactionMode === 'none') {
+    // Waiting in corner for opponent to finish walking over and climbing into the ring!
+    if (actor.partner) {
+      const pPos = actor.partner.doll.root.position;
+      const targetYaw = Math.atan2(pPos.x - pos.x, pPos.z - pos.z);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-8 * dt));
+    }
   } else if (actor.parkState === 'walking') {
     const dx = actor.parkSpotTarget.x - pos.x;
     const dz = actor.parkSpotTarget.z - pos.z;
@@ -1160,11 +1333,18 @@ export function updateAutonomousRabbit(
         actor.isGrounded = false;
       }
     } else if (actor.parkSeatObject) {
-      // Really sit right onto the moving 3D Swing seat, Seesaw seat, or Spinning Merry-Go-Round!
-      actor.parkSeatObject.getWorldPosition(pos);
+      // Smoothly sit onto the moving 3D Swing seat, Seesaw seat, or Spinning Merry-Go-Round!
+      const seatWorldPos = new THREE.Vector3();
+      actor.parkSeatObject.getWorldPosition(seatWorldPos);
+      pos.lerp(seatWorldPos, 1 - Math.exp(-16 * dt));
       const fwd = new THREE.Vector3();
       actor.parkSeatObject.getWorldDirection(fwd);
-      actor.doll.root.rotation.y = Math.atan2(fwd.x, fwd.z);
+      const targetYaw = Math.atan2(fwd.x, fwd.z);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-14 * dt));
     } else if (actor.parkSpotKind === 'slide' && slidePath) {
       // Really climb up the wooden stairs (梯級) and then slide down the pink chute!
       actor.doll.root.rotation.y = slidePath.slideYaw;
@@ -1330,13 +1510,16 @@ export function updateAutonomousRabbit(
   // Vertical hop, occasional NPC helicopter-ear flight, & terrain grounding
   const onSeatRide = actor.parkState === 'playing' && actor.parkSeatObject !== null;
   const onSlide = actor.parkState === 'playing' && actor.parkSpotKind === 'slide' && actor.slidePhase !== 'none';
-  const groundY = actor.inRingMatch
-    ? actor.ringCornerPos.y
-    : actor.bbqState === 'roasting'
-      ? actor.bbqSpotTarget.y
-      : actor.parkState === 'playing' && actor.parkSpotKind === 'trampoline'
-        ? actor.parkSpotTarget.y
-        : getTerrainHeight(pos.x, pos.z);
+  const climbingRing =
+    actor.inRingMatch && (actor.ringState === 'climbingIn' || actor.ringState === 'climbingOut');
+  const groundY =
+    actor.inRingMatch && actor.ringState === 'fighting'
+      ? actor.ringCornerPos.y
+      : actor.bbqState === 'roasting'
+        ? actor.bbqSpotTarget.y
+        : actor.parkState === 'playing' && actor.parkSpotKind === 'trampoline'
+          ? actor.parkSpotTarget.y
+          : getTerrainHeight(pos.x, pos.z);
   let justLanded = false;
 
   // Occasionally spin ears like a helicopter and hover-glide for a few seconds!
@@ -1344,6 +1527,8 @@ export function updateAutonomousRabbit(
     actor.bbqState === 'none' &&
     actor.parkState === 'none' &&
     actor.interactionMode === 'none' &&
+    !actor.inRingMatch &&
+    actor.vehicleTransition === null &&
     actor.kungfuPose === 'none' &&
     actor.laiseeTimer <= 0 &&
     actor.knockedDownTimer <= 0 &&
@@ -1374,9 +1559,9 @@ export function updateAutonomousRabbit(
   }
 
   const isFlying = actor.flyTimer > 0;
-  if (onSlide || onSeatRide) {
+  if (onSlide || onSeatRide || climbingRing) {
     actor.verticalVelocity = 0;
-    actor.isGrounded = true;
+    actor.isGrounded = !climbingRing;
   } else if (isFlying) {
     const desiredY = groundY + actor.flyAltitude + Math.sin(elapsed * 3.2) * 0.35;
     actor.verticalVelocity = (desiredY - pos.y) * 2.8;

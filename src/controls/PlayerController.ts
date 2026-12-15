@@ -50,6 +50,22 @@ export class PlayerController {
     return this.heliToggle;
   }
 
+  public hasMovementInput(): boolean {
+    return (
+      this.keys.has('KeyW') ||
+      this.keys.has('KeyS') ||
+      this.keys.has('KeyA') ||
+      this.keys.has('KeyD') ||
+      this.keys.has('ArrowUp') ||
+      this.keys.has('ArrowDown') ||
+      this.keys.has('ArrowLeft') ||
+      this.keys.has('ArrowRight') ||
+      this.hopQueued ||
+      Math.abs(this.touchMoveX) > 0.12 ||
+      Math.abs(this.touchMoveY) > 0.12
+    );
+  }
+
   public triggerKungFu(): void {
     this.kungfuPose = 'stance';
     this.kungfuTimer = 0.65;
@@ -150,8 +166,13 @@ export class PlayerController {
     }
 
     const pos = actor.doll.root.position;
-    pos.x += actor.velocity.x * dt;
-    pos.z += actor.velocity.z * dt;
+    pos.x += (actor.velocity.x + actor.knockVelocity.x) * dt;
+    pos.z += (actor.velocity.z + actor.knockVelocity.z) * dt;
+    const knockDrag = actor.isGrounded ? 7.0 : 1.0;
+    actor.knockVelocity.multiplyScalar(Math.exp(-knockDrag * dt));
+    if (actor.knockVelocity.lengthSq() < 0.01) {
+      actor.knockVelocity.set(0, 0, 0);
+    }
 
     if (indoorBounds) {
       pos.x = THREE.MathUtils.clamp(pos.x, -indoorBounds.halfW, indoorBounds.halfW);

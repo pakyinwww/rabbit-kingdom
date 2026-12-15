@@ -1,9 +1,10 @@
 import './style.css';
 import * as THREE from 'three';
-import { buildCottageVillage, type CottageDoorSpot } from './world/CottageVillage';
+import { buildCottageVillage, resolveCircleCollisions, type CottageDoorSpot } from './world/CottageVillage';
 import { buildCottageInterior } from './world/CottageInterior';
 import {
   cancelNpcBbq,
+  cancelNpcPark,
   createRabbitFamily,
   resolveRabbitCollisions,
   setOnBluebellHit,
@@ -11,6 +12,7 @@ import {
   updateAutonomousRabbit,
   updateRabbitInteractions,
   type RabbitActor,
+  type VehicleKind,
 } from './entities/rabbitFamily';
 import { ThorScarfEvent } from './entities/ThorScarfEvent';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
@@ -145,14 +147,22 @@ function init(): void {
   let mobileHonkQueued = false;
 
   function triggerPlayerShove(): void {
-    if (isIndoors || isDriving || isBiking || isDrivingBus) return;
     const player = rabbits[activeIndex];
+    if (isIndoors || isDriving || isBiking || playerBusRole !== 'none' || player.vehicleTransition) return;
     let target: RabbitActor | null = null;
     let bestDist = 2.8;
     for (let i = 0; i < rabbits.length; i++) {
       if (i === activeIndex) continue;
       const r = rabbits[i];
-      if (r.staysAtHome || r.isNpcDriving || r.isNpcBiking || r.isOnBus || r.knockedDownTimer > 0) continue;
+      if (
+        r.staysAtHome ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.vehicleTransition ||
+        r.knockedDownTimer > 0
+      )
+        continue;
       const d = r.doll.root.position.distanceTo(player.doll.root.position);
       if (d < bestDist) {
         bestDist = d;
@@ -166,19 +176,19 @@ function init(): void {
 
   const mobileControls = new MobileControls({
     onHopOrHonk: () => {
-      if (isDriving || isBiking || isDrivingBus) {
+      if (isDriving || isBiking || playerBusRole === 'driver') {
         mobileHonkQueued = true;
-      } else if (!isSleeping) {
+      } else if (!isSleeping && playerBusRole === 'none') {
         playerController.queueHop();
       }
     },
     onToggleHelicopter: () => {
-      if (!isIndoors && !isDriving && !isBiking && !isDrivingBus) {
+      if (!isIndoors && !isDriving && !isBiking && playerBusRole === 'none') {
         playerController.toggleHelicopter();
       }
     },
     onKungFu: () => {
-      if (!isIndoors && !isDriving && !isBiking && !isDrivingBus && !isRoasting) {
+      if (!isIndoors && !isDriving && !isBiking && playerBusRole === 'none' && !isRoasting) {
         playerController.triggerKungFu();
       }
     },
@@ -215,8 +225,9 @@ function init(): void {
   const bikeStatusEl = document.getElementById('bike-status') as HTMLElement;
   const busPromptEl = document.getElementById('bus-prompt') as HTMLElement;
   const busToggleBtn = document.getElementById('bus-toggle-btn') as HTMLButtonElement;
+  const busPassengerBtn = document.getElementById('bus-passenger-btn') as HTMLButtonElement;
   const busBoardBtn = document.getElementById('bus-board-btn') as HTMLButtonElement;
-  const busStatusEl = document.getElementById('bus-status') as HTMLElement;
+  const busStatusEl = document.getElementById('bus-status') as HTMLSpanElement;
   const cottagePromptEl = document.getElementById('cottage-prompt') as HTMLElement;
   const cottageActionBtn = document.getElementById('cottage-action-btn') as HTMLButtonElement;
   const cottageStatusEl = document.getElementById('cottage-status') as HTMLElement;
@@ -256,9 +267,9 @@ function init(): void {
 
   function enterCottage(door: CottageDoorSpot): void {
     if (isIndoors) return;
-    exitCar();
-    exitBike();
-    exitBus();
+    exitCar(true);
+    exitBike(true);
+    exitBus(true);
     stopRoasting();
     isIndoors = true;
     isSleeping = false;
@@ -380,87 +391,572 @@ function init(): void {
   let npcWaypointIndex = 0;
   let npcHonkTimer = 3.2;
 
-  function ejectNpcDriver(): void {
+  // --- Vintage Pastel Bicycle (Player & Autonomous NPC Cycling) ---
+  const BIKE_LOOP_WAYPOINTS = [
+    new THREE.Vector3(-8.2, 0, 5.2),
+    new THREE.Vector3(-8.5, 0, -5.5),
+    new THREE.Vector3(0.0, 0, -8.8),
+    new THREE.Vector3(8.5, 0, -5.2),
+    new THREE.Vector3(8.0, 0, 5.5),
+    new THREE.Vector3(0.0, 0, 8.2),
+  ];
+  let isBiking = false;
+  let nearBike = false;
+  let bellBannerTimer = 0;
+  let npcBiker: RabbitActor | null = null;
+  let npcBikeTimer = 0;
+  let npcBikeCooldown = 5.0;
+  let npcBikeWaypointIdx = 0;
+  let npcBellTimer = 3.5;
+
+  // --- Multi-Bunny Pastel Tour Bus (1 Driver + up to 4 Passenger Bunnies!) ---
+  const BUS_LOOP_WAYPOINTS = [
+    new THREE.Vector3(-4.5, 0, -12.5),
+    new THREE.Vector3(12.0, 0, -11.5),
+    new THREE.Vector3(14.0, 0, 5.5),
+    new THREE.Vector3(0.0, 0, 12.5),
+    new THREE.Vector3(-14.0, 0, 4.5),
+    new THREE.Vector3(-13.5, 0, -8.5),
+  ];
+  let playerBusRole: 'none' | 'driver' | 'passenger' = 'none';
+  let playerBusSeatIndex = -1;
+  let nearBus = false;
+  let busHonkTimer = 0;
+  let playerSlidePhase: 'none' | 'climbing' | 'sliding' = 'none';
+  let playerSlideProgress = 0;
+  let playerSlideCooldown = 0;
+  const busPassengerSeats: Array<RabbitActor | null> = [null, null, null, null];
+  let npcBusDriver: RabbitActor | null = null;
+  let npcBusTimer = 0;
+  let npcBusCooldown = 7.5;
+  let npcBusWaypointIdx = 0;
+  let npcBusHonkTimer = 4.0;
+
+  // --- Unified Vehicle Mount / Dismount Animation Helpers ---
+  const _tmpWorldPos = new THREE.Vector3();
+  const _tmpWorldQuat = new THREE.Quaternion();
+  const _tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+  function getVehicleRoot(kind: VehicleKind): THREE.Group {
+    if (kind === 'car') return car.root;
+    if (kind === 'bike') return bike.root;
+    return bus.root;
+  }
+
+  function getSeatObject(kind: VehicleKind, role: 'driver' | 'passenger', seatIndex: number): THREE.Group {
+    if (kind === 'car') return car.driverSeat;
+    if (kind === 'bike') return bike.riderSeat;
+    if (role === 'driver') return bus.driverSeat;
+    return bus.passengerSeats[Math.max(0, Math.min(bus.passengerSeats.length - 1, seatIndex))];
+  }
+
+  function getBoardingSidePos(kind: VehicleKind, role: 'driver' | 'passenger', seatIndex: number): THREE.Vector3 {
+    const vRoot = getVehicleRoot(kind);
+    let localX = -1.85;
+    let localZ = 0;
+    if (kind === 'bike') {
+      localX = -1.35;
+      localZ = -0.15;
+    } else if (kind === 'bus') {
+      if (role === 'driver') {
+        localX = -2.25;
+        localZ = 1.45;
+      } else {
+        localX = seatIndex === 1 ? -2.25 : 2.25;
+        localZ = seatIndex === 0 ? 1.45 : seatIndex === 3 ? -1.3 : 0.1;
+      }
+    }
+    const pos = new THREE.Vector3(localX, 0, localZ)
+      .applyQuaternion(vRoot.quaternion)
+      .add(vRoot.position);
+    pos.y = getTerrainHeight(pos.x, pos.z);
+    return pos;
+  }
+
+  function getSafeDismountPositions(
+    kind: VehicleKind,
+    role: 'driver' | 'passenger',
+    seatIndex: number,
+    isPlayer: boolean
+  ): { landPos: THREE.Vector3; walkAwayPos: THREE.Vector3; faceYaw: number } {
+    const vRoot = getVehicleRoot(kind);
+    let sideSign = -1;
+    let baseDist = 2.85;
+    let localZ = 0;
+    if (kind === 'bike') {
+      sideSign = -1;
+      baseDist = 2.25;
+      localZ = -0.15;
+    } else if (kind === 'car') {
+      sideSign = -1;
+      baseDist = 2.85;
+      localZ = -0.1;
+    } else {
+      baseDist = 3.35;
+      if (role === 'driver') {
+        sideSign = -1;
+        localZ = 1.45;
+      } else {
+        sideSign = seatIndex % 2 === 0 ? 1 : -1;
+        localZ = seatIndex === 0 ? 1.45 : seatIndex === 3 ? -1.3 : 0.1;
+      }
+    }
+
+    const extraWalk = isPlayer ? 1.55 : 3.2;
+    const landPos = new THREE.Vector3(sideSign * baseDist, 0, localZ)
+      .applyQuaternion(vRoot.quaternion)
+      .add(vRoot.position);
+    resolveCircleCollisions(landPos, 0.55, village.colliders);
+    landPos.y = getTerrainHeight(landPos.x, landPos.z);
+
+    const walkAwayPos = new THREE.Vector3(sideSign * (baseDist + extraWalk), 0, localZ + (isPlayer ? 0 : (Math.random() - 0.5) * 1.4))
+      .applyQuaternion(vRoot.quaternion)
+      .add(vRoot.position);
+    walkAwayPos.x = THREE.MathUtils.clamp(walkAwayPos.x, -34, 34);
+    walkAwayPos.z = THREE.MathUtils.clamp(walkAwayPos.z, -34, 34);
+    resolveCircleCollisions(walkAwayPos, 0.55, village.colliders);
+    walkAwayPos.y = getTerrainHeight(walkAwayPos.x, walkAwayPos.z);
+
+    const dx = walkAwayPos.x - landPos.x;
+    const dz = walkAwayPos.z - landPos.z;
+    const faceYaw = Math.hypot(dx, dz) > 0.05 ? Math.atan2(dx, dz) : vRoot.rotation.y;
+    return { landPos, walkAwayPos, faceYaw };
+  }
+
+  function isSeatReservedOrTaken(kind: VehicleKind, role: 'driver' | 'passenger', seatIndex: number, ignoreActor?: RabbitActor): boolean {
+    if (kind === 'car') {
+      if (isDriving || npcDriver) return true;
+    } else if (kind === 'bike') {
+      if (isBiking || npcBiker) return true;
+    } else if (kind === 'bus') {
+      if (role === 'driver' && (playerBusRole === 'driver' || npcBusDriver)) return true;
+      if (role === 'passenger' && (seatIndex < 0 || seatIndex >= busPassengerSeats.length || busPassengerSeats[seatIndex] !== null)) {
+        return true;
+      }
+    }
+    for (const r of rabbits) {
+      if (r === ignoreActor) continue;
+      const tr = r.vehicleTransition;
+      if (!tr) continue;
+      if ((tr.phase === 'walkingTo' || tr.phase === 'boarding') && tr.vehicle === kind && tr.seatRole === role && tr.seatIndex === seatIndex) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function getBusPassengerCount(): number {
+    let count = 0;
+    for (const p of busPassengerSeats) {
+      if (p) count++;
+    }
+    return count;
+  }
+
+  function findOpenBusPassengerSeat(ignoreActor?: RabbitActor): number {
+    for (let i = 0; i < busPassengerSeats.length; i++) {
+      if (!isSeatReservedOrTaken('bus', 'passenger', i, ignoreActor)) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  function startBoarding(
+    actor: RabbitActor,
+    vehicle: VehicleKind,
+    seatRole: 'driver' | 'passenger',
+    seatIndex: number,
+    isPlayer: boolean,
+    skipWalkTo = false
+  ): void {
+    cancelNpcBbq(actor);
+    cancelNpcPark(actor);
+    actor.doll.setRoastingFood(null);
+    actor.knockedDownTimer = 0;
+    actor.laiseeTimer = 0;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+
+    const sidePos = getBoardingSidePos(vehicle, seatRole, seatIndex);
+    const distToSide = Math.hypot(
+      actor.doll.root.position.x - sidePos.x,
+      actor.doll.root.position.z - sidePos.z
+    );
+    const shouldWalk = !skipWalkTo && distToSide > 2.2;
+    const seatObj = getSeatObject(vehicle, seatRole, seatIndex);
+    seatObj.getWorldPosition(_tmpWorldPos);
+    const vRoot = getVehicleRoot(vehicle);
+
+    actor.vehicleTransition = {
+      phase: shouldWalk ? 'walkingTo' : 'boarding',
+      vehicle,
+      seatRole,
+      seatIndex,
+      progress: 0,
+      duration: vehicle === 'bike' ? 0.42 : vehicle === 'car' ? 0.45 : 0.5,
+      startPos: actor.doll.root.position.clone(),
+      startYaw: actor.doll.root.rotation.y,
+      endPos: _tmpWorldPos.clone(),
+      endYaw: vRoot.rotation.y,
+      walkAwayTarget: new THREE.Vector3(),
+      hopHeight: vehicle === 'bike' ? 0.65 : vehicle === 'car' ? 0.85 : 1.05,
+      isPlayer,
+      timer: shouldWalk ? 7.5 : 1.0,
+    };
+    if (isPlayer) {
+      actor.doll.setSelected(false);
+    }
+  }
+
+  function completeBoarding(actor: RabbitActor): void {
+    const tr = actor.vehicleTransition;
+    if (!tr) return;
+    actor.vehicleTransition = null;
+
+    const seatObj = getSeatObject(tr.vehicle, tr.seatRole, tr.seatIndex);
+    seatObj.add(actor.doll.root);
+    actor.doll.root.position.set(0, 0, 0);
+    actor.doll.root.rotation.set(0, 0, 0);
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+
+    if (tr.isPlayer) {
+      actor.doll.setSelected(false);
+      if (tr.vehicle === 'car') {
+        isDriving = true;
+        updateCarHudText();
+      } else if (tr.vehicle === 'bike') {
+        isBiking = true;
+        updateBikeHudText();
+      } else if (tr.vehicle === 'bus') {
+        actor.isOnBus = true;
+        playerBusRole = tr.seatRole;
+        if (tr.seatRole === 'passenger') {
+          playerBusSeatIndex = tr.seatIndex;
+          busPassengerSeats[tr.seatIndex] = actor;
+          // If nobody is driving the bus yet, invite a nearby bunny to chauffeur the player!
+          if (!npcBusDriver) {
+            summonNpcBusDriver();
+          }
+        } else {
+          playerBusSeatIndex = -1;
+          boardNearbyBunniesOntoBus(4);
+        }
+        updateBusHudText();
+      }
+      return;
+    }
+
+    // NPC completed boarding
+    if (tr.vehicle === 'car') {
+      npcDriver = actor;
+      actor.isNpcDriving = true;
+      npcDriveTimer = 11 + Math.random() * 5;
+      npcHonkTimer = 2.8 + Math.random() * 2.5;
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      CAR_LOOP_WAYPOINTS.forEach((wp, i) => {
+        const d = wp.distanceTo(car.root.position);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = (i + 1) % CAR_LOOP_WAYPOINTS.length;
+        }
+      });
+      npcWaypointIndex = bestIdx;
+      const lines = t().car.npcDriveLines;
+      actor.dialogueCloud.showTemporaryLine(lines[Math.floor(Math.random() * lines.length)], 5.5);
+    } else if (tr.vehicle === 'bike') {
+      npcBiker = actor;
+      actor.isNpcBiking = true;
+      npcBikeTimer = 10 + Math.random() * 5;
+      npcBellTimer = 2.6 + Math.random() * 2.5;
+      npcBikeWaypointIdx = (npcBikeWaypointIdx + 1) % BIKE_LOOP_WAYPOINTS.length;
+      const lines = t().bike.npcRideLines;
+      actor.dialogueCloud.showTemporaryLine(lines[Math.floor(Math.random() * lines.length)], 5.0);
+    } else if (tr.vehicle === 'bus') {
+      actor.isOnBus = true;
+      if (tr.seatRole === 'driver') {
+        npcBusDriver = actor;
+        npcBusTimer = 13 + Math.random() * 5;
+        npcBusHonkTimer = 3.5 + Math.random() * 2.5;
+        npcBusWaypointIdx = (npcBusWaypointIdx + 1) % BUS_LOOP_WAYPOINTS.length;
+        actor.dialogueCloud.showTemporaryLine(t().bus.honkText, 4.5);
+        boardNearbyBunniesOntoBus(3);
+      } else {
+        busPassengerSeats[tr.seatIndex] = actor;
+        const lines = t().bus.passengerLines;
+        actor.dialogueCloud.showTemporaryLine(lines[Math.floor(Math.random() * lines.length)], 4.8);
+      }
+      updateBusHudText();
+    }
+  }
+
+  function startDismount(
+    actor: RabbitActor,
+    vehicle: VehicleKind,
+    seatRole: 'driver' | 'passenger',
+    seatIndex: number,
+    isPlayer: boolean,
+    instant = false
+  ): void {
+    actor.doll.root.getWorldPosition(_tmpWorldPos);
+    actor.doll.root.getWorldQuaternion(_tmpWorldQuat);
+    _tmpEuler.setFromQuaternion(_tmpWorldQuat, 'YXZ');
+    const startYaw = _tmpEuler.y;
+
+    scene.add(actor.doll.root);
+    actor.doll.root.position.copy(_tmpWorldPos);
+    actor.doll.root.rotation.set(0, startYaw, 0);
+
+    const { landPos, walkAwayPos, faceYaw } = getSafeDismountPositions(
+      vehicle,
+      seatRole,
+      seatIndex,
+      isPlayer
+    );
+
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.vehicleSafeTimer = isPlayer ? 2.4 : 3.2;
+
+    if (instant) {
+      actor.vehicleTransition = null;
+      actor.doll.root.position.copy(landPos);
+      actor.doll.root.rotation.set(0, faceYaw, 0);
+      if (isPlayer) {
+        actor.doll.setSelected(true);
+      } else {
+        actor.homePos.copy(landPos);
+      }
+      return;
+    }
+
+    actor.vehicleTransition = {
+      phase: 'dismounting',
+      vehicle,
+      seatRole,
+      seatIndex,
+      progress: 0,
+      duration: vehicle === 'bike' ? 0.38 : 0.44,
+      startPos: _tmpWorldPos.clone(),
+      startYaw,
+      endPos: landPos,
+      endYaw: faceYaw,
+      walkAwayTarget: walkAwayPos,
+      hopHeight: vehicle === 'bike' ? 0.52 : 0.72,
+      isPlayer,
+      timer: 1.5,
+    };
+  }
+
+  function updateVehicleTransition(actor: RabbitActor, dt: number, elapsed: number): void {
+    const tr = actor.vehicleTransition;
+    if (!tr) return;
+    const pos = actor.doll.root.position;
+
+    if (tr.phase === 'walkingTo') {
+      tr.timer -= dt;
+      // Abort if seat got taken or timed out
+      if (tr.timer <= 0 || isSeatReservedOrTaken(tr.vehicle, tr.seatRole, tr.seatIndex, actor)) {
+        actor.vehicleTransition = null;
+        return;
+      }
+      const sidePos = getBoardingSidePos(tr.vehicle, tr.seatRole, tr.seatIndex);
+      const dx = sidePos.x - pos.x;
+      const dz = sidePos.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      const vDist = Math.hypot(
+        getVehicleRoot(tr.vehicle).position.x - pos.x,
+        getVehicleRoot(tr.vehicle).position.z - pos.z
+      );
+      if (dist > 22) {
+        actor.vehicleTransition = null;
+        return;
+      }
+      if (dist < 1.35 || vDist < (tr.vehicle === 'bus' ? 3.2 : 2.3)) {
+        // Begin the hop-in boarding animation!
+        tr.phase = 'boarding';
+        tr.progress = 0;
+        tr.startPos.copy(pos);
+        tr.startYaw = actor.doll.root.rotation.y;
+        return;
+      }
+      const speed = 3.2;
+      const nx = dx / dist;
+      const nz = dz / dist;
+      pos.x += nx * speed * dt;
+      pos.z += nz * speed * dt;
+      resolveCircleCollisions(pos, 0.45, village.colliders);
+      pos.y = getTerrainHeight(pos.x, pos.z);
+      const targetYaw = Math.atan2(nx, nz);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-9 * dt));
+      actor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed,
+        maxSpeed: 3.5,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+      });
+    } else if (tr.phase === 'boarding') {
+      // If another bunny took the seat mid-hop, abort gracefully
+      if (!tr.isPlayer && isSeatReservedOrTaken(tr.vehicle, tr.seatRole, tr.seatIndex, actor)) {
+        actor.vehicleTransition = null;
+        return;
+      }
+      tr.progress += dt / tr.duration;
+      const p = Math.min(1, tr.progress);
+      const eased = p * p * (3 - 2 * p);
+      const seatObj = getSeatObject(tr.vehicle, tr.seatRole, tr.seatIndex);
+      seatObj.getWorldPosition(tr.endPos);
+      tr.endYaw = getVehicleRoot(tr.vehicle).rotation.y;
+
+      pos.lerpVectors(tr.startPos, tr.endPos, eased);
+      pos.y += Math.sin(p * Math.PI) * tr.hopHeight;
+
+      const yawDiff = Math.atan2(
+        Math.sin(tr.endYaw - tr.startYaw),
+        Math.cos(tr.endYaw - tr.startYaw)
+      );
+      actor.doll.root.rotation.y = tr.startYaw + yawDiff * eased;
+
+      const fakeVy = Math.cos(p * Math.PI) * 8.0;
+      actor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 1.5,
+        maxSpeed: 4.0,
+        verticalVelocity: fakeVy,
+        isGrounded: false,
+        justLanded: false,
+      });
+
+      if (tr.progress >= 1) {
+        completeBoarding(actor);
+      }
+    } else if (tr.phase === 'dismounting') {
+      tr.progress += dt / tr.duration;
+      const p = Math.min(1, tr.progress);
+      const eased = p * p * (3 - 2 * p);
+      pos.lerpVectors(tr.startPos, tr.endPos, eased);
+      pos.y += Math.sin(p * Math.PI) * tr.hopHeight;
+
+      const yawDiff = Math.atan2(
+        Math.sin(tr.endYaw - tr.startYaw),
+        Math.cos(tr.endYaw - tr.startYaw)
+      );
+      actor.doll.root.rotation.y = tr.startYaw + yawDiff * eased;
+
+      const fakeVy = Math.cos(p * Math.PI) * 7.5;
+      actor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 1.2,
+        maxSpeed: 4.0,
+        verticalVelocity: fakeVy,
+        isGrounded: false,
+        justLanded: p >= 1,
+      });
+
+      if (tr.progress >= 1) {
+        pos.copy(tr.endPos);
+        actor.doll.root.rotation.y = tr.endYaw;
+        tr.phase = 'walkingAway';
+        tr.timer = tr.isPlayer ? 0.55 : 1.65;
+        if (tr.isPlayer) {
+          actor.doll.setSelected(true);
+        }
+      }
+    } else if (tr.phase === 'walkingAway') {
+      tr.timer -= dt;
+      // Immediately hand control back to the player if they press movement keys!
+      if (tr.isPlayer && playerController.hasMovementInput()) {
+        actor.vehicleTransition = null;
+        return;
+      }
+      const dx = tr.walkAwayTarget.x - pos.x;
+      const dz = tr.walkAwayTarget.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.35 || tr.timer <= 0) {
+        if (!tr.isPlayer) {
+          actor.homePos.copy(pos);
+        }
+        actor.vehicleTransition = null;
+        return;
+      }
+      const speed = tr.isPlayer ? 3.2 : 2.9;
+      const nx = dx / dist;
+      const nz = dz / dist;
+      pos.x += nx * speed * dt;
+      pos.z += nz * speed * dt;
+      resolveCircleCollisions(pos, 0.45, village.colliders);
+      pos.y = getTerrainHeight(pos.x, pos.z);
+
+      const targetYaw = Math.atan2(nx, nz);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-9 * dt));
+      actor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed,
+        maxSpeed: 3.8,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+      });
+    }
+  }
+
+  function ejectNpcDriver(instant = false): void {
     if (!npcDriver) return;
     const driver = npcDriver;
     npcDriver = null;
     driver.isNpcDriving = false;
     npcDriveTimer = 0;
     npcDriveCooldown = 9 + Math.random() * 6;
-    const exitPos = new THREE.Vector3(-1.55, 0, 0)
-      .applyQuaternion(car.root.quaternion)
-      .add(car.root.position);
-    exitPos.y = getTerrainHeight(exitPos.x, exitPos.z);
-    scene.add(driver.doll.root);
-    driver.doll.root.position.copy(exitPos);
-    driver.doll.root.rotation.set(0, car.root.rotation.y, 0);
-    driver.homePos.copy(exitPos);
+    startDismount(driver, 'car', 'driver', -1, false, instant);
   }
 
   function startNpcDriver(actor: RabbitActor): void {
-    cancelNpcBbq(actor);
-    actor.doll.setRoastingFood(null);
-    npcDriver = actor;
-    actor.isNpcDriving = true;
-    npcDriveTimer = 11 + Math.random() * 5;
-    npcHonkTimer = 2.8 + Math.random() * 2.5;
-
-    // Pick closest forward scenic waypoint
-    let bestIdx = 0;
-    let bestDist = Infinity;
-    CAR_LOOP_WAYPOINTS.forEach((wp, i) => {
-      const d = wp.distanceTo(car.root.position);
-      if (d < bestDist) {
-        bestDist = d;
-        bestIdx = (i + 1) % CAR_LOOP_WAYPOINTS.length;
-      }
-    });
-    npcWaypointIndex = bestIdx;
-
-    car.driverSeat.add(actor.doll.root);
-    actor.doll.root.position.set(0, 0, 0);
-    actor.doll.root.rotation.set(0, 0, 0);
-
-    const lines = t().car.npcDriveLines;
-    actor.dialogueCloud.showTemporaryLine(
-      lines[Math.floor(Math.random() * lines.length)],
-      5.5
-    );
+    if (isSeatReservedOrTaken('car', 'driver', -1)) return;
+    startBoarding(actor, 'car', 'driver', -1, false, false);
   }
 
-  function exitCar(): void {
+  function exitCar(instant = false): void {
+    const driver = rabbits[activeIndex];
+    if (driver.vehicleTransition?.vehicle === 'car' && driver.vehicleTransition.phase === 'boarding') {
+      driver.vehicleTransition = null;
+      driver.doll.setSelected(true);
+      updateCarHudText();
+      return;
+    }
     if (!isDriving) return;
     isDriving = false;
     honkBannerTimer = 0;
-    const driver = rabbits[activeIndex];
-    // Detach from car seat and place safely beside the left door
-    const exitPos = new THREE.Vector3(-1.55, 0, 0).applyQuaternion(car.root.quaternion).add(car.root.position);
-    exitPos.y = getTerrainHeight(exitPos.x, exitPos.z);
-    scene.add(driver.doll.root);
-    driver.doll.root.position.copy(exitPos);
-    driver.doll.root.rotation.set(0, car.root.rotation.y, 0);
-    driver.doll.setSelected(true);
-    driver.velocity.set(0, 0, 0);
-    driver.verticalVelocity = 0;
-    driver.isGrounded = true;
+    startDismount(driver, 'car', 'driver', -1, true, instant);
     updateCarHudText();
   }
 
   function enterCar(): void {
-    if (isDriving || !nearCar) return;
+    const driver = rabbits[activeIndex];
+    if (isDriving || !nearCar || driver.vehicleTransition) return;
     if (npcDriver) {
       ejectNpcDriver();
     }
     stopRoasting();
-    isDriving = true;
-    const driver = rabbits[activeIndex];
-    driver.velocity.set(0, 0, 0);
-    driver.verticalVelocity = 0;
-    driver.isGrounded = true;
-    driver.doll.setSelected(false);
-    car.driverSeat.add(driver.doll.root);
-    driver.doll.root.position.set(0, 0, 0);
-    driver.doll.root.rotation.set(0, 0, 0);
+    startBoarding(driver, 'car', 'driver', -1, true, true);
     updateCarHudText();
   }
 
@@ -486,93 +982,42 @@ function init(): void {
 
   carToggleBtn.addEventListener('click', toggleCar);
 
-  // --- Vintage Pastel Bicycle (Player & Autonomous NPC Cycling) ---
-  const BIKE_LOOP_WAYPOINTS = [
-    new THREE.Vector3(-8.2, 0, 5.2),
-    new THREE.Vector3(-8.5, 0, -5.5),
-    new THREE.Vector3(0.0, 0, -8.8),
-    new THREE.Vector3(8.5, 0, -5.2),
-    new THREE.Vector3(8.0, 0, 5.5),
-    new THREE.Vector3(0.0, 0, 8.2),
-  ];
-  let isBiking = false;
-  let nearBike = false;
-  let bellBannerTimer = 0;
-  let npcBiker: RabbitActor | null = null;
-  let npcBikeTimer = 0;
-  let npcBikeCooldown = 5.0;
-  let npcBikeWaypointIdx = 0;
-  let npcBellTimer = 3.5;
-
-  function ejectNpcBiker(): void {
+  function ejectNpcBiker(instant = false): void {
     if (!npcBiker) return;
     const rider = npcBiker;
     npcBiker = null;
     rider.isNpcBiking = false;
     npcBikeTimer = 0;
     npcBikeCooldown = 9 + Math.random() * 6;
-    const exitPos = new THREE.Vector3(-1.1, 0, 0)
-      .applyQuaternion(bike.root.quaternion)
-      .add(bike.root.position);
-    exitPos.y = getTerrainHeight(exitPos.x, exitPos.z);
-    scene.add(rider.doll.root);
-    rider.doll.root.position.copy(exitPos);
-    rider.doll.root.rotation.set(0, bike.root.rotation.y, 0);
-    rider.homePos.copy(exitPos);
+    startDismount(rider, 'bike', 'driver', -1, false, instant);
   }
 
   function startNpcBiker(actor: RabbitActor): void {
-    cancelNpcBbq(actor);
-    actor.doll.setRoastingFood(null);
-    npcBiker = actor;
-    actor.isNpcBiking = true;
-    npcBikeTimer = 10 + Math.random() * 5;
-    npcBellTimer = 2.6 + Math.random() * 2.5;
-    npcBikeWaypointIdx = (npcBikeWaypointIdx + 1) % BIKE_LOOP_WAYPOINTS.length;
-
-    bike.riderSeat.add(actor.doll.root);
-    actor.doll.root.position.set(0, 0, 0);
-    actor.doll.root.rotation.set(0, 0, 0);
-
-    const lines = t().bike.npcRideLines;
-    actor.dialogueCloud.showTemporaryLine(
-      lines[Math.floor(Math.random() * lines.length)],
-      5.0
-    );
+    if (isSeatReservedOrTaken('bike', 'driver', -1)) return;
+    startBoarding(actor, 'bike', 'driver', -1, false, false);
   }
 
-  function exitBike(): void {
+  function exitBike(instant = false): void {
+    const rider = rabbits[activeIndex];
+    if (rider.vehicleTransition?.vehicle === 'bike' && rider.vehicleTransition.phase === 'boarding') {
+      rider.vehicleTransition = null;
+      rider.doll.setSelected(true);
+      updateBikeHudText();
+      return;
+    }
     if (!isBiking) return;
     isBiking = false;
     bellBannerTimer = 0;
-    const rider = rabbits[activeIndex];
-    const exitPos = new THREE.Vector3(-1.15, 0, 0)
-      .applyQuaternion(bike.root.quaternion)
-      .add(bike.root.position);
-    exitPos.y = getTerrainHeight(exitPos.x, exitPos.z);
-    scene.add(rider.doll.root);
-    rider.doll.root.position.copy(exitPos);
-    rider.doll.root.rotation.set(0, bike.root.rotation.y, 0);
-    rider.doll.setSelected(true);
-    rider.velocity.set(0, 0, 0);
-    rider.verticalVelocity = 0;
-    rider.isGrounded = true;
+    startDismount(rider, 'bike', 'driver', -1, true, instant);
     updateBikeHudText();
   }
 
   function enterBike(): void {
-    if (isBiking || !nearBike) return;
+    const rider = rabbits[activeIndex];
+    if (isBiking || !nearBike || rider.vehicleTransition) return;
     if (npcBiker) ejectNpcBiker();
     stopRoasting();
-    isBiking = true;
-    const rider = rabbits[activeIndex];
-    rider.velocity.set(0, 0, 0);
-    rider.verticalVelocity = 0;
-    rider.isGrounded = true;
-    rider.doll.setSelected(false);
-    bike.riderSeat.add(rider.doll.root);
-    rider.doll.root.position.set(0, 0, 0);
-    rider.doll.root.rotation.set(0, 0, 0);
+    startBoarding(rider, 'bike', 'driver', -1, true, true);
     updateBikeHudText();
   }
 
@@ -598,48 +1043,19 @@ function init(): void {
 
   bikeToggleBtn.addEventListener('click', toggleBike);
 
-  // --- Multi-Bunny Pastel Tour Bus (1 Driver + up to 4 Passenger Bunnies!) ---
-  const BUS_LOOP_WAYPOINTS = [
-    new THREE.Vector3(-4.5, 0, -12.5),
-    new THREE.Vector3(12.0, 0, -11.5),
-    new THREE.Vector3(14.0, 0, 5.5),
-    new THREE.Vector3(0.0, 0, 12.5),
-    new THREE.Vector3(-14.0, 0, 4.5),
-    new THREE.Vector3(-13.5, 0, -8.5),
-  ];
-  let isDrivingBus = false;
-  let nearBus = false;
-  let busHonkTimer = 0;
-  let playerSlidePhase: 'none' | 'climbing' | 'sliding' = 'none';
-  let playerSlideProgress = 0;
-  let playerSlideCooldown = 0;
-  let busPassengers: RabbitActor[] = [];
-  let npcBusDriver: RabbitActor | null = null;
-  let npcBusTimer = 0;
-  let npcBusCooldown = 7.5;
-  let npcBusWaypointIdx = 0;
-  let npcBusHonkTimer = 4.0;
-
-  function disembarkBusPassengers(): void {
-    busPassengers.forEach((p, idx) => {
+  function disembarkNpcBusPassengers(instant = false): void {
+    for (let i = 0; i < busPassengerSeats.length; i++) {
+      const p = busPassengerSeats[i];
+      if (!p) continue;
+      if (playerBusRole === 'passenger' && p === rabbits[activeIndex]) continue;
+      busPassengerSeats[i] = null;
       p.isOnBus = false;
-      const side = idx % 2 === 0 ? -2.0 : 2.0;
-      const zOff = (idx - 1.5) * 1.1;
-      const dropPos = new THREE.Vector3(side, 0, zOff)
-        .applyQuaternion(bus.root.quaternion)
-        .add(bus.root.position);
-      dropPos.y = getTerrainHeight(dropPos.x, dropPos.z);
-      scene.add(p.doll.root);
-      p.doll.root.position.copy(dropPos);
-      p.doll.root.rotation.set(0, bus.root.rotation.y, 0);
-      p.homePos.copy(dropPos);
-    });
-    busPassengers = [];
+      startDismount(p, 'bus', 'passenger', i, false, instant);
+    }
+    updateBusHudText();
   }
 
   function boardNearbyBunniesOntoBus(maxCount = 4): void {
-    const seats = bus.passengerSeats;
-    const tr = t();
     const candidates = rabbits
       .map((r, idx) => ({ r, idx, d: r.doll.root.position.distanceTo(bus.root.position) }))
       .filter(
@@ -650,129 +1066,218 @@ function init(): void {
           !r.isNpcDriving &&
           !r.isNpcBiking &&
           !r.isOnBus &&
+          !r.vehicleTransition &&
           !r.inRingMatch &&
           r.bbqState === 'none'
       )
       .sort((a, b) => a.d - b.d);
 
+    let scheduled = getBusPassengerCount();
     for (const { r, d } of candidates) {
-      if (busPassengers.length >= Math.min(seats.length, maxCount)) break;
-      if (d > 14 && busPassengers.length > 0) break;
-      const seatIdx = busPassengers.length;
-      cancelNpcBbq(r);
-      r.doll.setRoastingFood(null);
-      r.isOnBus = true;
-      r.knockedDownTimer = 0;
-      r.laiseeTimer = 0;
-      seats[seatIdx].add(r.doll.root);
-      r.doll.root.position.set(0, 0, 0);
-      r.doll.root.rotation.set(0, 0, 0);
-      busPassengers.push(r);
-      const line = tr.bus.passengerLines[Math.floor(Math.random() * tr.bus.passengerLines.length)];
-      r.dialogueCloud.showTemporaryLine(line, 4.8);
+      if (scheduled >= Math.min(busPassengerSeats.length, maxCount)) break;
+      if (d > 14 && scheduled > 0) break;
+      const seatIdx = findOpenBusPassengerSeat();
+      if (seatIdx === -1) break;
+      startBoarding(r, 'bus', 'passenger', seatIdx, false, false);
+      scheduled++;
     }
     updateBusHudText();
   }
 
-  function ejectNpcBusTour(): void {
-    disembarkBusPassengers();
+  function summonNpcBusDriver(): void {
+    if (npcBusDriver || playerBusRole === 'driver') return;
+    if (isSeatReservedOrTaken('bus', 'driver', -1)) return;
+    let candidate: RabbitActor | null = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (r.staysAtHome) continue;
+      if (
+        r.interactionMode !== 'none' ||
+        r.inRingMatch ||
+        r.bbqState !== 'none' ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.vehicleTransition
+      )
+        continue;
+      const d = r.doll.root.position.distanceTo(bus.root.position);
+      if (d < bestDist) {
+        bestDist = d;
+        candidate = r;
+      }
+    }
+    if (candidate) {
+      startBoarding(candidate, 'bus', 'driver', -1, false, false);
+    }
+  }
+
+  function ejectNpcBusTour(instant = false): void {
+    disembarkNpcBusPassengers(instant);
     if (!npcBusDriver) return;
     const drv = npcBusDriver;
     npcBusDriver = null;
     drv.isOnBus = false;
     npcBusTimer = 0;
     npcBusCooldown = 12 + Math.random() * 8;
-    const exitPos = new THREE.Vector3(-2.1, 0, 1.4)
-      .applyQuaternion(bus.root.quaternion)
-      .add(bus.root.position);
-    exitPos.y = getTerrainHeight(exitPos.x, exitPos.z);
-    scene.add(drv.doll.root);
-    drv.doll.root.position.copy(exitPos);
-    drv.doll.root.rotation.set(0, bus.root.rotation.y, 0);
-    drv.homePos.copy(exitPos);
+    startDismount(drv, 'bus', 'driver', -1, false, instant);
   }
 
   function startNpcBusTour(driver: RabbitActor): void {
-    cancelNpcBbq(driver);
-    driver.doll.setRoastingFood(null);
-    npcBusDriver = driver;
-    driver.isOnBus = true;
-    npcBusTimer = 13 + Math.random() * 5;
-    npcBusHonkTimer = 3.5 + Math.random() * 2.5;
-    npcBusWaypointIdx = (npcBusWaypointIdx + 1) % BUS_LOOP_WAYPOINTS.length;
-
-    bus.driverSeat.add(driver.doll.root);
-    driver.doll.root.position.set(0, 0, 0);
-    driver.doll.root.rotation.set(0, 0, 0);
-    driver.dialogueCloud.showTemporaryLine(t().bus.honkText, 4.5);
-
-    // Invite up to 3 buddy bunnies to ride along in the back seats!
-    boardNearbyBunniesOntoBus(3);
+    if (isSeatReservedOrTaken('bus', 'driver', -1)) return;
+    startBoarding(driver, 'bus', 'driver', -1, false, false);
   }
 
-  function exitBus(): void {
-    if (!isDrivingBus) return;
-    isDrivingBus = false;
+  function exitBus(instant = false): void {
+    const actor = rabbits[activeIndex];
+    if (actor.vehicleTransition?.vehicle === 'bus' && actor.vehicleTransition.phase === 'boarding') {
+      actor.vehicleTransition = null;
+      actor.doll.setSelected(true);
+      updateBusHudText();
+      return;
+    }
+    if (playerBusRole === 'none') return;
+    const prevRole = playerBusRole;
+    const prevSeat = playerBusSeatIndex;
+    playerBusRole = 'none';
+    playerBusSeatIndex = -1;
     busHonkTimer = 0;
-    disembarkBusPassengers();
-    const driver = rabbits[activeIndex];
-    driver.isOnBus = false;
-    const exitPos = new THREE.Vector3(-2.1, 0, 1.4)
-      .applyQuaternion(bus.root.quaternion)
-      .add(bus.root.position);
-    exitPos.y = getTerrainHeight(exitPos.x, exitPos.z);
-    scene.add(driver.doll.root);
-    driver.doll.root.position.copy(exitPos);
-    driver.doll.root.rotation.set(0, bus.root.rotation.y, 0);
-    driver.doll.setSelected(true);
-    driver.velocity.set(0, 0, 0);
-    driver.verticalVelocity = 0;
-    driver.isGrounded = true;
+
+    if (prevRole === 'driver') {
+      disembarkNpcBusPassengers(instant);
+    } else if (prevSeat >= 0 && busPassengerSeats[prevSeat] === actor) {
+      busPassengerSeats[prevSeat] = null;
+    }
+
+    actor.isOnBus = false;
+    startDismount(actor, 'bus', prevRole, prevSeat, true, instant);
     updateBusHudText();
   }
 
-  function enterBus(): void {
-    if (isDrivingBus || !nearBus) return;
-    if (npcBusDriver) ejectNpcBusTour();
+  function enterBusAsDriver(): void {
+    const actor = rabbits[activeIndex];
+    if (playerBusRole === 'driver' || actor.vehicleTransition) return;
+    if (playerBusRole === 'none' && !nearBus) return;
+
+    if (playerBusRole === 'passenger') {
+      // Switch from passenger seat to driver seat!
+      if (playerBusSeatIndex >= 0 && busPassengerSeats[playerBusSeatIndex] === actor) {
+        busPassengerSeats[playerBusSeatIndex] = null;
+      }
+      if (npcBusDriver) {
+        const prevDrv = npcBusDriver;
+        npcBusDriver = null;
+        prevDrv.isOnBus = false;
+        startDismount(prevDrv, 'bus', 'driver', -1, false, false);
+      }
+      // Detach at current world pos and hop neatly into the driver seat
+      actor.doll.root.getWorldPosition(_tmpWorldPos);
+      scene.add(actor.doll.root);
+      actor.doll.root.position.copy(_tmpWorldPos);
+      playerBusRole = 'none';
+      playerBusSeatIndex = -1;
+      actor.isOnBus = false;
+      startBoarding(actor, 'bus', 'driver', -1, true, true);
+      updateBusHudText();
+      return;
+    }
+
+    if (npcBusDriver) {
+      const prevDrv = npcBusDriver;
+      npcBusDriver = null;
+      prevDrv.isOnBus = false;
+      startDismount(prevDrv, 'bus', 'driver', -1, false, false);
+    }
     stopRoasting();
-    isDrivingBus = true;
-    const driver = rabbits[activeIndex];
-    driver.isOnBus = true;
-    driver.velocity.set(0, 0, 0);
-    driver.verticalVelocity = 0;
-    driver.isGrounded = true;
-    driver.doll.setSelected(false);
-    bus.driverSeat.add(driver.doll.root);
-    driver.doll.root.position.set(0, 0, 0);
-    driver.doll.root.rotation.set(0, 0, 0);
-    // Automatically welcome nearby bunnies onto the back seats!
-    boardNearbyBunniesOntoBus(4);
+    startBoarding(actor, 'bus', 'driver', -1, true, true);
+    updateBusHudText();
+  }
+
+  function enterBusAsPassenger(): void {
+    const actor = rabbits[activeIndex];
+    if (playerBusRole === 'passenger' || actor.vehicleTransition) return;
+    if (playerBusRole === 'none' && !nearBus) return;
+
+    let openSeat = findOpenBusPassengerSeat(actor);
+    if (openSeat === -1) {
+      // Make room by gently asking the last NPC passenger to hop off
+      for (let i = busPassengerSeats.length - 1; i >= 0; i--) {
+        const p = busPassengerSeats[i];
+        if (p && p !== actor) {
+          busPassengerSeats[i] = null;
+          p.isOnBus = false;
+          startDismount(p, 'bus', 'passenger', i, false, false);
+          openSeat = i;
+          break;
+        }
+      }
+    }
+    if (openSeat === -1) return;
+
+    if (playerBusRole === 'driver') {
+      // Switch from driver seat to passenger seat!
+      actor.doll.root.getWorldPosition(_tmpWorldPos);
+      scene.add(actor.doll.root);
+      actor.doll.root.position.copy(_tmpWorldPos);
+      playerBusRole = 'none';
+      playerBusSeatIndex = -1;
+      actor.isOnBus = false;
+      startBoarding(actor, 'bus', 'passenger', openSeat, true, true);
+      updateBusHudText();
+      return;
+    }
+
+    stopRoasting();
+    startBoarding(actor, 'bus', 'passenger', openSeat, true, true);
     updateBusHudText();
   }
 
   function toggleBus(): void {
-    if (isDrivingBus) {
+    if (playerBusRole !== 'none') {
       exitBus();
     } else if (nearBus) {
-      enterBus();
+      enterBusAsDriver();
+    }
+  }
+
+  function handleBusPassengerBtn(): void {
+    if (playerBusRole === 'none') {
+      if (nearBus) enterBusAsPassenger();
+    } else if (playerBusRole === 'driver') {
+      enterBusAsPassenger();
+    } else {
+      enterBusAsDriver();
     }
   }
 
   function updateBusHudText(): void {
     const tr = t();
-    busToggleBtn.textContent = isDrivingBus ? tr.bus.exitPrompt : tr.bus.enterPrompt;
-    busBoardBtn.textContent = `${tr.bus.boardBtn} (${busPassengers.length}/4)`;
-    busBoardBtn.classList.toggle('hidden', !isDrivingBus);
-    if (!isDrivingBus) {
+    const passengerCount = getBusPassengerCount();
+    const onBus = playerBusRole !== 'none';
+    busToggleBtn.textContent = onBus ? tr.bus.exitPrompt : tr.bus.enterPrompt;
+    busPassengerBtn.textContent =
+      playerBusRole === 'none'
+        ? tr.bus.passengerPrompt
+        : playerBusRole === 'driver'
+          ? tr.bus.switchToPassenger
+          : tr.bus.switchToDriver;
+    busBoardBtn.textContent = `${tr.bus.boardBtn} (${passengerCount}/4)`;
+    busBoardBtn.classList.toggle('hidden', !onBus);
+    if (!onBus) {
       busStatusEl.textContent = '';
     } else if (busHonkTimer > 0) {
       busStatusEl.textContent = tr.bus.honkText;
+    } else if (playerBusRole === 'passenger') {
+      busStatusEl.textContent = tr.bus.passengerHint;
     } else {
       busStatusEl.textContent = tr.bus.drivingHint;
     }
   }
 
   busToggleBtn.addEventListener('click', toggleBus);
+  busPassengerBtn.addEventListener('click', handleBusPassengerBtn);
   busBoardBtn.addEventListener('click', () => boardNearbyBunniesOntoBus(4));
 
   function stopRoasting(): void {
@@ -820,7 +1325,6 @@ function init(): void {
       actor.velocity.set(0, 0, 0);
       actor.verticalVelocity = 0;
       actor.isGrounded = true;
-      actor.doll.root.position.copy(village.bbqSeats[bestSeat]);
       updateBbqHudText();
     }
   }
@@ -862,20 +1366,27 @@ function init(): void {
     if (isIndoors) {
       exitCottage();
     }
+    const prevActor = rabbits[activeIndex];
+    if (prevActor.vehicleTransition) {
+      prevActor.vehicleTransition = null;
+    }
     // Detach the previous rabbit even when taking over an NPC vehicle below.
-    exitCar();
-    exitBike();
-    exitBus();
+    exitCar(true);
+    exitBike(true);
+    exitBus(true);
     stopRoasting();
     playerSlidePhase = 'none';
-    // If the user switches to the bunny currently NPC-driving, seamlessly take over the wheel!
+    // If the user switches to the bunny currently NPC-driving, seamlessly take over!
     const targetActor = rabbits[index];
+    if (targetActor.vehicleTransition) {
+      targetActor.vehicleTransition = null;
+    }
     if (npcDriver && npcDriver === targetActor) {
       npcDriver = null;
       targetActor.isNpcDriving = false;
       isDriving = true;
       activeIndex = index;
-      rabbits.forEach((actor, idx) => actor.doll.setSelected(false && idx === activeIndex));
+      rabbits.forEach((actor) => actor.doll.setSelected(false));
       pillButtons.forEach((btn, idx) => btn.classList.toggle('active', idx === activeIndex));
       updateCarHudText();
       return;
@@ -892,15 +1403,23 @@ function init(): void {
     }
     if (npcBusDriver && npcBusDriver === targetActor) {
       npcBusDriver = null;
-      isDrivingBus = true;
+      playerBusRole = 'driver';
+      playerBusSeatIndex = -1;
       activeIndex = index;
       rabbits.forEach((actor) => actor.doll.setSelected(false));
       pillButtons.forEach((btn, idx) => btn.classList.toggle('active', idx === activeIndex));
       updateBusHudText();
       return;
     }
-    if (busPassengers.includes(targetActor)) {
-      ejectNpcBusTour();
+    const passengerIdx = busPassengerSeats.indexOf(targetActor);
+    if (passengerIdx >= 0) {
+      playerBusRole = 'passenger';
+      playerBusSeatIndex = passengerIdx;
+      activeIndex = index;
+      rabbits.forEach((actor) => actor.doll.setSelected(false));
+      pillButtons.forEach((btn, idx) => btn.classList.toggle('active', idx === activeIndex));
+      updateBusHudText();
+      return;
     }
     activeIndex = index;
     rabbits.forEach((actor, idx) => {
@@ -979,10 +1498,17 @@ function init(): void {
     } else if (e.code === 'KeyE' && !e.repeat) {
       if (
         isIndoors ||
-        (!isDriving && !isBiking && !isDrivingBus && !nearCar && !nearBike && !nearBus && !nearBbq && nearDoor)
+        (!isDriving &&
+          !isBiking &&
+          playerBusRole === 'none' &&
+          !nearCar &&
+          !nearBike &&
+          !nearBus &&
+          !nearBbq &&
+          nearDoor)
       ) {
         handleCottageAction();
-      } else if (isDrivingBus || nearBus) {
+      } else if (playerBusRole !== 'none' || nearBus) {
         toggleBus();
       } else if (isDriving || nearCar) {
         toggleCar();
@@ -991,10 +1517,14 @@ function init(): void {
       } else {
         toggleRoasting();
       }
-    } else if (e.code === 'KeyG' && !e.repeat && isDrivingBus) {
+    } else if (e.code === 'KeyG' && !e.repeat && playerBusRole !== 'none') {
       boardNearbyBunniesOntoBus(4);
-    } else if (e.code === 'KeyR' && !e.repeat && nearBbq) {
-      swapBbqFood();
+    } else if (e.code === 'KeyR' && !e.repeat) {
+      if (playerBusRole !== 'none' || nearBus) {
+        handleBusPassengerBtn();
+      } else if (nearBbq) {
+        swapBbqFood();
+      }
     } else if (e.code === 'KeyP' && !e.repeat) {
       triggerPlayerShove();
     }
@@ -1049,10 +1579,17 @@ function init(): void {
 
     const activeActor = rabbits[activeIndex];
 
+    // Advance post-dismount collision immunity timers for all bunnies
+    for (const r of rabbits) {
+      if (r.vehicleSafeTimer > 0) {
+        r.vehicleSafeTimer = Math.max(0, r.vehicleSafeTimer - dt);
+      }
+    }
+
     // Feed touch / virtual joystick inputs into player controller & vehicles
     const controlMode = isIndoors
       ? 'indoor'
-      : isDrivingBus
+      : playerBusRole === 'driver'
         ? 'bus'
         : isDriving
           ? 'car'
@@ -1128,36 +1665,49 @@ function init(): void {
       if (npcDriver) {
         npcDriveTimer -= dt;
         npcHonkTimer -= dt;
-        const wp = CAR_LOOP_WAYPOINTS[npcWaypointIndex];
-        if (Math.hypot(wp.x - car.root.position.x, wp.z - car.root.position.z) < 3.0) {
-          npcWaypointIndex = (npcWaypointIndex + 1) % CAR_LOOP_WAYPOINTS.length;
-        }
-        let shouldHonk = false;
-        if (npcHonkTimer <= 0) {
-          shouldHonk = true;
-          npcHonkTimer = 3.5 + Math.random() * 3.0;
-          const lines = t().car.npcDriveLines;
-          npcDriver.dialogueCloud.showTemporaryLine(
-            lines[Math.floor(Math.random() * lines.length)],
-            4.0
-          );
-        }
-        car.updateAutonomous(dt, CAR_LOOP_WAYPOINTS[npcWaypointIndex], village.colliders, shouldHonk);
         if (npcDriveTimer <= 0) {
-          ejectNpcDriver();
+          // Gently brake the car to a near-stop before hopping out so the bunny won't get run over!
+          car.update(dt, false, village.colliders);
+          if (Math.abs(car.speed) < 0.9) {
+            ejectNpcDriver();
+          }
+        } else {
+          const wp = CAR_LOOP_WAYPOINTS[npcWaypointIndex];
+          if (Math.hypot(wp.x - car.root.position.x, wp.z - car.root.position.z) < 3.0) {
+            npcWaypointIndex = (npcWaypointIndex + 1) % CAR_LOOP_WAYPOINTS.length;
+          }
+          let shouldHonk = false;
+          if (npcHonkTimer <= 0) {
+            shouldHonk = true;
+            npcHonkTimer = 3.5 + Math.random() * 3.0;
+            const lines = t().car.npcDriveLines;
+            npcDriver.dialogueCloud.showTemporaryLine(
+              lines[Math.floor(Math.random() * lines.length)],
+              4.0
+            );
+          }
+          car.updateAutonomous(dt, CAR_LOOP_WAYPOINTS[npcWaypointIndex], village.colliders, shouldHonk);
         }
       } else {
         car.update(dt, false, village.colliders);
         npcDriveCooldown -= dt;
-        if (npcDriveCooldown <= 0) {
-          // Pick a nearby free non-controlled bunny to hop in and cruise!
+        if (npcDriveCooldown <= 0 && !isSeatReservedOrTaken('car', 'driver', -1)) {
+          // Pick a nearby free non-controlled bunny to walk over and hop in!
           let candidate: RabbitActor | null = null;
           let bestDist = Infinity;
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
             if (r.staysAtHome) continue;
-            if (r.interactionMode !== 'none' || r.bbqState !== 'none' || r.isNpcBiking || r.isOnBus) continue;
+            if (
+              r.interactionMode !== 'none' ||
+              r.inRingMatch ||
+              r.bbqState !== 'none' ||
+              r.isNpcBiking ||
+              r.isOnBus ||
+              r.vehicleTransition
+            )
+              continue;
             const d = r.doll.root.position.distanceTo(car.root.position);
             if (d < bestDist) {
               bestDist = d;
@@ -1196,35 +1746,47 @@ function init(): void {
       if (npcBiker) {
         npcBikeTimer -= dt;
         npcBellTimer -= dt;
-        const wp = BIKE_LOOP_WAYPOINTS[npcBikeWaypointIdx];
-        if (Math.hypot(wp.x - bike.root.position.x, wp.z - bike.root.position.z) < 2.6) {
-          npcBikeWaypointIdx = (npcBikeWaypointIdx + 1) % BIKE_LOOP_WAYPOINTS.length;
-        }
-        let ringBell = false;
-        if (npcBellTimer <= 0) {
-          ringBell = true;
-          npcBellTimer = 3.5 + Math.random() * 3.0;
-          const lines = t().bike.npcRideLines;
-          npcBiker.dialogueCloud.showTemporaryLine(
-            lines[Math.floor(Math.random() * lines.length)],
-            4.0
-          );
-        }
-        bike.updateAutonomous(dt, BIKE_LOOP_WAYPOINTS[npcBikeWaypointIdx], village.colliders, ringBell);
         if (npcBikeTimer <= 0) {
-          ejectNpcBiker();
+          bike.update(dt, false, village.colliders);
+          if (Math.abs(bike.speed) < 0.8) {
+            ejectNpcBiker();
+          }
+        } else {
+          const wp = BIKE_LOOP_WAYPOINTS[npcBikeWaypointIdx];
+          if (Math.hypot(wp.x - bike.root.position.x, wp.z - bike.root.position.z) < 2.6) {
+            npcBikeWaypointIdx = (npcBikeWaypointIdx + 1) % BIKE_LOOP_WAYPOINTS.length;
+          }
+          let ringBell = false;
+          if (npcBellTimer <= 0) {
+            ringBell = true;
+            npcBellTimer = 3.5 + Math.random() * 3.0;
+            const lines = t().bike.npcRideLines;
+            npcBiker.dialogueCloud.showTemporaryLine(
+              lines[Math.floor(Math.random() * lines.length)],
+              4.0
+            );
+          }
+          bike.updateAutonomous(dt, BIKE_LOOP_WAYPOINTS[npcBikeWaypointIdx], village.colliders, ringBell);
         }
       } else {
         bike.update(dt, false, village.colliders);
         npcBikeCooldown -= dt;
-        if (npcBikeCooldown <= 0) {
+        if (npcBikeCooldown <= 0 && !isSeatReservedOrTaken('bike', 'driver', -1)) {
           let candidate: RabbitActor | null = null;
           let bestDist = Infinity;
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
             if (r.staysAtHome) continue;
-            if (r.interactionMode !== 'none' || r.bbqState !== 'none' || r.isNpcDriving || r.isOnBus) continue;
+            if (
+              r.interactionMode !== 'none' ||
+              r.inRingMatch ||
+              r.bbqState !== 'none' ||
+              r.isNpcDriving ||
+              r.isOnBus ||
+              r.vehicleTransition
+            )
+              continue;
             const d = r.doll.root.position.distanceTo(bike.root.position);
             if (d < bestDist) {
               bestDist = d;
@@ -1259,39 +1821,58 @@ function init(): void {
     }
 
     // Autonomous NPC Tour Bus trips when player isn't driving the bus
-    if (!isDrivingBus) {
+    if (playerBusRole !== 'driver') {
       if (npcBusDriver) {
-        npcBusTimer -= dt;
+        // Keep the tour going continuously while the player is relaxing in a passenger seat!
+        if (playerBusRole === 'passenger') {
+          npcBusTimer = Math.max(npcBusTimer, 8.0);
+        } else {
+          npcBusTimer -= dt;
+        }
         npcBusHonkTimer -= dt;
-        const wp = BUS_LOOP_WAYPOINTS[npcBusWaypointIdx];
-        if (Math.hypot(wp.x - bus.root.position.x, wp.z - bus.root.position.z) < 3.4) {
-          npcBusWaypointIdx = (npcBusWaypointIdx + 1) % BUS_LOOP_WAYPOINTS.length;
-        }
-        let shouldHonk = false;
-        if (npcBusHonkTimer <= 0) {
-          shouldHonk = true;
-          npcBusHonkTimer = 4.2 + Math.random() * 3.0;
-          if (busPassengers.length > 0) {
-            const p = busPassengers[Math.floor(Math.random() * busPassengers.length)];
-            const lines = t().bus.passengerLines;
-            p.dialogueCloud.showTemporaryLine(lines[Math.floor(Math.random() * lines.length)], 3.8);
-          }
-        }
-        bus.updateAutonomous(dt, BUS_LOOP_WAYPOINTS[npcBusWaypointIdx], village.colliders, shouldHonk);
         if (npcBusTimer <= 0) {
-          ejectNpcBusTour();
+          bus.update(dt, false, village.colliders);
+          if (Math.abs(bus.speed) < 0.85) {
+            ejectNpcBusTour();
+          }
+        } else {
+          const wp = BUS_LOOP_WAYPOINTS[npcBusWaypointIdx];
+          if (Math.hypot(wp.x - bus.root.position.x, wp.z - bus.root.position.z) < 3.4) {
+            npcBusWaypointIdx = (npcBusWaypointIdx + 1) % BUS_LOOP_WAYPOINTS.length;
+          }
+          let shouldHonk = false;
+          if (npcBusHonkTimer <= 0) {
+            shouldHonk = true;
+            npcBusHonkTimer = 4.2 + Math.random() * 3.0;
+            const npcPax = busPassengerSeats.filter((p): p is RabbitActor => p !== null && p !== activeActor);
+            if (npcPax.length > 0) {
+              const p = npcPax[Math.floor(Math.random() * npcPax.length)];
+              const lines = t().bus.passengerLines;
+              p.dialogueCloud.showTemporaryLine(lines[Math.floor(Math.random() * lines.length)], 3.8);
+            }
+          }
+          bus.updateAutonomous(dt, BUS_LOOP_WAYPOINTS[npcBusWaypointIdx], village.colliders, shouldHonk);
         }
       } else {
         bus.update(dt, false, village.colliders);
         npcBusCooldown -= dt;
-        if (npcBusCooldown <= 0) {
+        if ((npcBusCooldown <= 0 || playerBusRole === 'passenger') && !isSeatReservedOrTaken('bus', 'driver', -1)) {
           let candidate: RabbitActor | null = null;
           let bestDist = Infinity;
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
             if (r.staysAtHome) continue;
-            if (r.interactionMode !== 'none' || r.bbqState !== 'none' || r.isNpcDriving || r.isNpcBiking || r.isOnBus) continue;
+            if (
+              r.interactionMode !== 'none' ||
+              r.inRingMatch ||
+              r.bbqState !== 'none' ||
+              r.isNpcDriving ||
+              r.isNpcBiking ||
+              r.isOnBus ||
+              r.vehicleTransition
+            )
+              continue;
             const d = r.doll.root.position.distanceTo(bus.root.position);
             if (d < bestDist) {
               bestDist = d;
@@ -1329,7 +1910,9 @@ function init(): void {
       playerSlideCooldown = Math.max(0, playerSlideCooldown - dt);
     }
 
-    if (playerSlidePhase !== 'none') {
+    if (activeActor.vehicleTransition) {
+      updateVehicleTransition(activeActor, dt, elapsed);
+    } else if (playerSlidePhase !== 'none') {
       // Player bunny is climbing up the wooden stairs (梯級) and sliding down the pink chute!
       const sp = village.slidePath;
       activeActor.doll.root.rotation.y = sp.slideYaw;
@@ -1373,7 +1956,7 @@ function init(): void {
           activeActor.isGrounded = false;
         }
       }
-    } else if (isDrivingBus) {
+    } else if (playerBusRole === 'driver') {
       activeActor.doll.updateAnimation({
         dt,
         elapsed,
@@ -1383,6 +1966,17 @@ function init(): void {
         isGrounded: bus.isGrounded,
         justLanded: false,
         driving: true,
+      });
+    } else if (playerBusRole === 'passenger') {
+      activeActor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: Math.abs(bus.speed),
+        maxSpeed: 11.5,
+        verticalVelocity: bus.verticalVelocity,
+        isGrounded: bus.isGrounded,
+        justLanded: false,
+        sitting: true,
       });
     } else if (isDriving) {
       activeActor.doll.updateAnimation({
@@ -1440,8 +2034,10 @@ function init(): void {
       );
     }
 
-    // Active world position (vehicle when riding, rabbit when on foot)
-    const activePos = isDrivingBus
+    // Active world position (vehicle when riding, rabbit when on foot or mid-transition)
+    const onBusAsPlayer = playerBusRole !== 'none';
+    const playerBusyTransition = activeActor.vehicleTransition !== null;
+    const activePos = onBusAsPlayer
       ? bus.root.position
       : isDriving
         ? car.root.position
@@ -1450,7 +2046,14 @@ function init(): void {
           : activeActor.doll.root.position;
 
     // Super-bouncy park trampoline & automatic climb-and-slide when stepping onto the slide stairs!
-    if (!isDriving && !isBiking && !isDrivingBus && !isRoasting && playerSlidePhase === 'none') {
+    if (
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !isRoasting &&
+      playerSlidePhase === 'none'
+    ) {
       const distToTramp = Math.hypot(
         activePos.x - village.trampolineSpot.x,
         activePos.z - village.trampolineSpot.z
@@ -1478,15 +2081,15 @@ function init(): void {
       activePos.x - bus.root.position.x,
       activePos.z - bus.root.position.z
     );
-    nearBus = !isDrivingBus && !isDriving && !isBiking && distToBus < 4.3;
-    busPromptEl.classList.toggle('hidden', !(isDrivingBus || nearBus));
+    nearBus = !onBusAsPlayer && !isDriving && !isBiking && !playerBusyTransition && distToBus < 4.5;
+    busPromptEl.classList.toggle('hidden', !(onBusAsPlayer || nearBus));
 
     // Car proximity prompt
     const distToCar = Math.hypot(
       activePos.x - car.root.position.x,
       activePos.z - car.root.position.z
     );
-    nearCar = !isDriving && !isBiking && !isDrivingBus && !nearBus && distToCar < 3.6;
+    nearCar = !isDriving && !isBiking && !onBusAsPlayer && !playerBusyTransition && !nearBus && distToCar < 3.8;
     carPromptEl.classList.toggle('hidden', !(isDriving || nearCar));
 
     // Bike proximity prompt
@@ -1494,7 +2097,8 @@ function init(): void {
       activePos.x - bike.root.position.x,
       activePos.z - bike.root.position.z
     );
-    nearBike = !isBiking && !isDriving && !isDrivingBus && !nearCar && !nearBus && distToBike < 3.2;
+    nearBike =
+      !isBiking && !isDriving && !onBusAsPlayer && !playerBusyTransition && !nearCar && !nearBus && distToBike < 3.4;
     bikePromptEl.classList.toggle('hidden', !(isBiking || nearBike));
 
     // BBQ proximity & cozy roasting state (hidden while riding or next to vehicle)
@@ -1502,12 +2106,20 @@ function init(): void {
       activePos.x - village.bbqSpot.x,
       activePos.z - village.bbqSpot.z
     );
-    nearBbq = !isDriving && !isBiking && !isDrivingBus && !nearCar && !nearBike && !nearBus && distToBbq < 4.4;
+    nearBbq =
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      distToBbq < 4.4;
     bbqPromptEl.classList.toggle('hidden', !nearBbq);
 
     // Cottage front-door proximity (hidden while riding or near vehicle/BBQ)
     let closestDoor: CottageDoorSpot | null = null;
-    if (!isDriving && !isBiking && !isDrivingBus && !nearCar && !nearBike && !nearBus && !nearBbq) {
+    if (!isDriving && !isBiking && !onBusAsPlayer && !playerBusyTransition && !nearCar && !nearBike && !nearBus && !nearBbq) {
       let bestD = 3.1;
       for (const door of village.cottageDoors) {
         const d = Math.hypot(activePos.x - door.pos.x, activePos.z - door.pos.z);
@@ -1564,7 +2176,9 @@ function init(): void {
       const isPlayer = i === activeIndex;
       const actor = rabbits[i];
       if (!isPlayer) {
-        if (actor.isNpcDriving) {
+        if (actor.vehicleTransition) {
+          updateVehicleTransition(actor, dt, elapsed);
+        } else if (actor.isNpcDriving) {
           actor.doll.updateAnimation({
             dt,
             elapsed,
@@ -1587,6 +2201,7 @@ function init(): void {
             biking: true,
           });
         } else if (actor.isOnBus) {
+          const isDriver = actor === npcBusDriver;
           actor.doll.updateAnimation({
             dt,
             elapsed,
@@ -1595,7 +2210,8 @@ function init(): void {
             verticalVelocity: bus.verticalVelocity,
             isGrounded: bus.isGrounded,
             justLanded: false,
-            driving: true,
+            driving: isDriver,
+            sitting: !isDriver,
           });
         } else {
           updateAutonomousRabbit(
@@ -1625,7 +2241,7 @@ function init(): void {
     thorScarf.update(dt, elapsed);
 
     // Soft plushie-to-plushie collision so bunnies don't clip through each other
-    resolveRabbitCollisions(rabbits, activeIndex, isDriving || isBiking || isDrivingBus, isRoasting);
+    resolveRabbitCollisions(rabbits, activeIndex, isDriving || isBiking || onBusAsPlayer, isRoasting);
 
     // --- Vehicle Physical Space & Launch-Into-The-Air Collisions ---
     // Size hierarchy: Bus (3) > Car (2) > Bike (1) > Bunny on foot (0)
@@ -1635,18 +2251,20 @@ function init(): void {
         tier: 3,
         radius: 1.95,
         pos: bus.root.position,
+        yaw: bus.root.rotation.y,
         speed: bus.speed,
         stop: () => {
           bus.speed *= 0.2;
         },
         launch: null as ((vx: number, vy: number, vz: number) => void) | null,
-        rider: isDrivingBus ? activeActor : npcBusDriver,
+        rider: playerBusRole === 'driver' ? activeActor : npcBusDriver,
       },
       {
         kind: 'car' as const,
         tier: 2,
         radius: 1.4,
         pos: car.root.position,
+        yaw: car.root.rotation.y,
         speed: car.speed,
         stop: () => {
           car.speed *= 0.2;
@@ -1659,6 +2277,7 @@ function init(): void {
         tier: 1,
         radius: 0.85,
         pos: bike.root.position,
+        yaw: bike.root.rotation.y,
         speed: bike.speed,
         stop: () => {
           bike.speed *= 0.2;
@@ -1692,8 +2311,11 @@ function init(): void {
           big.pos.z -= nz * overlap * 0.2;
 
           if (Math.abs(big.speed) > 1.8 && small.launch) {
+            const bigDirSign = big.speed >= 0 ? 1 : -1;
+            const hitDirX = Math.sin(big.yaw) * bigDirSign;
+            const hitDirZ = Math.cos(big.yaw) * bigDirSign;
             const impact = THREE.MathUtils.clamp(Math.abs(big.speed) * 1.15, 7.5, 16);
-            small.launch(nx * impact, 12.5 + Math.random() * 2.5, nz * impact);
+            small.launch(hitDirX * impact, 12.5 + Math.random() * 2.5, hitDirZ * impact);
             if (small.rider && small.rider !== activeActor) {
               const lines = t().vehicleLaunchLines;
               small.rider.dialogueCloud.showTemporaryLine(
@@ -1718,7 +2340,9 @@ function init(): void {
           actor.isNpcDriving ||
           actor.isNpcBiking ||
           actor.isOnBus ||
-          (isPlayer && (isDriving || isBiking || isDrivingBus));
+          actor.vehicleTransition?.phase === 'boarding' ||
+          actor.vehicleTransition?.phase === 'dismounting' ||
+          (isPlayer && (isDriving || isBiking || onBusAsPlayer));
         if (onAnyVehicle || (!isPlayer && actor.staysAtHome)) continue;
 
         const rPos = actor.doll.root.position;
@@ -1736,11 +2360,18 @@ function init(): void {
           rPos.x += nx * push;
           rPos.z += nz * push;
 
+          // Post-dismount grace period: never immediately launch a bunny that just got off a vehicle!
+          if (actor.vehicleSafeTimer > 0) continue;
+
           if (Math.abs(v.speed) > 2.0) {
-            const launchSpeed = THREE.MathUtils.clamp(Math.abs(v.speed) * 1.05, 6.5, 14);
+            const dirSign = v.speed >= 0 ? 1 : -1;
+            const hitDirX = Math.sin(v.yaw) * dirSign;
+            const hitDirZ = Math.cos(v.yaw) * dirSign;
+            const launchSpeed = THREE.MathUtils.clamp(Math.abs(v.speed) * 1.15, 7.5, 16);
             if (isPlayer) {
               if (isRoasting) stopRoasting();
-              actor.velocity.set(nx * launchSpeed, 0, nz * launchSpeed);
+              actor.velocity.set(0, 0, 0);
+              actor.knockVelocity.set(hitDirX * launchSpeed, 0, hitDirZ * launchSpeed);
               actor.verticalVelocity = 12.5 + v.tier * 1.2;
               actor.isGrounded = false;
               if (actor.doll.config.id === 'bluebell') {
@@ -1748,7 +2379,7 @@ function init(): void {
               }
             } else if (actor.knockedDownTimer <= 0.4) {
               cancelNpcBbq(actor);
-              actor.knockVelocity.set(nx * launchSpeed, 0, nz * launchSpeed);
+              actor.knockVelocity.set(hitDirX * launchSpeed, 0, hitDirZ * launchSpeed);
               actor.verticalVelocity = 12.0 + v.tier * 1.4;
               actor.isGrounded = false;
               actor.knockedDownTimer = actor.doll.config.id === 'bluebell' ? 3.8 : 2.8;

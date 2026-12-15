@@ -373,7 +373,7 @@ export class CozyCar {
 
     this.root.position.x += (forwardX * this.speed + this.knockVelocity.x) * dt;
     this.root.position.z += (forwardZ * this.speed + this.knockVelocity.z) * dt;
-    this.knockVelocity.multiplyScalar(Math.exp(-3.2 * dt));
+    this.knockVelocity.multiplyScalar(Math.exp((this.isGrounded ? -4.5 : -1.0) * dt));
     if (this.knockVelocity.lengthSq() < 0.01) this.knockVelocity.set(0, 0, 0);
 
     resolveCircleCollisions(this.root.position, 1.35, colliders);
