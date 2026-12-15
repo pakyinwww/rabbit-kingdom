@@ -1062,6 +1062,7 @@ function init(): void {
         ({ r, idx }) =>
           idx !== activeIndex &&
           !r.staysAtHome &&
+          !r.chapelDutyActive &&
           r !== npcBusDriver &&
           !r.isNpcDriving &&
           !r.isNpcBiking &&
@@ -1092,7 +1093,7 @@ function init(): void {
     for (let i = 0; i < rabbits.length; i++) {
       if (i === activeIndex) continue;
       const r = rabbits[i];
-      if (r.staysAtHome) continue;
+      if (r.staysAtHome || r.chapelDutyActive) continue;
       if (
         r.interactionMode !== 'none' ||
         r.inRingMatch ||
@@ -1698,7 +1699,7 @@ function init(): void {
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
-            if (r.staysAtHome) continue;
+            if (r.staysAtHome || r.chapelDutyActive) continue;
             if (
               r.interactionMode !== 'none' ||
               r.inRingMatch ||
@@ -1777,7 +1778,7 @@ function init(): void {
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
-            if (r.staysAtHome) continue;
+            if (r.staysAtHome || r.chapelDutyActive) continue;
             if (
               r.interactionMode !== 'none' ||
               r.inRingMatch ||
@@ -1862,7 +1863,7 @@ function init(): void {
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
-            if (r.staysAtHome) continue;
+            if (r.staysAtHome || r.chapelDutyActive) continue;
             if (
               r.interactionMode !== 'none' ||
               r.inRingMatch ||
@@ -2221,7 +2222,8 @@ function init(): void {
             village.colliders,
             village.bbqSpot,
             village.slidePath,
-            thorScarf.isLightningFor(actor)
+            thorScarf.isLightningFor(actor),
+            activePos
           );
         }
       }

@@ -398,6 +398,10 @@ export interface RabbitActor {
   laiseeTimer: number;
   laiseeCooldown: number;
   laiseeTargetPos: THREE.Vector3 | null;
+  chapelSpot: THREE.Vector3 | null;
+  chapelDutyActive: boolean;
+  chapelDutyTimer: number;
+  chapelPhotoCallTimer: number;
   pushTimer: number;
   knockedDownTimer: number;
   knockVelocity: THREE.Vector3;
@@ -424,8 +428,8 @@ const SPAWN_POINTS: Array<[number, number, number]> = [
   [-1.1, 0, 2.4],    // Tiny Bean right beside Giant B in the plaza!
   [1.6, 0, 3.0],     // Peachy (pink-bonnet bunny) right in the plaza!
   [-3.8, 0, -0.5],   // 毛領兔 near the west lane
-  [4.2, 0, -2.6],    // 新娘兔 near east plaza
-  [5.3, 0, -2.2],    // 新郎兔 right beside 新娘兔!
+  [24.3, 0, -0.55],  // 新娘兔 (婚B) right in front of the Wedding Chapel!
+  [24.3, 0, 0.55],   // 新郎兔 (結B) right beside 新娘兔 in front of the Wedding Chapel!
   [-4.4, 0, 3.4],    // 橙絲帶白兔
   [-5.4, 0, 3.8],    // 綠絲帶啡兔 right beside twin!
   [2.8, 0, 5.4],     // 垂耳毛毛兔 near south plaza
@@ -451,7 +455,11 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       : SPAWN_POINTS[idx] ?? [idx * 2, 0, 0];
     const y = getTerrainHeight(x, z);
     doll.root.position.set(x, y, z);
-    doll.root.rotation.y = staysAtHome ? 0 : idx * 1.1;
+    doll.root.rotation.y = staysAtHome
+      ? 0
+      : config.id === 'bride' || config.id === 'groom'
+        ? -Math.PI / 2
+        : idx * 1.1;
     scene.add(doll.root);
 
     return {
@@ -492,6 +500,14 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       laiseeTimer: 0,
       laiseeCooldown: config.id === 'bride' ? 3.0 : config.id === 'groom' ? 4.8 : 999,
       laiseeTargetPos: null,
+      chapelSpot:
+        config.id === 'bride' || config.id === 'groom' ? new THREE.Vector3(x, y, z) : null,
+      chapelDutyActive: config.id === 'bride' || config.id === 'groom',
+      chapelDutyTimer:
+        config.id === 'bride' || config.id === 'groom'
+          ? 20 + (config.id === 'bride' ? 0 : 2.5) + Math.random() * 4
+          : 0,
+      chapelPhotoCallTimer: config.id === 'bride' ? 2.0 : config.id === 'groom' ? 4.8 : 0,
       pushTimer: 0,
       knockedDownTimer: 0,
       knockVelocity: new THREE.Vector3(),
@@ -742,6 +758,18 @@ export function updateRabbitInteractions(
     if (r.parkCooldown > 0) {
       r.parkCooldown = Math.max(0, r.parkCooldown - dt);
     }
+    if (r.chapelSpot && i !== activeIndex) {
+      r.chapelDutyTimer -= dt;
+      if (r.chapelDutyTimer <= 0) {
+        r.chapelDutyActive = !r.chapelDutyActive;
+        r.chapelDutyTimer = 18 + Math.random() * 8;
+        if (r.chapelDutyActive) {
+          cancelNpcBbq(r);
+          cancelNpcPark(r);
+          r.chapelPhotoCallTimer = 1.6 + Math.random() * 2.5;
+        }
+      }
+    }
     if (r.bbqState !== 'none') {
       activeBbqCount++;
     }
@@ -844,6 +872,7 @@ export function updateRabbitInteractions(
       const r = rabbits[i];
       if (
         r.staysAtHome ||
+        r.chapelDutyActive ||
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
@@ -895,6 +924,7 @@ export function updateRabbitInteractions(
       const r = rabbits[i];
       if (
         r.staysAtHome ||
+        r.chapelDutyActive ||
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
@@ -1071,7 +1101,8 @@ export function updateAutonomousRabbit(
   colliders: CircleCollider[],
   bbqSpot?: THREE.Vector3,
   slidePath?: SlidePathData,
-  thorStrike = false
+  thorStrike = false,
+  playerPos?: THREE.Vector3
 ): void {
   const pos = actor.doll.root.position;
   if (actor.staysAtHome) {
@@ -1459,15 +1490,60 @@ export function updateAutonomousRabbit(
         actor.hopCooldown = 0.55 + Math.random() * 0.45;
       }
     }
+  } else if (actor.chapelDutyActive && actor.chapelSpot) {
+    // 婚B & 結B spend ~50% of their time stationed at the Wedding Chapel, calling everyone over for photos!
+    const dx = actor.chapelSpot.x - pos.x;
+    const dz = actor.chapelSpot.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.65) {
+      const speed = 3.0;
+      horizontalSpeed = speed;
+      const nx = dx / dist;
+      const nz = dz / dist;
+      pos.x += nx * speed * dt;
+      pos.z += nz * speed * dt;
+      const targetYaw = Math.atan2(nx, nz);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-7 * dt));
+    } else {
+      pos.x = THREE.MathUtils.lerp(pos.x, actor.chapelSpot.x, 1 - Math.exp(-6 * dt));
+      pos.z = THREE.MathUtils.lerp(pos.z, actor.chapelSpot.z, 1 - Math.exp(-6 * dt));
+      let targetYaw = -Math.PI / 2;
+      if (playerPos && pos.distanceTo(playerPos) < 12) {
+        targetYaw = Math.atan2(playerPos.x - pos.x, playerPos.z - pos.z);
+      }
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-6 * dt));
+
+      actor.chapelPhotoCallTimer -= dt;
+      if (actor.chapelPhotoCallTimer <= 0) {
+        actor.chapelPhotoCallTimer = 4.8 + Math.random() * 3.4;
+        const lines = t().chapelPhotoLines;
+        actor.dialogueCloud.showTemporaryLine(
+          lines[Math.floor(Math.random() * lines.length)],
+          4.2
+        );
+        if (actor.isGrounded) {
+          actor.verticalVelocity = 4.6;
+          actor.isGrounded = false;
+        }
+      }
+    }
   } else if (actor.pauseTimer > 0) {
     actor.pauseTimer -= dt;
     if (actor.pauseTimer <= 0) {
       const angle = Math.random() * Math.PI * 2;
       const dist = 2.5 + Math.random() * 5.5;
       actor.wanderTarget.set(
-        THREE.MathUtils.clamp(actor.homePos.x + Math.cos(angle) * dist, -24, 24),
+        THREE.MathUtils.clamp(actor.homePos.x + Math.cos(angle) * dist, -26, 26),
         0,
-        THREE.MathUtils.clamp(actor.homePos.z + Math.sin(angle) * dist, -24, 24)
+        THREE.MathUtils.clamp(actor.homePos.z + Math.sin(angle) * dist, -26, 26)
       );
     }
   } else {
@@ -1527,6 +1603,7 @@ export function updateAutonomousRabbit(
     actor.bbqState === 'none' &&
     actor.parkState === 'none' &&
     actor.interactionMode === 'none' &&
+    !actor.chapelDutyActive &&
     !actor.inRingMatch &&
     actor.vehicleTransition === null &&
     actor.kungfuPose === 'none' &&

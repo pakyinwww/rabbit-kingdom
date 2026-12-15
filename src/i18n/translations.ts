@@ -77,6 +77,7 @@ export interface Translations {
   kungfuKickLines: string[];
   laiseeAskLines: string[];
   laiseeReplyLines: string[];
+  chapelPhotoLines: string[];
   hitByVehicleLines: string[];
   vehicleLaunchLines: string[];
   pushLines: Array<[string, string]>;
@@ -500,6 +501,15 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       '用十條紅蘿蔔頂人情得唔得？🥕',
       '我件衫冇袋㗎邊有錢呀！😂',
     ],
+    chapelPhotoLines: [
+      '過嚟教堂影張靚相呀！📸✨',
+      '紅地氈花拱門影相最靚！快啲過嚟～💐📸',
+      '一、二、三，笑一個！📸💍',
+      '新郎新娘喺教堂等你合照呀～👰🤵📸',
+      '快啲過嚟打卡影婚紗相啦！✨📷',
+      '企埋嚟一齊影大合照啦！🎉📸',
+      '呢度光線最好，過嚟影張相先走！☀️📸',
+    ],
     hitByVehicleLines: [
       '嘩呀！！被車撞飛上天啦！！🚀💫',
       '救命呀！兔兔變飛彈啦！！💥',
@@ -885,6 +895,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       "Fine, here's a big red packet! 🧧",
       'Asking for wedding gifts again?! 😂',
       "I'll transfer it later, promise~",
+    ],
+    chapelPhotoLines: [
+      'Come take a photo at the chapel! 📸✨',
+      'Red carpet & floral arch photo time! 💐📸',
+      'One, two, three—say cheese! 📸💍',
+      'Newlyweds waiting for a photo with you~ 👰🤵📸',
+      'Come pose under the wedding arch! ✨📷',
+      'Group photo time by the chapel! 🎉📸',
     ],
     hitByVehicleLines: [
       'WHOA!! Launched into orbit!! 🚀💫',
