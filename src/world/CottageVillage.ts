@@ -3,6 +3,19 @@ import { getPathFactor, getTerrainHeight, POND_CENTER, POND_RADIUS, WORLD_RADIUS
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
 
 export const CHRISTMAS_STALL = { x: -4.6, z: -10 };
+export const PARKING_LOT_CENTER = { x: 0, z: 20.0 };
+
+export interface ParkingSpot {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+export interface VillageParkingSpots {
+  bus: ParkingSpot;
+  car: ParkingSpot;
+  bike: ParkingSpot;
+}
 
 export interface CircleCollider {
   x: number;
@@ -105,6 +118,7 @@ export interface VillageWorld {
   parkPlaySpots: ParkPlaySpot[];
   slidePath: SlidePathData;
   cottageDoors: CottageDoorSpot[];
+  parkingSpots: VillageParkingSpots;
   update: (dt: number, elapsed: number) => void;
 }
 
@@ -234,6 +248,9 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   // 11. Sunny Rabbit Playground Park (North: Slide, Swings, Seesaw, Trampoline, Spinner & Boxing Ring!)
   const park = buildPlaygroundPark(root, colliders);
 
+  // 12. Cozy Village Parking Lot (South: 3 marked bays for Bus, Car & Bike!)
+  const parkingSpots = buildParkingLot(root, colliders);
+
   return {
     root,
     colliders,
@@ -244,6 +261,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     parkPlaySpots: park.playSpots,
     slidePath: park.slidePath,
     cottageDoors,
+    parkingSpots,
     update(dt: number, elapsed: number) {
       park.update(dt, elapsed);
       // Gentle shimmering pond water, bobbing lily pads & swimming duckies
@@ -743,6 +761,11 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
     if (Math.hypot(x - -30.5, z - -1.2) < 9.5) continue;
     if (Math.hypot(x - 30.5, z - 0.0) < 9.5) continue;
     if (Math.hypot(x - 0, z - -39.5) < 20.0) continue;
+    if (
+      Math.abs(x - PARKING_LOT_CENTER.x) < 8.4 &&
+      Math.abs(z - PARKING_LOT_CENTER.z) < 6.2
+    )
+      continue;
 
     const tree = new THREE.Group();
     const y = getTerrainHeight(x, z);
@@ -811,6 +834,11 @@ function buildMeadowFlora(
     if (Math.hypot(cx - -30.5, cz - -1.2) < 8.2) continue;
     if (Math.hypot(cx - 30.5, cz - 0.0) < 8.2) continue;
     if (Math.hypot(cx - 0, cz - -39.5) < 18.8) continue;
+    if (
+      Math.abs(cx - PARKING_LOT_CENTER.x) < 7.8 &&
+      Math.abs(cz - PARKING_LOT_CENTER.z) < 5.4
+    )
+      continue;
     let blocked = false;
     for (const col of colliders) {
       if (Math.hypot(cx - col.x, cz - col.z) < col.radius + 0.6) {
@@ -1927,5 +1955,194 @@ function buildPlaygroundPark(
       // Smoothly spinning merry-go-round
       spinnerGroup.rotation.y += dt * 0.85;
     },
+  };
+}
+
+/**
+ * Builds a cozy storybook 3-bay Village Parking Lot (南面兔兔停車場) at the south end of the main lane,
+ * with marked spaces for the Tour Bus, Convertible Car, and Vintage Bicycle!
+ */
+function buildParkingLot(
+  parent: THREE.Object3D,
+  colliders: CircleCollider[]
+): VillageParkingSpots {
+  const cx = PARKING_LOT_CENTER.x;
+  const cz = PARKING_LOT_CENTER.z;
+  const cy = getTerrainHeight(cx, cz);
+
+  const lot = new THREE.Group();
+  lot.position.set(cx, cy, cz);
+
+  const lotWidth = 12.6;
+  const lotDepth = 7.6;
+  const bayWidth = 3.6;
+  const bayDepth = 6.2;
+
+  const asphaltMat = new THREE.MeshStandardMaterial({
+    color: '#7f8791',
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const curbMat = new THREE.MeshStandardMaterial({ color: '#ddd4c6', roughness: 0.9 });
+  const lineMat = new THREE.MeshStandardMaterial({ color: '#fff8ea', roughness: 0.72 });
+  const stopYellowMat = new THREE.MeshStandardMaterial({ color: '#f5ce69', roughness: 0.75 });
+  const stopDarkMat = new THREE.MeshStandardMaterial({ color: '#4d5259', roughness: 0.85 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: '#a87952', roughness: 0.86 });
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: '#fff6d6',
+    emissive: '#ffd97d',
+    emissiveIntensity: 0.55,
+    roughness: 0.3,
+  });
+
+  // Main paved parking apron
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(lotWidth, 0.08, lotDepth), asphaltMat);
+  apron.position.y = 0.02;
+  apron.receiveShadow = true;
+  lot.add(apron);
+
+  // Stone curbs along the back (+Z) and left/right (±X) edges (front -Z stays open for driving!)
+  const backCurb = new THREE.Mesh(new THREE.BoxGeometry(lotWidth + 0.36, 0.16, 0.24), curbMat);
+  backCurb.position.set(0, 0.08, lotDepth / 2 + 0.06);
+  backCurb.castShadow = true;
+  backCurb.receiveShadow = true;
+  lot.add(backCurb);
+
+  for (const side of [-1, 1]) {
+    const sideCurb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, lotDepth + 0.12), curbMat);
+    sideCurb.position.set(side * (lotWidth / 2 + 0.06), 0.08, 0);
+    sideCurb.castShadow = true;
+    sideCurb.receiveShadow = true;
+    lot.add(sideCurb);
+  }
+
+  // Painted parking bay lines (4 dividers + back baseline for 3 side-by-side spaces)
+  const lineY = 0.066;
+  const bayFrontZ = -lotDepth / 2 + 0.7;
+  const bayBackZ = bayFrontZ + bayDepth;
+  const bayCenterZ = (bayFrontZ + bayBackZ) / 2;
+
+  for (let i = 0; i <= 3; i++) {
+    const lx = -1.5 * bayWidth + i * bayWidth;
+    const divider = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.014, bayDepth), lineMat);
+    divider.position.set(lx, lineY, bayCenterZ);
+    divider.receiveShadow = true;
+    lot.add(divider);
+  }
+
+  const backLine = new THREE.Mesh(new THREE.BoxGeometry(bayWidth * 3 + 0.14, 0.014, 0.14), lineMat);
+  backLine.position.set(0, lineY, bayBackZ);
+  backLine.receiveShadow = true;
+  lot.add(backLine);
+
+  // Cute wheel-stop blocks at the back of each bay + subtle pastel bay badge strips
+  const bayOffsetsX = [-bayWidth, 0, bayWidth];
+  const bayAccentColors = ['#f5cf70', '#7ec4b6', '#f09ca8']; // Bus yellow, Car mint, Bike pink
+  for (let i = 0; i < 3; i++) {
+    const bx = bayOffsetsX[i];
+
+    // Striped wheel stop near back of bay
+    const stopBase = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.13, 0.22), stopYellowMat);
+    stopBase.position.set(bx, 0.12, bayBackZ - 0.32);
+    stopBase.castShadow = true;
+    stopBase.receiveShadow = true;
+    lot.add(stopBase);
+
+    for (const sx of [-0.62, 0, 0.62]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.135, 0.23), stopDarkMat);
+      band.position.set(bx + sx, 0.12, bayBackZ - 0.32);
+      lot.add(band);
+    }
+
+    // Matching pastel entry stripe at the front of each bay
+    const badgeMat = new THREE.MeshStandardMaterial({
+      color: bayAccentColors[i],
+      roughness: 0.78,
+    });
+    const entryStripe = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.014, 0.18), badgeMat);
+    entryStripe.position.set(bx, lineY, bayFrontZ + 0.22);
+    entryStripe.receiveShadow = true;
+    lot.add(entryStripe);
+  }
+
+  // Cozy wooden perimeter bollards with warm glowing lantern tops along the back edge
+  const backPostZ = lotDepth / 2 + 0.45;
+  for (const px of [-6.0, -2.0, 2.0, 6.0]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.05, 10), woodMat);
+    post.position.set(px, 0.52, backPostZ);
+    post.castShadow = true;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), lanternMat);
+    cap.position.set(px, 1.12, backPostZ);
+    lot.add(post, cap);
+    colliders.push({ x: cx + px, z: cz + backPostZ, radius: 0.32, height: 1.25 });
+  }
+
+  // Cute blue-and-cream "P" parking sign with bunny ears at the front-right corner!
+  const signX = lotWidth / 2 + 0.42;
+  const signZ = -lotDepth / 2 + 0.3;
+  const signGroup = new THREE.Group();
+  signGroup.position.set(signX, 0, signZ);
+  signGroup.rotation.y = Math.PI; // Face north toward visitors arriving from the village plaza
+
+  const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, 2.5, 10), woodMat);
+  signPost.position.y = 1.25;
+  signPost.castShadow = true;
+  signGroup.add(signPost);
+
+  const pCanvas = document.createElement('canvas');
+  pCanvas.width = 128;
+  pCanvas.height = 128;
+  const pCtx = pCanvas.getContext('2d');
+  if (pCtx) {
+    pCtx.fillStyle = '#4c88c4';
+    pCtx.fillRect(0, 0, 128, 128);
+    pCtx.strokeStyle = '#fff8ec';
+    pCtx.lineWidth = 10;
+    pCtx.strokeRect(10, 10, 108, 108);
+    pCtx.fillStyle = '#fff8ec';
+    pCtx.font = 'bold 84px sans-serif';
+    pCtx.textAlign = 'center';
+    pCtx.textBaseline = 'middle';
+    pCtx.fillText('P', 66, 68);
+  }
+  const pTex = new THREE.CanvasTexture(pCanvas);
+  pTex.colorSpace = THREE.SRGBColorSpace;
+
+  const signSideMat = new THREE.MeshStandardMaterial({ color: '#4c88c4', roughness: 0.55 });
+  const signFaceMat = new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.45 });
+  const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.1), [
+    signSideMat,
+    signSideMat,
+    signSideMat,
+    signSideMat,
+    signFaceMat,
+    signFaceMat,
+  ]);
+  signBoard.position.y = 2.38;
+  signBoard.castShadow = true;
+  signGroup.add(signBoard);
+
+  // Tiny bunny ears atop the P sign
+  const earMat = new THREE.MeshStandardMaterial({ color: '#fff8ec', roughness: 0.65 });
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.24, 6, 10), earMat);
+    ear.position.set(side * 0.2, 2.98, 0);
+    ear.rotation.z = -side * 0.14;
+    ear.scale.z = 0.55;
+    ear.castShadow = true;
+    signGroup.add(ear);
+  }
+
+  lot.add(signGroup);
+  colliders.push({ x: cx + signX, z: cz + signZ, radius: 0.35, height: 3.1 });
+
+  parent.add(lot);
+
+  // All 3 vehicles face North (yaw = Math.PI) so they can drive straight out onto the village lane!
+  const parkedZ = cz + bayCenterZ;
+  return {
+    bus: { x: cx + bayOffsetsX[0], z: parkedZ, yaw: Math.PI },
+    car: { x: cx + bayOffsetsX[1], z: parkedZ, yaw: Math.PI },
+    bike: { x: cx + bayOffsetsX[2], z: parkedZ, yaw: Math.PI },
   };
 }

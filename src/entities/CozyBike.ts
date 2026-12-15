@@ -192,9 +192,9 @@ export class CozyBike {
       this.frontForkPivot.add(bloom);
     });
 
-    // Rider seat mount above the leather saddle
+    // Rider seat contact surface right atop the leather saddle
     this.riderSeat = new THREE.Group();
-    this.riderSeat.position.set(0, 0.66, -0.24);
+    this.riderSeat.position.set(0, 1.32, -0.24);
     this.frameTilt.add(this.riderSeat);
 
     window.addEventListener('keydown', this.onKeyDown);

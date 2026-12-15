@@ -185,17 +185,17 @@ export class CozyBus {
       this.bodyTilt.add(bench, back);
     }
 
-    // Driver seat (front left)
+    // Driver seat contact surface (front left)
     this.driverSeat = new THREE.Group();
-    this.driverSeat.position.set(-0.45, 0.62, 1.5);
+    this.driverSeat.position.set(-0.45, 1.32, 1.5);
     this.bodyTilt.add(this.driverSeat);
 
-    // 4 Passenger seats (front-right + 2 middle + 2 back — let's use 4 roomy spots!)
+    // 4 Passenger seats (front-right + 2 middle + 1 back — let's use 4 roomy spots!)
     const passengerCoords: Array<[number, number, number]> = [
-      [0.48, 0.62, 1.5],    // Front co-pilot!
-      [-0.5, 0.62, 0.1],    // Middle left
-      [0.5, 0.62, 0.1],     // Middle right
-      [0.0, 0.62, -1.3],    // Back VIP throne!
+      [0.48, 1.32, 1.5],    // Front co-pilot!
+      [-0.5, 1.32, 0.1],    // Middle left
+      [0.5, 1.32, 0.1],     // Middle right
+      [0.0, 1.32, -1.3],    // Back VIP throne!
     ];
     for (const [px, py, pz] of passengerCoords) {
       const seat = new THREE.Group();

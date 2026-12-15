@@ -130,11 +130,23 @@ function init(): void {
   const interior = buildCottageInterior();
   scene.add(interior.root);
   const rabbits: RabbitActor[] = createRabbitFamily(scene);
-  const car = new CozyCar(5.4, 4.0, -0.55);
+  const car = new CozyCar(
+    village.parkingSpots.car.x,
+    village.parkingSpots.car.z,
+    village.parkingSpots.car.yaw
+  );
   scene.add(car.root);
-  const bike = new CozyBike(-4.8, 4.2, 0.85);
+  const bike = new CozyBike(
+    village.parkingSpots.bike.x,
+    village.parkingSpots.bike.z,
+    village.parkingSpots.bike.yaw
+  );
   scene.add(bike.root);
-  const bus = new CozyBus(-3.6, -7.2, 0.35);
+  const bus = new CozyBus(
+    village.parkingSpots.bus.x,
+    village.parkingSpots.bus.z,
+    village.parkingSpots.bus.yaw
+  );
   scene.add(bus.root);
   const thorScarf = new ThorScarfEvent(scene);
   setOnBluebellHit((actor) => thorScarf.trigger(actor));
@@ -389,7 +401,7 @@ function init(): void {
   ];
   let npcDriver: RabbitActor | null = null;
   let npcDriveTimer = 0;
-  let npcDriveCooldown = 3.5;
+  let npcDriveCooldown = 12.0;
   let npcWaypointIndex = 0;
   let npcHonkTimer = 3.2;
 
@@ -407,7 +419,7 @@ function init(): void {
   let bellBannerTimer = 0;
   let npcBiker: RabbitActor | null = null;
   let npcBikeTimer = 0;
-  let npcBikeCooldown = 5.0;
+  let npcBikeCooldown = 16.0;
   let npcBikeWaypointIdx = 0;
   let npcBellTimer = 3.5;
 
@@ -430,7 +442,7 @@ function init(): void {
   const busPassengerSeats: Array<RabbitActor | null> = [null, null, null, null];
   let npcBusDriver: RabbitActor | null = null;
   let npcBusTimer = 0;
-  let npcBusCooldown = 7.5;
+  let npcBusCooldown = 22.0;
   let npcBusWaypointIdx = 0;
   let npcBusHonkTimer = 4.0;
 
@@ -445,11 +457,29 @@ function init(): void {
     return bus.root;
   }
 
+  const RABBIT_SEATED_BASE_Y = 0.52;
+
   function getSeatObject(kind: VehicleKind, role: 'driver' | 'passenger', seatIndex: number): THREE.Group {
     if (kind === 'car') return car.driverSeat;
     if (kind === 'bike') return bike.riderSeat;
     if (role === 'driver') return bus.driverSeat;
     return bus.passengerSeats[Math.max(0, Math.min(bus.passengerSeats.length - 1, seatIndex))];
+  }
+
+  function getSeatLocalOffsetY(actor: RabbitActor): number {
+    return -RABBIT_SEATED_BASE_Y * (actor.doll.config.scale ?? 1);
+  }
+
+  function getSeatWorldPositionForActor(
+    kind: VehicleKind,
+    role: 'driver' | 'passenger',
+    seatIndex: number,
+    actor: RabbitActor,
+    out: THREE.Vector3
+  ): THREE.Vector3 {
+    const seatObj = getSeatObject(kind, role, seatIndex);
+    seatObj.updateWorldMatrix(true, false);
+    return seatObj.localToWorld(out.set(0, getSeatLocalOffsetY(actor), 0));
   }
 
   function getBoardingSidePos(kind: VehicleKind, role: 'driver' | 'passenger', seatIndex: number): THREE.Vector3 {
@@ -587,8 +617,7 @@ function init(): void {
       actor.doll.root.position.z - sidePos.z
     );
     const shouldWalk = !skipWalkTo && distToSide > 2.2;
-    const seatObj = getSeatObject(vehicle, seatRole, seatIndex);
-    seatObj.getWorldPosition(_tmpWorldPos);
+    getSeatWorldPositionForActor(vehicle, seatRole, seatIndex, actor, _tmpWorldPos);
     const vRoot = getVehicleRoot(vehicle);
 
     actor.vehicleTransition = {
@@ -619,7 +648,7 @@ function init(): void {
 
     const seatObj = getSeatObject(tr.vehicle, tr.seatRole, tr.seatIndex);
     seatObj.add(actor.doll.root);
-    actor.doll.root.position.set(0, 0, 0);
+    actor.doll.root.position.set(0, getSeatLocalOffsetY(actor), 0);
     actor.doll.root.rotation.set(0, 0, 0);
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
@@ -818,8 +847,7 @@ function init(): void {
       tr.progress += dt / tr.duration;
       const p = Math.min(1, tr.progress);
       const eased = p * p * (3 - 2 * p);
-      const seatObj = getSeatObject(tr.vehicle, tr.seatRole, tr.seatIndex);
-      seatObj.getWorldPosition(tr.endPos);
+      getSeatWorldPositionForActor(tr.vehicle, tr.seatRole, tr.seatIndex, actor, tr.endPos);
       tr.endYaw = getVehicleRoot(tr.vehicle).rotation.y;
 
       pos.lerpVectors(tr.startPos, tr.endPos, eased);
