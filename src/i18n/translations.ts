@@ -44,6 +44,9 @@ export interface Translations {
     drivingHint: string;
     honkText: string;
     npcDriveLines: string[];
+    recklessDriveLines: string[];
+    valetReturnLines: string[];
+    valetParkedLines: string[];
   };
   bike: {
     enterPrompt: string;
@@ -180,6 +183,25 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '秋名山兔神出動！！🏎️',
         '雙手揸實軚盤，耳仔向後飛！',
         '呢架車係咪免油費㗎？',
+      ],
+      recklessDriveLines: [
+        'zZz… 哎呀恰眼瞓衝咗入市中心啦！！🚗💨',
+        '讓開讓開！我煞唔切掣呀！！😱📣',
+        '馬路太遠啦，直接抄捷徑穿過廣場！😈',
+        '點解市中心咁多兔仔行緊路嘅？！咇咇！！',
+        '唔好意思！我冇睇路牌～直衝廣場！😂',
+        '兔兔狂飆市中心！大家快啲跳起避開！！💥',
+      ],
+      valetReturnLines: [
+        '邊隻兔亂泊車呀？大B幫你揸返停車場！🅿️',
+        '整理停車場交俾大B啦～泊返好先！🚗🅿️',
+        '架車泊到咁遠，大B幫手泊返入格仔！✨',
+        '村莊泊車專員大B出動！返停車場囉～🅿️',
+      ],
+      valetParkedLines: [
+        '搞掂！泊返入停車場格仔啦！✨🅿️',
+        '整整齊齊，完美泊車！👍🅿️',
+        '下次記得泊返停車場呀大家～❤️',
       ],
     },
     bike: {
@@ -695,6 +717,22 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Make way! Bunny driver here!',
         'Wind in my ears! So fast~ 💨',
         'Anyone want a ride?!',
+      ],
+      recklessDriveLines: [
+        'zZz... Oops, sleep-drove straight into town center!! 🚗💨',
+        'WATCH OUT! Taking a shortcut through the plaza!! 😈📣',
+        'Who needs roads?! Zooming through downtown!! 😂',
+        'Beep beep! Reckless bunny coming through the square!! 💥',
+      ],
+      valetReturnLines: [
+        'Who left this here? Big B is parking it back at the lot! 🅿️',
+        'Valet Big B on duty~ Returning this to the parking lot! 🚗🅿️',
+        'Taking this stray ride neatly back to its bay! ✨',
+      ],
+      valetParkedLines: [
+        'All done! Parked neatly back in the lot! ✨🅿️',
+        'Nice and tidy inside the parking lines! 👍🅿️',
+        'Remember to park in the lot next time, everyone~ ❤️',
       ],
     },
     bike: {
