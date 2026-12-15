@@ -419,23 +419,23 @@ export interface RabbitActor {
 }
 
 const SPAWN_POINTS: Array<[number, number, number]> = [
-  [0, 0, 2.8],       // Barnaby in the sunny village plaza
-  [-2.6, 0, 1.4],    // Clover nearby
-  [2.5, 0, -0.8],    // Bluebell right in the plaza
-  [-2.8, 0, -2.4],   // Maple near the plaza
-  [3.6, 0, 2.2],     // Plum right nearby
-  [0.6, 0, -2.4],    // Willow right beside Bluebell!
-  [-1.1, 0, 2.4],    // Tiny Bean right beside Giant B in the plaza!
-  [1.6, 0, 3.0],     // Peachy (pink-bonnet bunny) right in the plaza!
-  [-3.8, 0, -0.5],   // 毛領兔 near the west lane
-  [24.3, 0, -0.55],  // 新娘兔 (婚B) right in front of the Wedding Chapel!
-  [24.3, 0, 0.55],   // 新郎兔 (結B) right beside 新娘兔 in front of the Wedding Chapel!
-  [-4.4, 0, 3.4],    // 橙絲帶白兔
-  [-5.4, 0, 3.8],    // 綠絲帶啡兔 right beside twin!
-  [2.8, 0, 5.4],     // 垂耳毛毛兔 near south plaza
-  [-0.8, 0, 4.6],    // 心心冷衫兔 right in the sunny plaza!
-  [1.1, 0, 4.5],     // 黑裙兔
-  [-2.4, 0, 4.3],    // 手袋兔
+  [0, 0, 2.8],       // 巨B (Barnaby) — default player in the sunny village plaza
+  [6.2, 0, -36.5],   // 木咀兔 (Clover) — north playground park near the swings
+  [-17.2, 0, -14.8], // 訓覺兔 (Bluebell) — just stepped outside the NW cottage
+  [6.6, 0, 10.6],    // 花裙兔 (Maple) — strolling by the village pond pier
+  [17.0, 0, -14.0],  // 白雪雪兔 (Plum) — outside the NE storybook cottage
+  [-2.2, 0, -44.2],  // 蠢蠢 (Willow) — north playground park clearing
+  [-1.5, 0, 2.2],    // 吊頸兔 (Bean) — tiny buddy beside Giant B in the plaza
+  [-5.5, 0, -35.5],  // 大B 2 號 (Peachy) — north playground park near the slide
+  [-11.8, 0, 13.4],  // Say my name (Chloe) — cozy SW BBQ campfire area
+  [24.3, 0, -0.55],  // 婚B (Bride) — right in front of the Wedding Chapel
+  [24.3, 0, 0.55],   // 結B (Groom) — right beside Bride in front of the Wedding Chapel
+  [-24.2, 0, -0.8],  // 白色粗腳兔 — sparring outside the West Boxing Gym & Ring
+  [-23.2, 0, 0.9],   // 啡色粗腳兔 — right beside twin outside the Boxing Gym
+  [-6.8, 0, 10.2],   // ROSE (Shaggy) — hanging out by the SW BBQ campfire
+  [2.4, 0, 1.4],     // 大B (Heartie) — sunny village plaza
+  [16.8, 0, 14.8],   // 黑裙兔 (Velvet) — outside the SE storybook cottage
+  [13.8, 0, 8.6],    // 手袋兔 (Poppy) — sightseeing on the NE pond bank
 ];
 
 export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
@@ -839,8 +839,8 @@ export function updateRabbitInteractions(
           b.interactionMode = 'none';
           a.partner = b;
           b.partner = a;
-          a.interactionTimer = 28;
-          b.interactionTimer = 28;
+          a.interactionTimer = 36;
+          b.interactionTimer = 36;
           a.knockedDownTimer = 0;
           b.knockedDownTimer = 0;
           a.laiseeTimer = 0;
@@ -1554,9 +1554,9 @@ export function updateAutonomousRabbit(
       const angle = Math.random() * Math.PI * 2;
       const dist = 2.5 + Math.random() * 5.5;
       actor.wanderTarget.set(
-        THREE.MathUtils.clamp(actor.homePos.x + Math.cos(angle) * dist, -26, 26),
+        THREE.MathUtils.clamp(actor.homePos.x + Math.cos(angle) * dist, -34, 34),
         0,
-        THREE.MathUtils.clamp(actor.homePos.z + Math.sin(angle) * dist, -26, 26)
+        THREE.MathUtils.clamp(actor.homePos.z + Math.sin(angle) * dist, -52, 30)
       );
     }
   } else {

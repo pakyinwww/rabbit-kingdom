@@ -228,10 +228,10 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   pondWaterMesh = buildVillagePond(root, lilyPads, ducks);
 
   // 10. Rabbit Boxing & Kung Fu Gym (West) + Romantic Wedding Chapel (East)
-  const boxingRingCenter = buildBoxingGym(root, colliders);
+  buildBoxingGym(root, colliders);
   buildWeddingChapel(root, colliders);
 
-  // 11. Sunny Rabbit Playground Park (North: Slide, Swings, Seesaw, Trampoline, Spinner!)
+  // 11. Sunny Rabbit Playground Park (North: Slide, Swings, Seesaw, Trampoline, Spinner & Boxing Ring!)
   const park = buildPlaygroundPark(root, colliders);
 
   return {
@@ -239,7 +239,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     colliders,
     bbqSpot: bbqResult.center,
     bbqSeats: bbqResult.seats,
-    boxingRingCenter,
+    boxingRingCenter: park.boxingRingCenter,
     trampolineSpot: park.trampolineSpot,
     parkPlaySpots: park.playSpots,
     slidePath: park.slidePath,
@@ -1264,9 +1264,9 @@ function buildVillagePond(
 }
 
 /**
- * Builds the Rabbit Kingdom Boxing & Kung Fu Gym (拳館) with an outdoor boxing ring & punching bag!
+ * Builds the Rabbit Kingdom Boxing & Kung Fu Gym (拳館) with a hanging punching bag!
  */
-function buildBoxingGym(parent: THREE.Object3D, colliders: CircleCollider[]): THREE.Vector3 {
+function buildBoxingGym(parent: THREE.Object3D, colliders: CircleCollider[]): void {
   const gx = -30.5;
   const gz = -1.2;
   const gy = getTerrainHeight(gx, gz);
@@ -1376,67 +1376,6 @@ function buildBoxingGym(parent: THREE.Object3D, colliders: CircleCollider[]): TH
 
   parent.add(gym);
   colliders.push({ x: gx, z: gz, radius: 4.35, height: 6.2 });
-
-  // --- Outdoor Mini Boxing Ring (spaciously beside the gym so bunnies can hop in & spar!) ---
-  const rx = -22.2;
-  const rz = 4.2;
-  const ry = getTerrainHeight(rx, rz);
-  const ring = new THREE.Group();
-  ring.position.set(rx, ry, rz);
-
-  const canvasMat = new THREE.MeshStandardMaterial({ color: '#f5efe4', roughness: 0.9 });
-  const skirtMat = new THREE.MeshStandardMaterial({ color: '#3b5c8a', roughness: 0.85 });
-  const ropeMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 });
-  const redPostMat = new THREE.MeshStandardMaterial({ color: '#d43b3b', roughness: 0.55 });
-  const bluePostMat = new THREE.MeshStandardMaterial({ color: '#3a6fb0', roughness: 0.55 });
-
-  const matBase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.34, 4.2), skirtMat);
-  matBase.position.y = 0.17;
-  matBase.castShadow = true;
-  matBase.receiveShadow = true;
-  ring.add(matBase);
-
-  const matTop = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.08, 4.0), canvasMat);
-  matTop.position.y = 0.36;
-  matTop.receiveShadow = true;
-  ring.add(matTop);
-
-  const corners: Array<[number, number, boolean]> = [
-    [-1.9, -1.9, true],
-    [1.9, -1.9, false],
-    [1.9, 1.9, true],
-    [-1.9, 1.9, false],
-  ];
-  for (const [cx, cz, isRed] of corners) {
-    const post = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.11, 0.11, 1.45, 10),
-      isRed ? redPostMat : bluePostMat
-    );
-    post.position.set(cx, 0.85, cz);
-    post.castShadow = true;
-    ring.add(post);
-  }
-
-  for (const ropeY of [0.68, 1.02, 1.36]) {
-    const ropeX = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.8, 6), ropeMat);
-    ropeX.rotation.z = Math.PI / 2;
-    const rFront = ropeX.clone();
-    rFront.position.set(0, ropeY, 1.9);
-    const rBack = ropeX.clone();
-    rBack.position.set(0, ropeY, -1.9);
-
-    const ropeZ = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.8, 6), ropeMat);
-    ropeZ.rotation.x = Math.PI / 2;
-    const rLeft = ropeZ.clone();
-    rLeft.position.set(-1.9, ropeY, 0);
-    const rRight = ropeZ.clone();
-    rRight.position.set(1.9, ropeY, 0);
-
-    ring.add(rFront, rBack, rLeft, rRight);
-  }
-
-  parent.add(ring);
-  return new THREE.Vector3(rx, ry + 0.4, rz);
 }
 
 /**
@@ -1591,12 +1530,13 @@ function buildWeddingChapel(parent: THREE.Object3D, colliders: CircleCollider[])
 
 /**
  * Builds the sunny Rabbit Playground Park (北面兔兔遊樂公園):
- * Pastel Slide, Double Swing Set, Seesaw, Interactive Bouncy Trampoline, and Spinning Merry-Go-Round!
+ * Pastel Slide, Double Swing Set, Seesaw, Interactive Bouncy Trampoline, Spinning Merry-Go-Round & Boxing Ring!
  */
 function buildPlaygroundPark(
   parent: THREE.Object3D,
   _colliders: CircleCollider[]
 ): {
+  boxingRingCenter: THREE.Vector3;
   trampolineSpot: THREE.Vector3;
   playSpots: ParkPlaySpot[];
   slidePath: SlidePathData;
@@ -1894,6 +1834,65 @@ function buildPlaygroundPark(
   }
   park.add(spinnerGroup);
 
+  // --- 6. OUTDOOR MINI BOXING RING (擂台 — Spacious center clearing of the park!) ---
+  const ringLocal = new THREE.Vector3(0.0, 0, -1.0);
+  const ring = new THREE.Group();
+  ring.position.copy(ringLocal);
+
+  const canvasMat = new THREE.MeshStandardMaterial({ color: '#f5efe4', roughness: 0.9 });
+  const skirtMat = new THREE.MeshStandardMaterial({ color: '#3b5c8a', roughness: 0.85 });
+  const ringRopeMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 });
+  const redPostMat = new THREE.MeshStandardMaterial({ color: '#d43b3b', roughness: 0.55 });
+  const bluePostMat = new THREE.MeshStandardMaterial({ color: '#3a6fb0', roughness: 0.55 });
+
+  const matBase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.34, 4.2), skirtMat);
+  matBase.position.y = 0.17;
+  matBase.castShadow = true;
+  matBase.receiveShadow = true;
+  ring.add(matBase);
+
+  const matTop = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.08, 4.0), canvasMat);
+  matTop.position.y = 0.36;
+  matTop.receiveShadow = true;
+  ring.add(matTop);
+
+  const corners: Array<[number, number, boolean]> = [
+    [-1.9, -1.9, true],
+    [1.9, -1.9, false],
+    [1.9, 1.9, true],
+    [-1.9, 1.9, false],
+  ];
+  for (const [cx, cz, isRed] of corners) {
+    const post = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.11, 1.45, 10),
+      isRed ? redPostMat : bluePostMat
+    );
+    post.position.set(cx, 0.85, cz);
+    post.castShadow = true;
+    ring.add(post);
+  }
+
+  for (const ropeY of [0.68, 1.02, 1.36]) {
+    const ropeX = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.8, 6), ringRopeMat);
+    ropeX.rotation.z = Math.PI / 2;
+    const rFront = ropeX.clone();
+    rFront.position.set(0, ropeY, 1.9);
+    const rBack = ropeX.clone();
+    rBack.position.set(0, ropeY, -1.9);
+
+    const ropeZ = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.8, 6), ringRopeMat);
+    ropeZ.rotation.x = Math.PI / 2;
+    const rLeft = ropeZ.clone();
+    rLeft.position.set(-1.9, ropeY, 0);
+    const rRight = ropeZ.clone();
+    rRight.position.set(1.9, ropeY, 0);
+
+    ring.add(rFront, rBack, rLeft, rRight);
+  }
+
+  park.add(ring);
+  const boxingRingCenter = new THREE.Vector3(px + ringLocal.x, py + 0.4, pz + ringLocal.z);
+
   parent.add(park);
   park.updateMatrixWorld(true);
 
@@ -1915,6 +1914,7 @@ function buildPlaygroundPark(
   ];
 
   return {
+    boxingRingCenter,
     trampolineSpot,
     playSpots,
     slidePath,
