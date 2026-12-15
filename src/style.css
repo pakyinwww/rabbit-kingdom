@@ -660,7 +660,11 @@ body,
   -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 8px 26px rgba(196, 102, 126, 0.22);
   z-index: 12;
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: opacity 0.18s ease, transform 0.18s ease, bottom 0.18s ease;
+}
+
+.talk-prompt.stacked {
+  bottom: 132px;
 }
 
 .talk-prompt.hidden {
@@ -1200,6 +1204,10 @@ body,
     gap: 6px;
   }
 
+  .talk-prompt.stacked {
+    bottom: calc(232px + env(safe-area-inset-bottom, 0px));
+  }
+
   .bbq-btn,
   .car-btn,
   .bike-btn,
@@ -1332,5 +1340,9 @@ body,
   .photo-prompt {
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     max-width: 46vw;
+  }
+
+  .talk-prompt.stacked {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   }
 }

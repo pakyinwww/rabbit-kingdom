@@ -2300,6 +2300,7 @@ function init(): void {
       bikePromptEl.classList.add('hidden');
       busPromptEl.classList.add('hidden');
       talkPromptEl.classList.add('hidden');
+      talkPromptEl.classList.remove('stacked');
       photoPromptEl.classList.add('hidden');
 
       if (isSleeping) {
@@ -3045,7 +3046,7 @@ function init(): void {
     }
     photoPromptEl.classList.toggle('hidden', !(isWeddingPhotoActive || nearWeddingPhoto));
 
-    // Nearby rabbit conversation prompt (shown when on foot and not near vehicles/BBQ/door/photo)
+    // Nearby rabbit conversation prompt (shown when on foot, even alongside an E-key prompt)
     let closestTalkTarget: RabbitActor | null = null;
     if (
       !isWeddingPhotoActive &&
@@ -3055,12 +3056,7 @@ function init(): void {
       !onBusAsPlayer &&
       !isRoasting &&
       playerSlidePhase === 'none' &&
-      !playerBusyTransition &&
-      !nearCar &&
-      !nearBike &&
-      !nearBus &&
-      !nearBbq &&
-      !nearDoor
+      !playerBusyTransition
     ) {
       let bestDist = 3.35;
       for (let i = 0; i < rabbits.length; i++) {
@@ -3087,7 +3083,15 @@ function init(): void {
       nearTalkRabbit = closestTalkTarget;
       updateTalkHudText();
     }
-    talkPromptEl.classList.toggle('hidden', !nearTalkRabbit || nearWeddingPhoto || isWeddingPhotoActive);
+    const hasPrimaryActionPrompt =
+      nearBus ||
+      nearCar ||
+      nearBike ||
+      nearBbq ||
+      Boolean(nearDoor) ||
+      nearWeddingPhoto;
+    talkPromptEl.classList.toggle('hidden', !nearTalkRabbit || isWeddingPhotoActive);
+    talkPromptEl.classList.toggle('stacked', hasPrimaryActionPrompt);
 
     if (isRoasting) {
       if (!nearBbq) {
