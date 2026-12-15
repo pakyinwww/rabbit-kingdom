@@ -421,6 +421,8 @@ export interface RabbitActor {
   photoPoseArrived: boolean;
   vehicleTransition: VehicleTransition | null;
   vehicleSafeTimer: number;
+  avoidSide: number;
+  avoidTimer: number;
 }
 
 const SPAWN_POINTS: Array<[number, number, number]> = [
@@ -536,6 +538,8 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       photoPoseArrived: false,
       vehicleTransition: null,
       vehicleSafeTimer: 0,
+      avoidSide: 0,
+      avoidTimer: 0,
     };
   });
 }
@@ -1163,6 +1167,126 @@ export function updateRabbitInteractions(
 
 const GRAVITY = 22;
 
+const AVOID_ANGLE_OFFSETS = [
+  0.42, -0.42, // ±24°
+  0.84, -0.84, // ±48°
+  1.26, -1.26, // ±72°
+  1.65, -1.65, // ±95°
+  2.05, -2.05, // ±117°
+  2.45, -2.45, // ±140°
+];
+
+function measureObstacleClearance(
+  x: number,
+  z: number,
+  dirX: number,
+  dirZ: number,
+  maxLookahead: number,
+  agentRadius: number,
+  colliders: CircleCollider[]
+): number {
+  const stepSize = 0.45;
+  for (let d = 0.5; d <= maxLookahead + 0.001; d += stepSize) {
+    const sampleDist = Math.min(d, maxLookahead);
+    const px = x + dirX * sampleDist;
+    const pz = z + dirZ * sampleDist;
+    for (let i = 0; i < colliders.length; i++) {
+      const col = colliders[i];
+      const minDist = col.radius + agentRadius + 0.14;
+      const dx = px - col.x;
+      const dz = pz - col.z;
+      if (dx * dx + dz * dz < minDist * minDist) {
+        return Math.max(0, sampleDist - stepSize);
+      }
+    }
+    if (sampleDist >= maxLookahead) break;
+  }
+  return maxLookahead;
+}
+
+/**
+ * Moves a rabbit toward (targetX, targetZ) while smoothly steering around wide obstacles
+ * such as the Christmas stall, cottages, chapel, gym, and trees.
+ */
+function stepRabbitTowardTarget(
+  actor: RabbitActor,
+  targetX: number,
+  targetZ: number,
+  speed: number,
+  dt: number,
+  turnRate: number,
+  colliders: CircleCollider[]
+): void {
+  const pos = actor.doll.root.position;
+  const dx = targetX - pos.x;
+  const dz = targetZ - pos.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 1e-4) return;
+
+  const baseAngle = Math.atan2(dx, dz);
+  const straightX = dx / dist;
+  const straightZ = dz / dist;
+  const lookahead = Math.min(3.6, Math.max(0.85, dist - 0.25));
+  const straightClear = measureObstacleClearance(
+    pos.x,
+    pos.z,
+    straightX,
+    straightZ,
+    lookahead,
+    0.45,
+    colliders
+  );
+
+  let moveX = straightX;
+  let moveZ = straightZ;
+
+  if (straightClear >= lookahead - 0.01) {
+    actor.avoidTimer = Math.max(0, actor.avoidTimer - dt);
+    if (actor.avoidTimer <= 0) {
+      actor.avoidSide = 0;
+    }
+  } else {
+    let bestScore = -Infinity;
+    let bestOffset = 0;
+    let bestX = straightX;
+    let bestZ = straightZ;
+    const probeDist = Math.min(4.2, Math.max(2.6, dist));
+
+    for (let i = 0; i < AVOID_ANGLE_OFFSETS.length; i++) {
+      const offset = AVOID_ANGLE_OFFSETS[i];
+      const candAngle = baseAngle + offset;
+      const cx = Math.sin(candAngle);
+      const cz = Math.cos(candAngle);
+      const clear = measureObstacleClearance(pos.x, pos.z, cx, cz, probeDist, 0.45, colliders);
+      const sideBonus = actor.avoidSide !== 0 && Math.sign(offset) === actor.avoidSide ? 1.8 : 0;
+      const score = clear * 2.2 - Math.abs(offset) * 1.15 + sideBonus;
+      if (score > bestScore) {
+        bestScore = score;
+        bestOffset = offset;
+        bestX = cx;
+        bestZ = cz;
+      }
+    }
+
+    actor.avoidSide = Math.sign(bestOffset) || 1;
+    actor.avoidTimer = 0.85;
+    moveX = bestX;
+    moveZ = bestZ;
+  }
+
+  const step = Math.min(dist, speed * dt);
+  pos.x += moveX * step;
+  pos.z += moveZ * step;
+  resolveCircleCollisions(pos, 0.45, colliders);
+
+  const moveYaw = Math.atan2(moveX, moveZ);
+  const diff = Math.atan2(
+    Math.sin(moveYaw - actor.doll.root.rotation.y),
+    Math.cos(moveYaw - actor.doll.root.rotation.y)
+  );
+  actor.doll.root.rotation.y += diff * (1 - Math.exp(-turnRate * dt));
+}
+
 /**
  * Updates gentle AI wandering for non-player rabbit dolls so the village feels alive.
  */
@@ -1226,17 +1350,15 @@ export function updateAutonomousRabbit(
     if (!actor.photoPoseArrived && dist > 0.2) {
       const speed = dist > 14 ? 7.6 : dist > 5 ? 4.8 : 3.2;
       poseSpeed = speed;
-      const step = Math.min(dist, speed * dt);
-      const nx = dx / dist;
-      const nz = dz / dist;
-      pos.x += nx * step;
-      pos.z += nz * step;
-      const moveYaw = Math.atan2(nx, nz);
-      const diff = Math.atan2(
-        Math.sin(moveYaw - actor.doll.root.rotation.y),
-        Math.cos(moveYaw - actor.doll.root.rotation.y)
+      stepRabbitTowardTarget(
+        actor,
+        actor.photoPoseTarget.x,
+        actor.photoPoseTarget.z,
+        speed,
+        dt,
+        10,
+        colliders
       );
-      actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
     } else {
       actor.photoPoseArrived = true;
       pos.x = THREE.MathUtils.lerp(pos.x, actor.photoPoseTarget.x, 1 - Math.exp(-12 * dt));
@@ -1284,17 +1406,7 @@ export function updateAutonomousRabbit(
 
     if (dist > 0.25) {
       returnSpeed = dist > 12 ? 6.5 : 4.2;
-      const step = Math.min(dist, returnSpeed * dt);
-      const nx = dx / dist;
-      const nz = dz / dist;
-      pos.x += nx * step;
-      pos.z += nz * step;
-      const moveYaw = Math.atan2(nx, nz);
-      const diff = Math.atan2(
-        Math.sin(moveYaw - actor.doll.root.rotation.y),
-        Math.cos(moveYaw - actor.doll.root.rotation.y)
-      );
-      actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+      stepRabbitTowardTarget(actor, actor.homePos.x, actor.homePos.z, returnSpeed, dt, 10, colliders);
     } else {
       pos.x = actor.homePos.x;
       pos.z = actor.homePos.z;
@@ -1453,16 +1565,15 @@ export function updateAutonomousRabbit(
     } else {
       const speed = 2.6;
       horizontalSpeed = speed;
-      const nx = dx / dist;
-      const nz = dz / dist;
-      pos.x += nx * speed * dt;
-      pos.z += nz * speed * dt;
-      const targetYaw = Math.atan2(nx, nz);
-      const diff = Math.atan2(
-        Math.sin(targetYaw - actor.doll.root.rotation.y),
-        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      stepRabbitTowardTarget(
+        actor,
+        actor.ringEntryPos.x,
+        actor.ringEntryPos.z,
+        speed,
+        dt,
+        7,
+        colliders
       );
-      actor.doll.root.rotation.y += diff * (1 - Math.exp(-7 * dt));
     }
   } else if (actor.inRingMatch && actor.ringState === 'climbingIn') {
     actor.ringAnimProgress += dt / 0.55;
@@ -1558,16 +1669,15 @@ export function updateAutonomousRabbit(
     } else {
       const speed = 3.2;
       horizontalSpeed = speed;
-      const nx = dx / dist;
-      const nz = dz / dist;
-      pos.x += nx * speed * dt;
-      pos.z += nz * speed * dt;
-      const targetYaw = Math.atan2(nx, nz);
-      const diff = Math.atan2(
-        Math.sin(targetYaw - actor.doll.root.rotation.y),
-        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      stepRabbitTowardTarget(
+        actor,
+        actor.parkSpotTarget.x,
+        actor.parkSpotTarget.z,
+        speed,
+        dt,
+        7,
+        colliders
       );
-      actor.doll.root.rotation.y += diff * (1 - Math.exp(-7 * dt));
     }
   } else if (actor.parkState === 'playing') {
     actor.parkTimer -= dt;
@@ -1644,16 +1754,15 @@ export function updateAutonomousRabbit(
     } else {
       const speed = 2.6;
       horizontalSpeed = speed;
-      const nx = dx / dist;
-      const nz = dz / dist;
-      pos.x += nx * speed * dt;
-      pos.z += nz * speed * dt;
-      const targetYaw = Math.atan2(nx, nz);
-      const diff = Math.atan2(
-        Math.sin(targetYaw - actor.doll.root.rotation.y),
-        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      stepRabbitTowardTarget(
+        actor,
+        actor.bbqSpotTarget.x,
+        actor.bbqSpotTarget.z,
+        speed,
+        dt,
+        7,
+        colliders
       );
-      actor.doll.root.rotation.y += diff * (1 - Math.exp(-7 * dt));
     }
   } else if (actor.bbqState === 'roasting') {
     // Sit neatly on the wooden stool facing the campfire and happily roast food!
@@ -1714,16 +1823,15 @@ export function updateAutonomousRabbit(
     if (dist > 0.65) {
       const speed = 3.0;
       horizontalSpeed = speed;
-      const nx = dx / dist;
-      const nz = dz / dist;
-      pos.x += nx * speed * dt;
-      pos.z += nz * speed * dt;
-      const targetYaw = Math.atan2(nx, nz);
-      const diff = Math.atan2(
-        Math.sin(targetYaw - actor.doll.root.rotation.y),
-        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      stepRabbitTowardTarget(
+        actor,
+        actor.chapelSpot.x,
+        actor.chapelSpot.z,
+        speed,
+        dt,
+        7,
+        colliders
       );
-      actor.doll.root.rotation.y += diff * (1 - Math.exp(-7 * dt));
     } else {
       pos.x = THREE.MathUtils.lerp(pos.x, actor.chapelSpot.x, 1 - Math.exp(-6 * dt));
       pos.z = THREE.MathUtils.lerp(pos.z, actor.chapelSpot.z, 1 - Math.exp(-6 * dt));
@@ -1761,6 +1869,8 @@ export function updateAutonomousRabbit(
         0,
         THREE.MathUtils.clamp(actor.homePos.z + Math.sin(angle) * dist, -52, 30)
       );
+      // Never pick a wander destination inside the Christmas stall or any building!
+      resolveCircleCollisions(actor.wanderTarget, 0.75, colliders);
     }
   } else {
     const dx = actor.wanderTarget.x - pos.x;
@@ -1772,19 +1882,15 @@ export function updateAutonomousRabbit(
     } else {
       const speed = 2.1;
       horizontalSpeed = speed;
-      const nx = dx / dist;
-      const nz = dz / dist;
-
-      pos.x += nx * speed * dt;
-      pos.z += nz * speed * dt;
-
-      // Smoothly turn toward movement direction
-      const targetYaw = Math.atan2(nx, nz);
-      const diff = Math.atan2(
-        Math.sin(targetYaw - actor.doll.root.rotation.y),
-        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      stepRabbitTowardTarget(
+        actor,
+        actor.wanderTarget.x,
+        actor.wanderTarget.z,
+        speed,
+        dt,
+        6,
+        colliders
       );
-      actor.doll.root.rotation.y += diff * (1 - Math.exp(-6 * dt));
 
       // Occasional cheerful hop while strolling
       actor.hopCooldown -= dt;
