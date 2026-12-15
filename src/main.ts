@@ -2176,7 +2176,7 @@ function init(): void {
     }
     isLockBackMode = next;
     playerController.setLockBackMode(isLockBackMode);
-    followCamera.yawLocked = isLockBackMode;
+    followCamera.clearFreeLook();
     if (isLockBackMode && !isWeddingPhotoActive) {
       followCamera.followBackYaw(getActiveFacingYaw(), 0, true);
     }
@@ -2246,6 +2246,9 @@ function init(): void {
 
   // Number keys 1-9 and 0 (for #10) to quick-switch rabbit dolls; E to BBQ/Photo; R to swap food; T to talk
   window.addEventListener('keydown', (e) => {
+    if (isLockBackMode) {
+      followCamera.clearFreeLook();
+    }
     if (isPolaroidOpen()) {
       if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();

@@ -9,7 +9,8 @@ export class OrbitFollowCamera {
   public yaw = 0.25;
   public pitch = 0.34;
   public distance = 7.4;
-  public yawLocked = false;
+  /** True when the user has dragged the mouse/touch to freely orbit while in lock-back mode. */
+  public freeLookActive = false;
 
   private readonly minPitch = 0.08;
   private readonly maxPitch = 1.18;
@@ -94,14 +95,15 @@ export class OrbitFollowCamera {
 
     const sensitivityYaw = e.pointerType === 'touch' ? 0.0075 : 0.0065;
     const sensitivityPitch = e.pointerType === 'touch' ? 0.006 : 0.0055;
-    if (!this.yawLocked) {
-      this.yaw -= dx * sensitivityYaw;
-    }
+    this.yaw -= dx * sensitivityYaw;
     this.pitch = THREE.MathUtils.clamp(
       this.pitch + dy * sensitivityPitch,
       this.minPitch,
       this.maxPitch
     );
+    if (this.dragDistance >= 4) {
+      this.freeLookActive = true;
+    }
   };
 
   private readonly onPointerUp = (e: PointerEvent): void => {
@@ -124,13 +126,20 @@ export class OrbitFollowCamera {
     );
   };
 
+  /** Cancels temporary mouse free-look so lock-back mode immediately returns behind the back. */
+  public clearFreeLook(): void {
+    this.freeLookActive = false;
+  }
+
   /** Locks the camera yaw directly behind an entity's facing direction (facingYaw + PI). */
   public followBackYaw(facingYaw: number, dt: number, snap = false): void {
     const targetYaw = facingYaw + Math.PI;
     if (snap) {
+      this.freeLookActive = false;
       this.yaw = targetYaw;
       return;
     }
+    if (this.freeLookActive) return;
     const diff = Math.atan2(Math.sin(targetYaw - this.yaw), Math.cos(targetYaw - this.yaw));
     this.yaw += diff * (1 - Math.exp(-14 * dt));
   }
