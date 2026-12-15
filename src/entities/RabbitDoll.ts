@@ -1785,6 +1785,13 @@ export class RabbitDoll {
     this.applyExpression(expr, dt);
   }
 
+  /** Immediately snaps the facial expression (no lerp lag) and holds it for `holdDuration` seconds. */
+  public snapExpression(expr: RabbitExpression, holdDuration = 5.0): void {
+    this.autoExpression = expr;
+    this.expressionTimer = holdDuration;
+    this.applyExpression(expr, 10);
+  }
+
   private applyExpression(expr: RabbitExpression, dt: number): void {
     const lerpRate = 1 - Math.exp(-14 * dt);
 

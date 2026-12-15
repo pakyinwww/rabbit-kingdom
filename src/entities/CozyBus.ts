@@ -312,6 +312,37 @@ export class CozyBus {
     this.stepPhysics(dt, throttle, steerInput, false, shouldHonk, colliders, onHonk, 7.2);
   }
 
+  /** Autonomous reverse-parking controller: smoothly backs the tour bus into its parking bay! */
+  public updateAutonomousReverse(
+    dt: number,
+    targetPos: THREE.Vector3,
+    targetParkingYaw: number,
+    colliders: CircleCollider[]
+  ): void {
+    const dx = targetPos.x - this.root.position.x;
+    const dz = targetPos.z - this.root.position.z;
+    const dist = Math.hypot(dx, dz);
+
+    const desiredRearYaw = Math.atan2(dx, dz);
+    const currentRearYaw = this.root.rotation.y + Math.PI;
+    const rearError = Math.atan2(
+      Math.sin(desiredRearYaw - currentRearYaw),
+      Math.cos(desiredRearYaw - currentRearYaw)
+    );
+    const alignError = Math.atan2(
+      Math.sin(targetParkingYaw - this.root.rotation.y),
+      Math.cos(targetParkingYaw - this.root.rotation.y)
+    );
+
+    const alignBlend = dist < 3.6 ? 1 - dist / 3.6 : 0;
+    const combinedError = rearError * (1 - alignBlend * 0.65) + alignError * (alignBlend * 0.65);
+    const steerInput = this.speed > 0.1 ? 0 : THREE.MathUtils.clamp(-combinedError * 1.55, -1, 1);
+    const reverseCap = dist < 2.5 ? 1.9 : 3.0;
+    this.hopQueued = false;
+
+    this.stepPhysics(dt, -0.65, steerInput, false, false, colliders, undefined, undefined, reverseCap);
+  }
+
   private stepPhysics(
     dt: number,
     throttle: number,
@@ -320,9 +351,11 @@ export class CozyBus {
     honkNow: boolean,
     colliders: CircleCollider[],
     onHonk?: () => void,
-    speedCapOverride?: number
+    speedCapOverride?: number,
+    reverseCapOverride?: number
   ): void {
     const maxFwd = speedCapOverride ?? (boosting ? MAX_BOOST_SPEED : MAX_BUS_SPEED);
+    const maxRev = reverseCapOverride ?? MAX_REVERSE_SPEED;
 
     if (throttle > 0) {
       this.speed = Math.min(maxFwd, this.speed + ACCEL * throttle * (boosting ? 1.35 : 1) * dt);
@@ -330,7 +363,7 @@ export class CozyBus {
       if (this.speed > 0.2) {
         this.speed = Math.max(0, this.speed - BRAKE_DECEL * dt);
       } else {
-        this.speed = Math.max(-MAX_REVERSE_SPEED, this.speed - ACCEL * 0.7 * dt);
+        this.speed = Math.max(-maxRev, this.speed - ACCEL * 0.7 * dt);
       }
     } else {
       this.speed *= Math.exp(-COAST_FRICTION * dt);

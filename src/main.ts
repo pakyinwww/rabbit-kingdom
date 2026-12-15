@@ -365,12 +365,6 @@ function init(): void {
     return lines[Math.floor(Math.random() * lines.length)];
   }
 
-  function pickPhotoSnapLine(actor: RabbitActor): string {
-    const tr = t();
-    const lines = tr.photo.rabbitSnapLines[actor.doll.config.id] ?? tr.photo.snapLines;
-    return lines[Math.floor(Math.random() * lines.length)];
-  }
-
   function updatePhotoHudText(): void {
     const tr = t();
     photoToggleBtn.textContent = isWeddingPhotoActive
@@ -575,7 +569,10 @@ function init(): void {
 
   function snapWeddingPhoto(): void {
     if (!isWeddingPhotoActive || isPolaroidOpen()) return;
-    weddingCamera.triggerFlash();
+
+    // Hide the 3D tripod camera prop completely before capturing the photo
+    weddingCamera.hide();
+    weddingCamera.root.visible = false;
 
     // Screen flash effect
     cameraFlashEl.classList.add('active');
@@ -586,7 +583,7 @@ function init(): void {
       cameraFlashEl.classList.remove('active');
     }, 80);
 
-    // Celebratory little hops & exclusive funny "Cheese!" lines from the bunnies
+    // Celebratory little hops for photo participants
     photoParticipants.forEach((r, idx) => {
       if (r.isGrounded && r.photoPoseArrived) {
         r.verticalVelocity = 3.2 + (idx % 3) * 0.45;
@@ -594,25 +591,10 @@ function init(): void {
       }
     });
 
-    // Pick up to 4 varied speakers (always giving 聖誕兔 a spotlight if he joined!)
-    const speakers: RabbitActor[] = [];
-    const noelInPhoto = photoParticipants.find((r) => r.doll.config.id === 'noel');
-    if (noelInPhoto) speakers.push(noelInPhoto);
-    const coupleChoice = Math.random() < 0.5 ? brideActor : groomActor;
-    if (coupleChoice && photoParticipants.includes(coupleChoice) && !speakers.includes(coupleChoice)) {
-      speakers.push(coupleChoice);
-    }
-    const others = photoParticipants.filter((r) => !speakers.includes(r));
-    for (let i = others.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [others[i], others[j]] = [others[j], others[i]];
-    }
-    for (const r of others) {
-      if (speakers.length >= 4) break;
-      speakers.push(r);
-    }
-    for (const r of speakers) {
-      r.dialogueCloud.showTemporaryLine(pickPhotoSnapLine(r), 4.0);
+    // Silence all dialogue clouds and make every rabbit smile happily for the photo!
+    for (const r of rabbits) {
+      r.dialogueCloud.hideImmediately(5.0);
+      r.doll.snapExpression('happy', 5.0);
     }
 
     // Render cleanly right now and capture PNG for the Polaroid preview card
@@ -934,34 +916,98 @@ function init(): void {
     );
   }
 
+  type ValetPhase = 'route' | 'lineup' | 'reverse';
+  const valetPhaseByVehicle: Record<VehicleKind, ValetPhase> = {
+    car: 'route',
+    bike: 'route',
+    bus: 'route',
+  };
+
   function getValetReturnWaypoint(
     kind: VehicleKind,
     pos: THREE.Vector3,
+    currentYaw: number,
     loopWaypoints: THREE.Vector3[],
     currentLoopIdx: number
-  ): { target: THREE.Vector3; nextLoopIdx: number; nearBay: boolean } {
+  ): {
+    target: THREE.Vector3;
+    nextLoopIdx: number;
+    nearBay: boolean;
+    reverse: boolean;
+    parkYaw: number;
+  } {
     const spot = village.parkingSpots[kind];
+    const bayTarget = new THREE.Vector3(spot.x, 0, spot.z);
     const distToBay = Math.hypot(pos.x - spot.x, pos.z - spot.z);
-    const approachTarget = new THREE.Vector3(spot.x, 0, 43.2);
-    const distToApproach = Math.hypot(pos.x - approachTarget.x, pos.z - approachTarget.z);
+    const phase = valetPhaseByVehicle[kind];
 
-    // Final stretch: steer straight into the exact painted parking bay!
-    if (distToBay < 13.5 && pos.z > 38.5) {
+    // Stage 3: Reverse carefully back into the painted parking bay!
+    if (phase === 'reverse') {
+      const parkedInBay =
+        distToBay < 1.25 ||
+        (pos.z >= spot.z - 0.35 && Math.abs(pos.x - spot.x) < 1.6);
       return {
-        target: new THREE.Vector3(spot.x, 0, spot.z),
+        target: bayTarget,
         nextLoopIdx: currentLoopIdx,
-        nearBay: distToBay < 2.6,
+        nearBay: parkedInBay,
+        reverse: true,
+        parkYaw: spot.yaw,
       };
     }
-    // Near the south ring road entrance: aim for the bay entrance apron
-    if (distToApproach < 18.0 && pos.z > 28.0) {
+
+    // Staging apron directly in front (north) of the bay + forward pull-up point facing North
+    const apronTarget = new THREE.Vector3(spot.x, 0, spot.z - 7.8);
+    const lineupTarget = new THREE.Vector3(spot.x, 0, spot.z - 12.8);
+    const yawDiffToNorth = Math.abs(
+      Math.atan2(Math.sin(spot.yaw - currentYaw), Math.cos(spot.yaw - currentYaw))
+    );
+
+    // Stage 2: Pull forward North past the bay entrance so nose faces out & rear aligns with the bay
+    if (phase === 'lineup') {
+      const distToLineup = Math.hypot(pos.x - lineupTarget.x, pos.z - lineupTarget.z);
+      const linedUp =
+        (pos.z < spot.z - 6.6 && Math.abs(pos.x - spot.x) < 3.0 && yawDiffToNorth < 0.55) ||
+        distToLineup < 2.2;
+      if (linedUp) {
+        valetPhaseByVehicle[kind] = 'reverse';
+        return {
+          target: bayTarget,
+          nextLoopIdx: currentLoopIdx,
+          nearBay: false,
+          reverse: true,
+          parkYaw: spot.yaw,
+        };
+      }
       return {
-        target: approachTarget,
+        target: lineupTarget,
         nextLoopIdx: currentLoopIdx,
         nearBay: false,
+        reverse: false,
+        parkYaw: spot.yaw,
       };
     }
-    // Otherwise follow the outer ring road smoothly around to the south parking lot!
+
+    // Stage 1: Follow the ring road to the south parking lot entrance, then head to the bay apron
+    const distToApron = Math.hypot(pos.x - apronTarget.x, pos.z - apronTarget.z);
+    if (distToApron < 4.2 || (distToBay < 12.5 && pos.z > 37.5)) {
+      valetPhaseByVehicle[kind] = 'lineup';
+      return {
+        target: lineupTarget,
+        nextLoopIdx: currentLoopIdx,
+        nearBay: false,
+        reverse: false,
+        parkYaw: spot.yaw,
+      };
+    }
+    if (distToApron < 18.5 && pos.z > 28.0) {
+      return {
+        target: apronTarget,
+        nextLoopIdx: currentLoopIdx,
+        nearBay: false,
+        reverse: false,
+        parkYaw: spot.yaw,
+      };
+    }
     const idx = currentLoopIdx % loopWaypoints.length;
     const wp = loopWaypoints[idx];
     const nextIdx =
@@ -970,6 +1016,8 @@ function init(): void {
       target: loopWaypoints[nextIdx],
       nextLoopIdx: nextIdx,
       nearBay: false,
+      reverse: false,
+      parkYaw: spot.yaw,
     };
   }
 
@@ -1266,9 +1314,10 @@ function init(): void {
       npcDriver = actor;
       actor.isNpcDriving = true;
       npcCarReturningToPark = actor === heartieActor && isVehicleAwayFromParking('car');
+      valetPhaseByVehicle.car = 'route';
       npcCarReckless = !npcCarReturningToPark && (isRecklessDriver(actor) || Math.random() < 0.08);
       npcDriveTimer = npcCarReturningToPark
-        ? 30
+        ? 42
         : npcCarReckless
           ? 16 + Math.random() * 6
           : 12 + Math.random() * 5;
@@ -1285,7 +1334,8 @@ function init(): void {
       npcBiker = actor;
       actor.isNpcBiking = true;
       npcBikeReturningToPark = actor === heartieActor && isVehicleAwayFromParking('bike');
-      npcBikeTimer = npcBikeReturningToPark ? 28 : 10 + Math.random() * 5;
+      valetPhaseByVehicle.bike = 'route';
+      npcBikeTimer = npcBikeReturningToPark ? 40 : 10 + Math.random() * 5;
       npcBellTimer = 2.6 + Math.random() * 2.5;
       npcBikeWaypointIdx = findNextWaypointIndex(
         bike.root.position,
@@ -1299,9 +1349,10 @@ function init(): void {
         npcBusDriver = actor;
         npcBusReturningToPark =
           playerBusRole !== 'passenger' && actor === heartieActor && isVehicleAwayFromParking('bus');
+        valetPhaseByVehicle.bus = 'route';
         npcBusReckless = !npcBusReturningToPark && (isRecklessDriver(actor) || Math.random() < 0.08);
         npcBusTimer = npcBusReturningToPark
-          ? 34
+          ? 46
           : npcBusReckless
             ? 17 + Math.random() * 6
             : 13 + Math.random() * 5;
@@ -2432,7 +2483,13 @@ function init(): void {
             ejectNpcDriver();
           }
         } else if (npcCarReturningToPark) {
-          const valet = getValetReturnWaypoint('car', car.root.position, CAR_LOOP_WAYPOINTS, npcWaypointIndex);
+          const valet = getValetReturnWaypoint(
+            'car',
+            car.root.position,
+            car.root.rotation.y,
+            CAR_LOOP_WAYPOINTS,
+            npcWaypointIndex
+          );
           npcWaypointIndex = valet.nextLoopIdx;
           if (valet.nearBay) {
             car.speed = 0;
@@ -2443,6 +2500,8 @@ function init(): void {
               4.2
             );
             ejectNpcDriver();
+          } else if (valet.reverse) {
+            car.updateAutonomousReverse(dt, valet.target, valet.parkYaw, village.colliders);
           } else {
             car.updateAutonomous(dt, valet.target, village.colliders, false);
           }
@@ -2534,7 +2593,13 @@ function init(): void {
             ejectNpcBiker();
           }
         } else if (npcBikeReturningToPark) {
-          const valet = getValetReturnWaypoint('bike', bike.root.position, CAR_LOOP_WAYPOINTS, npcBikeWaypointIdx);
+          const valet = getValetReturnWaypoint(
+            'bike',
+            bike.root.position,
+            bike.root.rotation.y,
+            CAR_LOOP_WAYPOINTS,
+            npcBikeWaypointIdx
+          );
           npcBikeWaypointIdx = valet.nextLoopIdx;
           if (valet.nearBay) {
             bike.speed = 0;
@@ -2545,6 +2610,8 @@ function init(): void {
               4.2
             );
             ejectNpcBiker();
+          } else if (valet.reverse) {
+            bike.updateAutonomousReverse(dt, valet.target, valet.parkYaw, village.colliders);
           } else {
             bike.updateAutonomous(dt, valet.target, village.colliders, false);
           }
@@ -2637,7 +2704,13 @@ function init(): void {
             ejectNpcBusTour();
           }
         } else if (npcBusReturningToPark && playerBusRole !== 'passenger') {
-          const valet = getValetReturnWaypoint('bus', bus.root.position, BUS_LOOP_WAYPOINTS, npcBusWaypointIdx);
+          const valet = getValetReturnWaypoint(
+            'bus',
+            bus.root.position,
+            bus.root.rotation.y,
+            BUS_LOOP_WAYPOINTS,
+            npcBusWaypointIdx
+          );
           npcBusWaypointIdx = valet.nextLoopIdx;
           if (valet.nearBay) {
             bus.speed = 0;
@@ -2648,6 +2721,8 @@ function init(): void {
               4.2
             );
             ejectNpcBusTour();
+          } else if (valet.reverse) {
+            bus.updateAutonomousReverse(dt, valet.target, valet.parkYaw, village.colliders);
           } else {
             bus.updateAutonomous(dt, valet.target, village.colliders, false);
           }
@@ -3273,7 +3348,8 @@ function init(): void {
       // Keep dialogue cloud visible even if player is controlling 訓覺兔 during the sacred Thor Shawl chant, or posing in a wedding photo!
       const hideCloud =
         (isPlayer && !thorScarf.isActiveFor(actor) && !actor.photoPoseActive) ||
-        actor.talkingToPlayer;
+        actor.talkingToPlayer ||
+        isPolaroidOpen();
       actor.dialogueCloud.update(dt, elapsed, hideCloud, distToPlayer, actor.photoPoseActive);
     }
 

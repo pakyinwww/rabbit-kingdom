@@ -172,6 +172,15 @@ export class DialogueCloud {
     this.phaseTimer = duration;
   }
 
+  /** Immediately hides the dialogue cloud and keeps it quiet for `quietDuration` seconds. */
+  public hideImmediately(quietDuration = 5.0): void {
+    this.visiblePhase = false;
+    this.phaseTimer = quietDuration;
+    this.currentScale = 0;
+    this.sprite.visible = false;
+    this.material.opacity = 0;
+  }
+
   /**
    * Updates visibility, pop-in/out animation, gentle float, and proximity greetings.
    * When `isPlayerControlled` is true, the cloud smoothly hides.

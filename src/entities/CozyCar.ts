@@ -321,6 +321,37 @@ export class CozyCar {
     this.stepPhysics(dt, throttle, steerInput, false, shouldHonk, colliders, onHonk, 8.2);
   }
 
+  /** Autonomous reverse-parking controller: smoothly backs the car into a parking bay! */
+  public updateAutonomousReverse(
+    dt: number,
+    targetPos: THREE.Vector3,
+    targetParkingYaw: number,
+    colliders: CircleCollider[]
+  ): void {
+    const dx = targetPos.x - this.root.position.x;
+    const dz = targetPos.z - this.root.position.z;
+    const dist = Math.hypot(dx, dz);
+
+    const desiredRearYaw = Math.atan2(dx, dz);
+    const currentRearYaw = this.root.rotation.y + Math.PI;
+    const rearError = Math.atan2(
+      Math.sin(desiredRearYaw - currentRearYaw),
+      Math.cos(desiredRearYaw - currentRearYaw)
+    );
+    const alignError = Math.atan2(
+      Math.sin(targetParkingYaw - this.root.rotation.y),
+      Math.cos(targetParkingYaw - this.root.rotation.y)
+    );
+
+    const alignBlend = dist < 3.2 ? 1 - dist / 3.2 : 0;
+    const combinedError = rearError * (1 - alignBlend * 0.65) + alignError * (alignBlend * 0.65);
+    const steerInput = this.speed > 0.1 ? 0 : THREE.MathUtils.clamp(-combinedError * 1.65, -1, 1);
+    const reverseCap = dist < 2.2 ? 2.1 : 3.4;
+    this.hopQueued = false;
+
+    this.stepPhysics(dt, -0.65, steerInput, false, false, colliders, undefined, undefined, reverseCap);
+  }
+
   private stepPhysics(
     dt: number,
     throttle: number,
@@ -329,9 +360,11 @@ export class CozyCar {
     honkNow: boolean,
     colliders: CircleCollider[],
     onHonk?: () => void,
-    speedCapOverride?: number
+    speedCapOverride?: number,
+    reverseCapOverride?: number
   ): void {
     const maxFwd = speedCapOverride ?? (boosting ? MAX_BOOST_SPEED : MAX_FORWARD_SPEED);
+    const maxRev = reverseCapOverride ?? MAX_REVERSE_SPEED;
 
     if (throttle > 0) {
       this.speed = Math.min(maxFwd, this.speed + ACCEL * throttle * (boosting ? 1.4 : 1) * dt);
@@ -339,7 +372,7 @@ export class CozyCar {
       if (this.speed > 0.2) {
         this.speed = Math.max(0, this.speed - BRAKE_DECEL * dt);
       } else {
-        this.speed = Math.max(-MAX_REVERSE_SPEED, this.speed - ACCEL * 0.75 * dt);
+        this.speed = Math.max(-maxRev, this.speed - ACCEL * 0.75 * dt);
       }
     } else {
       // Smooth coasting stop
