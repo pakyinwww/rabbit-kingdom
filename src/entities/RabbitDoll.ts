@@ -1359,12 +1359,13 @@ export class RabbitDoll {
       sitting = false,
       thorStrike = false,
     } = input;
-    const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 1.5);
+    const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 3.5);
+    const sprintBoost = THREE.MathUtils.clamp((moveFactor - 1.15) / 1.5, 0, 1);
     const isMoving = speed > 0.15;
 
-    // Advance walk cycle
+    // Advance walk / turbo-sprint cycle
     if (isMoving && isGrounded) {
-      this.walkPhase += dt * (7.5 + moveFactor * 5.5);
+      this.walkPhase += dt * (7.5 + Math.min(moveFactor, 1.5) * 5.5 + sprintBoost * 12.0);
     } else if (!isGrounded) {
       // Gentle airtime anticipation
       this.walkPhase += dt * 2.5;
@@ -1376,12 +1377,12 @@ export class RabbitDoll {
       this.earVelocity -= 6.5;
     }
 
-    // Spring-damper for ear bounce
+    // Spring-damper for ear bounce (ears sweep dramatically back when sprinting!)
     const targetEarPitch =
       interaction === 'fight'
         ? -0.25 + Math.sin(elapsed * 22 + this.idleOffset) * 0.22
         : isGrounded
-          ? -moveFactor * 0.16
+          ? -Math.min(moveFactor, 1.2) * 0.16 - sprintBoost * 0.68
           : THREE.MathUtils.clamp(-verticalVelocity * 0.09, -0.55, 0.45);
     const springK = 36;
     const damping = 6.2;
@@ -1394,24 +1395,32 @@ export class RabbitDoll {
     const stride = isGrounded && isMoving ? Math.sin(this.walkPhase) : 0;
     const bounce = isGrounded && isMoving ? Math.abs(Math.cos(this.walkPhase)) : 0;
 
-    // Limb targets (override arms & posture during hugs or playful fights)
+    // Limb targets (big exaggerated arms, legs, bounce & forward lean when sprinting!)
     let leftLegTarget = isGrounded
-      ? stride * 0.58 * Math.min(moveFactor, 1.15)
+      ? stride * (0.58 * Math.min(moveFactor, 1.15) + sprintBoost * 0.78)
       : THREE.MathUtils.clamp(-verticalVelocity * 0.06, -0.35, 0.35);
     let rightLegTarget = -leftLegTarget;
 
     let leftArmX = isGrounded
-      ? -stride * 0.48 * Math.min(moveFactor, 1.15)
+      ? -stride * (0.48 * Math.min(moveFactor, 1.15) + sprintBoost * 0.92)
       : -0.35;
     let rightArmX = -leftArmX;
-    let leftArmZ = -(isGrounded ? 0.18 + moveFactor * 0.08 : 0.42);
+    let leftArmZ = -(
+      isGrounded
+        ? 0.18 + Math.min(moveFactor, 1.4) * 0.08 + sprintBoost * 0.26
+        : 0.42
+    );
     let rightArmZ = -leftArmZ;
 
-    let bodyPitch = isGrounded ? moveFactor * 0.1 : -verticalVelocity * 0.025;
+    let bodyPitch = isGrounded
+      ? Math.min(moveFactor, 1.2) * 0.1 + sprintBoost * 0.36
+      : -verticalVelocity * 0.025;
     let bodyRoll =
-      isGrounded && isMoving ? Math.cos(this.walkPhase) * 0.055 * Math.min(moveFactor, 1) : 0;
-    let headRoll = breath * 0.03 + (isMoving ? -bodyRoll * 0.6 : 0);
-    let headPitch = isGrounded ? breath * 0.02 : -verticalVelocity * 0.02;
+      isGrounded && isMoving
+        ? Math.cos(this.walkPhase) * (0.055 * Math.min(moveFactor, 1) + sprintBoost * 0.11)
+        : 0;
+    let headRoll = breath * 0.03 + (isMoving ? -bodyRoll * 0.65 : 0);
+    let headPitch = isGrounded ? breath * 0.02 - sprintBoost * 0.14 : -verticalVelocity * 0.02;
 
     this.laiseeMesh.visible = laisee;
 
@@ -1580,18 +1589,23 @@ export class RabbitDoll {
       bodyPitch = 0.05;
     }
 
-    this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, leftLegTarget, 1 - Math.exp(-16 * dt));
-    this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, rightLegTarget, 1 - Math.exp(-16 * dt));
+    const limbLerp = 1 - Math.exp(-(16 + sprintBoost * 14) * dt);
+    this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, leftLegTarget, limbLerp);
+    this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, rightLegTarget, limbLerp);
 
-    this.leftArmPivot.rotation.x = THREE.MathUtils.lerp(this.leftArmPivot.rotation.x, leftArmX, 1 - Math.exp(-18 * dt));
-    this.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rightArmPivot.rotation.x, rightArmX, 1 - Math.exp(-18 * dt));
+    const armLerp = 1 - Math.exp(-(18 + sprintBoost * 14) * dt);
+    this.leftArmPivot.rotation.x = THREE.MathUtils.lerp(this.leftArmPivot.rotation.x, leftArmX, armLerp);
+    this.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rightArmPivot.rotation.x, rightArmX, armLerp);
 
     this.leftArmPivot.rotation.z = THREE.MathUtils.lerp(this.leftArmPivot.rotation.z, leftArmZ, 1 - Math.exp(-14 * dt));
     this.rightArmPivot.rotation.z = THREE.MathUtils.lerp(this.rightArmPivot.rotation.z, rightArmZ, 1 - Math.exp(-14 * dt));
 
-    // Body bob & forward lean
-    const targetBodyY = 0.66 + bounce * 0.08 * Math.min(moveFactor, 1.2) + breath * 0.012;
-    this.bodyGroup.position.y = THREE.MathUtils.lerp(this.bodyGroup.position.y, targetBodyY, 1 - Math.exp(-18 * dt));
+    // Body bob & forward lean (bigger joyful bounding strides when sprinting!)
+    const targetBodyY =
+      0.66 +
+      bounce * (0.08 * Math.min(moveFactor, 1.2) + sprintBoost * 0.14) +
+      breath * 0.012;
+    this.bodyGroup.position.y = THREE.MathUtils.lerp(this.bodyGroup.position.y, targetBodyY, 1 - Math.exp(-(18 + sprintBoost * 10) * dt));
     this.bodyGroup.rotation.x = THREE.MathUtils.lerp(this.bodyGroup.rotation.x, bodyPitch, 1 - Math.exp(-12 * dt));
     this.bodyGroup.rotation.z = THREE.MathUtils.lerp(this.bodyGroup.rotation.z, bodyRoll, 1 - Math.exp(-12 * dt));
 
@@ -1694,7 +1708,9 @@ export class RabbitDoll {
     }
 
     // Fluffy tail wiggle
-    this.tailMesh.rotation.y = Math.sin(elapsed * 6 + this.idleOffset) * (0.12 + moveFactor * 0.2);
+    this.tailMesh.rotation.y =
+      Math.sin(elapsed * (6 + sprintBoost * 8) + this.idleOffset) *
+      (0.12 + Math.min(moveFactor, 1.5) * 0.2 + sprintBoost * 0.25);
 
     // Squash & stretch on hop / land
     const baseScale = this.config.scale ?? 1;

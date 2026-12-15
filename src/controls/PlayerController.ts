@@ -5,7 +5,8 @@ import { getTerrainHeight } from '../world/terrain';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
 
 const WALK_SPEED = 4.6;
-const SPRINT_SPEED = 7.6;
+const SPRINT_SPEED = 22.8;
+const INDOOR_SPRINT_SPEED = 7.6;
 const HOP_VELOCITY = 17.5;
 const DOUBLE_HOP_VELOCITY = 15.0;
 const GRAVITY = 20.0;
@@ -153,7 +154,8 @@ export class PlayerController {
 
     const inputMag = Math.min(1, this.moveDir.length());
     const hasInput = inputMag > 0.04;
-    const maxSpeed = (sprinting ? SPRINT_SPEED : WALK_SPEED) * inputMag;
+    const sprintTopSpeed = indoorBounds ? INDOOR_SPRINT_SPEED : SPRINT_SPEED;
+    const maxSpeed = (sprinting ? sprintTopSpeed : WALK_SPEED) * inputMag;
 
     if (hasInput) {
       this.moveDir.normalize();
