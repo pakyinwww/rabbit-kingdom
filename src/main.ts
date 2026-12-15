@@ -6,6 +6,8 @@ import {
   cancelNpcBbq,
   cancelNpcPark,
   createRabbitFamily,
+  prepareRabbitForPhoto,
+  releaseRabbitFromPhoto,
   resolveRabbitCollisions,
   setOnBluebellHit,
   triggerBunnyShove,
@@ -15,6 +17,7 @@ import {
   type VehicleKind,
 } from './entities/rabbitFamily';
 import { ThorScarfEvent } from './entities/ThorScarfEvent';
+import { WeddingCameraProp } from './entities/WeddingCameraProp';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
 import { MobileControls } from './controls/MobileControls';
@@ -151,6 +154,7 @@ function init(): void {
   scene.add(bus.root);
   const thorScarf = new ThorScarfEvent(scene);
   setOnBluebellHit((actor) => thorScarf.trigger(actor));
+  const weddingCamera = new WeddingCameraProp(scene);
 
   let activeIndex = 0;
 
@@ -161,7 +165,16 @@ function init(): void {
 
   function triggerPlayerShove(): void {
     const player = rabbits[activeIndex];
-    if (dialogueBox.isOpen() || isIndoors || isDriving || isBiking || playerBusRole !== 'none' || player.vehicleTransition) return;
+    if (
+      dialogueBox.isOpen() ||
+      isWeddingPhotoActive ||
+      isIndoors ||
+      isDriving ||
+      isBiking ||
+      playerBusRole !== 'none' ||
+      player.vehicleTransition
+    )
+      return;
     let target: RabbitActor | null = null;
     let bestDist = 2.8;
     for (let i = 0; i < rabbits.length; i++) {
@@ -189,19 +202,21 @@ function init(): void {
 
   const mobileControls = new MobileControls({
     onHopOrHonk: () => {
-      if (isDriving || isBiking || playerBusRole === 'driver') {
+      if (isWeddingPhotoActive) {
+        snapWeddingPhoto();
+      } else if (isDriving || isBiking || playerBusRole === 'driver') {
         mobileHonkQueued = true;
       } else if (!isSleeping && playerBusRole === 'none') {
         playerController.queueHop();
       }
     },
     onToggleHelicopter: () => {
-      if (!isIndoors && !isDriving && !isBiking && playerBusRole === 'none') {
+      if (!isWeddingPhotoActive && !isIndoors && !isDriving && !isBiking && playerBusRole === 'none') {
         playerController.toggleHelicopter();
       }
     },
     onKungFu: () => {
-      if (!isIndoors && !isDriving && !isBiking && playerBusRole === 'none' && !isRoasting) {
+      if (!isWeddingPhotoActive && !isIndoors && !isDriving && !isBiking && playerBusRole === 'none' && !isRoasting) {
         playerController.triggerKungFu();
       }
     },
@@ -249,8 +264,350 @@ function init(): void {
   const cottageStatusEl = document.getElementById('cottage-status') as HTMLElement;
   const talkPromptEl = document.getElementById('talk-prompt') as HTMLElement;
   const talkActionBtn = document.getElementById('talk-action-btn') as HTMLButtonElement;
+  const photoPromptEl = document.getElementById('photo-prompt') as HTMLElement;
+  const photoToggleBtn = document.getElementById('photo-toggle-btn') as HTMLButtonElement;
+  const photoSnapBtn = document.getElementById('photo-snap-btn') as HTMLButtonElement;
+  const photoInviteBtn = document.getElementById('photo-invite-btn') as HTMLButtonElement;
+  const photoStatusEl = document.getElementById('photo-status') as HTMLElement;
+  const cameraFlashEl = document.getElementById('camera-flash') as HTMLElement;
+  const polaroidModalEl = document.getElementById('polaroid-modal') as HTMLElement;
+  const polaroidImgEl = document.getElementById('polaroid-img') as HTMLImageElement;
+  const polaroidCaptionEl = document.getElementById('polaroid-caption') as HTMLElement;
+  const polaroidDownloadBtn = document.getElementById('polaroid-download-btn') as HTMLButtonElement;
+  const polaroidCloseBtn = document.getElementById('polaroid-close-btn') as HTMLButtonElement;
 
   let nearTalkRabbit: RabbitActor | null = null;
+
+  // --- Wedding Group Photo Mode (與結B婚B合照) ---
+  const brideActor = rabbits.find((r) => r.doll.config.id === 'bride') ?? null;
+  const groomActor = rabbits.find((r) => r.doll.config.id === 'groom') ?? null;
+  let isWeddingPhotoActive = false;
+  let nearWeddingPhoto = false;
+  let photoStageCenter = new THREE.Vector3(24.1, 0, 0);
+  let photoStageYaw = -Math.PI / 2;
+  let photoSideSign = 1;
+  const photoParticipants: RabbitActor[] = [];
+  let lastPhotoDataUrl = '';
+  let flashClearTimeout: number | null = null;
+
+  function isPolaroidOpen(): boolean {
+    return !polaroidModalEl.classList.contains('hidden');
+  }
+
+  function closePolaroidModal(): void {
+    polaroidModalEl.classList.add('hidden');
+  }
+
+  function computePhotoSlotPosition(slotKind: 'bride' | 'groom' | number): THREE.Vector3 {
+    const fwdX = Math.sin(photoStageYaw);
+    const fwdZ = Math.cos(photoStageYaw);
+    const rightX = Math.cos(photoStageYaw);
+    const rightZ = -Math.sin(photoStageYaw);
+
+    let lateral = 0;
+    let depth = 0;
+
+    if (slotKind === 'bride') {
+      lateral = -0.54;
+      depth = 0;
+    } else if (slotKind === 'groom') {
+      lateral = 0.54;
+      depth = 0;
+    } else if (slotKind < 6) {
+      // Front row flanking 婚B & 結B in a gentle welcoming arc
+      const pairIdx = Math.floor(slotKind / 2); // 0, 1, 2
+      const side = (slotKind % 2 === 0 ? 1 : -1) * photoSideSign;
+      lateral = side * (1.58 + pairIdx * 1.02);
+      depth = 0.14 + pairIdx * 0.26;
+    } else {
+      // Back row slightly behind the couple & front row so every bunny is visible
+      const backIdx = slotKind - 6;
+      const backLaterals = [0, 1.08, -1.08, 2.16, -2.16, 3.24, -3.24, 4.32, -4.32, 5.35, -5.35];
+      lateral = (backLaterals[backIdx] ?? ((backIdx % 2 === 0 ? 1 : -1) * 5.8)) * photoSideSign;
+      depth = -1.18 + Math.min(0.65, Math.abs(lateral) * 0.12);
+    }
+
+    const x = photoStageCenter.x + rightX * lateral + fwdX * depth;
+    const z = photoStageCenter.z + rightZ * lateral + fwdZ * depth;
+    const pos = new THREE.Vector3(x, getTerrainHeight(x, z), z);
+    resolveCircleCollisions(pos, 0.42, village.colliders);
+    pos.y = getTerrainHeight(pos.x, pos.z);
+    return pos;
+  }
+
+  function getMaxInvitableBunnies(): number {
+    return rabbits.filter((r) => !r.staysAtHome).length;
+  }
+
+  function updatePhotoHudText(): void {
+    const tr = t();
+    photoToggleBtn.textContent = isWeddingPhotoActive
+      ? tr.photo.exitPrompt
+      : tr.photo.enterPrompt;
+    photoSnapBtn.textContent = tr.photo.snapBtn;
+    photoSnapBtn.classList.toggle('hidden', !isWeddingPhotoActive);
+    photoInviteBtn.classList.toggle('hidden', !isWeddingPhotoActive);
+    polaroidCaptionEl.textContent = tr.photo.polaroidCaption;
+    polaroidDownloadBtn.textContent = tr.photo.downloadBtn;
+    polaroidCloseBtn.textContent = tr.photo.closeBtn;
+
+    if (!isWeddingPhotoActive) {
+      photoStatusEl.textContent = '';
+      photoInviteBtn.disabled = false;
+      return;
+    }
+
+    const total = getMaxInvitableBunnies();
+    const joined = photoParticipants.length;
+    if (joined >= total) {
+      photoInviteBtn.textContent = tr.photo.allJoined;
+      photoInviteBtn.disabled = true;
+    } else {
+      photoInviteBtn.textContent = `${tr.photo.inviteBtn} (${joined}/${total})`;
+      photoInviteBtn.disabled = false;
+    }
+    photoStatusEl.textContent = tr.photo.posingHint;
+  }
+
+  function detachNpcForPhoto(actor: RabbitActor): void {
+    if (actor.vehicleTransition) {
+      actor.vehicleTransition = null;
+    }
+    if (npcDriver === actor) {
+      ejectNpcDriver(true);
+    }
+    if (npcBiker === actor) {
+      ejectNpcBiker(true);
+    }
+    if (npcBusDriver === actor) {
+      ejectNpcBusTour(true);
+    }
+    const pIdx = busPassengerSeats.indexOf(actor);
+    if (pIdx >= 0) {
+      busPassengerSeats[pIdx] = null;
+      actor.isOnBus = false;
+      startDismount(actor, 'bus', 'passenger', pIdx, false, true);
+    }
+  }
+
+  function enterWeddingPhoto(): void {
+    if (isWeddingPhotoActive || !brideActor || !groomActor) return;
+    const player = rabbits[activeIndex];
+    if (
+      dialogueBox.isOpen() ||
+      isIndoors ||
+      isDriving ||
+      isBiking ||
+      playerBusRole !== 'none' ||
+      isRoasting ||
+      playerSlidePhase !== 'none' ||
+      player.vehicleTransition
+    ) {
+      return;
+    }
+
+    // Bring bride & groom off any vehicle so the newlyweds can pose together!
+    if (brideActor !== player) detachNpcForPhoto(brideActor);
+    if (groomActor !== player) detachNpcForPhoto(groomActor);
+
+    const bPos = brideActor.doll.root.position;
+    const gPos = groomActor.doll.root.position;
+    const pPos = player.doll.root.position;
+    const chapelAnchor = new THREE.Vector3(24.1, 0, 0.0);
+
+    const distBrideChapel = Math.hypot(bPos.x - chapelAnchor.x, bPos.z - chapelAnchor.z);
+    const distGroomChapel = Math.hypot(gPos.x - chapelAnchor.x, gPos.z - chapelAnchor.z);
+
+    if (Math.min(distBrideChapel, distGroomChapel) < 10.5) {
+      // Pose right in front of the Wedding Chapel & floral arch!
+      photoStageCenter.set(24.1, getTerrainHeight(24.1, 0), 0.0);
+      photoStageYaw = -Math.PI / 2;
+    } else {
+      // Pose right where the newlyweds are currently hanging out, facing toward the camera!
+      const anchor =
+        bPos.distanceTo(gPos) < 6.5
+          ? new THREE.Vector3().addVectors(bPos, gPos).multiplyScalar(0.5)
+          : player === brideActor
+            ? gPos.clone()
+            : player === groomActor
+              ? bPos.clone()
+              : pPos.distanceTo(bPos) <= pPos.distanceTo(gPos)
+                ? bPos.clone()
+                : gPos.clone();
+      anchor.y = getTerrainHeight(anchor.x, anchor.z);
+      photoStageCenter.copy(anchor);
+      const toCamX = camera.position.x - anchor.x;
+      const toCamZ = camera.position.z - anchor.z;
+      photoStageYaw = Math.hypot(toCamX, toCamZ) > 0.2 ? Math.atan2(toCamX, toCamZ) : 0;
+    }
+
+    // Choose which side of the couple the player stands on based on their current side
+    const rightX = Math.cos(photoStageYaw);
+    const rightZ = -Math.sin(photoStageYaw);
+    const relRight = (pPos.x - photoStageCenter.x) * rightX + (pPos.z - photoStageCenter.z) * rightZ;
+    photoSideSign = relRight >= 0 ? 1 : -1;
+
+    isWeddingPhotoActive = true;
+    photoParticipants.length = 0;
+
+    // Position 婚B & 結B side-by-side at center
+    prepareRabbitForPhoto(brideActor, computePhotoSlotPosition('bride'), photoStageYaw);
+    prepareRabbitForPhoto(groomActor, computePhotoSlotPosition('groom'), photoStageYaw);
+    photoParticipants.push(brideActor, groomActor);
+
+    // Position the player right beside them (if player isn't bride or groom)
+    if (player !== brideActor && player !== groomActor) {
+      prepareRabbitForPhoto(player, computePhotoSlotPosition(0), photoStageYaw);
+      photoParticipants.push(player);
+    }
+    player.doll.setSelected(false);
+
+    // Place the 3D vintage tripod camera directly in front of the group!
+    const fwdX = Math.sin(photoStageYaw);
+    const fwdZ = Math.cos(photoStageYaw);
+    const camX = photoStageCenter.x + fwdX * 4.4;
+    const camZ = photoStageCenter.z + fwdZ * 4.4;
+    weddingCamera.showAt(camX, camZ, photoStageYaw + Math.PI);
+
+    // Frame the viewport slightly behind/beside the tripod camera so both bunnies and camera are in view!
+    followCamera.yaw = photoStageYaw + 0.26 * photoSideSign;
+    followCamera.pitch = 0.24;
+    followCamera.distance = 7.6;
+
+    // Cheerful wedding photo greeting from the newlyweds!
+    const photoLines = t().chapelPhotoLines;
+    brideActor.dialogueCloud.showTemporaryLine(
+      photoLines[Math.floor(Math.random() * photoLines.length)],
+      3.8
+    );
+
+    updatePhotoHudText();
+  }
+
+  function exitWeddingPhoto(): void {
+    if (!isWeddingPhotoActive) return;
+    isWeddingPhotoActive = false;
+    closePolaroidModal();
+    weddingCamera.hide();
+
+    for (const r of photoParticipants) {
+      releaseRabbitFromPhoto(r);
+    }
+    photoParticipants.length = 0;
+
+    const player = rabbits[activeIndex];
+    if (player && !isDriving && !isBiking && playerBusRole === 'none' && !isSleeping) {
+      player.doll.setSelected(true);
+    }
+    updatePhotoHudText();
+  }
+
+  function inviteMoreBunniesToPhoto(): void {
+    if (!isWeddingPhotoActive) return;
+    const candidates = rabbits
+      .filter((r) => !r.staysAtHome && !photoParticipants.includes(r))
+      .sort(
+        (a, b) =>
+          a.doll.root.position.distanceTo(photoStageCenter) -
+          b.doll.root.position.distanceTo(photoStageCenter)
+      );
+
+    if (candidates.length === 0) {
+      updatePhotoHudText();
+      return;
+    }
+
+    const batchSize = 3;
+    const tr = t();
+    let invited = 0;
+    for (const r of candidates) {
+      if (invited >= batchSize) break;
+      detachNpcForPhoto(r);
+      const sideSlotIndex = photoParticipants.length - 2; // slots 0, 1, 2... after bride & groom
+      const slotPos = computePhotoSlotPosition(sideSlotIndex);
+      prepareRabbitForPhoto(r, slotPos, photoStageYaw);
+      photoParticipants.push(r);
+      const line = tr.photo.poseLines[Math.floor(Math.random() * tr.photo.poseLines.length)];
+      r.dialogueCloud.showTemporaryLine(line, 3.6);
+      invited++;
+    }
+
+    // Pull the camera slightly back as the group grows so everyone stays nicely framed!
+    if (photoParticipants.length >= 6) {
+      followCamera.distance = Math.max(followCamera.distance, 8.8);
+    }
+    if (photoParticipants.length >= 10) {
+      followCamera.distance = Math.max(followCamera.distance, 10.4);
+    }
+
+    updatePhotoHudText();
+  }
+
+  function snapWeddingPhoto(): void {
+    if (!isWeddingPhotoActive || isPolaroidOpen()) return;
+    weddingCamera.triggerFlash();
+
+    // Screen flash effect
+    cameraFlashEl.classList.add('active');
+    if (flashClearTimeout !== null) {
+      window.clearTimeout(flashClearTimeout);
+    }
+    flashClearTimeout = window.setTimeout(() => {
+      cameraFlashEl.classList.remove('active');
+    }, 80);
+
+    // Celebratory little hops & "Cheese!" lines from the bunnies
+    const snapLines = t().photo.snapLines;
+    photoParticipants.forEach((r, idx) => {
+      if (r.isGrounded && r.photoPoseArrived) {
+        r.verticalVelocity = 3.2 + (idx % 3) * 0.45;
+        r.isGrounded = false;
+      }
+      if (idx < 3 && r !== rabbits[activeIndex]) {
+        r.dialogueCloud.showTemporaryLine(
+          snapLines[(idx + Math.floor(Math.random() * snapLines.length)) % snapLines.length],
+          3.4
+        );
+      }
+    });
+
+    // Render cleanly right now and capture PNG for the Polaroid preview card
+    renderer.render(scene, camera);
+    try {
+      lastPhotoDataUrl = canvas.toDataURL('image/png');
+      polaroidImgEl.src = lastPhotoDataUrl;
+      polaroidModalEl.classList.remove('hidden');
+    } catch {
+      // Ignore canvas export errors if any
+    }
+  }
+
+  function toggleWeddingPhoto(): void {
+    if (isWeddingPhotoActive) {
+      exitWeddingPhoto();
+    } else if (nearWeddingPhoto) {
+      enterWeddingPhoto();
+    }
+  }
+
+  photoToggleBtn.addEventListener('click', toggleWeddingPhoto);
+  photoSnapBtn.addEventListener('click', snapWeddingPhoto);
+  photoInviteBtn.addEventListener('click', inviteMoreBunniesToPhoto);
+  polaroidCloseBtn.addEventListener('click', closePolaroidModal);
+  polaroidModalEl.addEventListener('click', (e) => {
+    if (e.target === polaroidModalEl) {
+      closePolaroidModal();
+    }
+  });
+  polaroidDownloadBtn.addEventListener('click', () => {
+    if (!lastPhotoDataUrl) return;
+    const a = document.createElement('a');
+    a.href = lastPhotoDataUrl;
+    a.download = 'rabbit-kingdom-wedding-photo.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  });
 
   const dialogueBox = new DialogueBox({
     onNpcReact: (npc) => {
@@ -276,7 +633,7 @@ function init(): void {
   }
 
   function startTalkingToNearest(): void {
-    if (dialogueBox.isOpen()) return;
+    if (dialogueBox.isOpen() || isWeddingPhotoActive) return;
     const player = rabbits[activeIndex];
     if (
       isIndoors ||
@@ -338,6 +695,7 @@ function init(): void {
 
   function enterCottage(door: CottageDoorSpot): void {
     if (isIndoors) return;
+    exitWeddingPhoto();
     dialogueBox.close();
     exitCar(true);
     exitBike(true);
@@ -1148,6 +1506,7 @@ function init(): void {
         ({ r, idx }) =>
           idx !== activeIndex &&
           !r.staysAtHome &&
+          !r.photoPoseActive &&
           !r.chapelDutyActive &&
           r !== npcBusDriver &&
           !r.isNpcDriving &&
@@ -1179,7 +1538,7 @@ function init(): void {
     for (let i = 0; i < rabbits.length; i++) {
       if (i === activeIndex) continue;
       const r = rabbits[i];
-      if (r.staysAtHome || r.chapelDutyActive) continue;
+      if (r.staysAtHome || r.photoPoseActive || r.chapelDutyActive) continue;
       if (
         r.interactionMode !== 'none' ||
         r.inRingMatch ||
@@ -1380,6 +1739,7 @@ function init(): void {
     updateBusHudText();
     updateCottageHudText();
     updateTalkHudText();
+    updatePhotoHudText();
     dialogueBox.refreshLocale();
   }
 
@@ -1431,6 +1791,7 @@ function init(): void {
     updateBusHudText();
     updateCottageHudText();
     updateTalkHudText();
+    updatePhotoHudText();
     dialogueBox.refreshLocale();
   }
 
@@ -1454,6 +1815,7 @@ function init(): void {
 
   function selectRabbit(index: number): void {
     if (index < 0 || index >= rabbits.length) return;
+    exitWeddingPhoto();
     dialogueBox.close();
     if (isIndoors) {
       exitCottage();
@@ -1574,6 +1936,7 @@ function init(): void {
     updateBusHudText();
     updateCottageHudText();
     updateTalkHudText();
+    updatePhotoHudText();
     dialogueBox.refreshLocale();
   }
 
@@ -1583,8 +1946,16 @@ function init(): void {
   applyLocale(getLocale());
   selectRabbit(0);
 
-  // Number keys 1-9 and 0 (for #10) to quick-switch rabbit dolls; E to BBQ; R to swap food; T to talk
+  // Number keys 1-9 and 0 (for #10) to quick-switch rabbit dolls; E to BBQ/Photo; R to swap food; T to talk
   window.addEventListener('keydown', (e) => {
+    if (isPolaroidOpen()) {
+      if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        closePolaroidModal();
+      }
+      return;
+    }
+
     if (dialogueBox.isOpen()) {
       if (e.code === 'Escape') {
         e.preventDefault();
@@ -1595,6 +1966,20 @@ function init(): void {
       ) {
         e.preventDefault();
         dialogueBox.advance();
+      }
+      return;
+    }
+
+    if (isWeddingPhotoActive) {
+      if (e.code === 'Escape' || (e.code === 'KeyE' && !e.repeat)) {
+        e.preventDefault();
+        exitWeddingPhoto();
+      } else if (e.code === 'KeyG' && !e.repeat) {
+        e.preventDefault();
+        inviteMoreBunniesToPhoto();
+      } else if (e.code === 'Space' && !e.repeat) {
+        e.preventDefault();
+        snapWeddingPhoto();
       }
       return;
     }
@@ -1629,6 +2014,8 @@ function init(): void {
         toggleBike();
       } else if (nearBbq || isRoasting) {
         toggleRoasting();
+      } else if (nearWeddingPhoto) {
+        enterWeddingPhoto();
       } else if (nearTalkRabbit) {
         startTalkingToNearest();
       }
@@ -1663,7 +2050,7 @@ function init(): void {
   }
 
   canvas.addEventListener('click', (e) => {
-    if (dialogueBox.isOpen()) return;
+    if (dialogueBox.isOpen() || isWeddingPhotoActive || isPolaroidOpen()) return;
     if (!followCamera.wasClick()) return;
     const picked = pickRabbitAtEvent(e);
     if (picked !== -1) {
@@ -1737,6 +2124,7 @@ function init(): void {
       bikePromptEl.classList.add('hidden');
       busPromptEl.classList.add('hidden');
       talkPromptEl.classList.add('hidden');
+      photoPromptEl.classList.add('hidden');
 
       if (isSleeping) {
         activeActor.doll.updateAnimation({
@@ -1815,7 +2203,7 @@ function init(): void {
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
-            if (r.staysAtHome || r.chapelDutyActive || r.talkingToPlayer) continue;
+            if (r.staysAtHome || r.photoPoseActive || r.chapelDutyActive || r.talkingToPlayer) continue;
             if (
               r.interactionMode !== 'none' ||
               r.inRingMatch ||
@@ -1894,7 +2282,7 @@ function init(): void {
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
-            if (r.staysAtHome || r.chapelDutyActive || r.talkingToPlayer) continue;
+            if (r.staysAtHome || r.photoPoseActive || r.chapelDutyActive || r.talkingToPlayer) continue;
             if (
               r.interactionMode !== 'none' ||
               r.inRingMatch ||
@@ -1979,7 +2367,7 @@ function init(): void {
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
-            if (r.staysAtHome || r.chapelDutyActive || r.talkingToPlayer) continue;
+            if (r.staysAtHome || r.photoPoseActive || r.chapelDutyActive || r.talkingToPlayer) continue;
             if (
               r.interactionMode !== 'none' ||
               r.inRingMatch ||
@@ -2032,6 +2420,64 @@ function init(): void {
 
     if (activeActor.vehicleTransition) {
       updateVehicleTransition(activeActor, dt, elapsed);
+    } else if (isWeddingPhotoActive) {
+      // Player bunny stands still right beside 結B & 婚B, facing the 3D camera!
+      const pos = activeActor.doll.root.position;
+      activeActor.velocity.set(0, 0, 0);
+      const dx = activeActor.photoPoseTarget.x - pos.x;
+      const dz = activeActor.photoPoseTarget.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      let stepSpeed = 0;
+
+      if (!activeActor.photoPoseArrived && dist > 0.16) {
+        const speed = 3.8;
+        stepSpeed = speed;
+        const step = Math.min(dist, speed * dt);
+        pos.x += (dx / dist) * step;
+        pos.z += (dz / dist) * step;
+        const moveYaw = Math.atan2(dx, dz);
+        const diff = Math.atan2(
+          Math.sin(moveYaw - activeActor.doll.root.rotation.y),
+          Math.cos(moveYaw - activeActor.doll.root.rotation.y)
+        );
+        activeActor.doll.root.rotation.y += diff * (1 - Math.exp(-12 * dt));
+      } else {
+        activeActor.photoPoseArrived = true;
+        pos.x = THREE.MathUtils.lerp(pos.x, activeActor.photoPoseTarget.x, 1 - Math.exp(-14 * dt));
+        pos.z = THREE.MathUtils.lerp(pos.z, activeActor.photoPoseTarget.z, 1 - Math.exp(-14 * dt));
+        const diff = Math.atan2(
+          Math.sin(photoStageYaw - activeActor.doll.root.rotation.y),
+          Math.cos(photoStageYaw - activeActor.doll.root.rotation.y)
+        );
+        activeActor.doll.root.rotation.y += diff * (1 - Math.exp(-14 * dt));
+      }
+
+      const groundY = getTerrainHeight(pos.x, pos.z);
+      let justLanded = false;
+      if (!activeActor.isGrounded || activeActor.verticalVelocity > 0 || pos.y > groundY + 0.005) {
+        activeActor.verticalVelocity -= 22 * dt;
+        pos.y += activeActor.verticalVelocity * dt;
+        if (pos.y <= groundY) {
+          pos.y = groundY;
+          activeActor.verticalVelocity = 0;
+          activeActor.isGrounded = true;
+          justLanded = true;
+        }
+      } else {
+        pos.y = groundY;
+      }
+
+      const isCouple = activeActor === brideActor || activeActor === groomActor;
+      activeActor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: stepSpeed,
+        maxSpeed: 4.5,
+        verticalVelocity: activeActor.verticalVelocity,
+        isGrounded: activeActor.isGrounded,
+        justLanded,
+        expression: activeActor.photoPoseArrived ? (isCouple ? 'blush' : 'happy') : 'happy',
+      });
     } else if (isTalking) {
       const talkingNpc = dialogueBox.getNpc();
       activeActor.velocity.set(0, 0, 0);
@@ -2225,16 +2671,31 @@ function init(): void {
       activePos.x - bus.root.position.x,
       activePos.z - bus.root.position.z
     );
-    nearBus = !isTalking && !onBusAsPlayer && !isDriving && !isBiking && !playerBusyTransition && distToBus < 4.5;
-    busPromptEl.classList.toggle('hidden', isTalking || !(onBusAsPlayer || nearBus));
+    nearBus =
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !onBusAsPlayer &&
+      !isDriving &&
+      !isBiking &&
+      !playerBusyTransition &&
+      distToBus < 4.5;
+    busPromptEl.classList.toggle('hidden', isWeddingPhotoActive || isTalking || !(onBusAsPlayer || nearBus));
 
     // Car proximity prompt
     const distToCar = Math.hypot(
       activePos.x - car.root.position.x,
       activePos.z - car.root.position.z
     );
-    nearCar = !isTalking && !isDriving && !isBiking && !onBusAsPlayer && !playerBusyTransition && !nearBus && distToCar < 3.8;
-    carPromptEl.classList.toggle('hidden', isTalking || !(isDriving || nearCar));
+    nearCar =
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !nearBus &&
+      distToCar < 3.8;
+    carPromptEl.classList.toggle('hidden', isWeddingPhotoActive || isTalking || !(isDriving || nearCar));
 
     // Bike proximity prompt
     const distToBike = Math.hypot(
@@ -2242,8 +2703,16 @@ function init(): void {
       activePos.z - bike.root.position.z
     );
     nearBike =
-      !isTalking && !isBiking && !isDriving && !onBusAsPlayer && !playerBusyTransition && !nearCar && !nearBus && distToBike < 3.4;
-    bikePromptEl.classList.toggle('hidden', isTalking || !(isBiking || nearBike));
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isBiking &&
+      !isDriving &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !nearCar &&
+      !nearBus &&
+      distToBike < 3.4;
+    bikePromptEl.classList.toggle('hidden', isWeddingPhotoActive || isTalking || !(isBiking || nearBike));
 
     // BBQ proximity & cozy roasting state (hidden while riding or next to vehicle)
     const distToBbq = Math.hypot(
@@ -2251,6 +2720,7 @@ function init(): void {
       activePos.z - village.bbqSpot.z
     );
     nearBbq =
+      !isWeddingPhotoActive &&
       !isTalking &&
       !isDriving &&
       !isBiking &&
@@ -2264,7 +2734,18 @@ function init(): void {
 
     // Cottage front-door proximity (hidden while riding or near vehicle/BBQ)
     let closestDoor: CottageDoorSpot | null = null;
-    if (!isTalking && !isDriving && !isBiking && !onBusAsPlayer && !playerBusyTransition && !nearCar && !nearBike && !nearBus && !nearBbq) {
+    if (
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq
+    ) {
       let bestD = 3.1;
       for (const door of village.cottageDoors) {
         const d = Math.hypot(activePos.x - door.pos.x, activePos.z - door.pos.z);
@@ -2280,9 +2761,43 @@ function init(): void {
     }
     cottagePromptEl.classList.toggle('hidden', !nearDoor);
 
-    // Nearby rabbit conversation prompt (shown when on foot and not near vehicles/BBQ/door)
+    // Wedding Group Photo proximity (near 結B or 婚B)
+    nearWeddingPhoto = false;
+    if (
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !isRoasting &&
+      playerSlidePhase === 'none' &&
+      !playerBusyTransition &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq &&
+      !nearDoor &&
+      brideActor &&
+      groomActor
+    ) {
+      const distBride =
+        activeActor === brideActor
+          ? Infinity
+          : activePos.distanceTo(brideActor.doll.root.position);
+      const distGroom =
+        activeActor === groomActor
+          ? Infinity
+          : activePos.distanceTo(groomActor.doll.root.position);
+      if (Math.min(distBride, distGroom) < 5.6) {
+        nearWeddingPhoto = true;
+      }
+    }
+    photoPromptEl.classList.toggle('hidden', !(isWeddingPhotoActive || nearWeddingPhoto));
+
+    // Nearby rabbit conversation prompt (shown when on foot and not near vehicles/BBQ/door/photo)
     let closestTalkTarget: RabbitActor | null = null;
     if (
+      !isWeddingPhotoActive &&
       !isTalking &&
       !isDriving &&
       !isBiking &&
@@ -2321,7 +2836,7 @@ function init(): void {
       nearTalkRabbit = closestTalkTarget;
       updateTalkHudText();
     }
-    talkPromptEl.classList.toggle('hidden', !nearTalkRabbit);
+    talkPromptEl.classList.toggle('hidden', !nearTalkRabbit || nearWeddingPhoto || isWeddingPhotoActive);
 
     if (isRoasting) {
       if (!nearBbq) {
@@ -2532,7 +3047,7 @@ function init(): void {
           actor.vehicleTransition?.phase === 'boarding' ||
           actor.vehicleTransition?.phase === 'dismounting' ||
           (isPlayer && (isDriving || isBiking || onBusAsPlayer));
-        if (onAnyVehicle || (!isPlayer && actor.staysAtHome)) continue;
+        if (onAnyVehicle || actor.photoPoseActive || (!isPlayer && actor.staysAtHome)) continue;
 
         const rPos = actor.doll.root.position;
         if (Math.abs(rPos.y - v.pos.y) > 1.6) continue;
@@ -2587,8 +3102,9 @@ function init(): void {
       }
     }
 
+    weddingCamera.update(dt, elapsed);
     village.update(dt, elapsed);
-    followCamera.update(activePos, dt);
+    followCamera.update(isWeddingPhotoActive ? photoStageCenter : activePos, dt);
 
     renderer.render(scene, camera);
   }

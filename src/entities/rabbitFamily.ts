@@ -415,6 +415,10 @@ export interface RabbitActor {
   isNpcBiking: boolean;
   isOnBus: boolean;
   talkingToPlayer: boolean;
+  photoPoseActive: boolean;
+  photoPoseTarget: THREE.Vector3;
+  photoPoseYaw: number;
+  photoPoseArrived: boolean;
   vehicleTransition: VehicleTransition | null;
   vehicleSafeTimer: number;
 }
@@ -526,6 +530,10 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isNpcBiking: false,
       isOnBus: false,
       talkingToPlayer: false,
+      photoPoseActive: false,
+      photoPoseTarget: new THREE.Vector3(),
+      photoPoseYaw: 0,
+      photoPoseArrived: false,
       vehicleTransition: null,
       vehicleSafeTimer: 0,
     };
@@ -554,6 +562,40 @@ export function cancelNpcPark(actor: RabbitActor): void {
     actor.slideProgress = 0;
     actor.parkCooldown = 12 + Math.random() * 12;
   }
+}
+
+export function prepareRabbitForPhoto(
+  actor: RabbitActor,
+  targetPos: THREE.Vector3,
+  faceYaw: number
+): void {
+  cancelNpcBbq(actor);
+  cancelNpcPark(actor);
+  if (actor.interactionMode !== 'none' || actor.inRingMatch) {
+    clearInteraction(actor, false);
+  }
+  actor.inRingMatch = false;
+  actor.ringState = 'none';
+  actor.flyTimer = 0;
+  actor.kungfuPose = 'none';
+  actor.kungfuTimer = 0;
+  actor.laiseeTimer = 0;
+  actor.laiseeTargetPos = null;
+  actor.pushTimer = 0;
+  actor.knockedDownTimer = 0;
+  actor.knockVelocity.set(0, 0, 0);
+  actor.velocity.set(0, 0, 0);
+  actor.photoPoseActive = true;
+  actor.photoPoseTarget.copy(targetPos);
+  actor.photoPoseYaw = faceYaw;
+  actor.photoPoseArrived = false;
+}
+
+export function releaseRabbitFromPhoto(actor: RabbitActor): void {
+  if (!actor.photoPoseActive) return;
+  actor.photoPoseActive = false;
+  actor.photoPoseArrived = false;
+  actor.pauseTimer = 0.6 + Math.random() * 1.2;
 }
 
 let ringMatchCooldown = 5.0;
@@ -661,6 +703,7 @@ export function resolveRabbitCollisions(
     if (aInVehicle) continue;
     const aSeated =
       (a.staysAtHome && i !== activeIndex) ||
+      a.photoPoseActive ||
       a.bbqState === 'roasting' ||
       (a.parkState === 'playing' && a.parkSeatObject !== null) ||
       (i === activeIndex && playerRoasting);
@@ -688,6 +731,7 @@ export function resolveRabbitCollisions(
 
       const bSeated =
         (b.staysAtHome && j !== activeIndex) ||
+        b.photoPoseActive ||
         b.bbqState === 'roasting' ||
         (b.parkState === 'playing' && b.parkSeatObject !== null) ||
         (j === activeIndex && playerRoasting);
@@ -764,7 +808,7 @@ export function updateRabbitInteractions(
     if (r.parkCooldown > 0) {
       r.parkCooldown = Math.max(0, r.parkCooldown - dt);
     }
-    if (r.chapelSpot && i !== activeIndex) {
+    if (r.chapelSpot && i !== activeIndex && !r.photoPoseActive) {
       r.chapelDutyTimer -= dt;
       if (r.chapelDutyTimer <= 0) {
         r.chapelDutyActive = !r.chapelDutyActive;
@@ -820,6 +864,8 @@ export function updateRabbitInteractions(
           b &&
           idxA !== activeIndex &&
           idxB !== activeIndex &&
+          !a.photoPoseActive &&
+          !b.photoPoseActive &&
           !a.isNpcDriving &&
           !a.isNpcBiking &&
           !a.isOnBus &&
@@ -882,6 +928,7 @@ export function updateRabbitInteractions(
       const r = rabbits[i];
       if (
         r.staysAtHome ||
+        r.photoPoseActive ||
         r.chapelDutyActive ||
         r.isNpcDriving ||
         r.isNpcBiking ||
@@ -934,6 +981,7 @@ export function updateRabbitInteractions(
       const r = rabbits[i];
       if (
         r.staysAtHome ||
+        r.photoPoseActive ||
         r.chapelDutyActive ||
         r.isNpcDriving ||
         r.isNpcBiking ||
@@ -993,6 +1041,7 @@ export function updateRabbitInteractions(
       ) < 4.5;
     if (
       isNewlywed &&
+      !a.photoPoseActive &&
       !a.chapelDutyActive &&
       !nearBoxingRing &&
       !a.isNpcDriving &&
@@ -1040,6 +1089,7 @@ export function updateRabbitInteractions(
     if (
       a.staysAtHome ||
       a.talkingToPlayer ||
+      a.photoPoseActive ||
       a.isNpcDriving ||
       a.isNpcBiking ||
       a.isOnBus ||
@@ -1061,6 +1111,7 @@ export function updateRabbitInteractions(
       if (
         b.staysAtHome ||
         b.talkingToPlayer ||
+        b.photoPoseActive ||
         b.isNpcDriving ||
         b.isNpcBiking ||
         b.isOnBus ||
@@ -1163,6 +1214,65 @@ export function updateAutonomousRabbit(
       verticalVelocity: actor.verticalVelocity,
       isGrounded: actor.isGrounded,
       justLanded,
+    });
+    return;
+  }
+  if (actor.photoPoseActive) {
+    const dx = actor.photoPoseTarget.x - pos.x;
+    const dz = actor.photoPoseTarget.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    let poseSpeed = 0;
+
+    if (!actor.photoPoseArrived && dist > 0.2) {
+      const speed = dist > 14 ? 7.6 : dist > 5 ? 4.8 : 3.2;
+      poseSpeed = speed;
+      const step = Math.min(dist, speed * dt);
+      const nx = dx / dist;
+      const nz = dz / dist;
+      pos.x += nx * step;
+      pos.z += nz * step;
+      const moveYaw = Math.atan2(nx, nz);
+      const diff = Math.atan2(
+        Math.sin(moveYaw - actor.doll.root.rotation.y),
+        Math.cos(moveYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+    } else {
+      actor.photoPoseArrived = true;
+      pos.x = THREE.MathUtils.lerp(pos.x, actor.photoPoseTarget.x, 1 - Math.exp(-12 * dt));
+      pos.z = THREE.MathUtils.lerp(pos.z, actor.photoPoseTarget.z, 1 - Math.exp(-12 * dt));
+      const diff = Math.atan2(
+        Math.sin(actor.photoPoseYaw - actor.doll.root.rotation.y),
+        Math.cos(actor.photoPoseYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-12 * dt));
+    }
+
+    const groundY = getTerrainHeight(pos.x, pos.z);
+    let justLanded = false;
+    if (!actor.isGrounded || actor.verticalVelocity > 0 || pos.y > groundY + 0.005) {
+      actor.verticalVelocity -= GRAVITY * dt;
+      pos.y += actor.verticalVelocity * dt;
+      if (pos.y <= groundY) {
+        pos.y = groundY;
+        actor.verticalVelocity = 0;
+        actor.isGrounded = true;
+        justLanded = true;
+      }
+    } else {
+      pos.y = groundY;
+    }
+
+    const isCouple = actor.doll.config.id === 'bride' || actor.doll.config.id === 'groom';
+    actor.doll.updateAnimation({
+      dt,
+      elapsed,
+      speed: poseSpeed,
+      maxSpeed: 4.8,
+      verticalVelocity: actor.verticalVelocity,
+      isGrounded: actor.isGrounded,
+      justLanded,
+      expression: actor.photoPoseArrived ? (isCouple ? 'blush' : 'happy') : 'happy',
     });
     return;
   }

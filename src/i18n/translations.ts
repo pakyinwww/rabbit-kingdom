@@ -80,6 +80,19 @@ export interface Translations {
     pairBadge: string;
     escHint: string;
   };
+  photo: {
+    enterPrompt: string;
+    exitPrompt: string;
+    snapBtn: string;
+    inviteBtn: string;
+    allJoined: string;
+    posingHint: string;
+    polaroidCaption: string;
+    downloadBtn: string;
+    closeBtn: string;
+    poseLines: string[];
+    snapLines: string[];
+  };
   rabbitNames: Record<string, string>;
   rabbitLines: Record<string, string[]>;
   defaultLines: string[];
@@ -219,6 +232,31 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       goodbye: '拜拜 👋',
       pairBadge: '✨ 特別對話',
       escHint: 'Esc 結束',
+    },
+    photo: {
+      enterPrompt: '按 E 同結B婚B合照 📸',
+      exitPrompt: '離開合照 (E)',
+      snapBtn: '影相 📸',
+      inviteBtn: '叫更多兔仔 (G)',
+      allJoined: '全村兔仔到齊！🎉',
+      posingHint: '企定定望住前面部相機！Space 影相 · G 叫兔仔 📸',
+      polaroidCaption: '結B ❤️ 婚B 兔兔大合照',
+      downloadBtn: '下載相片 💾',
+      closeBtn: '繼續影 📸',
+      poseLines: [
+        '等等我！我都嚟影大合照！📸',
+        '企好位啦！恭喜結B婚B！💍✨',
+        '唔好遮住我隻耳仔呀～',
+        '一、二、三，笑一個！😁',
+        '企定定唔郁！📸',
+        '今日影相我最靚～✨',
+      ],
+      snapLines: [
+        '茄子！！📸✨',
+        '咔嚓！影得超靚！💍',
+        '恭喜結B婚B白頭到老！🎉',
+        '再影多張呀！📷💕',
+      ],
     },
     rabbitNames: {
       barnaby: '巨B',
@@ -705,6 +743,30 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       goodbye: 'Goodbye 👋',
       pairBadge: '✨ Special Chat',
       escHint: 'Esc to close',
+    },
+    photo: {
+      enterPrompt: 'Press E: Wedding Photo 📸',
+      exitPrompt: 'Leave Photo (E)',
+      snapBtn: 'Snap 📸',
+      inviteBtn: 'Call More Bunnies (G)',
+      allJoined: 'All Bunnies Here! 🎉',
+      posingHint: 'Standing still for the camera! Space Snap · G Call Bunnies 📸',
+      polaroidCaption: 'Groom B ❤️ Bride B Group Photo',
+      downloadBtn: 'Save Photo 💾',
+      closeBtn: 'Keep Shooting 📸',
+      poseLines: [
+        'Wait for me! Group photo time! 📸',
+        'Standing still! Congrats newlyweds! 💍✨',
+        "Don't block my fluffy ears~",
+        'One, two, three, cheese! 😁',
+        'Holding my pose! 📸',
+      ],
+      snapLines: [
+        'CHEESE!! 📸✨',
+        'Click! Picture perfect! 💍',
+        'Happy wedding Groom B & Bride B! 🎉',
+        'Take one more! 📷💕',
+      ],
     },
     rabbitNames: {
       barnaby: 'Giant B',

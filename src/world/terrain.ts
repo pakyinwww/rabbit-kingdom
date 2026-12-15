@@ -20,7 +20,7 @@ export const RING_ROAD = {
  */
 export const PARKING_LOT_CENTER = {
   x: 0,
-  z: RING_ROAD.centerZ + RING_ROAD.radiusZ + RING_ROAD.width * 0.5 + 3.3, // 49.2
+  z: RING_ROAD.centerZ + RING_ROAD.radiusZ + RING_ROAD.width * 0.5 + 4.1, // 50.0
 };
 
 /**
@@ -88,8 +88,8 @@ export function getTerrainHeight(x: number, z: number): number {
   const roadDist = getRingRoadDistance(x, z);
   const roadFlat =
     1 - THREE.MathUtils.smoothstep(roadDist, RING_ROAD.width * 0.65, RING_ROAD.width * 0.65 + 7.5);
-  const parkDx = Math.max(0, Math.abs(x - PARKING_LOT_CENTER.x) - 7.4);
-  const parkDz = Math.max(0, Math.abs(z - PARKING_LOT_CENTER.z) - 4.8);
+  const parkDx = Math.max(0, Math.abs(x - PARKING_LOT_CENTER.x) - 9.2);
+  const parkDz = Math.max(0, Math.abs(z - PARKING_LOT_CENTER.z) - 6.2);
   const parkDist = Math.hypot(parkDx, parkDz);
   const parkFlat = 1 - THREE.MathUtils.smoothstep(parkDist, 0.5, 6.5);
   const flatBlend = Math.max(roadFlat, parkFlat);

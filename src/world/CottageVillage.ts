@@ -779,8 +779,8 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
     if (Math.hypot(x - 0, z - -39.5) < 20.0) continue;
     if (getRingRoadDistance(x, z) < RING_ROAD.width * 0.5 + 3.0) continue;
     if (
-      Math.abs(x - PARKING_LOT_CENTER.x) < 8.4 &&
-      Math.abs(z - PARKING_LOT_CENTER.z) < 6.2
+      Math.abs(x - PARKING_LOT_CENTER.x) < 10.4 &&
+      Math.abs(z - PARKING_LOT_CENTER.z) < 7.6
     )
       continue;
 
@@ -854,8 +854,8 @@ function buildMeadowFlora(
     if (Math.hypot(cx - 0, cz - -39.5) < 18.8) continue;
     if (getRingRoadDistance(cx, cz) < RING_ROAD.width * 0.5 + 1.8) continue;
     if (
-      Math.abs(cx - PARKING_LOT_CENTER.x) < 7.8 &&
-      Math.abs(cz - PARKING_LOT_CENTER.z) < 5.4
+      Math.abs(cx - PARKING_LOT_CENTER.x) < 9.8 &&
+      Math.abs(cz - PARKING_LOT_CENTER.z) < 6.8
     )
       continue;
     let blocked = false;
@@ -2021,7 +2021,7 @@ function buildRingRoad(parent: THREE.Object3D, colliders: CircleCollider[]): voi
       const pMid = sampleRingRoadPoint((t0 + t1) * 0.5, (innerOffset + outerOffset) * 0.5);
 
       // Leave a clean driveway opening where the south parking lot meets the outer road edge
-      if (skipOuterEntrance && pMid.z > 35 && Math.abs(pMid.x - PARKING_LOT_CENTER.x) < 6.45) {
+      if (skipOuterEntrance && pMid.z > 35 && Math.abs(pMid.x - PARKING_LOT_CENTER.x) < 8.35) {
         continue;
       }
 
@@ -2036,7 +2036,8 @@ function buildRingRoad(parent: THREE.Object3D, colliders: CircleCollider[]): voi
         positions.push(p.x, getTerrainHeight(p.x, p.z) + yHeight, p.z);
         normals.push(0, 1, 0);
       }
-      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      // Counter-clockwise winding when viewed from above (+Y) so front faces point upward
+      indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
     }
 
     const geo = new THREE.BufferGeometry();
@@ -2097,7 +2098,7 @@ function buildRingRoad(parent: THREE.Object3D, colliders: CircleCollider[]): voi
     const theta = (i / lampCount) * Math.PI * 2;
     const p = sampleRingRoadPoint(theta, halfW + 1.05);
     // Keep the parking lot apron & entrance clear of lamp posts
-    if (p.z > 38 && Math.abs(p.x - PARKING_LOT_CENTER.x) < 8.5) continue;
+    if (p.z > 38 && Math.abs(p.x - PARKING_LOT_CENTER.x) < 10.5) continue;
 
     const lamp = new THREE.Group();
     lamp.position.set(p.x, getTerrainHeight(p.x, p.z), p.z);
@@ -2137,10 +2138,10 @@ function buildParkingLot(
   const lot = new THREE.Group();
   lot.position.set(cx, cy, cz);
 
-  const lotWidth = 12.6;
-  const lotDepth = 7.6;
-  const bayWidth = 3.6;
-  const bayDepth = 6.2;
+  const lotWidth = 16.4;
+  const lotDepth = 10.4;
+  const bayWidth = 4.8;
+  const bayDepth = 8.2;
 
   const asphaltMat = new THREE.MeshStandardMaterial({
     color: '#7f8791',
@@ -2182,7 +2183,7 @@ function buildParkingLot(
 
   // Painted parking bay lines (4 dividers + back baseline for 3 side-by-side spaces)
   const lineY = 0.038;
-  const bayFrontZ = -lotDepth / 2 + 0.7;
+  const bayFrontZ = -3.7;
   const bayBackZ = bayFrontZ + bayDepth;
   const bayCenterZ = (bayFrontZ + bayBackZ) / 2;
 
@@ -2206,15 +2207,15 @@ function buildParkingLot(
     const bx = bayOffsetsX[i];
 
     // Striped wheel stop near back of bay
-    const stopBase = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.13, 0.22), stopYellowMat);
-    stopBase.position.set(bx, 0.12, bayBackZ - 0.32);
+    const stopBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.13, 0.22), stopYellowMat);
+    stopBase.position.set(bx, 0.12, bayBackZ - 0.35);
     stopBase.castShadow = true;
     stopBase.receiveShadow = true;
     lot.add(stopBase);
 
-    for (const sx of [-0.62, 0, 0.62]) {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.135, 0.23), stopDarkMat);
-      band.position.set(bx + sx, 0.12, bayBackZ - 0.32);
+    for (const sx of [-0.78, 0, 0.78]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.135, 0.23), stopDarkMat);
+      band.position.set(bx + sx, 0.12, bayBackZ - 0.35);
       lot.add(band);
     }
 
@@ -2223,7 +2224,7 @@ function buildParkingLot(
       color: bayAccentColors[i],
       roughness: 0.78,
     });
-    const entryStripe = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.014, 0.18), badgeMat);
+    const entryStripe = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.014, 0.2), badgeMat);
     entryStripe.position.set(bx, lineY, bayFrontZ + 0.22);
     entryStripe.receiveShadow = true;
     lot.add(entryStripe);
@@ -2231,7 +2232,7 @@ function buildParkingLot(
 
   // Cozy wooden perimeter bollards with warm glowing lantern tops along the back edge
   const backPostZ = lotDepth / 2 + 0.45;
-  for (const px of [-6.0, -2.0, 2.0, 6.0]) {
+  for (const px of [-7.8, -2.6, 2.6, 7.8]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.05, 10), woodMat);
     post.position.set(px, 0.52, backPostZ);
     post.castShadow = true;
@@ -2243,7 +2244,7 @@ function buildParkingLot(
 
   // Cute blue-and-cream "P" parking sign with bunny ears at the front-right corner!
   const signX = lotWidth / 2 + 0.42;
-  const signZ = -lotDepth / 2 + 0.3;
+  const signZ = -lotDepth / 2 + 1.1;
   const signGroup = new THREE.Group();
   signGroup.position.set(signX, 0, signZ);
   signGroup.rotation.y = Math.PI; // Face north toward visitors arriving from the village plaza
