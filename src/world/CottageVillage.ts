@@ -13,7 +13,7 @@ import {
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
 
 export { PARKING_LOT_CENTER };
-export const CHRISTMAS_STALL = { x: -10.5, z: 19.5, rotY: Math.PI / 2 };
+export const CHRISTMAS_STALL = { x: -9.5, z: 28.0, rotY: Math.PI };
 
 export interface ParkingSpot {
   x: number;
