@@ -421,7 +421,7 @@ export interface RabbitActor {
 const SPAWN_POINTS: Array<[number, number, number]> = [
   [0, 0, 2.8],       // 巨B (Barnaby) — default player in the sunny village plaza
   [6.2, 0, -36.5],   // 木咀兔 (Clover) — north playground park near the swings
-  [-17.2, 0, -14.8], // 訓覺兔 (Bluebell) — just stepped outside the NW cottage
+  [-24.5, 0, -1.2],  // 訓覺兔 (Bluebell) — just stepped outside the West cottage
   [6.6, 0, 10.6],    // 花裙兔 (Maple) — strolling by the village pond pier
   [17.0, 0, -14.0],  // 白雪雪兔 (Plum) — outside the NE storybook cottage
   [-2.2, 0, -44.2],  // 蠢蠢 (Willow) — north playground park clearing
@@ -430,8 +430,8 @@ const SPAWN_POINTS: Array<[number, number, number]> = [
   [-11.8, 0, 13.4],  // Say my name (Chloe) — cozy SW BBQ campfire area
   [24.3, 0, -0.55],  // 婚B (Bride) — right in front of the Wedding Chapel
   [24.3, 0, 0.55],   // 結B (Groom) — right beside Bride in front of the Wedding Chapel
-  [-24.2, 0, -0.8],  // 白色粗腳兔 — sparring outside the West Boxing Gym & Ring
-  [-23.2, 0, 0.9],   // 啡色粗腳兔 — right beside twin outside the Boxing Gym
+  [-17.6, 0, -14.4], // 白色粗腳兔 — sparring outside the NW Boxing Gym
+  [-16.2, 0, -15.6], // 啡色粗腳兔 — right beside twin outside the Boxing Gym
   [-6.8, 0, 10.2],   // ROSE (Shaggy) — hanging out by the SW BBQ campfire
   [2.4, 0, 1.4],     // 大B (Heartie) — sunny village plaza
   [16.8, 0, 14.8],   // 黑裙兔 (Velvet) — outside the SE storybook cottage
@@ -451,12 +451,16 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
 
     const staysAtHome = config.id === 'noel';
     const [x, , z] = staysAtHome
-      ? [CHRISTMAS_STALL.x, 0, CHRISTMAS_STALL.z + 1.35]
+      ? [
+          CHRISTMAS_STALL.x + Math.sin(CHRISTMAS_STALL.rotY) * 1.35,
+          0,
+          CHRISTMAS_STALL.z + Math.cos(CHRISTMAS_STALL.rotY) * 1.35,
+        ]
       : SPAWN_POINTS[idx] ?? [idx * 2, 0, 0];
     const y = getTerrainHeight(x, z);
     doll.root.position.set(x, y, z);
     doll.root.rotation.y = staysAtHome
-      ? 0
+      ? CHRISTMAS_STALL.rotY
       : config.id === 'bride' || config.id === 'groom'
         ? -Math.PI / 2
         : idx * 1.1;
@@ -1120,7 +1124,7 @@ export function updateAutonomousRabbit(
   const pos = actor.doll.root.position;
   if (actor.staysAtHome) {
     pos.copy(actor.homePos);
-    actor.doll.root.rotation.y = 0;
+    actor.doll.root.rotation.y = CHRISTMAS_STALL.rotY;
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
     actor.isGrounded = true;

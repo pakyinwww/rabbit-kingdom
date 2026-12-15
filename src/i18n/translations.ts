@@ -13,6 +13,7 @@ export interface Translations {
     fly: string;
     kungfu: string;
     shove: string;
+    talk: string;
     orbit: string;
     zoom: string;
     clickRabbitKey: string;
@@ -70,6 +71,15 @@ export interface Translations {
     wakePrompt: string;
     sleepingStatus: string;
   };
+  talk: {
+    promptPrefix: string;
+    promptSuffix: string;
+    nextHint: string;
+    chatMore: string;
+    goodbye: string;
+    pairBadge: string;
+    escHint: string;
+  };
   rabbitNames: Record<string, string>;
   rabbitLines: Record<string, string[]>;
   defaultLines: string[];
@@ -101,6 +111,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       fly: '耳仔直升機 🚁',
       kungfu: '功夫 🥋',
       shove: '推推 👋',
+      talk: '傾偈 💬',
       orbit: '旋轉視角',
       zoom: '縮放',
       clickRabbitKey: '點擊兔兔',
@@ -199,6 +210,15 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sleepPrompt: '按 E 上床訓覺 💤',
       wakePrompt: '按 E 起身 ☀️',
       sleepingStatus: '訓得好香呀… zZz 💤',
+    },
+    talk: {
+      promptPrefix: '按 T 同「',
+      promptSuffix: '」傾偈 💬',
+      nextHint: '點擊 / 空白鍵 繼續 ▾',
+      chatMore: '傾多陣 💬',
+      goodbye: '拜拜 👋',
+      pairBadge: '✨ 特別對話',
+      escHint: 'Esc 結束',
     },
     rabbitNames: {
       barnaby: '巨B',
@@ -409,17 +429,31 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '聖誕快樂！揀份禮物啦～',
         '邊個幫我包起咗隻耳仔？',
         '金色蝴蝶結係我自己綁㗎！',
+        '唔理幾月，呢度日日都係聖誕節🎄',
+        '燈飾閃令令，過嚟影相打卡啦✨',
+        '聖誕禮物盒入面裝滿好運🎁',
+        'Ho Ho Ho～有冇乖乖地唔好推人？',
+        '行攰咗就返禮物攤抖下啦～',
       ],
       poppy: [
         '我個兔頭手袋都有對粉紅耳仔㗎！',
         '估吓我袋入面有幾多粒糖？',
         '揹好個袋，出發去野餐啦！',
+        '士多啤梨糖定彩虹糖好呢？🍬',
+        '黑毛配酒紅裙，下午茶最優雅☕',
+        '啲鴨仔成日望實我個袋入面啲零食🦆',
+        '邊個想嚟我嘅草地野餐派對？🧺',
+        '我個兔頭袋細細個，但係百寶袋嚟㗎✨',
       ],
       velvet: [
         '我條頸飾係個粉紅色兔頭呀！',
         '我一跳，佢對耳仔就掃到我塊面，好痕呀！',
         '數吓我身上有幾多隻兔耳仔？',
         '着住黑裙轉個圈俾你睇～',
+        '小黑裙配粉紅兔飾，反差萌滿分🖤',
+        '東南面草地吹風好舒服～',
+        '唔好睇我着黑裙，我其實超甜㗎✨',
+        '白雪雪兔企我隔離就好似黑白湯圓！',
       ],
       heartie: [
         '我件心心冷衫好暖好軟熟❤️',
@@ -577,6 +611,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       fly: 'Ear Helicopter 🚁',
       kungfu: 'Kung Fu 🥋',
       shove: 'Shove 👋',
+      talk: 'Talk 💬',
       orbit: 'Orbit',
       zoom: 'Zoom',
       clickRabbitKey: 'Click Rabbit',
@@ -661,6 +696,15 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sleepPrompt: 'Press E to Sleep in Bed 💤',
       wakePrompt: 'Press E to Wake Up ☀️',
       sleepingStatus: 'Sleeping soundly... zZz 💤',
+    },
+    talk: {
+      promptPrefix: 'Press T to talk to ',
+      promptSuffix: ' 💬',
+      nextHint: 'Click / Space to continue ▾',
+      chatMore: 'Chat more 💬',
+      goodbye: 'Goodbye 👋',
+      pairBadge: '✨ Special Chat',
+      escHint: 'Esc to close',
     },
     rabbitNames: {
       barnaby: 'Giant B',
@@ -821,17 +865,31 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Merry Christmas! Pick a present!',
         'Who gift-wrapped my ear?',
         'I tied those gold bows myself!',
+        'Every day is Christmas at my stall! 🎄',
+        'Twinkling lights make the best photos ✨',
+        'Wrapped with extra cozy village luck 🎁',
+        'Ho Ho Ho~ been a good fluffy bunny?',
+        'Rest by the gift stall anytime~',
       ],
       poppy: [
         'My bunny bag has pink ears!',
         'Guess how many sweets are in my bag!',
         'Bag packed! Who’s coming on a picnic?',
+        'Strawberry candy or rainbow drops? 🍬',
+        'Black fur + berry dress = tea party chic ☕',
+        'The pond ducks keep eyeing my snack bag 🦆',
+        'Meadow picnic party starts whenever! 🧺',
+        'Tiny bunny bag, endless snack space ✨',
       ],
       velvet: [
         'See the little pink bunny on my necklace?',
         'Its ears tickle my cheek every time I hop!',
         'How many bunny ears can you count on me?',
         'Watch my little black dress twirl~',
+        'Sleek black dress + sweet pink charm 🖤',
+        'Such a lovely breeze by the SE cottage~',
+        'Gothic chic outside, super sweet inside ✨',
+        'Next to Snowy we look like monochrome mochi!',
       ],
       heartie: [
         'My heart knit sweater is so cozy ❤️',

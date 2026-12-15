@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { getPathFactor, getTerrainHeight, POND_CENTER, POND_RADIUS, WORLD_RADIUS } from './terrain';
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
 
-export const CHRISTMAS_STALL = { x: -4.6, z: -10 };
+export const CHRISTMAS_STALL = { x: 28.5, z: -6.8, rotY: -Math.PI / 2 };
 export const PARKING_LOT_CENTER = { x: 0, z: 20.0 };
 
 export interface ParkingSpot {
@@ -155,9 +155,9 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   // 2. Four Cozy Pastel Storybook Cottages (widely spaced for an open, breezy village)
   const cottages = [
     {
-      x: -21.5,
-      z: -19.5,
-      rotY: Math.PI * 0.22,
+      x: -30.5,
+      z: -1.2,
+      rotY: Math.PI / 2,
       wallColor: '#fff5e6',
       roofColor: '#df7e78',
       trimColor: '#f6d7b0',
@@ -591,9 +591,10 @@ function createCottage(spec: CottageSpec, smokePuffs: SmokePuff[]): THREE.Group 
 }
 
 function buildChristmasStall(parent: THREE.Group, colliders: CircleCollider[]): void {
-  const { x, z } = CHRISTMAS_STALL;
+  const { x, z, rotY } = CHRISTMAS_STALL;
   const stall = new THREE.Group();
   stall.position.set(x, getTerrainHeight(x, z), z);
+  stall.rotation.y = rotY;
   parent.add(stall);
   const wood = new THREE.MeshStandardMaterial({ color: '#98533a' });
   const red = new THREE.MeshStandardMaterial({ color: '#bd1735' });
@@ -646,8 +647,10 @@ function buildChristmasStall(parent: THREE.Group, colliders: CircleCollider[]): 
     const angle = i * Math.PI / 4;
     part(ball, i % 2 ? gold : red, Math.cos(angle) * 0.32, 2.87 + Math.sin(angle) * 0.32, 1.2, 0.06);
   }
+  const cos = Math.cos(rotY);
+  const sin = Math.sin(rotY);
   for (const dx of [-1.3, -0.65, 0, 0.65, 1.3]) {
-    colliders.push({ x: x + dx, z, radius: 0.68, height: 3.2 });
+    colliders.push({ x: x + dx * cos, z: z - dx * sin, radius: 0.68, height: 3.2 });
   }
 }
 
@@ -759,7 +762,9 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
     if (getPathFactor(x, z) > 0.25) continue;
     if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.z) < POND_RADIUS + 2.6) continue;
     if (Math.hypot(x - -30.5, z - -1.2) < 9.5) continue;
+    if (Math.hypot(x - -21.5, z - -19.5) < 9.5) continue;
     if (Math.hypot(x - 30.5, z - 0.0) < 9.5) continue;
+    if (Math.hypot(x - CHRISTMAS_STALL.x, z - CHRISTMAS_STALL.z) < 4.2) continue;
     if (Math.hypot(x - 0, z - -39.5) < 20.0) continue;
     if (
       Math.abs(x - PARKING_LOT_CENTER.x) < 8.4 &&
@@ -832,6 +837,7 @@ function buildMeadowFlora(
     if (getPathFactor(cx, cz) > 0.22) continue;
     if (Math.hypot(cx - POND_CENTER.x, cz - POND_CENTER.z) < POND_RADIUS + 1.4) continue;
     if (Math.hypot(cx - -30.5, cz - -1.2) < 8.2) continue;
+    if (Math.hypot(cx - -21.5, cz - -19.5) < 8.2) continue;
     if (Math.hypot(cx - 30.5, cz - 0.0) < 8.2) continue;
     if (Math.hypot(cx - 0, cz - -39.5) < 18.8) continue;
     if (
@@ -1295,13 +1301,13 @@ function buildVillagePond(
  * Builds the Rabbit Kingdom Boxing & Kung Fu Gym (拳館) with a hanging punching bag!
  */
 function buildBoxingGym(parent: THREE.Object3D, colliders: CircleCollider[]): void {
-  const gx = -30.5;
-  const gz = -1.2;
+  const gx = -21.5;
+  const gz = -19.5;
   const gy = getTerrainHeight(gx, gz);
 
   const gym = new THREE.Group();
   gym.position.set(gx, gy - 0.1, gz);
-  gym.rotation.y = Math.PI / 2; // Face east toward the village plaza
+  gym.rotation.y = Math.PI * 0.22; // Face SE toward the village plaza
 
   const wallMat = new THREE.MeshStandardMaterial({
     map: createPlasterTexture('#f7eee2', 71),
@@ -1613,10 +1619,11 @@ function buildPlaygroundPark(
     park.add(flag);
   }
 
-  // --- 1. PASTEL RAINBOW SLIDE (滑梯 — Far west clearing) ---
+  // --- 1. PASTEL RAINBOW SLIDE (滑梯 — Spacious center clearing of the park!) ---
+  const slideLocal = new THREE.Vector3(0.0, 0, -1.0);
   const slideGroup = new THREE.Group();
-  slideGroup.position.set(-11.2, 0, 2.5);
-  slideGroup.rotation.y = 0.5;
+  slideGroup.position.copy(slideLocal);
+  slideGroup.rotation.y = 0;
 
   // Platform & 4 stilts
   const plat = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 1.4), yellowMat);
@@ -1690,7 +1697,7 @@ function buildPlaygroundPark(
   park.add(slideGroup);
 
   // Compute exact world-space coordinates for climbing the stairs & sliding down the chute!
-  const slideWorldOrigin = new THREE.Vector3(px - 11.2, py, pz + 2.5);
+  const slideWorldOrigin = new THREE.Vector3(px + slideLocal.x, py, pz + slideLocal.z);
   const slideYaw = slideGroup.rotation.y;
   const toSlideWorld = (lx: number, ly: number, lz: number): THREE.Vector3 =>
     new THREE.Vector3(lx, ly, lz)
@@ -1862,8 +1869,8 @@ function buildPlaygroundPark(
   }
   park.add(spinnerGroup);
 
-  // --- 6. OUTDOOR MINI BOXING RING (擂台 — Spacious center clearing of the park!) ---
-  const ringLocal = new THREE.Vector3(0.0, 0, -1.0);
+  // --- 6. OUTDOOR MINI BOXING RING (擂台 — Far west clearing next to the Boxing Gym!) ---
+  const ringLocal = new THREE.Vector3(-11.2, 0, 2.5);
   const ring = new THREE.Group();
   ring.position.copy(ringLocal);
 
