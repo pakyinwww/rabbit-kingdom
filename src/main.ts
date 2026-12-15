@@ -354,7 +354,19 @@ function init(): void {
   }
 
   function getMaxInvitableBunnies(): number {
-    return rabbits.filter((r) => !r.staysAtHome).length;
+    return rabbits.length;
+  }
+
+  function pickPhotoPoseLine(actor: RabbitActor): string {
+    const tr = t();
+    const lines = tr.photo.rabbitPoseLines[actor.doll.config.id] ?? tr.photo.poseLines;
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+
+  function pickPhotoSnapLine(actor: RabbitActor): string {
+    const tr = t();
+    const lines = tr.photo.rabbitSnapLines[actor.doll.config.id] ?? tr.photo.snapLines;
+    return lines[Math.floor(Math.random() * lines.length)];
   }
 
   function updatePhotoHudText(): void {
@@ -492,12 +504,12 @@ function init(): void {
     followCamera.pitch = 0.24;
     followCamera.distance = 7.6;
 
-    // Cheerful wedding photo greeting from the newlyweds!
-    const photoLines = t().chapelPhotoLines;
-    brideActor.dialogueCloud.showTemporaryLine(
-      photoLines[Math.floor(Math.random() * photoLines.length)],
-      3.8
-    );
+    // Cheerful exclusive funny wedding photo greetings from the newlyweds & player!
+    brideActor.dialogueCloud.showTemporaryLine(pickPhotoPoseLine(brideActor), 4.2);
+    groomActor.dialogueCloud.showTemporaryLine(pickPhotoPoseLine(groomActor), 4.6);
+    if (player !== brideActor && player !== groomActor) {
+      player.dialogueCloud.showTemporaryLine(pickPhotoPoseLine(player), 4.4);
+    }
 
     updatePhotoHudText();
   }
@@ -523,7 +535,7 @@ function init(): void {
   function inviteMoreBunniesToPhoto(): void {
     if (!isWeddingPhotoActive) return;
     const candidates = rabbits
-      .filter((r) => !r.staysAtHome && !photoParticipants.includes(r))
+      .filter((r) => !photoParticipants.includes(r))
       .sort(
         (a, b) =>
           a.doll.root.position.distanceTo(photoStageCenter) -
@@ -536,7 +548,6 @@ function init(): void {
     }
 
     const batchSize = 3;
-    const tr = t();
     let invited = 0;
     for (const r of candidates) {
       if (invited >= batchSize) break;
@@ -545,8 +556,7 @@ function init(): void {
       const slotPos = computePhotoSlotPosition(sideSlotIndex);
       prepareRabbitForPhoto(r, slotPos, photoStageYaw);
       photoParticipants.push(r);
-      const line = tr.photo.poseLines[Math.floor(Math.random() * tr.photo.poseLines.length)];
-      r.dialogueCloud.showTemporaryLine(line, 3.6);
+      r.dialogueCloud.showTemporaryLine(pickPhotoPoseLine(r), 4.2);
       invited++;
     }
 
@@ -574,20 +584,34 @@ function init(): void {
       cameraFlashEl.classList.remove('active');
     }, 80);
 
-    // Celebratory little hops & "Cheese!" lines from the bunnies
-    const snapLines = t().photo.snapLines;
+    // Celebratory little hops & exclusive funny "Cheese!" lines from the bunnies
     photoParticipants.forEach((r, idx) => {
       if (r.isGrounded && r.photoPoseArrived) {
         r.verticalVelocity = 3.2 + (idx % 3) * 0.45;
         r.isGrounded = false;
       }
-      if (idx < 3 && r !== rabbits[activeIndex]) {
-        r.dialogueCloud.showTemporaryLine(
-          snapLines[(idx + Math.floor(Math.random() * snapLines.length)) % snapLines.length],
-          3.4
-        );
-      }
     });
+
+    // Pick up to 4 varied speakers (always giving 聖誕兔 a spotlight if he joined!)
+    const speakers: RabbitActor[] = [];
+    const noelInPhoto = photoParticipants.find((r) => r.doll.config.id === 'noel');
+    if (noelInPhoto) speakers.push(noelInPhoto);
+    const coupleChoice = Math.random() < 0.5 ? brideActor : groomActor;
+    if (coupleChoice && photoParticipants.includes(coupleChoice) && !speakers.includes(coupleChoice)) {
+      speakers.push(coupleChoice);
+    }
+    const others = photoParticipants.filter((r) => !speakers.includes(r));
+    for (let i = others.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [others[i], others[j]] = [others[j], others[i]];
+    }
+    for (const r of others) {
+      if (speakers.length >= 4) break;
+      speakers.push(r);
+    }
+    for (const r of speakers) {
+      r.dialogueCloud.showTemporaryLine(pickPhotoSnapLine(r), 4.0);
+    }
 
     // Render cleanly right now and capture PNG for the Polaroid preview card
     renderer.render(scene, camera);
@@ -1173,6 +1197,7 @@ function init(): void {
     getSeatWorldPositionForActor(vehicle, seatRole, seatIndex, actor, _tmpWorldPos);
     const vRoot = getVehicleRoot(vehicle);
 
+    const isHeartieToBus = actor === heartieActor && vehicle === 'bus';
     actor.vehicleTransition = {
       phase: shouldWalk ? 'walkingTo' : 'boarding',
       vehicle,
@@ -1187,7 +1212,7 @@ function init(): void {
       walkAwayTarget: new THREE.Vector3(),
       hopHeight: vehicle === 'bike' ? 0.65 : vehicle === 'car' ? 0.85 : 1.05,
       isPlayer,
-      timer: shouldWalk ? 12.0 : 1.0,
+      timer: shouldWalk ? (isHeartieToBus ? 18.0 : 12.0) : 1.0,
     };
     if (isPlayer) {
       actor.doll.setSelected(false);
@@ -1378,7 +1403,8 @@ function init(): void {
         getVehicleRoot(tr.vehicle).position.x - pos.x,
         getVehicleRoot(tr.vehicle).position.z - pos.z
       );
-      if (dist > 48) {
+      const isHeartieRunningToBus = actor === heartieActor && tr.vehicle === 'bus';
+      if (dist > (isHeartieRunningToBus ? 110 : 48)) {
         actor.vehicleTransition = null;
         return;
       }
@@ -1390,7 +1416,7 @@ function init(): void {
         tr.startYaw = actor.doll.root.rotation.y;
         return;
       }
-      const speed = 3.2;
+      const speed = isHeartieRunningToBus ? 8.8 : 3.2;
       const nx = dx / dist;
       const nz = dz / dist;
       pos.x += nx * speed * dt;
@@ -1402,7 +1428,7 @@ function init(): void {
         Math.sin(targetYaw - actor.doll.root.rotation.y),
         Math.cos(targetYaw - actor.doll.root.rotation.y)
       );
-      actor.doll.root.rotation.y += diff * (1 - Math.exp(-9 * dt));
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-(isHeartieRunningToBus ? 13 : 9) * dt));
       actor.doll.updateAnimation({
         dt,
         elapsed,
@@ -1411,6 +1437,7 @@ function init(): void {
         verticalVelocity: 0,
         isGrounded: true,
         justLanded: false,
+        expression: isHeartieRunningToBus ? 'happy' : undefined,
       });
     } else if (tr.phase === 'boarding') {
       // If another bunny took the seat mid-hop, abort gracefully
@@ -3192,9 +3219,11 @@ function init(): void {
             ? bike.root.position
             : actor.doll.root.position;
       const distToPlayer = isPlayer ? 0 : actorWorldPos.distanceTo(activePos);
-      // Keep dialogue cloud visible even if player is controlling 訓覺兔 during the sacred Thor Shawl chant!
-      const hideCloud = (isPlayer && !thorScarf.isActiveFor(actor)) || actor.talkingToPlayer;
-      actor.dialogueCloud.update(dt, elapsed, hideCloud, distToPlayer);
+      // Keep dialogue cloud visible even if player is controlling 訓覺兔 during the sacred Thor Shawl chant, or posing in a wedding photo!
+      const hideCloud =
+        (isPlayer && !thorScarf.isActiveFor(actor) && !actor.photoPoseActive) ||
+        actor.talkingToPlayer;
+      actor.dialogueCloud.update(dt, elapsed, hideCloud, distToPlayer, actor.photoPoseActive);
     }
 
     thorScarf.update(dt, elapsed);

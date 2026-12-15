@@ -95,6 +95,8 @@ export interface Translations {
     closeBtn: string;
     poseLines: string[];
     snapLines: string[];
+    rabbitPoseLines: Record<string, string[]>;
+    rabbitSnapLines: Record<string, string[]>;
   };
   rabbitNames: Record<string, string>;
   rabbitLines: Record<string, string[]>;
@@ -279,6 +281,177 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '恭喜結B婚B白頭到老！🎉',
         '再影多張呀！📷💕',
       ],
+      rabbitPoseLines: {
+        noel: [
+          '關鋪五分鐘！婚禮合照點少得聖誕兔🎄📸',
+          '結婚都可以過聖誕！Ho Ho Ho～🎅💍',
+          '我帶埋聖誕帽嚟搶鏡，唔好介意呀🎁',
+          '人情？送盒聖誕神秘禮物抵唔抵數？🎄',
+          '呢張相十二月攞嚟做聖誕卡一流！✨',
+        ],
+        bride: [
+          '影完相記得排隊俾人情呀～🧧✨',
+          '結B企直啲，唔好矮過我對耳仔！👰',
+          '全部兔仔唔准靚過新娘子呀哼！💍',
+          '塊頭紗唔好踩到，踩親罰封雙倍利是！',
+        ],
+        groom: [
+          '大家笑燦爛啲，人情PayMe都收㗎🧧',
+          '婚B你最靚！今晚唔好叫我洗碗呀😂',
+          '銀灰西裝反光，相機記得較暗少少✨',
+          '企好企好！新郎哥嘅面子靠晒大家🤵',
+        ],
+        barnaby: [
+          '我企後面啦，驚我一個人遮晒半張相😂',
+          '快啲影完，我仲要趕返張辦公椅！',
+          '我唔係肥，係幸福肥…定毛多？📸',
+        ],
+        clover: [
+          '喂！前面嗰隻兔唔好遮住我呀！！',
+          '對腳太短，我要趷高腳尖先入到鏡！',
+          '我已經笑到最燦爛㗎喇（木咀樣）😐',
+        ],
+        bluebell: [
+          '影快啲…我企喺度都就嚟瞓著 zZz…',
+          '唔好喺我眨眼嗰下撳快門呀…😪',
+          '婚禮自助餐開未？食完我要補眠🛏️',
+        ],
+        maple: [
+          '我條復古花裙企C位會唔會太搶鏡？🌸',
+          '等我轉個優雅角度，四十五度最顯瘦✨',
+          '今日啲光線影花裙一流，婚B唔好嬲呀～',
+        ],
+        plum: [
+          '唔好企咁埋，整污糟我啲白毛點算！',
+          '我太白會唔會過曝？攝影師較一較光📸',
+          '為咗影呢張相我今朝擦咗三次毛！✨',
+        ],
+        willow: [
+          '咦？今日係邊個生日？唔係結婚咩？🤔',
+          '要望鏡頭定望新娘？我望咗隻鴨仔…',
+          '頭先攝影師叫我做乜話？笑？😁',
+        ],
+        bean: [
+          '喂！相機影唔影到我？我喺草下面呀！',
+          '巨B唔好企我前面，我會徹底消失！😂',
+          '麻煩Zoom近十倍先見到迷你兔！🔍',
+        ],
+        peachy: [
+          '戴住粉紅兔帽嚟飲宴，夠晒誠意啦～🎀',
+          '企大B隔離唔好認錯邊個係正版呀！',
+          '影相嗰下我唔會拉繩，驚塊面太圓😂',
+        ],
+        chloe: [
+          '影完相記得Tag我個名—Say my name!😎',
+          '呢度唔係教堂，係我嘅時裝伸展台✨',
+          '白毛領配婚禮紅地氈，全場最潮！',
+        ],
+        ribbonWhite: [
+          '影完相一齊上擂台切磋慶祝呀！🥊',
+          '紮個馬步影婚紗相，下盤最穩！🥋',
+          '啡色粗腳兔唔好偷踢我隻腳呀！',
+        ],
+        ribbonTan: [
+          '粗腳門全體祝新郎新娘百年好合！🥋',
+          '我企定定唔踢飛腳，好有誠意啦～',
+          '白色粗腳兔唔好同我搶鏡頭！📸',
+        ],
+        shaggy: [
+          'ROSE 嚟到，自帶婚禮浪漫BGM～🌹',
+          '隻垂耳唔好遮住隔離隻兔塊面😂',
+          '聲明一次：我係大兔唔係伴郎熊仔！',
+        ],
+        heartie: [
+          '著件心心冷衫嚟祝福，夠晒應景❤️',
+          '邊個再拉我條帽繩我就唔笑㗎！😂',
+          '大B祝結B婚B甜甜蜜蜜一世！💍',
+        ],
+        velvet: [
+          '著小黑裙嚟飲宴，低調得嚟又搶眼🖤',
+          '白雪雪兔企我隔離，黑白雙煞合照！',
+          '跳起影相我條頸飾對耳仔會打我塊面😂',
+        ],
+        poppy: [
+          '我個兔頭袋裝滿晒喜糖同人情！🍬🧧',
+          '影完相可唔可以打包兩舊結婚蛋糕？🍰',
+          '兔頭袋都要入鏡，佢都係賓客嚟㗎✨',
+        ],
+      },
+      rabbitSnapLines: {
+        noel: [
+          'Merry 婚禮！Ho Ho Ho！！🎄📸',
+          '聖誕兔搶鏡成功！禮物返攤拎🎁',
+          '呢張相夠晒聖誕氣氛啦啩？！🎅✨',
+        ],
+        bride: [
+          '咔嚓！記得過數人情呀各位🧧💕',
+          '我最靚！呢張相即刻裱起佢！👰✨',
+        ],
+        groom: [
+          '茄子！婚B唔好再打我呀😂💍',
+          '拍得超型！今晚請全村食BBQ！🔥',
+        ],
+        barnaby: [
+          '茄子！我應該冇遮晒後面掛？😂',
+          '影完未？張辦公椅呼喚緊我！📸',
+        ],
+        clover: [
+          '我跳高咗三厘米！一定影到我！📸',
+          '木咀式微笑完成！😐✨',
+        ],
+        bluebell: [
+          '咔嚓…啊我好似真係眨咗眼…😪',
+          '影完啦？返去瞓覺先 zZz…🛏️',
+        ],
+        maple: [
+          '完美角度！花裙全場最搶眼🌸✨',
+          '恭喜結B婚B！呢張相靚到爆！📸',
+        ],
+        plum: [
+          '嘩！閃光燈照到我白到發光！✨',
+          '全程冇整污糟白毛，滿分！📸',
+        ],
+        willow: [
+          '咦？影完喇？我仲未望鏡頭喎！😮',
+          '茄子！！（雖然唔知發生緊乜）😁',
+        ],
+        bean: [
+          '我盡力跳到最高喇！有冇影到我？📸',
+          '全場最細粒但最搶戲！✨',
+        ],
+        peachy: [
+          '雙重兔耳仔出鏡！可愛爆燈🎀📸',
+          '茄子！記得認住粉紅帽係大B 2號！',
+        ],
+        chloe: [
+          'Say my name! 全場焦點係我😎📸',
+          '雜誌封面級婚禮合照！✨',
+        ],
+        ribbonWhite: [
+          '哈！無影腳式茄子！！🥋📸',
+          '恭喜新婚！今晚擂台見！🥊',
+        ],
+        ribbonTan: [
+          '紮穩馬步！一張都唔會郁！🥋📸',
+          '恭喜結B婚B！武運昌隆！🎉',
+        ],
+        shaggy: [
+          '垂耳一甩，全場最型！🌹📸',
+          'ROSE 祝福你哋毛毛永遠軟熟！✨',
+        ],
+        heartie: [
+          '心心冷衫大放送！恭喜結B婚B❤️📸',
+          '大B認證：全村最甜大合照！✨',
+        ],
+        velvet: [
+          '小黑裙配閃光燈，型到裂！🖤📸',
+          '哎呀跳起又俾條頸飾掃到塊面😂',
+        ],
+        poppy: [
+          '咔嚓！袋入面啲喜糖差啲飛出嚟🍬📸',
+          '兔頭袋同我一齊恭喜結B婚B！🎉',
+        ],
+      },
     },
     rabbitNames: {
       barnaby: '巨B',
@@ -805,6 +978,177 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Happy wedding Groom B & Bride B! 🎉',
         'Take one more! 📷💕',
       ],
+      rabbitPoseLines: {
+        noel: [
+          'Closed my gift stall for 5 mins! Santa bunny is here! 🎄📸',
+          'Ho Ho Ho~ wedding bells AND jingle bells! 🎅💍',
+          'Wearing a Santa hat to a wedding? Iconic! 🎁',
+          'Does a mystery Christmas gift count as a red packet? 🎄',
+          'This photo is going straight on my December card! ✨',
+        ],
+        bride: [
+          'Smile bright, then line up with the red packets! 🧧✨',
+          'Stand tall Groom B, no shrinking beside my ears! 👰',
+          'Nobody outshine the bride today~ 💍',
+          'Step on my veil and your red packet doubles! 😂',
+        ],
+        groom: [
+          'Big smiles everyone—PayMe & cash both accepted! 🧧',
+          'Looking gorgeous Bride B! No dishwashing tonight? 😂',
+          'Dim the exposure, my silver tux is too dazzling ✨',
+          'Hold the pose! Groom B needs a legendary shot 🤵',
+        ],
+        barnaby: [
+          'Put me in back so I do not block half the village 😂',
+          'Make it quick, my office chair misses me! 📸',
+          'I am not chubby, I am just extra high-definition fluff!',
+        ],
+        clover: [
+          'Hey! Tall bunny in front, stop blocking me!!',
+          'Standing on tiptoes with these tiny legs! 📸',
+          'This IS my biggest smile (deadpan face) 😐',
+        ],
+        bluebell: [
+          'Hurry… I might fall asleep standing up zZz… 😪',
+          'Please do not snap right when I blink…',
+          'When does the wedding buffet open? Then nap time 🛏️',
+        ],
+        maple: [
+          'Is my vintage floral dress too iconic for this shot? 🌸',
+          'Forty-five degree angle for maximum elegance ✨',
+          'Sorry Bride B, this lighting loves my dress~',
+        ],
+        plum: [
+          'No muddy paws near my snow-white fur, please!',
+          'Photographer, watch the exposure—I glow too bright 📸',
+          'I brushed my fur three times for this wedding! ✨',
+        ],
+        willow: [
+          'Wait—whose birthday is it? Oh, a wedding?! 🤔',
+          'Look at the camera or the ducks? I looked at the ducks…',
+          'What did the photographer say again? Cheese? 😁',
+        ],
+        bean: [
+          'Hello?! Can the lens even see me down here?!',
+          'Giant B, please do not stand in front of me! 😂',
+          'Zoom in 10x to find the mini bunny! 🔍',
+        ],
+        peachy: [
+          'Wore my pink bunny hat to the wedding—pure class 🎀',
+          'Standing next to Big B—do not mix us up!',
+          'No tugging my hood strings mid-photo! 😂',
+        ],
+        chloe: [
+          'Tag me when you post this—Say my name! 😎',
+          'This is not a chapel, it is my runway ✨',
+          'White fur collar + red carpet = fashion icon!',
+        ],
+        ribbonWhite: [
+          'Sparring match right after the photo! 🥊',
+          'Holding a rock-solid kung fu stance for the lens 🥋',
+          'Hey Brown Chubby-Legs, quit nudging my foot!',
+        ],
+        ribbonTan: [
+          'Chubby-Legs Clan wishes you a mighty marriage! 🥋',
+          'Zero flying kicks during the photo—pure discipline!',
+          'White Chubby-Legs, stop stealing my spotlight! 📸',
+        ],
+        shaggy: [
+          'ROSE arrived with built-in romantic BGM~ 🌹',
+          'Hope my floppy ear is not covering anyone 😂',
+          'For the record: I am a bunny, NOT a groomsman bear!',
+        ],
+        heartie: [
+          'Wore my heart sweater just for the lovebirds ❤️',
+          'Pull my hoodie string and I stop smiling! 😂',
+          'Big B approves this sweetest wedding photo! 💍',
+        ],
+        velvet: [
+          'Little black dress at a wedding—effortlessly chic 🖤',
+          'Standing by Snowy so we look like yin & yang!',
+          'If I hop, my bunny charm slaps my cheek 😂',
+        ],
+        poppy: [
+          'My bunny bag is stuffed with candy & red packets! 🍬🧧',
+          'Can I pack two slices of wedding cake in here? 🍰',
+          'Make sure my bunny bag is in frame too! ✨',
+        ],
+      },
+      rabbitSnapLines: {
+        noel: [
+          'Merry Wedding! Ho Ho Ho!! 🎄📸',
+          'Santa bunny stole the shot! Free gifts at my stall 🎁',
+          'Best Christmas-wedding crossover ever! 🎅✨',
+        ],
+        bride: [
+          'Click! Red packet desk opens now! 🧧💕',
+          'Frame this immediately—I look radiant! 👰✨',
+        ],
+        groom: [
+          'CHEESE! Please go easy on me tonight Bride B 😂💍',
+          'Dapper! BBQ feast on me tonight! 🔥',
+        ],
+        barnaby: [
+          'CHEESE! Hope everyone behind me survived 😂',
+          'Done? My office chair is calling! 📸',
+        ],
+        clover: [
+          'Jumped three whole centimeters! I made the shot! 📸',
+          'Signature deadpan smile unlocked! 😐✨',
+        ],
+        bluebell: [
+          'Click… pretty sure I blinked… 😪',
+          'All done? Back to bed zZz… 🛏️',
+        ],
+        maple: [
+          'Flawless angle! Floral dress stays winning 🌸✨',
+          'Congrats newlyweds! Magazine-worthy shot! 📸',
+        ],
+        plum: [
+          'Whoa, the flash made my white fur glow! ✨',
+          'Zero dirt on my fur—10/10 wedding! 📸',
+        ],
+        willow: [
+          'Wait, we snapped already? I was looking away! 😮',
+          'CHEESE!! (Still not sure what is happening) 😁',
+        ],
+        bean: [
+          'Jumped as high as I could! Did you catch me? 📸',
+          'Tiniest bunny, biggest main-character energy! ✨',
+        ],
+        peachy: [
+          'Double bunny ears in frame! Peak cute 🎀📸',
+          'CHEESE! Remember: pink hat = Big B #2!',
+        ],
+        chloe: [
+          'Say my name! Center of attention 😎📸',
+          'Cover-shoot quality wedding snap! ✨',
+        ],
+        ribbonWhite: [
+          'Hiyah! Kung fu CHEESE!! 🥋📸',
+          'Happy wedding! See you in the boxing ring! 🥊',
+        ],
+        ribbonTan: [
+          'Rock-solid stance! Zero motion blur! 🥋📸',
+          'Congrats Groom B & Bride B! Stay mighty! 🎉',
+        ],
+        shaggy: [
+          'One floppy-ear flip, instant legend! 🌹📸',
+          'ROSE wishes you eternal fluffiness! ✨',
+        ],
+        heartie: [
+          'Heart sweater power! Congrats newlyweds ❤️📸',
+          'Big B certified: sweetest group photo! ✨',
+        ],
+        velvet: [
+          'Black dress + camera flash = pure icon 🖤📸',
+          'Oops, hopped and my necklace booped my nose 😂',
+        ],
+        poppy: [
+          'Click! My bag candy almost flew out! 🍬📸',
+          'Me and my bunny bag wish you endless joy! 🎉',
+        ],
+      },
     },
     rabbitNames: {
       barnaby: 'Giant B',

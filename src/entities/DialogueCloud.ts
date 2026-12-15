@@ -109,6 +109,7 @@ export class DialogueCloud {
   private phaseTimer: number;
   private currentScale = 0;
   private greetedNearby = false;
+  private inPhotoMode = false;
 
   constructor(rabbitId: string, accentHex: string, scale = 1, seed = 1) {
     this.rabbitId = rabbitId;
@@ -139,6 +140,9 @@ export class DialogueCloud {
 
   private getLines(): string[] {
     const tr = t();
+    if (this.inPhotoMode) {
+      return tr.photo.rabbitPoseLines[this.rabbitId] ?? tr.photo.poseLines;
+    }
     return tr.rabbitLines[this.rabbitId] ?? tr.defaultLines;
   }
 
@@ -176,8 +180,10 @@ export class DialogueCloud {
     dt: number,
     elapsed: number,
     isPlayerControlled: boolean,
-    distanceToPlayer: number
+    distanceToPlayer: number,
+    photoMode = false
   ): void {
+    this.inPhotoMode = photoMode;
     if (isPlayerControlled) {
       this.greetedNearby = false;
       this.currentScale = THREE.MathUtils.lerp(this.currentScale, 0, 1 - Math.exp(-14 * dt));

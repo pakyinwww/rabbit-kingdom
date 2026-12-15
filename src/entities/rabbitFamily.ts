@@ -1277,13 +1277,58 @@ export function updateAutonomousRabbit(
     return;
   }
   if (actor.staysAtHome) {
-    pos.copy(actor.homePos);
-    actor.doll.root.rotation.y = CHRISTMAS_STALL.rotY;
+    const dx = actor.homePos.x - pos.x;
+    const dz = actor.homePos.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    let returnSpeed = 0;
+
+    if (dist > 0.25) {
+      returnSpeed = dist > 12 ? 6.5 : 4.2;
+      const step = Math.min(dist, returnSpeed * dt);
+      const nx = dx / dist;
+      const nz = dz / dist;
+      pos.x += nx * step;
+      pos.z += nz * step;
+      const moveYaw = Math.atan2(nx, nz);
+      const diff = Math.atan2(
+        Math.sin(moveYaw - actor.doll.root.rotation.y),
+        Math.cos(moveYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+    } else {
+      pos.x = actor.homePos.x;
+      pos.z = actor.homePos.z;
+      const diff = Math.atan2(
+        Math.sin(CHRISTMAS_STALL.rotY - actor.doll.root.rotation.y),
+        Math.cos(CHRISTMAS_STALL.rotY - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+    }
+
+    const groundY = dist > 0.25 ? getTerrainHeight(pos.x, pos.z) : actor.homePos.y;
+    let justLanded = false;
+    if (!actor.isGrounded || actor.verticalVelocity > 0 || pos.y > groundY + 0.005) {
+      actor.verticalVelocity -= GRAVITY * dt;
+      pos.y += actor.verticalVelocity * dt;
+      if (pos.y <= groundY) {
+        pos.y = groundY;
+        actor.verticalVelocity = 0;
+        actor.isGrounded = true;
+        justLanded = true;
+      }
+    } else {
+      pos.y = groundY;
+    }
+
     actor.velocity.set(0, 0, 0);
-    actor.verticalVelocity = 0;
-    actor.isGrounded = true;
     actor.doll.updateAnimation({
-      dt, elapsed, speed: 0, maxSpeed: 1, verticalVelocity: 0, isGrounded: true, justLanded: false,
+      dt,
+      elapsed,
+      speed: returnSpeed,
+      maxSpeed: 4.5,
+      verticalVelocity: actor.verticalVelocity,
+      isGrounded: actor.isGrounded,
+      justLanded,
     });
     return;
   }
