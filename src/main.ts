@@ -18,10 +18,11 @@ import { ThorScarfEvent } from './entities/ThorScarfEvent';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
 import { MobileControls } from './controls/MobileControls';
+import { DialogueBox } from './ui/DialogueBox';
 import { CozyCar } from './entities/CozyCar';
 import { CozyBike } from './entities/CozyBike';
 import { CozyBus } from './entities/CozyBus';
-import { getTerrainHeight } from './world/terrain';
+import { getTerrainHeight, sampleRingRoadPoint } from './world/terrain';
 import { getLocale, setLocale, t, type BbqFoodId, type Locale } from './i18n/translations';
 
 function createSkyDome(scene: THREE.Scene): void {
@@ -160,7 +161,7 @@ function init(): void {
 
   function triggerPlayerShove(): void {
     const player = rabbits[activeIndex];
-    if (isIndoors || isDriving || isBiking || playerBusRole !== 'none' || player.vehicleTransition) return;
+    if (dialogueBox.isOpen() || isIndoors || isDriving || isBiking || playerBusRole !== 'none' || player.vehicleTransition) return;
     let target: RabbitActor | null = null;
     let bestDist = 2.8;
     for (let i = 0; i < rabbits.length; i++) {
@@ -221,6 +222,7 @@ function init(): void {
   const ctrlFlyEl = document.getElementById('ctrl-fly') as HTMLElement;
   const ctrlKungfuEl = document.getElementById('ctrl-kungfu') as HTMLElement;
   const ctrlShoveEl = document.getElementById('ctrl-shove') as HTMLElement;
+  const ctrlTalkEl = document.getElementById('ctrl-talk') as HTMLElement;
   const ctrlOrbitEl = document.getElementById('ctrl-orbit') as HTMLElement;
   const ctrlZoomEl = document.getElementById('ctrl-zoom') as HTMLElement;
   const ctrlClickKeyEl = document.getElementById('ctrl-click-key') as HTMLElement;
@@ -245,6 +247,61 @@ function init(): void {
   const cottagePromptEl = document.getElementById('cottage-prompt') as HTMLElement;
   const cottageActionBtn = document.getElementById('cottage-action-btn') as HTMLButtonElement;
   const cottageStatusEl = document.getElementById('cottage-status') as HTMLElement;
+  const talkPromptEl = document.getElementById('talk-prompt') as HTMLElement;
+  const talkActionBtn = document.getElementById('talk-action-btn') as HTMLButtonElement;
+
+  let nearTalkRabbit: RabbitActor | null = null;
+
+  const dialogueBox = new DialogueBox({
+    onNpcReact: (npc) => {
+      if (npc.isGrounded) {
+        npc.verticalVelocity = 3.8;
+        npc.isGrounded = false;
+      }
+    },
+    onClose: (npc, farewellCloud) => {
+      npc.talkingToPlayer = false;
+      if (farewellCloud) {
+        npc.dialogueCloud.showTemporaryLine(farewellCloud, 4.2);
+      }
+    },
+  });
+
+  function updateTalkHudText(): void {
+    if (!nearTalkRabbit) return;
+    const tr = t();
+    const localizedName =
+      tr.rabbitNames[nearTalkRabbit.doll.config.id] ?? nearTalkRabbit.doll.config.name;
+    talkActionBtn.textContent = `${tr.talk.promptPrefix}${localizedName}${tr.talk.promptSuffix}`;
+  }
+
+  function startTalkingToNearest(): void {
+    if (dialogueBox.isOpen()) return;
+    const player = rabbits[activeIndex];
+    if (
+      isIndoors ||
+      isDriving ||
+      isBiking ||
+      playerBusRole !== 'none' ||
+      isRoasting ||
+      playerSlidePhase !== 'none' ||
+      player.vehicleTransition
+    ) {
+      return;
+    }
+    const target = nearTalkRabbit;
+    if (!target) return;
+
+    cancelNpcBbq(target);
+    cancelNpcPark(target);
+    target.laiseeTimer = 0;
+    target.laiseeTargetPos = null;
+    target.talkingToPlayer = true;
+    player.velocity.set(0, 0, 0);
+    dialogueBox.start(player, target);
+  }
+
+  talkActionBtn.addEventListener('click', startTalkingToNearest);
 
   let isIndoors = false;
   let isSleeping = false;
@@ -281,6 +338,7 @@ function init(): void {
 
   function enterCottage(door: CottageDoorSpot): void {
     if (isIndoors) return;
+    dialogueBox.close();
     exitCar(true);
     exitBike(true);
     exitBus(true);
@@ -390,30 +448,44 @@ function init(): void {
   let nearCar = false;
   let honkBannerTimer = 0;
 
-  // Autonomous NPC car driving state
-  const CAR_LOOP_WAYPOINTS = [
-    new THREE.Vector3(11.5, 0, 7.5),
-    new THREE.Vector3(12.5, 0, -9.5),
-    new THREE.Vector3(0.5, 0, -13.0),
-    new THREE.Vector3(-12.2, 0, -9.2),
-    new THREE.Vector3(-12.5, 0, 3.5),
-    new THREE.Vector3(0.8, 0, 12.2),
-  ];
+  function buildRingRoadWaypoints(
+    count: number,
+    radialOffset: number,
+    direction: 1 | -1
+  ): THREE.Vector3[] {
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i < count; i++) {
+      // Start at south (PI/2) right in front of the roadside parking lot
+      const theta = Math.PI / 2 + direction * (i / count) * Math.PI * 2;
+      const p = sampleRingRoadPoint(theta, radialOffset);
+      pts.push(new THREE.Vector3(p.x, 0, p.z));
+    }
+    return pts;
+  }
+
+  function findNextWaypointIndex(pos: THREE.Vector3, waypoints: THREE.Vector3[]): number {
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    waypoints.forEach((wp, i) => {
+      const d = Math.hypot(wp.x - pos.x, wp.z - pos.z);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = (i + 1) % waypoints.length;
+      }
+    });
+    return bestIdx;
+  }
+
+  // Autonomous NPC car driving state (cruises smoothly along the outer ring road!)
+  const CAR_LOOP_WAYPOINTS = buildRingRoadWaypoints(18, 1.35, 1);
   let npcDriver: RabbitActor | null = null;
   let npcDriveTimer = 0;
   let npcDriveCooldown = 12.0;
   let npcWaypointIndex = 0;
   let npcHonkTimer = 3.2;
 
-  // --- Vintage Pastel Bicycle (Player & Autonomous NPC Cycling) ---
-  const BIKE_LOOP_WAYPOINTS = [
-    new THREE.Vector3(-8.2, 0, 5.2),
-    new THREE.Vector3(-8.5, 0, -5.5),
-    new THREE.Vector3(0.0, 0, -8.8),
-    new THREE.Vector3(8.5, 0, -5.2),
-    new THREE.Vector3(8.0, 0, 5.5),
-    new THREE.Vector3(0.0, 0, 8.2),
-  ];
+  // --- Vintage Pastel Bicycle (Player & Autonomous NPC Cycling along the ring road) ---
+  const BIKE_LOOP_WAYPOINTS = buildRingRoadWaypoints(18, -1.75, -1);
   let isBiking = false;
   let nearBike = false;
   let bellBannerTimer = 0;
@@ -424,14 +496,7 @@ function init(): void {
   let npcBellTimer = 3.5;
 
   // --- Multi-Bunny Pastel Tour Bus (1 Driver + up to 4 Passenger Bunnies!) ---
-  const BUS_LOOP_WAYPOINTS = [
-    new THREE.Vector3(-4.5, 0, -12.5),
-    new THREE.Vector3(12.0, 0, -11.5),
-    new THREE.Vector3(14.0, 0, 5.5),
-    new THREE.Vector3(0.0, 0, 12.5),
-    new THREE.Vector3(-14.0, 0, 4.5),
-    new THREE.Vector3(-13.5, 0, -8.5),
-  ];
+  const BUS_LOOP_WAYPOINTS = buildRingRoadWaypoints(18, -1.25, -1);
   let playerBusRole: 'none' | 'driver' | 'passenger' = 'none';
   let playerBusSeatIndex = -1;
   let nearBus = false;
@@ -544,8 +609,8 @@ function init(): void {
     const walkAwayPos = new THREE.Vector3(sideSign * (baseDist + extraWalk), 0, localZ + (isPlayer ? 0 : (Math.random() - 0.5) * 1.4))
       .applyQuaternion(vRoot.quaternion)
       .add(vRoot.position);
-    walkAwayPos.x = THREE.MathUtils.clamp(walkAwayPos.x, -34, 34);
-    walkAwayPos.z = THREE.MathUtils.clamp(walkAwayPos.z, -34, 34);
+    walkAwayPos.x = THREE.MathUtils.clamp(walkAwayPos.x, -72, 72);
+    walkAwayPos.z = THREE.MathUtils.clamp(walkAwayPos.z, -72, 72);
     resolveCircleCollisions(walkAwayPos, 0.55, village.colliders);
     walkAwayPos.y = getTerrainHeight(walkAwayPos.x, walkAwayPos.z);
 
@@ -634,7 +699,7 @@ function init(): void {
       walkAwayTarget: new THREE.Vector3(),
       hopHeight: vehicle === 'bike' ? 0.65 : vehicle === 'car' ? 0.85 : 1.05,
       isPlayer,
-      timer: shouldWalk ? 7.5 : 1.0,
+      timer: shouldWalk ? 12.0 : 1.0,
     };
     if (isPlayer) {
       actor.doll.setSelected(false);
@@ -687,16 +752,7 @@ function init(): void {
       actor.isNpcDriving = true;
       npcDriveTimer = 11 + Math.random() * 5;
       npcHonkTimer = 2.8 + Math.random() * 2.5;
-      let bestIdx = 0;
-      let bestDist = Infinity;
-      CAR_LOOP_WAYPOINTS.forEach((wp, i) => {
-        const d = wp.distanceTo(car.root.position);
-        if (d < bestDist) {
-          bestDist = d;
-          bestIdx = (i + 1) % CAR_LOOP_WAYPOINTS.length;
-        }
-      });
-      npcWaypointIndex = bestIdx;
+      npcWaypointIndex = findNextWaypointIndex(car.root.position, CAR_LOOP_WAYPOINTS);
       const lines = t().car.npcDriveLines;
       actor.dialogueCloud.showTemporaryLine(lines[Math.floor(Math.random() * lines.length)], 5.5);
     } else if (tr.vehicle === 'bike') {
@@ -704,7 +760,7 @@ function init(): void {
       actor.isNpcBiking = true;
       npcBikeTimer = 10 + Math.random() * 5;
       npcBellTimer = 2.6 + Math.random() * 2.5;
-      npcBikeWaypointIdx = (npcBikeWaypointIdx + 1) % BIKE_LOOP_WAYPOINTS.length;
+      npcBikeWaypointIdx = findNextWaypointIndex(bike.root.position, BIKE_LOOP_WAYPOINTS);
       const lines = t().bike.npcRideLines;
       actor.dialogueCloud.showTemporaryLine(lines[Math.floor(Math.random() * lines.length)], 5.0);
     } else if (tr.vehicle === 'bus') {
@@ -713,7 +769,7 @@ function init(): void {
         npcBusDriver = actor;
         npcBusTimer = 13 + Math.random() * 5;
         npcBusHonkTimer = 3.5 + Math.random() * 2.5;
-        npcBusWaypointIdx = (npcBusWaypointIdx + 1) % BUS_LOOP_WAYPOINTS.length;
+        npcBusWaypointIdx = findNextWaypointIndex(bus.root.position, BUS_LOOP_WAYPOINTS);
         actor.dialogueCloud.showTemporaryLine(t().bus.honkText, 4.5);
         boardNearbyBunniesOntoBus(3);
       } else {
@@ -804,7 +860,7 @@ function init(): void {
         getVehicleRoot(tr.vehicle).position.x - pos.x,
         getVehicleRoot(tr.vehicle).position.z - pos.z
       );
-      if (dist > 22) {
+      if (dist > 48) {
         actor.vehicleTransition = null;
         return;
       }
@@ -1323,6 +1379,8 @@ function init(): void {
     updateBikeHudText();
     updateBusHudText();
     updateCottageHudText();
+    updateTalkHudText();
+    dialogueBox.refreshLocale();
   }
 
   function toggleRoasting(): void {
@@ -1372,6 +1430,8 @@ function init(): void {
     updateBikeHudText();
     updateBusHudText();
     updateCottageHudText();
+    updateTalkHudText();
+    dialogueBox.refreshLocale();
   }
 
   function updateBbqHudText(): void {
@@ -1394,6 +1454,7 @@ function init(): void {
 
   function selectRabbit(index: number): void {
     if (index < 0 || index >= rabbits.length) return;
+    dialogueBox.close();
     if (isIndoors) {
       exitCottage();
     }
@@ -1490,6 +1551,7 @@ function init(): void {
     ctrlFlyEl.textContent = tr.controls.fly;
     ctrlKungfuEl.textContent = tr.controls.kungfu;
     ctrlShoveEl.textContent = tr.controls.shove;
+    ctrlTalkEl.textContent = tr.controls.talk;
     ctrlOrbitEl.textContent = tr.controls.orbit;
     ctrlZoomEl.textContent = tr.controls.zoom;
     ctrlClickKeyEl.textContent = tr.controls.clickRabbitKey;
@@ -1511,6 +1573,8 @@ function init(): void {
     updateBikeHudText();
     updateBusHudText();
     updateCottageHudText();
+    updateTalkHudText();
+    dialogueBox.refreshLocale();
   }
 
   langZhBtn.addEventListener('click', () => applyLocale('zh-TW'));
@@ -1519,8 +1583,22 @@ function init(): void {
   applyLocale(getLocale());
   selectRabbit(0);
 
-  // Number keys 1-9 and 0 (for #10) to quick-switch rabbit dolls; E to BBQ; R to swap food
+  // Number keys 1-9 and 0 (for #10) to quick-switch rabbit dolls; E to BBQ; R to swap food; T to talk
   window.addEventListener('keydown', (e) => {
+    if (dialogueBox.isOpen()) {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        dialogueBox.close();
+      } else if (
+        !e.repeat &&
+        (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyT' || e.code === 'KeyE')
+      ) {
+        e.preventDefault();
+        dialogueBox.advance();
+      }
+      return;
+    }
+
     if (e.key >= '1' && e.key <= '9') {
       const idx = Number(e.key) - 1;
       if (idx < rabbits.length) {
@@ -1528,6 +1606,8 @@ function init(): void {
       }
     } else if (e.key === '0' && rabbits.length >= 10) {
       selectRabbit(9);
+    } else if (e.code === 'KeyT' && !e.repeat) {
+      startTalkingToNearest();
     } else if (e.code === 'KeyE' && !e.repeat) {
       if (
         isIndoors ||
@@ -1547,8 +1627,10 @@ function init(): void {
         toggleCar();
       } else if (isBiking || nearBike) {
         toggleBike();
-      } else {
+      } else if (nearBbq || isRoasting) {
         toggleRoasting();
+      } else if (nearTalkRabbit) {
+        startTalkingToNearest();
       }
     } else if (e.code === 'KeyG' && !e.repeat && playerBusRole !== 'none') {
       boardNearbyBunniesOntoBus(4);
@@ -1581,6 +1663,7 @@ function init(): void {
   }
 
   canvas.addEventListener('click', (e) => {
+    if (dialogueBox.isOpen()) return;
     if (!followCamera.wasClick()) return;
     const picked = pickRabbitAtEvent(e);
     if (picked !== -1) {
@@ -1653,6 +1736,7 @@ function init(): void {
       carPromptEl.classList.add('hidden');
       bikePromptEl.classList.add('hidden');
       busPromptEl.classList.add('hidden');
+      talkPromptEl.classList.add('hidden');
 
       if (isSleeping) {
         activeActor.doll.updateAnimation({
@@ -1731,7 +1815,7 @@ function init(): void {
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
-            if (r.staysAtHome || r.chapelDutyActive) continue;
+            if (r.staysAtHome || r.chapelDutyActive || r.talkingToPlayer) continue;
             if (
               r.interactionMode !== 'none' ||
               r.inRingMatch ||
@@ -1810,7 +1894,7 @@ function init(): void {
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
-            if (r.staysAtHome || r.chapelDutyActive) continue;
+            if (r.staysAtHome || r.chapelDutyActive || r.talkingToPlayer) continue;
             if (
               r.interactionMode !== 'none' ||
               r.inRingMatch ||
@@ -1895,7 +1979,7 @@ function init(): void {
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
-            if (r.staysAtHome || r.chapelDutyActive) continue;
+            if (r.staysAtHome || r.chapelDutyActive || r.talkingToPlayer) continue;
             if (
               r.interactionMode !== 'none' ||
               r.inRingMatch ||
@@ -1943,8 +2027,35 @@ function init(): void {
       playerSlideCooldown = Math.max(0, playerSlideCooldown - dt);
     }
 
+    dialogueBox.update(dt);
+    const isTalking = dialogueBox.isOpen();
+
     if (activeActor.vehicleTransition) {
       updateVehicleTransition(activeActor, dt, elapsed);
+    } else if (isTalking) {
+      const talkingNpc = dialogueBox.getNpc();
+      activeActor.velocity.set(0, 0, 0);
+      if (talkingNpc) {
+        const dx = talkingNpc.doll.root.position.x - activeActor.doll.root.position.x;
+        const dz = talkingNpc.doll.root.position.z - activeActor.doll.root.position.z;
+        if (Math.hypot(dx, dz) > 0.05) {
+          const targetYaw = Math.atan2(dx, dz);
+          const diff = Math.atan2(
+            Math.sin(targetYaw - activeActor.doll.root.rotation.y),
+            Math.cos(targetYaw - activeActor.doll.root.rotation.y)
+          );
+          activeActor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+        }
+      }
+      activeActor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 0,
+        maxSpeed: 4.5,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+      });
     } else if (playerSlidePhase !== 'none') {
       // Player bunny is climbing up the wooden stairs (梯級) and sliding down the pink chute!
       const sp = village.slidePath;
@@ -2114,16 +2225,16 @@ function init(): void {
       activePos.x - bus.root.position.x,
       activePos.z - bus.root.position.z
     );
-    nearBus = !onBusAsPlayer && !isDriving && !isBiking && !playerBusyTransition && distToBus < 4.5;
-    busPromptEl.classList.toggle('hidden', !(onBusAsPlayer || nearBus));
+    nearBus = !isTalking && !onBusAsPlayer && !isDriving && !isBiking && !playerBusyTransition && distToBus < 4.5;
+    busPromptEl.classList.toggle('hidden', isTalking || !(onBusAsPlayer || nearBus));
 
     // Car proximity prompt
     const distToCar = Math.hypot(
       activePos.x - car.root.position.x,
       activePos.z - car.root.position.z
     );
-    nearCar = !isDriving && !isBiking && !onBusAsPlayer && !playerBusyTransition && !nearBus && distToCar < 3.8;
-    carPromptEl.classList.toggle('hidden', !(isDriving || nearCar));
+    nearCar = !isTalking && !isDriving && !isBiking && !onBusAsPlayer && !playerBusyTransition && !nearBus && distToCar < 3.8;
+    carPromptEl.classList.toggle('hidden', isTalking || !(isDriving || nearCar));
 
     // Bike proximity prompt
     const distToBike = Math.hypot(
@@ -2131,8 +2242,8 @@ function init(): void {
       activePos.z - bike.root.position.z
     );
     nearBike =
-      !isBiking && !isDriving && !onBusAsPlayer && !playerBusyTransition && !nearCar && !nearBus && distToBike < 3.4;
-    bikePromptEl.classList.toggle('hidden', !(isBiking || nearBike));
+      !isTalking && !isBiking && !isDriving && !onBusAsPlayer && !playerBusyTransition && !nearCar && !nearBus && distToBike < 3.4;
+    bikePromptEl.classList.toggle('hidden', isTalking || !(isBiking || nearBike));
 
     // BBQ proximity & cozy roasting state (hidden while riding or next to vehicle)
     const distToBbq = Math.hypot(
@@ -2140,6 +2251,7 @@ function init(): void {
       activePos.z - village.bbqSpot.z
     );
     nearBbq =
+      !isTalking &&
       !isDriving &&
       !isBiking &&
       !onBusAsPlayer &&
@@ -2152,7 +2264,7 @@ function init(): void {
 
     // Cottage front-door proximity (hidden while riding or near vehicle/BBQ)
     let closestDoor: CottageDoorSpot | null = null;
-    if (!isDriving && !isBiking && !onBusAsPlayer && !playerBusyTransition && !nearCar && !nearBike && !nearBus && !nearBbq) {
+    if (!isTalking && !isDriving && !isBiking && !onBusAsPlayer && !playerBusyTransition && !nearCar && !nearBike && !nearBus && !nearBbq) {
       let bestD = 3.1;
       for (const door of village.cottageDoors) {
         const d = Math.hypot(activePos.x - door.pos.x, activePos.z - door.pos.z);
@@ -2167,6 +2279,49 @@ function init(): void {
       updateCottageHudText();
     }
     cottagePromptEl.classList.toggle('hidden', !nearDoor);
+
+    // Nearby rabbit conversation prompt (shown when on foot and not near vehicles/BBQ/door)
+    let closestTalkTarget: RabbitActor | null = null;
+    if (
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !isRoasting &&
+      playerSlidePhase === 'none' &&
+      !playerBusyTransition &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq &&
+      !nearDoor
+    ) {
+      let bestDist = 3.35;
+      for (let i = 0; i < rabbits.length; i++) {
+        if (i === activeIndex) continue;
+        const r = rabbits[i];
+        if (
+          r.isNpcDriving ||
+          r.isNpcBiking ||
+          r.isOnBus ||
+          r.vehicleTransition !== null ||
+          r.inRingMatch ||
+          r.knockedDownTimer > 0
+        ) {
+          continue;
+        }
+        const d = r.doll.root.position.distanceTo(activePos);
+        if (d < bestDist) {
+          bestDist = d;
+          closestTalkTarget = r;
+        }
+      }
+    }
+    if (closestTalkTarget !== nearTalkRabbit) {
+      nearTalkRabbit = closestTalkTarget;
+      updateTalkHudText();
+    }
+    talkPromptEl.classList.toggle('hidden', !nearTalkRabbit);
 
     if (isRoasting) {
       if (!nearBbq) {
@@ -2268,7 +2423,7 @@ function init(): void {
             : actor.doll.root.position;
       const distToPlayer = isPlayer ? 0 : actorWorldPos.distanceTo(activePos);
       // Keep dialogue cloud visible even if player is controlling 訓覺兔 during the sacred Thor Shawl chant!
-      const hideCloud = isPlayer && !thorScarf.isActiveFor(actor);
+      const hideCloud = (isPlayer && !thorScarf.isActiveFor(actor)) || actor.talkingToPlayer;
       actor.dialogueCloud.update(dt, elapsed, hideCloud, distToPlayer);
     }
 

@@ -68,6 +68,26 @@
         <span class="cottage-status" id="cottage-status"></span>
       </div>
 
+      <div class="talk-prompt hidden" id="talk-prompt">
+        <button type="button" class="talk-btn" id="talk-action-btn">按 T 傾偈 💬</button>
+      </div>
+
+      <section class="dialogue-box hidden" id="dialogue-box" aria-live="polite" aria-label="Rabbit dialogue">
+        <div class="dialogue-card" id="dialogue-card">
+          <div class="dialogue-header">
+            <div class="dialogue-speaker">
+              <span class="rabbit-swatch dialogue-swatch" id="dialogue-swatch"></span>
+              <span class="dialogue-speaker-name" id="dialogue-speaker-name"></span>
+              <span class="dialogue-pair-badge hidden" id="dialogue-pair-badge">✨ 特別對話</span>
+            </div>
+            <button type="button" class="dialogue-close-btn" id="dialogue-close-btn" aria-label="Close">✕</button>
+          </div>
+          <p class="dialogue-text" id="dialogue-text"></p>
+          <div class="dialogue-choices hidden" id="dialogue-choices"></div>
+          <div class="dialogue-hint" id="dialogue-hint">點擊 / 空白鍵 繼續 ▾</div>
+        </div>
+      </section>
+
       <aside class="hud-controls" id="hud-controls">
         <div class="controls-row">
           <kbd>W A S D</kbd><span id="ctrl-move">Move</span>
@@ -76,6 +96,7 @@
           <kbd>F</kbd><span id="ctrl-fly">Ear Helicopter 🚁</span>
           <kbd>K</kbd><span id="ctrl-kungfu">Kung Fu 🥋</span>
           <kbd>P</kbd><span id="ctrl-shove">Shove 👋</span>
+          <kbd>T</kbd><span id="ctrl-talk">Talk 💬</span>
           <kbd>Drag</kbd><span id="ctrl-orbit">Orbit</span>
           <kbd>Scroll</kbd><span id="ctrl-zoom">Zoom</span>
           <kbd id="ctrl-click-key">Click Rabbit</kbd><span id="ctrl-switch">Switch</span>

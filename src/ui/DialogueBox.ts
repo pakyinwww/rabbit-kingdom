@@ -28,7 +28,6 @@ export class DialogueBox {
   private player: RabbitActor | null = null;
   private npc: RabbitActor | null = null;
   private script: DialogueScript | null = null;
-  private isPairSpecial = false;
   private currentChatIndex = 0;
 
   private phase: DialoguePhase = 'opening';
@@ -94,7 +93,6 @@ export class DialogueBox {
       chatIndex
     );
     this.script = script;
-    this.isPairSpecial = isPairSpecial;
     this.phase = 'opening';
     this.selectedChoiceIndex = -1;
     this.lines = script.opening.map(normalizeLine);
@@ -270,7 +268,6 @@ export class DialogueBox {
       this.currentChatIndex
     );
     this.script = script;
-    this.isPairSpecial = isPairSpecial;
     this.pairBadgeEl.textContent = t().talk.pairBadge;
     this.pairBadgeEl.classList.toggle('hidden', !isPairSpecial);
     this.closeBtn.title = t().talk.escHint;

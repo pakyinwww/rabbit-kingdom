@@ -1,9 +1,19 @@
 import * as THREE from 'three';
-import { getPathFactor, getTerrainHeight, POND_CENTER, POND_RADIUS, WORLD_RADIUS } from './terrain';
+import {
+  getPathFactor,
+  getRingRoadDistance,
+  getTerrainHeight,
+  PARKING_LOT_CENTER,
+  POND_CENTER,
+  POND_RADIUS,
+  RING_ROAD,
+  sampleRingRoadPoint,
+  WORLD_RADIUS,
+} from './terrain';
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
 
+export { PARKING_LOT_CENTER };
 export const CHRISTMAS_STALL = { x: 28.5, z: -6.8, rotY: -Math.PI / 2 };
-export const PARKING_LOT_CENTER = { x: 0, z: 20.0 };
 
 export interface ParkingSpot {
   x: number;
@@ -248,7 +258,8 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   // 11. Sunny Rabbit Playground Park (North: Slide, Swings, Seesaw, Trampoline, Spinner & Boxing Ring!)
   const park = buildPlaygroundPark(root, colliders);
 
-  // 12. Cozy Village Parking Lot (South: 3 marked bays for Bus, Car & Bike!)
+  // 12. Scenic Outer Ring Road (環村外圍馬路) & Roadside Parking Lot (馬路旁兔兔停車場)
+  buildRingRoad(root, colliders);
   const parkingSpots = buildParkingLot(root, colliders);
 
   return {
@@ -766,6 +777,7 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
     if (Math.hypot(x - 30.5, z - 0.0) < 9.5) continue;
     if (Math.hypot(x - CHRISTMAS_STALL.x, z - CHRISTMAS_STALL.z) < 4.2) continue;
     if (Math.hypot(x - 0, z - -39.5) < 20.0) continue;
+    if (getRingRoadDistance(x, z) < RING_ROAD.width * 0.5 + 3.0) continue;
     if (
       Math.abs(x - PARKING_LOT_CENTER.x) < 8.4 &&
       Math.abs(z - PARKING_LOT_CENTER.z) < 6.2
@@ -840,6 +852,7 @@ function buildMeadowFlora(
     if (Math.hypot(cx - -21.5, cz - -19.5) < 8.2) continue;
     if (Math.hypot(cx - 30.5, cz - 0.0) < 8.2) continue;
     if (Math.hypot(cx - 0, cz - -39.5) < 18.8) continue;
+    if (getRingRoadDistance(cx, cz) < RING_ROAD.width * 0.5 + 1.8) continue;
     if (
       Math.abs(cx - PARKING_LOT_CENTER.x) < 7.8 &&
       Math.abs(cz - PARKING_LOT_CENTER.z) < 5.4
@@ -1966,7 +1979,151 @@ function buildPlaygroundPark(
 }
 
 /**
- * Builds a cozy storybook 3-bay Village Parking Lot (南面兔兔停車場) at the south end of the main lane,
+ * Builds a scenic storybook asphalt Ring Road looping smoothly around the entire outer perimeter
+ * of Rabbit Kingdom, complete with dashed lane markings, curbs, crosswalk, and roadside lamps.
+ */
+function buildRingRoad(parent: THREE.Object3D, colliders: CircleCollider[]): void {
+  const roadGroup = new THREE.Group();
+
+  const asphaltMat = new THREE.MeshStandardMaterial({
+    color: '#7f8791',
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const curbMat = new THREE.MeshStandardMaterial({ color: '#ddd4c6', roughness: 0.9 });
+  const lineMat = new THREE.MeshStandardMaterial({ color: '#fff8ea', roughness: 0.72 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: '#7a583f', roughness: 0.85 });
+  const lampGlowMat = new THREE.MeshStandardMaterial({
+    color: '#fff6d6',
+    emissive: '#ffd97d',
+    emissiveIntensity: 0.75,
+    roughness: 0.25,
+  });
+
+  const segments = 144;
+  const halfW = RING_ROAD.width * 0.5;
+
+  // Helper to build a smooth closed flat ribbon mesh following the ring road ellipse
+  const buildRibbon = (
+    innerOffset: number,
+    outerOffset: number,
+    yHeight: number,
+    mat: THREE.Material,
+    skipOuterEntrance = false
+  ): THREE.Mesh => {
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const indices: number[] = [];
+
+    for (let i = 0; i < segments; i++) {
+      const t0 = (i / segments) * Math.PI * 2;
+      const t1 = ((i + 1) / segments) * Math.PI * 2;
+      const pMid = sampleRingRoadPoint((t0 + t1) * 0.5, (innerOffset + outerOffset) * 0.5);
+
+      // Leave a clean driveway opening where the south parking lot meets the outer road edge
+      if (skipOuterEntrance && pMid.z > 35 && Math.abs(pMid.x - PARKING_LOT_CENTER.x) < 6.45) {
+        continue;
+      }
+
+      const in0 = sampleRingRoadPoint(t0, innerOffset);
+      const out0 = sampleRingRoadPoint(t0, outerOffset);
+      const in1 = sampleRingRoadPoint(t1, innerOffset);
+      const out1 = sampleRingRoadPoint(t1, outerOffset);
+
+      const base = positions.length / 3;
+      const pts = [in0, out0, out1, in1];
+      for (const p of pts) {
+        positions.push(p.x, getTerrainHeight(p.x, p.z) + yHeight, p.z);
+        normals.push(0, 1, 0);
+      }
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setIndex(indices);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+
+  // Main asphalt road deck
+  roadGroup.add(buildRibbon(-halfW, halfW, 0.04, asphaltMat, false));
+
+  // Inner & outer stone shoulder curbs (outer curb opens cleanly for the roadside parking lot)
+  roadGroup.add(buildRibbon(-halfW - 0.28, -halfW + 0.02, 0.075, curbMat, false));
+  roadGroup.add(buildRibbon(halfW - 0.02, halfW + 0.28, 0.075, curbMat, true));
+
+  // Crisp inner & outer edge paint lines
+  roadGroup.add(buildRibbon(-halfW + 0.18, -halfW + 0.3, 0.052, lineMat, false));
+  roadGroup.add(buildRibbon(halfW - 0.3, halfW - 0.18, 0.052, lineMat, true));
+
+  // Dashed warm-white center lane divider around the entire loop
+  const dashCount = 72;
+  const dashGeo = new THREE.BoxGeometry(0.16, 0.016, 2.05);
+  for (let i = 0; i < dashCount; i++) {
+    const theta = (i / dashCount) * Math.PI * 2;
+    const p = sampleRingRoadPoint(theta, 0);
+    // Tangent along ellipse: (-radiusX * sin(t), radiusZ * cos(t))
+    const tx = -RING_ROAD.radiusX * Math.sin(theta);
+    const tz = RING_ROAD.radiusZ * Math.cos(theta);
+    const dash = new THREE.Mesh(dashGeo, lineMat);
+    dash.position.set(p.x, getTerrainHeight(p.x, p.z) + 0.052, p.z);
+    dash.rotation.y = Math.atan2(tx, tz);
+    dash.receiveShadow = true;
+    roadGroup.add(dash);
+  }
+
+  // Cute zebra crosswalk on the south ring road connecting the village lane to the parking lot
+  const crossZ = RING_ROAD.centerZ + RING_ROAD.radiusZ;
+  const stripeGeo = new THREE.BoxGeometry(0.45, 0.016, RING_ROAD.width - 1.0);
+  for (let i = -3; i <= 3; i++) {
+    const sx = i * 0.85;
+    const stripe = new THREE.Mesh(stripeGeo, lineMat);
+    stripe.position.set(sx, getTerrainHeight(sx, crossZ) + 0.054, crossZ);
+    stripe.receiveShadow = true;
+    roadGroup.add(stripe);
+  }
+
+  // Storybook roadside lantern posts along the outer edge of the ring road
+  const lampCount = 18;
+  const postGeo = new THREE.CylinderGeometry(0.08, 0.11, 2.75, 8);
+  const armGeo = new THREE.BoxGeometry(0.08, 0.08, 0.55);
+  const bulbGeo = new THREE.SphereGeometry(0.18, 10, 8);
+  const capGeo = new THREE.ConeGeometry(0.24, 0.18, 8);
+
+  for (let i = 0; i < lampCount; i++) {
+    const theta = (i / lampCount) * Math.PI * 2;
+    const p = sampleRingRoadPoint(theta, halfW + 1.05);
+    // Keep the parking lot apron & entrance clear of lamp posts
+    if (p.z > 38 && Math.abs(p.x - PARKING_LOT_CENTER.x) < 8.5) continue;
+
+    const lamp = new THREE.Group();
+    lamp.position.set(p.x, getTerrainHeight(p.x, p.z), p.z);
+    // Face inward toward the road centerline
+    lamp.rotation.y = Math.atan2(-p.nx, -p.nz);
+
+    const post = new THREE.Mesh(postGeo, woodMat);
+    post.position.y = 1.375;
+    post.castShadow = true;
+    const arm = new THREE.Mesh(armGeo, woodMat);
+    arm.position.set(0, 2.68, 0.24);
+    const bulb = new THREE.Mesh(bulbGeo, lampGlowMat);
+    bulb.position.set(0, 2.5, 0.48);
+    const cap = new THREE.Mesh(capGeo, woodMat);
+    cap.position.set(0, 2.7, 0.48);
+
+    lamp.add(post, arm, bulb, cap);
+    roadGroup.add(lamp);
+    colliders.push({ x: p.x, z: p.z, radius: 0.35, height: 2.8 });
+  }
+
+  parent.add(roadGroup);
+}
+
+/**
+ * Builds a cozy storybook 3-bay Village Parking Lot (環馬路旁兔兔停車場) alongside the south ring road,
  * with marked spaces for the Tour Bus, Convertible Car, and Vintage Bicycle!
  */
 function buildParkingLot(
@@ -2002,9 +2159,9 @@ function buildParkingLot(
     roughness: 0.3,
   });
 
-  // Main paved parking apron
+  // Main paved parking apron (slightly below ring road surface so driveway merge has zero z-fighting)
   const apron = new THREE.Mesh(new THREE.BoxGeometry(lotWidth, 0.08, lotDepth), asphaltMat);
-  apron.position.y = 0.02;
+  apron.position.y = -0.008;
   apron.receiveShadow = true;
   lot.add(apron);
 
@@ -2024,7 +2181,7 @@ function buildParkingLot(
   }
 
   // Painted parking bay lines (4 dividers + back baseline for 3 side-by-side spaces)
-  const lineY = 0.066;
+  const lineY = 0.038;
   const bayFrontZ = -lotDepth / 2 + 0.7;
   const bayBackZ = bayFrontZ + bayDepth;
   const bayCenterZ = (bayFrontZ + bayBackZ) / 2;

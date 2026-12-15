@@ -5,6 +5,67 @@ export const POND_CENTER = { x: 11.2, z: 13.2 };
 export const POND_RADIUS = 3.6;
 
 /**
+ * Outer scenic ring road looping smoothly around the entire village (including the North Playground Park).
+ */
+export const RING_ROAD = {
+  centerX: 0,
+  centerZ: -11,
+  radiusX: 46,
+  radiusZ: 54,
+  width: 5.8,
+};
+
+/**
+ * Roadside Village Parking Lot placed directly along the outer edge of the south ring road.
+ */
+export const PARKING_LOT_CENTER = {
+  x: 0,
+  z: RING_ROAD.centerZ + RING_ROAD.radiusZ + RING_ROAD.width * 0.5 + 3.3, // 49.2
+};
+
+/**
+ * Approximate Euclidean distance from (x, z) to the outer ring road centerline.
+ */
+export function getRingRoadDistance(x: number, z: number): number {
+  const nx = (x - RING_ROAD.centerX) / RING_ROAD.radiusX;
+  const nz = (z - RING_ROAD.centerZ) / RING_ROAD.radiusZ;
+  const normR = Math.hypot(nx, nz);
+  if (normR < 1e-5) {
+    return Math.min(RING_ROAD.radiusX, RING_ROAD.radiusZ);
+  }
+  const gradLen = Math.hypot(nx / RING_ROAD.radiusX, nz / RING_ROAD.radiusZ);
+  return Math.abs(normR - 1) * normR / gradLen;
+}
+
+/**
+ * Returns a point (x, z) and unit outward normal (nx, nz) on the ring road ellipse at angle `theta`
+ * (theta = 0 is East, PI/2 is South, PI is West, 3*PI/2 is North).
+ */
+export function sampleRingRoadPoint(theta: number, radialOffset = 0): {
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+} {
+  const cosT = Math.cos(theta);
+  const sinT = Math.sin(theta);
+  const bx = RING_ROAD.centerX + RING_ROAD.radiusX * cosT;
+  const bz = RING_ROAD.centerZ + RING_ROAD.radiusZ * sinT;
+  // Outward normal to ellipse (x/a)^2 + (z/b)^2 = 1 is proportional to (cosT/a, sinT/b)
+  const rawNx = cosT / RING_ROAD.radiusX;
+  const rawNz = sinT / RING_ROAD.radiusZ;
+  const nLen = Math.hypot(rawNx, rawNz) || 1;
+  const nx = rawNx / nLen;
+  const nz = rawNz / nLen;
+  return {
+    x: bx + nx * radialOffset,
+    z: bz + nz * radialOffset,
+    nx,
+    nz,
+  };
+}
+
+/**
  * Smooth continuous terrain height function.
  * Keeps the central village & big north park valley gently flat while rolling into soft hills around the meadow,
  * and carves a gentle basin for the village pond.
@@ -23,6 +84,17 @@ export function getTerrainHeight(x: number, z: number): number {
 
   let h = Math.max(0, (hills + 1.2) * plazaBlend + outerRise);
 
+  // Smoothly level the outer ring road corridor & roadside parking lot so paving sits flush
+  const roadDist = getRingRoadDistance(x, z);
+  const roadFlat =
+    1 - THREE.MathUtils.smoothstep(roadDist, RING_ROAD.width * 0.65, RING_ROAD.width * 0.65 + 7.5);
+  const parkDx = Math.max(0, Math.abs(x - PARKING_LOT_CENTER.x) - 7.4);
+  const parkDz = Math.max(0, Math.abs(z - PARKING_LOT_CENTER.z) - 4.8);
+  const parkDist = Math.hypot(parkDx, parkDz);
+  const parkFlat = 1 - THREE.MathUtils.smoothstep(parkDist, 0.5, 6.5);
+  const flatBlend = Math.max(roadFlat, parkFlat);
+  h *= 1 - flatBlend;
+
   // Smoothly dip terrain to form the village pond basin
   const pondDist = Math.hypot(x - POND_CENTER.x, z - POND_CENTER.z);
   const pondDip = 1 - THREE.MathUtils.smoothstep(pondDist, POND_RADIUS * 0.45, POND_RADIUS * 1.18);
@@ -40,8 +112,8 @@ interface PathSegment {
 }
 
 const VILLAGE_PATHS: PathSegment[] = [
-  // Main north-south lane (leads straight north to the spacious Playground Park)
-  { ax: 0, az: -26, bx: 0, bz: 22, width: 2.5 },
+  // Main north-south lane (leads north to Playground Park & south to the Ring Road + Parking Lot)
+  { ax: 0, az: -26, bx: 0, bz: 40.5, width: 2.5 },
   // East-west lane (connects Boxing Gym to Wedding Chapel)
   { ax: -26, az: 0, bx: 26, bz: 0, width: 2.3 },
   // Diagonal spurs to the 4 spacious cottages

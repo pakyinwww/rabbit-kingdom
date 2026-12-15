@@ -414,6 +414,7 @@ export interface RabbitActor {
   isNpcDriving: boolean;
   isNpcBiking: boolean;
   isOnBus: boolean;
+  talkingToPlayer: boolean;
   vehicleTransition: VehicleTransition | null;
   vehicleSafeTimer: number;
 }
@@ -524,6 +525,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isNpcDriving: false,
       isNpcBiking: false,
       isOnBus: false,
+      talkingToPlayer: false,
       vehicleTransition: null,
       vehicleSafeTimer: 0,
     };
@@ -1037,6 +1039,7 @@ export function updateRabbitInteractions(
     const a = rabbits[i];
     if (
       a.staysAtHome ||
+      a.talkingToPlayer ||
       a.isNpcDriving ||
       a.isNpcBiking ||
       a.isOnBus ||
@@ -1057,6 +1060,7 @@ export function updateRabbitInteractions(
       const b = rabbits[j];
       if (
         b.staysAtHome ||
+        b.talkingToPlayer ||
         b.isNpcDriving ||
         b.isNpcBiking ||
         b.isOnBus ||
@@ -1122,6 +1126,46 @@ export function updateAutonomousRabbit(
   playerPos?: THREE.Vector3
 ): void {
   const pos = actor.doll.root.position;
+  if (actor.talkingToPlayer) {
+    actor.velocity.set(0, 0, 0);
+    if (playerPos) {
+      const dx = playerPos.x - pos.x;
+      const dz = playerPos.z - pos.z;
+      if (Math.hypot(dx, dz) > 0.05) {
+        const targetYaw = Math.atan2(dx, dz);
+        const diff = Math.atan2(
+          Math.sin(targetYaw - actor.doll.root.rotation.y),
+          Math.cos(targetYaw - actor.doll.root.rotation.y)
+        );
+        actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+      }
+    }
+    // Allow happy little reaction hops while chatting!
+    const groundY = actor.staysAtHome ? actor.homePos.y : getTerrainHeight(pos.x, pos.z);
+    let justLanded = false;
+    if (!actor.isGrounded || actor.verticalVelocity > 0) {
+      actor.verticalVelocity -= GRAVITY * dt;
+      pos.y += actor.verticalVelocity * dt;
+      if (pos.y <= groundY) {
+        pos.y = groundY;
+        actor.verticalVelocity = 0;
+        actor.isGrounded = true;
+        justLanded = true;
+      }
+    } else {
+      pos.y = groundY;
+    }
+    actor.doll.updateAnimation({
+      dt,
+      elapsed,
+      speed: 0,
+      maxSpeed: 1,
+      verticalVelocity: actor.verticalVelocity,
+      isGrounded: actor.isGrounded,
+      justLanded,
+    });
+    return;
+  }
   if (actor.staysAtHome) {
     pos.copy(actor.homePos);
     actor.doll.root.rotation.y = CHRISTMAS_STALL.rotY;
