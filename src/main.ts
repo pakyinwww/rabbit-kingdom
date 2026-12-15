@@ -2418,9 +2418,9 @@ function init(): void {
         car.update(dt, false, village.colliders);
         npcDriveCooldown -= dt;
         if (npcDriveCooldown <= 0 && !isSeatReservedOrTaken('car', 'driver', -1)) {
-          // 30% chance: 大B (heartie) heads out to drive an away-from-lot car back to the parking lot!
+          // 60% chance: 大B (heartie) heads out to drive an away-from-lot car back to the parking lot!
           let candidate: RabbitActor | null = null;
-          if (isVehicleAwayFromParking('car') && isHeartieFreeForValet() && Math.random() < 0.3) {
+          if (isVehicleAwayFromParking('car') && isHeartieFreeForValet() && Math.random() < 0.6) {
             candidate = heartieActor;
           } else {
             // Pick a nearby free non-controlled bunny to walk over and hop in!
@@ -2519,7 +2519,7 @@ function init(): void {
         npcBikeCooldown -= dt;
         if (npcBikeCooldown <= 0 && !isSeatReservedOrTaken('bike', 'driver', -1)) {
           let candidate: RabbitActor | null = null;
-          if (isVehicleAwayFromParking('bike') && isHeartieFreeForValet() && Math.random() < 0.3) {
+          if (isVehicleAwayFromParking('bike') && isHeartieFreeForValet() && Math.random() < 0.6) {
             candidate = heartieActor;
           } else {
             let bestDist = Infinity;
@@ -2637,7 +2637,7 @@ function init(): void {
             playerBusRole !== 'passenger' &&
             isVehicleAwayFromParking('bus') &&
             isHeartieFreeForValet() &&
-            Math.random() < 0.3
+            Math.random() < 0.6
           ) {
             candidate = heartieActor;
           } else {
