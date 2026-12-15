@@ -10,6 +10,7 @@ import { t, type BbqFoodId } from '../i18n/translations';
 import { getTerrainHeight } from '../world/terrain';
 import {
   resolveCircleCollisions,
+  CHRISTMAS_STALL,
   type CircleCollider,
   type ParkPlaySpot,
   type ParkSpotKind,
@@ -279,12 +280,62 @@ export const RABBIT_FAMILY_CONFIGS: RabbitDollConfig[] = [
     scale: 1.04,
     seed: 2020,
   },
+  {
+    id: 'velvet',
+    name: '黑裙兔',
+    furColor: '#f5efe3',
+    innerEarColor: '#edbabe',
+    noseColor: '#412525',
+    shirtColor: '#151419',
+    shirtAccentColor: '#242329',
+    shirtPattern: 'wool',
+    shortsColor: '#151419',
+    outfitStyle: 'sleevelessDress',
+    bowColor: '#151419',
+    bunnyCharmColor: '#f5a9bd',
+    scale: 0.94,
+    seed: 2222,
+  },
+  {
+    id: 'poppy',
+    name: '手袋兔',
+    furColor: '#15141a',
+    innerEarColor: '#f4e7d9',
+    noseColor: '#603c37',
+    eyeRimColor: '#fff5e7',
+    shirtColor: '#f3cebd',
+    shirtAccentColor: '#c98983',
+    shirtPattern: 'corduroy',
+    shortsColor: '#b51b42',
+    skirtColor: '#b51b42',
+    outfitStyle: 'sleevelessDress',
+    bowColor: '#b51b42',
+    bunnyBag: { color: '#fffaf4', earColor: '#f09cae' },
+    scale: 0.92,
+    seed: 2323,
+  },
+  {
+    id: 'noel',
+    name: '聖誕兔',
+    furColor: '#eee4d6',
+    innerEarColor: '#e5b7b5',
+    noseColor: '#4e302a',
+    shirtColor: '#513635',
+    shirtAccentColor: '#694c46',
+    shirtPattern: 'corduroy',
+    shortsColor: '#513635',
+    bowColor: '#bf1031',
+    outfitStyle: 'santa',
+    scale: 0.9,
+    seed: 2121,
+  },
 ];
 
 export interface RabbitActor {
   doll: RabbitDoll;
   dialogueCloud: DialogueCloud;
   homePos: THREE.Vector3;
+  staysAtHome: boolean;
   velocity: THREE.Vector3;
   verticalVelocity: number;
   isGrounded: boolean;
@@ -347,6 +398,8 @@ const SPAWN_POINTS: Array<[number, number, number]> = [
   [-5.4, 0, 3.8],    // 綠絲帶啡兔 right beside twin!
   [2.8, 0, 5.4],     // 垂耳毛毛兔 near south plaza
   [-0.8, 0, 4.6],    // 心心冷衫兔 right in the sunny plaza!
+  [1.1, 0, 4.5],     // 黑裙兔
+  [-2.4, 0, 4.3],    // 手袋兔
 ];
 
 export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
@@ -360,16 +413,20 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
     );
     doll.root.add(dialogueCloud.sprite);
 
-    const [x, , z] = SPAWN_POINTS[idx] ?? [idx * 2, 0, 0];
+    const staysAtHome = config.id === 'noel';
+    const [x, , z] = staysAtHome
+      ? [CHRISTMAS_STALL.x, 0, CHRISTMAS_STALL.z + 1.35]
+      : SPAWN_POINTS[idx] ?? [idx * 2, 0, 0];
     const y = getTerrainHeight(x, z);
     doll.root.position.set(x, y, z);
-    doll.root.rotation.y = idx === 0 ? 0 : idx * 1.1;
+    doll.root.rotation.y = staysAtHome ? 0 : idx * 1.1;
     scene.add(doll.root);
 
     return {
       doll,
       dialogueCloud,
       homePos: new THREE.Vector3(x, y, z),
+      staysAtHome,
       velocity: new THREE.Vector3(),
       verticalVelocity: 0,
       isGrounded: true,
@@ -530,6 +587,7 @@ export function resolveRabbitCollisions(
       a.isNpcDriving || a.isNpcBiking || a.isOnBus || (i === activeIndex && playerInVehicle);
     if (aInVehicle) continue;
     const aSeated =
+      (a.staysAtHome && i !== activeIndex) ||
       a.bbqState === 'roasting' ||
       (a.parkState === 'playing' && a.parkSeatObject !== null) ||
       (i === activeIndex && playerRoasting);
@@ -551,6 +609,7 @@ export function resolveRabbitCollisions(
       if (Math.abs(posA.y - posB.y) > 1.15) continue;
 
       const bSeated =
+        (b.staysAtHome && j !== activeIndex) ||
         b.bbqState === 'roasting' ||
         (b.parkState === 'playing' && b.parkSeatObject !== null) ||
         (j === activeIndex && playerRoasting);
@@ -721,6 +780,7 @@ export function updateRabbitInteractions(
       if (i === activeIndex) continue;
       const r = rabbits[i];
       if (
+        r.staysAtHome ||
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
@@ -769,6 +829,7 @@ export function updateRabbitInteractions(
       if (i === activeIndex) continue;
       const r = rabbits[i];
       if (
+        r.staysAtHome ||
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
@@ -859,6 +920,7 @@ export function updateRabbitInteractions(
     if (i === activeIndex) continue;
     const a = rabbits[i];
     if (
+      a.staysAtHome ||
       a.isNpcDriving ||
       a.isNpcBiking ||
       a.isOnBus ||
@@ -876,6 +938,7 @@ export function updateRabbitInteractions(
       if (j === activeIndex) continue;
       const b = rabbits[j];
       if (
+        b.staysAtHome ||
         b.isNpcDriving ||
         b.isNpcBiking ||
         b.isOnBus ||
@@ -938,6 +1001,17 @@ export function updateAutonomousRabbit(
   thorStrike = false
 ): void {
   const pos = actor.doll.root.position;
+  if (actor.staysAtHome) {
+    pos.copy(actor.homePos);
+    actor.doll.root.rotation.y = 0;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.updateAnimation({
+      dt, elapsed, speed: 0, maxSpeed: 1, verticalVelocity: 0, isGrounded: true, justLanded: false,
+    });
+    return;
+  }
   let horizontalSpeed = 0;
 
   // Kung Fu masters: 白色粗腳兔 (ribbonWhite) & 啡色粗腳兔 (ribbonTan) frequently perform Wong Fei-hung stances & flying kicks!

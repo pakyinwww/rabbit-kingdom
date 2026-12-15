@@ -203,6 +203,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ribbonTan: '啡色粗腳兔',
       shaggy: 'ROSE',
       heartie: '大B',
+      velvet: '黑裙兔',
+      poppy: '手袋兔',
+      noel: '聖誕兔',
     },
     rabbitLines: {
       barnaby: [
@@ -388,6 +391,22 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '去水塘邊吹吹風，做隻優雅大兔～',
         '邊個話我似熊仔？我係兔！！',
         '大腳板踩草地最舒服啦～',
+      ],
+      noel: [
+        '聖誕快樂！揀份禮物啦～',
+        '邊個幫我包起咗隻耳仔？',
+        '金色蝴蝶結係我自己綁㗎！',
+      ],
+      poppy: [
+        '我個兔頭手袋都有對粉紅耳仔㗎！',
+        '估吓我袋入面有幾多粒糖？',
+        '揹好個袋，出發去野餐啦！',
+      ],
+      velvet: [
+        '我條頸飾係個粉紅色兔頭呀！',
+        '我一跳，佢對耳仔就掃到我塊面，好痕呀！',
+        '數吓我身上有幾多隻兔耳仔？',
+        '着住黑裙轉個圈俾你睇～',
       ],
       heartie: [
         '我件心心冷衫好暖好軟熟❤️',
@@ -631,6 +650,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ribbonTan: 'Brown Chubby-Legs',
       shaggy: 'ROSE',
       heartie: 'Big B',
+      velvet: 'Velvet',
+      poppy: 'Poppy',
+      noel: 'Noel',
     },
     rabbitLines: {
       barnaby: [
@@ -766,6 +788,22 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'ROSE has arrived with main-character energy 🌹',
         'Takes 3 hours to brush all this fluff 😂',
         "No, I'm NOT a teddy bear, I'm a bunny!",
+      ],
+      noel: [
+        'Merry Christmas! Pick a present!',
+        'Who gift-wrapped my ear?',
+        'I tied those gold bows myself!',
+      ],
+      poppy: [
+        'My bunny bag has pink ears!',
+        'Guess how many sweets are in my bag!',
+        'Bag packed! Who’s coming on a picnic?',
+      ],
+      velvet: [
+        'See the little pink bunny on my necklace?',
+        'Its ears tickle my cheek every time I hop!',
+        'How many bunny ears can you count on me?',
+        'Watch my little black dress twirl~',
       ],
       heartie: [
         'My heart knit sweater is so cozy ❤️',

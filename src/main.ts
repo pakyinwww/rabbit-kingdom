@@ -152,7 +152,7 @@ function init(): void {
     for (let i = 0; i < rabbits.length; i++) {
       if (i === activeIndex) continue;
       const r = rabbits[i];
-      if (r.isNpcDriving || r.isNpcBiking || r.isOnBus || r.knockedDownTimer > 0) continue;
+      if (r.staysAtHome || r.isNpcDriving || r.isNpcBiking || r.isOnBus || r.knockedDownTimer > 0) continue;
       const d = r.doll.root.position.distanceTo(player.doll.root.position);
       if (d < bestDist) {
         bestDist = d;
@@ -645,6 +645,7 @@ function init(): void {
       .filter(
         ({ r, idx }) =>
           idx !== activeIndex &&
+          !r.staysAtHome &&
           r !== npcBusDriver &&
           !r.isNpcDriving &&
           !r.isNpcBiking &&
@@ -861,6 +862,12 @@ function init(): void {
     if (isIndoors) {
       exitCottage();
     }
+    // Detach the previous rabbit even when taking over an NPC vehicle below.
+    exitCar();
+    exitBike();
+    exitBus();
+    stopRoasting();
+    playerSlidePhase = 'none';
     // If the user switches to the bunny currently NPC-driving, seamlessly take over the wheel!
     const targetActor = rabbits[index];
     if (npcDriver && npcDriver === targetActor) {
@@ -895,11 +902,6 @@ function init(): void {
     if (busPassengers.includes(targetActor)) {
       ejectNpcBusTour();
     }
-    exitCar();
-    exitBike();
-    exitBus();
-    stopRoasting();
-    playerSlidePhase = 'none';
     activeIndex = index;
     rabbits.forEach((actor, idx) => {
       actor.doll.setSelected(idx === activeIndex);
@@ -1154,6 +1156,7 @@ function init(): void {
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
+            if (r.staysAtHome) continue;
             if (r.interactionMode !== 'none' || r.bbqState !== 'none' || r.isNpcBiking || r.isOnBus) continue;
             const d = r.doll.root.position.distanceTo(car.root.position);
             if (d < bestDist) {
@@ -1220,6 +1223,7 @@ function init(): void {
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
+            if (r.staysAtHome) continue;
             if (r.interactionMode !== 'none' || r.bbqState !== 'none' || r.isNpcDriving || r.isOnBus) continue;
             const d = r.doll.root.position.distanceTo(bike.root.position);
             if (d < bestDist) {
@@ -1286,6 +1290,7 @@ function init(): void {
           for (let i = 0; i < rabbits.length; i++) {
             if (i === activeIndex) continue;
             const r = rabbits[i];
+            if (r.staysAtHome) continue;
             if (r.interactionMode !== 'none' || r.bbqState !== 'none' || r.isNpcDriving || r.isNpcBiking || r.isOnBus) continue;
             const d = r.doll.root.position.distanceTo(bus.root.position);
             if (d < bestDist) {
@@ -1714,7 +1719,7 @@ function init(): void {
           actor.isNpcBiking ||
           actor.isOnBus ||
           (isPlayer && (isDriving || isBiking || isDrivingBus));
-        if (onAnyVehicle) continue;
+        if (onAnyVehicle || (!isPlayer && actor.staysAtHome)) continue;
 
         const rPos = actor.doll.root.position;
         if (Math.abs(rPos.y - v.pos.y) > 1.6) continue;

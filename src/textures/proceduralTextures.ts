@@ -131,6 +131,7 @@ export type ShirtPattern =
   | 'stripes'
   | 'plaid'
   | 'wool'
+  | 'corduroy'
   | 'floral'
   | 'darkFloral'
   | 'knitHearts';
@@ -191,6 +192,9 @@ export function createClothingTexture(
       ctx.fillRect(0, i, size, 3);
     }
     ctx.globalAlpha = 1;
+  } else if (pattern === 'corduroy') {
+    ctx.fillStyle = accentHex;
+    for (let x = 0; x < size; x += 8) ctx.fillRect(x, 0, 2, size);
   } else if (pattern === 'wool') {
     const rand = mulberry32(842);
     const base = new THREE.Color(baseHex);

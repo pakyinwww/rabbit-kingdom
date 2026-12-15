@@ -27,16 +27,21 @@ export interface RabbitDollConfig {
     | 'tunic'
     | 'pinafore'
     | 'dress'
+    | 'sleevelessDress'
     | 'hoodie'
     | 'knitHoodie'
     | 'bride'
     | 'suit'
+    | 'santa'
     | 'ribbon';
   underShirtColor?: string;
   vestColor?: string;
   skirtColor?: string;
   skirtPattern?: ShirtPattern;
   furCollarColor?: string;
+  bunnyCharmColor?: string;
+  bunnyBag?: { color: string; earColor: string };
+  eyeRimColor?: string;
   hoodColor?: string;
   scarfColor?: string;
   ribbonPattern?: 'polka' | 'gingham';
@@ -181,13 +186,15 @@ export class RabbitDoll {
     const isVest = config.outfitStyle === 'vest';
     const isTunic = config.outfitStyle === 'tunic';
     const isPinafore = config.outfitStyle === 'pinafore';
-    const isDress = config.outfitStyle === 'dress';
+    const isSleevelessDress = config.outfitStyle === 'sleevelessDress';
+    const isDress = config.outfitStyle === 'dress' || isSleevelessDress;
     const isHoodie = config.outfitStyle === 'hoodie';
     const isKnitHoodie = config.outfitStyle === 'knitHoodie';
     const isBride = config.outfitStyle === 'bride';
     const isSuit = config.outfitStyle === 'suit';
     const isRibbon = config.outfitStyle === 'ribbon';
-    const sleeveless = isVest || isTunic || isBride || isRibbon;
+    const isSanta = config.outfitStyle === 'santa';
+    const sleeveless = isVest || isTunic || isBride || isRibbon || isSanta || isSleevelessDress;
     const longSleeves = isHoodie || isKnitHoodie || isSuit || Boolean(config.furCollarColor);
     const noShorts = isVest || isDress || isHoodie || isBride || isRibbon;
 
@@ -235,7 +242,7 @@ export class RabbitDoll {
         })
       : null;
 
-    const shortsMaterial = isSuit
+    const shortsMaterial = isSuit || isSanta
       ? shirtMaterial
       : new THREE.MeshPhysicalMaterial({
           map: shortsTex,
@@ -315,8 +322,9 @@ export class RabbitDoll {
           sheenColor: new THREE.Color('#eef0ff'),
         });
       }
+      const hemRadius = isBride ? 0.48 : isSleevelessDress ? 0.36 : 0.435;
       const dressSkirt = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.285, isBride ? 0.48 : 0.435, isBride ? 0.56 : 0.42, 24),
+        new THREE.CylinderGeometry(0.285, hemRadius, isBride ? 0.56 : 0.42, 24),
         skirtMat
       );
       dressSkirt.position.y = isBride ? -0.08 : -0.02;
@@ -594,6 +602,52 @@ export class RabbitDoll {
         cord.castShadow = true;
         this.bodyGroup.add(cord);
       }
+    } else if (config.bunnyBag) {
+      const fabric = new THREE.MeshStandardMaterial({
+        color: config.bunnyBag.color, bumpMap: plushBump, bumpScale: 0.012, roughness: 0.92,
+      });
+      const pink = fabric.clone();
+      pink.color.set(config.bunnyBag.earColor);
+      const bag = this.createBunnyCharm(fabric, eyeMaterial, eyeMaterial, pink);
+      bag.position.set(0.275, 0.115, 0.257);
+      bag.rotation.set(-0.1, 0.32, 0.53);
+      this.bodyGroup.add(bag);
+
+      // Carry the strap over the opposite shoulder and around the back to the bag.
+      const strapPath = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.235, 0.145, 0.225),
+        new THREE.Vector3(0.095, 0.285, 0.235),
+        new THREE.Vector3(-0.075, 0.46, 0.21),
+        new THREE.Vector3(-0.165, 0.58, 0.15),
+        new THREE.Vector3(-0.18, 0.66, 0),
+        new THREE.Vector3(-0.165, 0.58, -0.15),
+        new THREE.Vector3(-0.075, 0.46, -0.21),
+        new THREE.Vector3(0.095, 0.285, -0.235),
+        new THREE.Vector3(0.245, 0.16, -0.17),
+        new THREE.Vector3(0.32, 0.13, 0),
+        new THREE.Vector3(0.31, 0.14, 0.205),
+      ]);
+      const strap = new THREE.Mesh(new THREE.TubeGeometry(strapPath, 48, 0.025, 8), fabric);
+      strap.castShadow = true;
+      this.bodyGroup.add(strap);
+    } else if (config.bunnyCharmColor) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.035, 10, 24), bowMaterial);
+      band.rotation.x = Math.PI / 2;
+      band.position.y = 0.6;
+      this.bodyGroup.add(band);
+
+      const plush = new THREE.MeshPhysicalMaterial({
+        color: config.bunnyCharmColor,
+        bumpMap: plushBump,
+        bumpScale: 0.015,
+        roughness: 0.94,
+        sheen: 0.7,
+        sheenColor: new THREE.Color('#ffdbe3'),
+      });
+      const charm = this.createBunnyCharm(plush, eyeMaterial, noseMaterial);
+      charm.position.set(-0.195, 0.51, 0.235);
+      charm.rotation.z = 0.28;
+      this.bodyGroup.add(charm);
     } else if (config.furCollarColor) {
       // Fluffy white shearling/fleece collar ring (e.g. 毛領兔)
       const furCollarMat = new THREE.MeshPhysicalMaterial({
@@ -672,7 +726,7 @@ export class RabbitDoll {
       tunicHem.castShadow = true;
       tunicHem.receiveShadow = true;
       this.bodyGroup.add(tunicHem);
-    } else {
+    } else if (!isSanta) {
       const bowGroup = this.createCollarBow(bowMaterial);
       bowGroup.position.set(0, 0.605, 0.205);
       this.bodyGroup.add(bowGroup);
@@ -771,6 +825,15 @@ export class RabbitDoll {
     this.rightEye = new THREE.Mesh(eyeGeo, eyeMaterial);
     this.rightEye.position.set(0.155, 0.405, 0.302);
     this.headGroup.add(this.leftEye, this.rightEye);
+    if (config.eyeRimColor) {
+      const rim = new THREE.MeshStandardMaterial({ color: config.eyeRimColor });
+      for (const eye of [this.leftEye, this.rightEye]) {
+        const backing = new THREE.Mesh(eyeGeo, rim);
+        backing.scale.set(1.44, 1.55, 0.5);
+        backing.rotation.y = Math.sign(eye.position.x) * 0.47;
+        eye.add(backing);
+      }
+    }
 
     // --- EXPRESSIVE EYEBROWS (shown when angry / mischievous) ---
     const browGeo = new THREE.BoxGeometry(0.068, 0.015, 0.015);
@@ -808,6 +871,7 @@ export class RabbitDoll {
     const nose = new THREE.Mesh(new THREE.SphereGeometry(0.072, 16, 14), noseMaterial);
     nose.position.set(0, 0.295, 0.336);
     nose.scale.set(1.22, 0.84, 0.52);
+    if (isSanta) nose.scale.set(1.28, 1.14, 0.82);
     nose.castShadow = true;
     this.headGroup.add(nose);
 
@@ -943,6 +1007,10 @@ export class RabbitDoll {
     }
 
     this.earRotorGroup.add(this.leftEarPivot, this.rightEarPivot);
+    if (isSanta) {
+      this.rightEarPivot.visible = false;
+      this.earRotorGroup.add(this.createSantaHat(bowMaterial, furMaterial));
+    }
 
     // --- SUBTLE ACTIVE SELECTION RING ON GROUND ---
     const ringGeo = new THREE.RingGeometry(0.46, 0.56, 36);
@@ -963,6 +1031,31 @@ export class RabbitDoll {
     this.root.traverse((obj) => {
       obj.userData.rabbitId = config.id;
     });
+  }
+
+  private createSantaHat(velvet: THREE.Material, fleece: THREE.Material): THREE.Group {
+    const hat = new THREE.Group();
+    hat.position.set(0.085, -0.07, -0.025);
+    hat.rotation.z = -0.38;
+    const brim = new THREE.Mesh(new THREE.TorusGeometry(0.274, 0.057, 12, 32), fleece);
+    brim.rotation.x = Math.PI / 2;
+    // Bend the taper over the covered ear, leaving the other ear upright.
+    const cone = new THREE.CylinderGeometry(0.025, 0.283, 1, 32, 24);
+    const vertices = cone.attributes.position;
+    for (let i = 0; i < vertices.count; i++) {
+      const t = vertices.getY(i) + 0.5;
+      const angle = t * t * 2.75;
+      const x = vertices.getX(i);
+      vertices.setXY(i, 0.32 * t * t + x * Math.cos(angle),
+        0.38 * Math.sin(t * 2.65) - x * Math.sin(angle));
+    }
+    cone.computeVertexNormals();
+    const crown = new THREE.Mesh(cone, velvet);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.083, 18, 14), fleece);
+    pom.position.set(0.32, 0.17, 0);
+    brim.castShadow = crown.castShadow = pom.castShadow = true;
+    hat.add(brim, crown, pom);
+    return hat;
   }
 
   private createLeg(
@@ -1125,6 +1218,34 @@ export class RabbitDoll {
     pivot.rotation.z = -side * 0.1;
     pivot.rotation.y = side * 0.08;
     return pivot;
+  }
+
+  private createBunnyCharm(
+    plush: THREE.Material, eyes: THREE.Material, nose: THREE.Material, earMaterial = plush
+  ): THREE.Group {
+    const charm = new THREE.Group();
+    const sphere = new THREE.SphereGeometry(1, 16, 12);
+    const head = new THREE.Mesh(sphere, plush);
+    head.scale.set(0.14, 0.12, 0.105);
+    head.castShadow = true;
+    charm.add(head);
+
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(sphere, earMaterial);
+      ear.scale.set(0.053, 0.158, 0.049);
+      ear.position.set(side * 0.069, 0.2, 0.025);
+      ear.rotation.z = -side * 0.17;
+      ear.castShadow = true;
+      const eye = new THREE.Mesh(sphere, eyes);
+      eye.scale.setScalar(0.009);
+      eye.position.set(side * 0.054, 0.02, 0.096);
+      charm.add(ear, eye);
+    }
+    const buttonNose = new THREE.Mesh(sphere, nose);
+    buttonNose.scale.set(0.021, 0.016, 0.012);
+    buttonNose.position.set(0, -0.024, 0.103);
+    charm.add(buttonNose);
+    return charm;
   }
 
   private createCollarBow(bowMat: THREE.Material): THREE.Group {

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { getPathFactor, getTerrainHeight, POND_CENTER, POND_RADIUS, WORLD_RADIUS } from './terrain';
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
 
+export const CHRISTMAS_STALL = { x: -4.6, z: -10 };
+
 export interface CircleCollider {
   x: number;
   z: number;
@@ -207,6 +209,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
 
   // 3. Village Plaza Details (Signpost, Bench, Stepping Stones)
   buildPlazaProps(root, colliders);
+  buildChristmasStall(root, colliders);
 
   // 5. Stylized Puffy Storybook Trees
   buildTrees(root, colliders);
@@ -567,6 +570,67 @@ function createCottage(spec: CottageSpec, smokePuffs: SmokePuff[]): THREE.Group 
   }
 
   return group;
+}
+
+function buildChristmasStall(parent: THREE.Group, colliders: CircleCollider[]): void {
+  const { x, z } = CHRISTMAS_STALL;
+  const stall = new THREE.Group();
+  stall.position.set(x, getTerrainHeight(x, z), z);
+  parent.add(stall);
+  const wood = new THREE.MeshStandardMaterial({ color: '#98533a' });
+  const red = new THREE.MeshStandardMaterial({ color: '#bd1735' });
+  const snow = new THREE.MeshStandardMaterial({ color: '#fff6df' });
+  const pine = new THREE.MeshStandardMaterial({ color: '#196046' });
+  const gold = new THREE.MeshStandardMaterial({ color: '#ffcb56', emissive: '#a44a09' });
+  const cube = new THREE.BoxGeometry();
+  const ball = new THREE.SphereGeometry(1, 12, 8);
+  function part(geometry: THREE.BufferGeometry, mat: THREE.Material,
+    px: number, py: number, pz: number, w: number, h = w, d = w) {
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.position.set(px, py, pz);
+    mesh.scale.set(w, h, d);
+    mesh.castShadow = mesh.receiveShadow = true;
+    stall.add(mesh);
+    return mesh;
+  }
+
+  part(cube, pine, 0, 0.47, 0, 3.6, 0.94, 1.2);
+  part(cube, wood, 0, 0.98, 0, 3.85, 0.14, 1.4);
+  for (const side of [-1, 1]) {
+    part(cube, wood, side * 1.68, 1.92, -0.32, 0.16, 2.1, 0.16);
+    part(cube, gold, side * 1.68, 1.86, -0.32, 0.19, 0.12, 0.19);
+    // Ribbon-wrapped parcels on the counter
+    for (const [offset, size] of [[0, 0.54], [0.53, 0.38]]) {
+      const px = side * (1.26 - offset);
+      const py = 1.05 + size / 2;
+      part(cube, offset ? snow : red, px, py, 0.24, size);
+      part(cube, gold, px, py, 0.24, 0.08, size + 0.01, size + 0.01);
+      part(cube, gold, px, py, 0.24, size + 0.01, 0.08, size + 0.01);
+      for (const s of [-1, 1]) {
+        part(ball, gold, px + s * 0.07, py + size / 2 + 0.04, 0.24, 0.09, 0.045, 0.05)
+          .rotation.z = s * 0.45;
+      }
+    }
+  }
+  // Striped awning with a scalloped edge and a drooping string of lights
+  for (let i = -5; i <= 5; i++) {
+    const mat = i % 2 ? red : snow;
+    const px = i * 0.38;
+    part(cube, mat, px, 2.96, 0, 0.38, 0.13, 2.1).rotation.x = 0.22;
+    part(ball, mat, px, 2.72, 1, 0.19, 0.18, 0.08);
+    part(ball, gold, px, 2.38 + 0.011 * i * i, 0.93, 0.056);
+  }
+  const cord = new THREE.CatmullRomCurve3(Array.from({ length: 11 }, (_, i) =>
+    new THREE.Vector3((i - 5) * 0.38, 2.42 + 0.011 * (i - 5) ** 2, 0.93)));
+  part(new THREE.TubeGeometry(cord, 20, 0.018, 6), pine, 0, 0, 0, 1);
+  part(new THREE.TorusGeometry(0.32, 0.105, 10, 28), pine, 0, 2.87, 1.1, 1);
+  for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4;
+    part(ball, i % 2 ? gold : red, Math.cos(angle) * 0.32, 2.87 + Math.sin(angle) * 0.32, 1.2, 0.06);
+  }
+  for (const dx of [-1.3, -0.65, 0, 0.65, 1.3]) {
+    colliders.push({ x: x + dx, z, radius: 0.68, height: 3.2 });
+  }
 }
 
 function buildPlazaProps(parent: THREE.Object3D, colliders: CircleCollider[]): void {

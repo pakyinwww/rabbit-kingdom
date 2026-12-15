@@ -220,7 +220,7 @@ export class PlayerController {
     }
 
     // Update home anchor gently so if the user switches away, this rabbit hangs out nearby
-    actor.homePos.set(pos.x, pos.y, pos.z);
+    if (!actor.staysAtHome) actor.homePos.copy(pos);
 
     // Player Kung Fu combo (K key): Wong Fei-hung stance -> Shadowless Flying Kick!
     if (this.kungfuPose !== 'none') {
