@@ -569,10 +569,7 @@ function init(): void {
 
   function snapWeddingPhoto(): void {
     if (!isWeddingPhotoActive || isPolaroidOpen()) return;
-
-    // Hide the 3D tripod camera prop completely before capturing the photo
-    weddingCamera.hide();
-    weddingCamera.root.visible = false;
+    weddingCamera.triggerFlash();
 
     // Screen flash effect
     cameraFlashEl.classList.add('active');
@@ -597,7 +594,9 @@ function init(): void {
       r.doll.snapExpression('happy', 5.0);
     }
 
-    // Render cleanly right now and capture PNG for the Polaroid preview card
+    // Hide the 3D tripod camera only for the captured photo frame, keeping it visible in the live world
+    const prevCameraVisible = weddingCamera.root.visible;
+    weddingCamera.root.visible = false;
     renderer.render(scene, camera);
     try {
       lastPhotoDataUrl = canvas.toDataURL('image/png');
@@ -605,6 +604,8 @@ function init(): void {
       polaroidModalEl.classList.remove('hidden');
     } catch {
       // Ignore canvas export errors if any
+    } finally {
+      weddingCamera.root.visible = prevCameraVisible;
     }
   }
 
