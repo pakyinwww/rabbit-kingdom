@@ -7,6 +7,7 @@ import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVi
 const WALK_SPEED = 4.6;
 const SPRINT_SPEED = 22.8;
 const INDOOR_SPRINT_SPEED = 7.6;
+const BACK_LOCK_TURN_RATE = 2.6;
 const HOP_VELOCITY = 17.5;
 const DOUBLE_HOP_VELOCITY = 15.0;
 const GRAVITY = 20.0;
@@ -25,6 +26,15 @@ export class PlayerController {
   private kungfuTimer = 0;
   private readonly moveDir = new THREE.Vector3();
   private inputGate: () => boolean = () => true;
+  private lockBackMode = false;
+
+  public setLockBackMode(enabled: boolean): void {
+    this.lockBackMode = enabled;
+  }
+
+  public isLockBackMode(): boolean {
+    return this.lockBackMode;
+  }
 
   // Touch / virtual joystick inputs (combined with keyboard)
   private touchMoveX = 0;
@@ -138,44 +148,67 @@ export class PlayerController {
     const kbRight =
       (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
       (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
-    const forward = THREE.MathUtils.clamp(kbForward + this.touchMoveY, -1, 1);
-    const right = THREE.MathUtils.clamp(kbRight + this.touchMoveX, -1, 1);
     const sprinting =
       this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchSprint;
-
-    // Compute camera-relative ground movement vector
-    const sinY = Math.sin(cameraYaw);
-    const cosY = Math.cos(cameraYaw);
-    this.moveDir.set(
-      -sinY * forward + cosY * right,
-      0,
-      -cosY * forward - sinY * right
-    );
-
-    const inputMag = Math.min(1, this.moveDir.length());
-    const hasInput = inputMag > 0.04;
     const sprintTopSpeed = indoorBounds ? INDOOR_SPRINT_SPEED : SPRINT_SPEED;
-    const maxSpeed = (sprinting ? sprintTopSpeed : WALK_SPEED) * inputMag;
 
-    if (hasInput) {
-      this.moveDir.normalize();
-      const targetVx = this.moveDir.x * maxSpeed;
-      const targetVz = this.moveDir.z * maxSpeed;
-      const accel = 1 - Math.exp(-12 * dt);
-      actor.velocity.x = THREE.MathUtils.lerp(actor.velocity.x, targetVx, accel);
-      actor.velocity.z = THREE.MathUtils.lerp(actor.velocity.z, targetVz, accel);
-
-      // Smooth shortest-arc facing rotation
-      const targetYaw = Math.atan2(this.moveDir.x, this.moveDir.z);
-      const diff = Math.atan2(
-        Math.sin(targetYaw - actor.doll.root.rotation.y),
-        Math.cos(targetYaw - actor.doll.root.rotation.y)
-      );
-      actor.doll.root.rotation.y += diff * (1 - Math.exp(-13 * dt));
+    if (this.lockBackMode) {
+      // Desktop locked-back mode: A/D (Left/Right) rotates facing direction, W/S (Up/Down) moves forward/backward
+      if (kbRight !== 0) {
+        actor.doll.root.rotation.y -= kbRight * BACK_LOCK_TURN_RATE * dt;
+      }
+      const fwd = THREE.MathUtils.clamp(kbForward, -1, 1);
+      if (Math.abs(fwd) > 0.04) {
+        const facingYaw = actor.doll.root.rotation.y;
+        const baseSpeed = sprinting ? sprintTopSpeed : WALK_SPEED;
+        const speed = fwd < 0 ? baseSpeed * 0.78 : baseSpeed;
+        const targetVx = Math.sin(facingYaw) * fwd * speed;
+        const targetVz = Math.cos(facingYaw) * fwd * speed;
+        const accel = 1 - Math.exp(-12 * dt);
+        actor.velocity.x = THREE.MathUtils.lerp(actor.velocity.x, targetVx, accel);
+        actor.velocity.z = THREE.MathUtils.lerp(actor.velocity.z, targetVz, accel);
+      } else {
+        const friction = 1 - Math.exp(-11 * dt);
+        actor.velocity.x = THREE.MathUtils.lerp(actor.velocity.x, 0, friction);
+        actor.velocity.z = THREE.MathUtils.lerp(actor.velocity.z, 0, friction);
+      }
     } else {
-      const friction = 1 - Math.exp(-11 * dt);
-      actor.velocity.x = THREE.MathUtils.lerp(actor.velocity.x, 0, friction);
-      actor.velocity.z = THREE.MathUtils.lerp(actor.velocity.z, 0, friction);
+      const forward = THREE.MathUtils.clamp(kbForward + this.touchMoveY, -1, 1);
+      const right = THREE.MathUtils.clamp(kbRight + this.touchMoveX, -1, 1);
+
+      // Compute camera-relative ground movement vector
+      const sinY = Math.sin(cameraYaw);
+      const cosY = Math.cos(cameraYaw);
+      this.moveDir.set(
+        -sinY * forward + cosY * right,
+        0,
+        -cosY * forward - sinY * right
+      );
+
+      const inputMag = Math.min(1, this.moveDir.length());
+      const hasInput = inputMag > 0.04;
+      const maxSpeed = (sprinting ? sprintTopSpeed : WALK_SPEED) * inputMag;
+
+      if (hasInput) {
+        this.moveDir.normalize();
+        const targetVx = this.moveDir.x * maxSpeed;
+        const targetVz = this.moveDir.z * maxSpeed;
+        const accel = 1 - Math.exp(-12 * dt);
+        actor.velocity.x = THREE.MathUtils.lerp(actor.velocity.x, targetVx, accel);
+        actor.velocity.z = THREE.MathUtils.lerp(actor.velocity.z, targetVz, accel);
+
+        // Smooth shortest-arc facing rotation
+        const targetYaw = Math.atan2(this.moveDir.x, this.moveDir.z);
+        const diff = Math.atan2(
+          Math.sin(targetYaw - actor.doll.root.rotation.y),
+          Math.cos(targetYaw - actor.doll.root.rotation.y)
+        );
+        actor.doll.root.rotation.y += diff * (1 - Math.exp(-13 * dt));
+      } else {
+        const friction = 1 - Math.exp(-11 * dt);
+        actor.velocity.x = THREE.MathUtils.lerp(actor.velocity.x, 0, friction);
+        actor.velocity.z = THREE.MathUtils.lerp(actor.velocity.z, 0, friction);
+      }
     }
 
     const pos = actor.doll.root.position;

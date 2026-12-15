@@ -8,6 +8,7 @@ export interface Translations {
   appSubtitle: string;
   controls: {
     move: string;
+    moveBackLock: string;
     sprint: string;
     hop: string;
     fly: string;
@@ -18,6 +19,9 @@ export interface Translations {
     zoom: string;
     clickRabbitKey: string;
     switchRabbit: string;
+    lockBack: string;
+    lockBackBtnOff: string;
+    lockBackBtnOn: string;
   };
   mobile: {
     hop: string;
@@ -124,6 +128,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     appSubtitle: '陽光草地與小屋村莊',
     controls: {
       move: '移動',
+      moveBackLock: '前後移動 · 左右轉向',
       sprint: '奔跑',
       hop: '跳躍',
       fly: '耳仔直升機 🚁',
@@ -134,6 +139,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       zoom: '縮放',
       clickRabbitKey: '點擊兔兔',
       switchRabbit: '切換',
+      lockBack: '鎖定背脊',
+      lockBackBtnOff: '🎥 鎖定背脊',
+      lockBackBtnOn: '🔒 鎖定背脊',
     },
     mobile: {
       hop: '跳躍',
@@ -839,6 +847,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     appSubtitle: 'Sunlit Meadow & Cottage Village',
     controls: {
       move: 'Move',
+      moveBackLock: 'Fwd/Back · Turn L/R',
       sprint: 'Sprint',
       hop: 'Hop',
       fly: 'Ear Helicopter 🚁',
@@ -849,6 +858,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       zoom: 'Zoom',
       clickRabbitKey: 'Click Rabbit',
       switchRabbit: 'Switch',
+      lockBack: 'Lock Back',
+      lockBackBtnOff: '🎥 Lock Back',
+      lockBackBtnOn: '🔒 Lock Back',
     },
     mobile: {
       hop: 'Hop',

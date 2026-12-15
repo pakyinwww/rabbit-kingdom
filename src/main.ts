@@ -258,10 +258,12 @@ function init(): void {
   const ctrlTalkEl = document.getElementById('ctrl-talk') as HTMLElement;
   const ctrlOrbitEl = document.getElementById('ctrl-orbit') as HTMLElement;
   const ctrlZoomEl = document.getElementById('ctrl-zoom') as HTMLElement;
+  const ctrlLockBackEl = document.getElementById('ctrl-lock-back') as HTMLElement;
   const ctrlClickKeyEl = document.getElementById('ctrl-click-key') as HTMLElement;
   const ctrlSwitchEl = document.getElementById('ctrl-switch') as HTMLElement;
   const langZhBtn = document.getElementById('lang-zh') as HTMLButtonElement;
   const langEnBtn = document.getElementById('lang-en') as HTMLButtonElement;
+  const backLockBtn = document.getElementById('back-lock-btn') as HTMLButtonElement;
   const bbqPromptEl = document.getElementById('bbq-prompt') as HTMLElement;
   const bbqToggleBtn = document.getElementById('bbq-toggle-btn') as HTMLButtonElement;
   const bbqSwapBtn = document.getElementById('bbq-swap-btn') as HTMLButtonElement;
@@ -2072,6 +2074,9 @@ function init(): void {
     pillButtons.forEach((btn, idx) => {
       btn.classList.toggle('active', idx === activeIndex);
     });
+    if (isLockBackMode && !isWeddingPhotoActive) {
+      followCamera.followBackYaw(getActiveFacingYaw(), 0, true);
+    }
   }
 
   rabbits.forEach((actor, idx) => {
@@ -2090,6 +2095,43 @@ function init(): void {
     pillNameEls.push(btn.querySelector('.rabbit-name') as HTMLSpanElement);
   });
 
+  const isDesktopViewport = (): boolean =>
+    !window.matchMedia('(pointer: coarse)').matches && window.innerWidth > 900;
+  let isLockBackMode = false;
+
+  function getActiveFacingYaw(): number {
+    if (isDriving) return car.root.rotation.y;
+    if (isBiking) return bike.root.rotation.y;
+    if (playerBusRole === 'driver') return bus.root.rotation.y;
+    return rabbits[activeIndex].doll.root.rotation.y;
+  }
+
+  function updateLockBackHud(): void {
+    const tr = t();
+    ctrlMoveEl.textContent = isLockBackMode ? tr.controls.moveBackLock : tr.controls.move;
+    ctrlLockBackEl.textContent = tr.controls.lockBack;
+    backLockBtn.textContent = isLockBackMode ? tr.controls.lockBackBtnOn : tr.controls.lockBackBtnOff;
+    backLockBtn.classList.toggle('active', isLockBackMode);
+    backLockBtn.setAttribute('aria-pressed', String(isLockBackMode));
+  }
+
+  function setLockBackMode(enabled: boolean): void {
+    const next = enabled && isDesktopViewport();
+    if (isLockBackMode === next) {
+      updateLockBackHud();
+      return;
+    }
+    isLockBackMode = next;
+    playerController.setLockBackMode(isLockBackMode);
+    followCamera.yawLocked = isLockBackMode;
+    if (isLockBackMode && !isWeddingPhotoActive) {
+      followCamera.followBackYaw(getActiveFacingYaw(), 0, true);
+    }
+    updateLockBackHud();
+  }
+
+  backLockBtn.addEventListener('click', () => setLockBackMode(!isLockBackMode));
+
   function applyLocale(locale: Locale): void {
     setLocale(locale);
     const tr = t();
@@ -2097,7 +2139,6 @@ function init(): void {
     document.title = tr.pageTitle;
     titleEl.textContent = tr.appTitle;
     subtitleEl.textContent = tr.appSubtitle;
-    ctrlMoveEl.textContent = tr.controls.move;
     ctrlSprintEl.textContent = tr.controls.sprint;
     ctrlHopEl.textContent = tr.controls.hop;
     ctrlFlyEl.textContent = tr.controls.fly;
@@ -2108,6 +2149,7 @@ function init(): void {
     ctrlZoomEl.textContent = tr.controls.zoom;
     ctrlClickKeyEl.textContent = tr.controls.clickRabbitKey;
     ctrlSwitchEl.textContent = tr.controls.switchRabbit;
+    updateLockBackHud();
     mobileControls.setLabels(tr.mobile);
 
     langZhBtn.classList.toggle('active', locale === 'zh-TW');
@@ -2232,6 +2274,8 @@ function init(): void {
       }
     } else if (e.code === 'KeyP' && !e.repeat) {
       triggerPlayerShove();
+    } else if (e.code === 'KeyV' && !e.repeat && isDesktopViewport()) {
+      setLockBackMode(!isLockBackMode);
     }
   });
 
@@ -2273,6 +2317,9 @@ function init(): void {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    if (isLockBackMode && !isDesktopViewport()) {
+      setLockBackMode(false);
+    }
   });
 
   // --- Main Loop ---
@@ -2364,6 +2411,9 @@ function init(): void {
       cottagePromptEl.classList.toggle('hidden', !(isSleeping || nearBed || nearIndoorExit));
 
       interior.update(dt, elapsed, isSleeping);
+      if (isLockBackMode) {
+        followCamera.followBackYaw(activeActor.doll.root.rotation.y, dt);
+      }
       followCamera.update(p, dt, true);
       renderer.render(scene, camera);
       return;
@@ -3388,6 +3438,9 @@ function init(): void {
 
     weddingCamera.update(dt, elapsed);
     village.update(dt, elapsed);
+    if (isLockBackMode && !isWeddingPhotoActive) {
+      followCamera.followBackYaw(getActiveFacingYaw(), dt);
+    }
     followCamera.update(isWeddingPhotoActive ? photoStageCenter : activePos, dt);
 
     renderer.render(scene, camera);
