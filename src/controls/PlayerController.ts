@@ -23,12 +23,22 @@ export class PlayerController {
   private kungfuPose: KungFuPose = 'none';
   private kungfuTimer = 0;
   private readonly moveDir = new THREE.Vector3();
+  private inputGate: () => boolean = () => true;
 
   // Touch / virtual joystick inputs (combined with keyboard)
   private touchMoveX = 0;
   private touchMoveY = 0;
   private touchSprint = false;
   private touchHoldJump = false;
+
+  public setInputGate(gate: () => boolean): void {
+    this.inputGate = gate;
+  }
+
+  public clearQueuedActions(): void {
+    this.hopQueued = false;
+    this.spaceHoldTime = 0;
+  }
 
   public setTouchInput(moveX: number, moveY: number, sprint: boolean, holdJump: boolean): void {
     this.touchMoveX = moveX;
@@ -80,6 +90,7 @@ export class PlayerController {
   private readonly onKeyDown = (e: KeyboardEvent): void => {
     const code = e.code;
     this.keys.add(code);
+    if (!this.inputGate()) return;
     if (code === 'Space') {
       e.preventDefault();
       if (!e.repeat) {

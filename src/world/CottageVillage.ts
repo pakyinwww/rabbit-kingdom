@@ -1537,25 +1537,26 @@ function buildWeddingChapel(parent: THREE.Object3D, colliders: CircleCollider[])
     }
   }
 
-  // Red wedding carpet runner leading out from the chapel doors
+  // Red wedding carpet runner leading out from the chapel doors to the forward floral archway
   const carpet = new THREE.Mesh(
-    new THREE.BoxGeometry(1.65, 0.06, 4.4),
+    new THREE.BoxGeometry(1.65, 0.06, 8.8),
     new THREE.MeshStandardMaterial({ color: '#cc3d4d', roughness: 0.9 })
   );
-  carpet.position.set(0, 0.14, 5.5);
+  carpet.position.set(0, 0.14, 7.7);
   carpet.receiveShadow = true;
   chapel.add(carpet);
 
-  // Romantic white floral wedding archway over the red carpet!
+  // Romantic white floral wedding archway placed well forward of the chapel so rear camera views stay unobstructed!
+  const archZ = 10.8;
   const archMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.75 });
   const arch = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.09, 10, 24, Math.PI), archMat);
-  arch.position.set(0, 1.9, 5.8);
+  arch.position.set(0, 1.9, archZ);
   arch.castShadow = true;
   chapel.add(arch);
 
   for (const ax of [-1.35, 1.35]) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 1.9, 10), archMat);
-    leg.position.set(ax, 0.95, 5.8);
+    leg.position.set(ax, 0.95, archZ);
     leg.castShadow = true;
     chapel.add(leg);
   }
@@ -1567,7 +1568,7 @@ function buildWeddingChapel(parent: THREE.Object3D, colliders: CircleCollider[])
       new THREE.SphereGeometry(0.16, 8, 8),
       new THREE.MeshStandardMaterial({ color: roseColors[i % roseColors.length], roughness: 0.78 })
     );
-    flower.position.set(Math.cos(a) * 1.38, 1.9 + Math.sin(a) * 1.38, 5.82);
+    flower.position.set(Math.cos(a) * 1.38, 1.9 + Math.sin(a) * 1.38, archZ + 0.02);
     chapel.add(flower);
   }
 

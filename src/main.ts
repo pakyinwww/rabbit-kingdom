@@ -202,6 +202,7 @@ function init(): void {
 
   const mobileControls = new MobileControls({
     onHopOrHonk: () => {
+      if (dialogueBox.isOpen() || isPolaroidOpen()) return;
       if (isWeddingPhotoActive) {
         snapWeddingPhoto();
       } else if (isDriving || isBiking || playerBusRole === 'driver') {
@@ -211,12 +212,29 @@ function init(): void {
       }
     },
     onToggleHelicopter: () => {
-      if (!isWeddingPhotoActive && !isIndoors && !isDriving && !isBiking && playerBusRole === 'none') {
+      if (
+        !dialogueBox.isOpen() &&
+        !isPolaroidOpen() &&
+        !isWeddingPhotoActive &&
+        !isIndoors &&
+        !isDriving &&
+        !isBiking &&
+        playerBusRole === 'none'
+      ) {
         playerController.toggleHelicopter();
       }
     },
     onKungFu: () => {
-      if (!isWeddingPhotoActive && !isIndoors && !isDriving && !isBiking && playerBusRole === 'none' && !isRoasting) {
+      if (
+        !dialogueBox.isOpen() &&
+        !isPolaroidOpen() &&
+        !isWeddingPhotoActive &&
+        !isIndoors &&
+        !isDriving &&
+        !isBiking &&
+        playerBusRole === 'none' &&
+        !isRoasting
+      ) {
         playerController.triggerKungFu();
       }
     },
@@ -283,7 +301,7 @@ function init(): void {
   const groomActor = rabbits.find((r) => r.doll.config.id === 'groom') ?? null;
   let isWeddingPhotoActive = false;
   let nearWeddingPhoto = false;
-  let photoStageCenter = new THREE.Vector3(24.1, 0, 0);
+  let photoStageCenter = new THREE.Vector3(19.1, 0, 0);
   let photoStageYaw = -Math.PI / 2;
   let photoSideSign = 1;
   const photoParticipants: RabbitActor[] = [];
@@ -413,14 +431,14 @@ function init(): void {
     const bPos = brideActor.doll.root.position;
     const gPos = groomActor.doll.root.position;
     const pPos = player.doll.root.position;
-    const chapelAnchor = new THREE.Vector3(24.1, 0, 0.0);
+    const chapelAnchor = new THREE.Vector3(19.1, 0, 0.0);
 
     const distBrideChapel = Math.hypot(bPos.x - chapelAnchor.x, bPos.z - chapelAnchor.z);
     const distGroomChapel = Math.hypot(gPos.x - chapelAnchor.x, gPos.z - chapelAnchor.z);
 
     if (Math.min(distBrideChapel, distGroomChapel) < 10.5) {
-      // Pose right in front of the Wedding Chapel & floral arch!
-      photoStageCenter.set(24.1, getTerrainHeight(24.1, 0), 0.0);
+      // Pose right in front of the Wedding Chapel & forward floral arch!
+      photoStageCenter.set(19.1, getTerrainHeight(19.1, 0), 0.0);
       photoStageYaw = -Math.PI / 2;
     } else {
       // Pose right where the newlyweds are currently hanging out, facing toward the camera!
@@ -618,6 +636,7 @@ function init(): void {
     },
     onClose: (npc, farewellCloud) => {
       npc.talkingToPlayer = false;
+      playerController.clearQueuedActions();
       if (farewellCloud) {
         npc.dialogueCloud.showTemporaryLine(farewellCloud, 4.2);
       }
@@ -655,6 +674,7 @@ function init(): void {
     target.laiseeTargetPos = null;
     target.talkingToPlayer = true;
     player.velocity.set(0, 0, 0);
+    playerController.clearQueuedActions();
     dialogueBox.start(player, target);
   }
 
@@ -1945,6 +1965,19 @@ function init(): void {
 
   applyLocale(getLocale());
   selectRabbit(0);
+
+  playerController.setInputGate(
+    () =>
+      !dialogueBox.isOpen() &&
+      !isPolaroidOpen() &&
+      !isWeddingPhotoActive &&
+      !isSleeping &&
+      !isDriving &&
+      !isBiking &&
+      playerBusRole === 'none' &&
+      !isRoasting &&
+      playerSlidePhase === 'none'
+  );
 
   // Number keys 1-9 and 0 (for #10) to quick-switch rabbit dolls; E to BBQ/Photo; R to swap food; T to talk
   window.addEventListener('keydown', (e) => {

@@ -433,8 +433,8 @@ const SPAWN_POINTS: Array<[number, number, number]> = [
   [-1.5, 0, 2.2],    // 吊頸兔 (Bean) — tiny buddy beside Giant B in the plaza
   [-5.5, 0, -35.5],  // 大B 2 號 (Peachy) — north playground park near the slide
   [-11.8, 0, 13.4],  // Say my name (Chloe) — cozy SW BBQ campfire area
-  [24.3, 0, -0.55],  // 婚B (Bride) — right in front of the Wedding Chapel
-  [24.3, 0, 0.55],   // 結B (Groom) — right beside Bride in front of the Wedding Chapel
+  [19.3, 0, -0.55],  // 婚B (Bride) — right in front of the Wedding Chapel floral arch
+  [19.3, 0, 0.55],   // 結B (Groom) — right beside Bride in front of the Wedding Chapel floral arch
   [-17.6, 0, -14.4], // 白色粗腳兔 — sparring outside the NW Boxing Gym
   [-16.2, 0, -15.6], // 啡色粗腳兔 — right beside twin outside the Boxing Gym
   [-6.8, 0, 10.2],   // ROSE (Shaggy) — hanging out by the SW BBQ campfire
