@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  BUILDING_256_CENTER,
   getPathFactor,
   getRingRoadDistance,
   getTerrainHeight,
@@ -11,6 +12,7 @@ import {
   WORLD_RADIUS,
 } from './terrain';
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
+import { buildApartment256 } from './Apartment256';
 
 export { PARKING_LOT_CENTER };
 export const CHRISTMAS_STALL = { x: -9.5, z: 28.0, rotY: Math.PI };
@@ -258,9 +260,10 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   // 11. Sunny Rabbit Playground Park (North: Slide, Swings, Seesaw, Trampoline, Spinner & Boxing Ring!)
   const park = buildPlaygroundPark(root, colliders);
 
-  // 12. Scenic Outer Ring Road (環村外圍馬路) & Roadside Parking Lot (馬路旁兔兔停車場)
+  // 12. Scenic Outer Ring Road (環村外圍馬路), Roadside Parking Lot & Stepped Apartment Building No. 256 (門牌256大屋)
   buildRingRoad(root, colliders);
   const parkingSpots = buildParkingLot(root, colliders);
+  buildApartment256(root, colliders);
 
   return {
     root,
@@ -783,6 +786,11 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
       Math.abs(z - PARKING_LOT_CENTER.z) < 7.6
     )
       continue;
+    if (
+      Math.abs(x - BUILDING_256_CENTER.x) < BUILDING_256_CENTER.halfWidth + 4.0 &&
+      Math.abs(z - BUILDING_256_CENTER.z) < BUILDING_256_CENTER.halfDepth + 4.0
+    )
+      continue;
 
     const tree = new THREE.Group();
     const y = getTerrainHeight(x, z);
@@ -856,6 +864,11 @@ function buildMeadowFlora(
     if (
       Math.abs(cx - PARKING_LOT_CENTER.x) < 9.8 &&
       Math.abs(cz - PARKING_LOT_CENTER.z) < 6.8
+    )
+      continue;
+    if (
+      Math.abs(cx - BUILDING_256_CENTER.x) < BUILDING_256_CENTER.halfWidth + 3.2 &&
+      Math.abs(cz - BUILDING_256_CENTER.z) < BUILDING_256_CENTER.halfDepth + 3.2
     )
       continue;
     let blocked = false;
@@ -2098,8 +2111,13 @@ function buildRingRoad(parent: THREE.Object3D, colliders: CircleCollider[]): voi
   for (let i = 0; i < lampCount; i++) {
     const theta = (i / lampCount) * Math.PI * 2;
     const p = sampleRingRoadPoint(theta, halfW + 1.05);
-    // Keep the parking lot apron & entrance clear of lamp posts
+    // Keep the parking lot apron & Building 256 plaza clear of lamp posts
     if (p.z > 38 && Math.abs(p.x - PARKING_LOT_CENTER.x) < 10.5) continue;
+    if (
+      Math.abs(p.x - BUILDING_256_CENTER.x) < BUILDING_256_CENTER.halfWidth + 2.2 &&
+      Math.abs(p.z - BUILDING_256_CENTER.z) < BUILDING_256_CENTER.halfDepth + 2.6
+    )
+      continue;
 
     const lamp = new THREE.Group();
     lamp.position.set(p.x, getTerrainHeight(p.x, p.z), p.z);

@@ -24,6 +24,16 @@ export const PARKING_LOT_CENTER = {
 };
 
 /**
+ * Stepped Modern Apartment Building No. 256 placed directly beside the west edge of the parking lot.
+ */
+export const BUILDING_256_CENTER = {
+  x: -22.8,
+  z: 51.5,
+  halfWidth: 11.4,
+  halfDepth: 4.5,
+};
+
+/**
  * Approximate Euclidean distance from (x, z) to the outer ring road centerline.
  */
 export function getRingRoadDistance(x: number, z: number): number {
@@ -92,7 +102,11 @@ export function getTerrainHeight(x: number, z: number): number {
   const parkDz = Math.max(0, Math.abs(z - PARKING_LOT_CENTER.z) - 6.2);
   const parkDist = Math.hypot(parkDx, parkDz);
   const parkFlat = 1 - THREE.MathUtils.smoothstep(parkDist, 0.5, 6.5);
-  const flatBlend = Math.max(roadFlat, parkFlat);
+  const b256Dx = Math.max(0, Math.abs(x - BUILDING_256_CENTER.x) - (BUILDING_256_CENTER.halfWidth + 2.8));
+  const b256Dz = Math.max(0, Math.abs(z - BUILDING_256_CENTER.z) - (BUILDING_256_CENTER.halfDepth + 2.8));
+  const b256Dist = Math.hypot(b256Dx, b256Dz);
+  const b256Flat = 1 - THREE.MathUtils.smoothstep(b256Dist, 0.5, 6.5);
+  const flatBlend = Math.max(roadFlat, parkFlat, b256Flat);
   h *= 1 - flatBlend;
 
   // Smoothly dip terrain to form the village pond basin
