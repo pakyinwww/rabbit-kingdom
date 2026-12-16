@@ -26,7 +26,7 @@ export class PlayerController {
   private kungfuTimer = 0;
   private readonly moveDir = new THREE.Vector3();
   private inputGate: () => boolean = () => true;
-  private lockBackMode = false;
+  private lockBackMode = true;
 
   public setLockBackMode(enabled: boolean): void {
     this.lockBackMode = enabled;

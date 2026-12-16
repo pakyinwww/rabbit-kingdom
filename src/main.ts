@@ -2148,7 +2148,8 @@ function init(): void {
     pillNameEls.push(btn.querySelector('.rabbit-name') as HTMLSpanElement);
   });
 
-  let isLockBackMode = false;
+  let isLockBackMode = true;
+  playerController.setLockBackMode(isLockBackMode);
 
   function getActiveFacingYaw(): number {
     if (isDriving) return car.root.rotation.y;

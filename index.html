@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-TW">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#cde7f5" />
-    <title>Rabbit Kingdom — Cozy 3D Plush World</title>
+    <title>兔兔王國 — 3D 毛公仔治癒世界</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -26,23 +26,23 @@
           <div class="title-card">
             <span class="title-dot"></span>
             <div>
-              <h1 id="app-title">Rabbit Kingdom</h1>
-              <p class="subtitle" id="app-subtitle">Sunlit Meadow &amp; Cottage Village</p>
+              <h1 id="app-title">兔兔王國</h1>
+              <p class="subtitle" id="app-subtitle">陽光草地與小屋村莊</p>
             </div>
           </div>
 
           <div class="lang-toggle" role="group" aria-label="Language switcher">
-            <button type="button" class="lang-btn" id="lang-zh" data-locale="zh-TW">繁中</button>
+            <button type="button" class="lang-btn active" id="lang-zh" data-locale="zh-TW">繁中</button>
             <button type="button" class="lang-btn" id="lang-en" data-locale="en">EN</button>
           </div>
 
           <button
             type="button"
-            class="cam-mode-btn"
+            class="cam-mode-btn active"
             id="back-lock-btn"
-            aria-pressed="false"
+            aria-pressed="true"
             title="V"
-          >🎥 鎖定背脊</button>
+          >🔒 鎖定背脊</button>
         </div>
 
         <nav class="rabbit-switcher" id="rabbit-switcher" aria-label="Switch rabbit doll"></nav>
@@ -120,17 +120,17 @@
 
       <aside class="hud-controls" id="hud-controls">
         <div class="controls-row">
-          <kbd>W A S D</kbd><span id="ctrl-move">Move</span>
-          <kbd>Shift</kbd><span id="ctrl-sprint">Sprint</span>
-          <kbd>Space</kbd><span id="ctrl-hop">Hop</span>
-          <kbd>F</kbd><span id="ctrl-fly">Ear Helicopter 🚁</span>
-          <kbd>K</kbd><span id="ctrl-kungfu">Kung Fu 🥋</span>
-          <kbd>P</kbd><span id="ctrl-shove">Shove 👋</span>
-          <kbd>T</kbd><span id="ctrl-talk">Talk 💬</span>
-          <kbd>Drag</kbd><span id="ctrl-orbit">Orbit</span>
-          <kbd>Scroll</kbd><span id="ctrl-zoom">Zoom</span>
-          <kbd>V</kbd><span id="ctrl-lock-back">Lock Back</span>
-          <kbd id="ctrl-click-key">Click Rabbit</kbd><span id="ctrl-switch">Switch</span>
+          <kbd>W A S D</kbd><span id="ctrl-move">前後移動 · 左右轉向</span>
+          <kbd>Shift</kbd><span id="ctrl-sprint">奔跑</span>
+          <kbd>Space</kbd><span id="ctrl-hop">跳躍</span>
+          <kbd>F</kbd><span id="ctrl-fly">耳仔直升機 🚁</span>
+          <kbd>K</kbd><span id="ctrl-kungfu">功夫 🥋</span>
+          <kbd>P</kbd><span id="ctrl-shove">推推 👋</span>
+          <kbd>T</kbd><span id="ctrl-talk">傾偈 💬</span>
+          <kbd>Drag</kbd><span id="ctrl-orbit">旋轉視角</span>
+          <kbd>Scroll</kbd><span id="ctrl-zoom">縮放</span>
+          <kbd>V</kbd><span id="ctrl-lock-back">鎖定背脊</span>
+          <kbd id="ctrl-click-key">點擊兔兔</kbd><span id="ctrl-switch">切換</span>
         </div>
       </aside>
 

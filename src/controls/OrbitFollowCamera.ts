@@ -14,6 +14,7 @@ export class OrbitFollowCamera {
 
   private readonly minPitch = 0.08;
   private readonly maxPitch = 1.18;
+  private readonly eyeLevelPitch = 0.14;
   private readonly minDistance = 3.2;
   private readonly maxDistance = 16.5;
 
@@ -136,17 +137,20 @@ export class OrbitFollowCamera {
     this.freeLookActive = false;
   }
 
-  /** Locks the camera yaw directly behind an entity's facing direction (facingYaw + PI). */
+  /** Locks the camera yaw behind an entity's facing direction (facingYaw + PI) and levels pitch to eye height. */
   public followBackYaw(facingYaw: number, dt: number, snap = false): void {
     const targetYaw = facingYaw + Math.PI;
     if (snap) {
       this.freeLookActive = false;
       this.yaw = targetYaw;
+      this.pitch = this.eyeLevelPitch;
       return;
     }
     if (this.freeLookActive) return;
+    const alpha = 1 - Math.exp(-14 * dt);
     const diff = Math.atan2(Math.sin(targetYaw - this.yaw), Math.cos(targetYaw - this.yaw));
-    this.yaw += diff * (1 - Math.exp(-14 * dt));
+    this.yaw += diff * alpha;
+    this.pitch += (this.eyeLevelPitch - this.pitch) * alpha;
   }
 
   public update(targetWorldPos: THREE.Vector3, dt: number, indoorMode = false): void {

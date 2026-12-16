@@ -1481,7 +1481,7 @@ function detectInitialLocale(): Locale {
   } catch {
     // ignore storage errors
   }
-  return navigator.language.toLowerCase().startsWith('zh') ? 'zh-TW' : 'en';
+  return 'zh-TW';
 }
 
 export function getLocale(): Locale {
