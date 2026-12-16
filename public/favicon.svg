@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e3f3fc" />
+      <stop offset="100%" stop-color="#bfe1f5" />
+    </linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fffdf8" />
+      <stop offset="100%" stop-color="#f5eadb" />
+    </linearGradient>
+    <linearGradient id="crown" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe173" />
+      <stop offset="100%" stop-color="#f2b233" />
+    </linearGradient>
+  </defs>
+
+  <!-- Soft rounded sky badge -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)" stroke="#ffffff" stroke-width="2" />
+
+  <!-- Left ear -->
+  <g transform="rotate(-12 20 22)">
+    <ellipse cx="20" cy="20" rx="5.6" ry="12.5" fill="url(#fur)" stroke="#cbb5a2" stroke-width="1.8" />
+    <ellipse cx="20" cy="21" rx="2.9" ry="8.2" fill="#f3b0c0" />
+  </g>
+
+  <!-- Right ear -->
+  <g transform="rotate(12 44 22)">
+    <ellipse cx="44" cy="20" rx="5.6" ry="12.5" fill="url(#fur)" stroke="#cbb5a2" stroke-width="1.8" />
+    <ellipse cx="44" cy="21" rx="2.9" ry="8.2" fill="#f3b0c0" />
+  </g>
+
+  <!-- Plush rabbit head -->
+  <ellipse cx="32" cy="41" rx="18.5" ry="15" fill="url(#fur)" stroke="#cbb5a2" stroke-width="1.8" />
+
+  <!-- Little golden kingdom crown -->
+  <path
+    d="M25.5 26.5 L24 18.5 L28.8 21.8 L32 16 L35.2 21.8 L40 18.5 L38.5 26.5 Z"
+    fill="url(#crown)"
+    stroke="#c9851a"
+    stroke-width="1.5"
+    stroke-linejoin="round"
+  />
+  <circle cx="32" cy="23.5" r="1.4" fill="#e58399" />
+
+  <!-- Rosy cheeks -->
+  <ellipse cx="20" cy="44.5" rx="3.5" ry="2.2" fill="#f59eb3" opacity="0.65" />
+  <ellipse cx="44" cy="44.5" rx="3.5" ry="2.2" fill="#f59eb3" opacity="0.65" />
+
+  <!-- Eyes -->
+  <circle cx="25" cy="40" r="2.7" fill="#4b3a32" />
+  <circle cx="24.1" cy="39.1" r="0.95" fill="#ffffff" />
+  <circle cx="39" cy="40" r="2.7" fill="#4b3a32" />
+  <circle cx="38.1" cy="39.1" r="0.95" fill="#ffffff" />
+
+  <!-- Nose & smile -->
+  <ellipse cx="32" cy="43.2" rx="2.1" ry="1.5" fill="#e58399" />
+  <path
+    d="M28.8 46.2 Q30.4 48 32 46.2 Q33.6 48 35.2 46.2"
+    fill="none"
+    stroke="#4b3a32"
+    stroke-width="1.6"
+    stroke-linecap="round"
+  />
+</svg>
