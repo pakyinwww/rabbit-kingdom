@@ -1146,8 +1146,7 @@ body,
 }
 
 @media (pointer: coarse), (max-width: 900px) {
-  .hud-controls,
-  .cam-mode-btn {
+  .hud-controls {
     display: none;
   }
 
@@ -1166,8 +1165,9 @@ body,
 
   .hud-left {
     justify-content: space-between;
+    flex-wrap: wrap;
     width: 100%;
-    gap: 8px;
+    gap: 6px;
   }
 
   .title-card {
@@ -1197,6 +1197,12 @@ body,
   .lang-btn {
     padding: 5px 10px;
     font-size: 11.5px;
+  }
+
+  .cam-mode-btn {
+    padding: 6px 10px;
+    font-size: 11.5px;
+    flex-shrink: 0;
   }
 
   .rabbit-switcher {

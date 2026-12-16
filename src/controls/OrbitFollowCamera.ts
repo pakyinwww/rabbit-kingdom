@@ -126,6 +126,11 @@ export class OrbitFollowCamera {
     );
   };
 
+  /** Returns true while a mouse button or touch pointer is actively dragging on the canvas. */
+  public isDragging(): boolean {
+    return this.activePointers.size > 0;
+  }
+
   /** Cancels temporary mouse free-look so lock-back mode immediately returns behind the back. */
   public clearFreeLook(): void {
     this.freeLookActive = false;

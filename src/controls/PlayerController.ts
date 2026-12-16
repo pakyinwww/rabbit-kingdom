@@ -153,11 +153,12 @@ export class PlayerController {
     const sprintTopSpeed = indoorBounds ? INDOOR_SPRINT_SPEED : SPRINT_SPEED;
 
     if (this.lockBackMode) {
-      // Desktop locked-back mode: A/D (Left/Right) rotates facing direction, W/S (Up/Down) moves forward/backward
-      if (kbRight !== 0) {
-        actor.doll.root.rotation.y -= kbRight * BACK_LOCK_TURN_RATE * dt;
+      // Locked-back mode (desktop & mobile): left/right rotates facing direction, up/down moves forward/backward
+      const turnRight = THREE.MathUtils.clamp(kbRight + this.touchMoveX, -1, 1);
+      if (Math.abs(turnRight) > 0.04) {
+        actor.doll.root.rotation.y -= turnRight * BACK_LOCK_TURN_RATE * dt;
       }
-      const fwd = THREE.MathUtils.clamp(kbForward, -1, 1);
+      const fwd = THREE.MathUtils.clamp(kbForward + this.touchMoveY, -1, 1);
       if (Math.abs(fwd) > 0.04) {
         const facingYaw = actor.doll.root.rotation.y;
         const baseSpeed = sprinting ? sprintTopSpeed : WALK_SPEED;

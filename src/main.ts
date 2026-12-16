@@ -2148,8 +2148,6 @@ function init(): void {
     pillNameEls.push(btn.querySelector('.rabbit-name') as HTMLSpanElement);
   });
 
-  const isDesktopViewport = (): boolean =>
-    !window.matchMedia('(pointer: coarse)').matches && window.innerWidth > 900;
   let isLockBackMode = false;
 
   function getActiveFacingYaw(): number {
@@ -2169,12 +2167,11 @@ function init(): void {
   }
 
   function setLockBackMode(enabled: boolean): void {
-    const next = enabled && isDesktopViewport();
-    if (isLockBackMode === next) {
+    if (isLockBackMode === enabled) {
       updateLockBackHud();
       return;
     }
-    isLockBackMode = next;
+    isLockBackMode = enabled;
     playerController.setLockBackMode(isLockBackMode);
     followCamera.clearFreeLook();
     if (isLockBackMode && !isWeddingPhotoActive) {
@@ -2330,7 +2327,7 @@ function init(): void {
       }
     } else if (e.code === 'KeyP' && !e.repeat) {
       triggerPlayerShove();
-    } else if (e.code === 'KeyV' && !e.repeat && isDesktopViewport()) {
+    } else if (e.code === 'KeyV' && !e.repeat) {
       setLockBackMode(!isLockBackMode);
     }
   });
@@ -2373,9 +2370,6 @@ function init(): void {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
-    if (isLockBackMode && !isDesktopViewport()) {
-      setLockBackMode(false);
-    }
   });
 
   // --- Main Loop ---
@@ -2422,6 +2416,13 @@ function init(): void {
       mobileControls.sprinting,
       mobileControls.holdingJump
     );
+    if (
+      isLockBackMode &&
+      !followCamera.isDragging() &&
+      (Math.abs(mobileControls.moveX) > 0.08 || Math.abs(mobileControls.moveY) > 0.08)
+    ) {
+      followCamera.clearFreeLook();
+    }
 
     if (isIndoors) {
       // Cozy indoor bedroom loop
