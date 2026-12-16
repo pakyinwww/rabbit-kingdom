@@ -650,7 +650,7 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
       },
       {
         opening: [
-          '我啱啱試過坐入架開篷車，發覺我一坐低就填滿晒成個司機位😂',
+          '我啱啱試過坐入架鮮藍 Toyota Aygo，發覺我一坐低就填滿晒成個司機位😂',
           '不過好處係急煞車都完全唔會郁，安全感滿分！',
         ],
         choices: [
@@ -1289,13 +1289,13 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
       {
         opening: [
           '同你講個小秘密：我啲長毛每日要梳足三個鐘先唔會打結😂',
-          '所以每次坐開篷車吹大風，落車都要重新梳過！',
+          '所以每次坐鮮藍 Aygo 開天窗吹大風，落車都要重新梳過！',
         ],
         choices: [
           {
             label: '吹亂咗都有凌亂美呀！✨',
             reply: [
-              '哎呀你真識講嘢！咁以後開篷車吹風我都唔怕啦！🚗💨',
+              '哎呀你真識講嘢！咁以後坐 Aygo 吹風我都唔怕啦！🚗💨',
               '大毛球吹風特別清爽～',
             ],
           },
@@ -1537,7 +1537,7 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
       },
       {
         opening: [
-          'I tried sitting in the pastel convertible earlier and filled up the entire seat 😂',
+          'I tried sitting in the bright blue Toyota Aygo earlier and filled up the entire seat 😂',
           'On the bright side, zero sliding around during sharp turns—maximum safety!',
         ],
         choices: [
@@ -2176,13 +2176,13 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
       {
         opening: [
           'Little secret: brushing all this shaggy fur takes three whole hours 😂',
-          'Every time I ride the convertible, I have to start all over again!',
+          'Every time I ride the bright blue Aygo with the sunroof open, I have to start all over again!',
         ],
         choices: [
           {
             label: 'Wind-swept fluff looks awesome! ✨',
             reply: [
-              'Ooh, tousled chic! Guess I am hopping back in the convertible then! 🚗💨',
+              'Ooh, tousled chic! Guess I am hopping back in the Aygo then! 🚗💨',
               'Breezy fluff feels super refreshing~',
             ],
           },

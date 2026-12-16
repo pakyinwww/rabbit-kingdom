@@ -12,8 +12,57 @@ const TURN_RATE = 2.45;
 const GRAVITY = 24.0;
 
 /**
- * Cute drivable pastel retro convertible mini-car for Rabbit Kingdom.
+ * Cute drivable 2013 bright blue Toyota Aygo (Mk1 facelift) hatchback for Rabbit Kingdom,
+ * featuring an open canvas sunroof so bunny drivers' ears peek out cleanly!
  */
+function createLicensePlateTexture(text: string, bgColor: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle dark border
+    ctx.strokeStyle = '#1f242b';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+
+    // Blue EU/UK-style left strip
+    ctx.fillStyle = '#0d47a1';
+    ctx.fillRect(4, 4, 26, canvas.height - 8);
+    ctx.fillStyle = '#ffd54f';
+    ctx.beginPath();
+    ctx.arc(17, 22, 6, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Plate characters
+    ctx.fillStyle = '#15181d';
+    ctx.font = 'bold 34px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 142, 34);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createToyotaEmblem(material: THREE.Material, scale = 1): THREE.Group {
+  const g = new THREE.Group();
+  const outer = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.011, 8, 20), material);
+  outer.scale.set(1.32, 0.88, 0.6);
+  const innerH = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.0085, 8, 16), material);
+  innerH.scale.set(1.15, 0.42, 0.6);
+  innerH.position.y = 0.014;
+  const innerV = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.0085, 8, 16), material);
+  innerV.scale.set(0.38, 1.0, 0.6);
+  g.add(outer, innerH, innerV);
+  g.scale.setScalar(scale);
+  return g;
+}
+
 export class CozyCar {
   public readonly root: THREE.Group;
   public readonly bodyTilt: THREE.Group;
@@ -44,191 +93,508 @@ export class CozyCar {
     this.bodyTilt = new THREE.Group();
     this.root.add(this.bodyTilt);
 
-    // --- Materials (Storybook mint-teal + warm cream trim) ---
+    // --- Materials (2013 Bright Blue Toyota Aygo / Blue Lagoon Metallic) ---
     const paintMat = new THREE.MeshPhysicalMaterial({
-      color: '#7ec4b6',
-      roughness: 0.34,
-      metalness: 0.08,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.25,
+      color: '#1296f0',
+      roughness: 0.24,
+      metalness: 0.14,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.12,
     });
-    const creamMat = new THREE.MeshStandardMaterial({
-      color: '#fff7e8',
-      roughness: 0.55,
+    const blackTrimMat = new THREE.MeshStandardMaterial({
+      color: '#23262b',
+      roughness: 0.56,
+      metalness: 0.08,
+    });
+    const darkInteriorMat = new THREE.MeshStandardMaterial({
+      color: '#2d3138',
+      roughness: 0.82,
     });
     const seatMat = new THREE.MeshPhysicalMaterial({
-      color: '#e89588',
-      roughness: 0.85,
-      sheen: 0.45,
-      sheenColor: new THREE.Color('#ffd6cf'),
+      color: '#343a44',
+      roughness: 0.88,
+      sheen: 0.35,
+      sheenColor: new THREE.Color('#6ca8e8'),
+    });
+    const seatBlueAccentMat = new THREE.MeshStandardMaterial({
+      color: '#188ae2',
+      roughness: 0.72,
     });
     const chromeMat = new THREE.MeshStandardMaterial({
-      color: '#e8ecef',
+      color: '#eef3f8',
+      metalness: 0.88,
+      roughness: 0.15,
+    });
+    const alloyMat = new THREE.MeshStandardMaterial({
+      color: '#d8e0e8',
       metalness: 0.78,
       roughness: 0.22,
     });
     const tireMat = new THREE.MeshStandardMaterial({
-      color: '#3c3938',
+      color: '#2b2d30',
       roughness: 0.88,
     });
+    const brakeRotorMat = new THREE.MeshStandardMaterial({
+      color: '#4e545c',
+      metalness: 0.6,
+      roughness: 0.45,
+    });
     const headlightMat = new THREE.MeshStandardMaterial({
-      color: '#fff9d6',
-      emissive: '#ffe68c',
-      emissiveIntensity: 0.9,
-      roughness: 0.2,
+      color: '#fffef2',
+      emissive: '#fff2bd',
+      emissiveIntensity: 0.95,
+      roughness: 0.14,
+    });
+    const amberMat = new THREE.MeshStandardMaterial({
+      color: '#ff9f1c',
+      emissive: '#ff8800',
+      emissiveIntensity: 0.42,
+      roughness: 0.25,
+    });
+    const drlMat = new THREE.MeshStandardMaterial({
+      color: '#f2fbff',
+      emissive: '#c8eeff',
+      emissiveIntensity: 1.4,
+      roughness: 0.12,
     });
     const taillightMat = new THREE.MeshStandardMaterial({
-      color: '#f05a5a',
-      emissive: '#e03b3b',
-      emissiveIntensity: 0.65,
-      roughness: 0.3,
+      color: '#e62e3d',
+      emissive: '#cc1f2d',
+      emissiveIntensity: 0.75,
+      roughness: 0.24,
+    });
+    const reverseLightMat = new THREE.MeshStandardMaterial({
+      color: '#eef6ff',
+      emissive: '#d8ecff',
+      emissiveIntensity: 0.25,
+      roughness: 0.18,
     });
     const glassMat = new THREE.MeshPhysicalMaterial({
-      color: '#dcf2ff',
+      color: '#cbe8ff',
       transparent: true,
-      opacity: 0.48,
-      roughness: 0.1,
-      metalness: 0.05,
+      opacity: 0.38,
+      roughness: 0.08,
+      metalness: 0.08,
+    });
+    const rearGlassHatchMat = new THREE.MeshPhysicalMaterial({
+      color: '#171b22',
+      roughness: 0.08,
+      metalness: 0.18,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.08,
+    });
+    const canvasTopMat = new THREE.MeshStandardMaterial({
+      color: '#1f2329',
+      roughness: 0.9,
     });
 
-    // --- Lower Chassis & Rounded Fenders ---
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.52, 3.15), paintMat);
-    chassis.position.y = 0.56;
-    chassis.castShadow = true;
-    chassis.receiveShadow = true;
-    this.bodyTilt.add(chassis);
+    // --- Lower Body Shell & Compact Hatchback Silhouette ---
+    // Main lower tub (compact Aygo proportions: short overhangs, tall cute stance)
+    const lowerChassis = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.46, 2.94), paintMat);
+    lowerChassis.position.set(0, 0.52, 0.0);
+    lowerChassis.castShadow = true;
+    lowerChassis.receiveShadow = true;
+    this.bodyTilt.add(lowerChassis);
 
-    // Rounded front hood & rear trunk domes for cute retro silhouette
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.32, 1.05), paintMat);
-    hood.position.set(0, 0.84, 1.02);
-    hood.castShadow = true;
-    this.bodyTilt.add(hood);
+    // Subtle black underbody skirt / rocker sill
+    const underSill = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.1, 2.52), blackTrimMat);
+    underSill.position.set(0, 0.27, 0.0);
+    this.bodyTilt.add(underSill);
 
-    const trunk = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.3, 0.78), paintMat);
-    trunk.position.set(0, 0.84, -1.16);
-    trunk.castShadow = true;
-    this.bodyTilt.add(trunk);
+    // Short sloping front bonnet (classic stubby Aygo nose)
+    const bonnet = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.22, 0.92), paintMat);
+    bonnet.position.set(0, 0.85, 1.02);
+    bonnet.rotation.x = 0.22;
+    bonnet.castShadow = true;
+    this.bodyTilt.add(bonnet);
 
-    // Cute cream racing stripe down hood & trunk
-    const hoodStripe = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 1.06), creamMat);
-    hoodStripe.position.set(0, 1.005, 1.02);
-    const trunkStripe = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.79), creamMat);
-    trunkStripe.position.set(0, 0.995, -1.16);
-    this.bodyTilt.add(hoodStripe, trunkStripe);
+    // Rounded front bumper fascia
+    const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.4, 0.26), paintMat);
+    frontBumper.position.set(0, 0.5, 1.52);
+    frontBumper.castShadow = true;
+    this.bodyTilt.add(frontBumper);
 
-    // Side doors & cabin rim
+    const frontNoseCap = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.16, 0.2), paintMat);
+    frontNoseCap.position.set(0, 0.72, 1.48);
+    frontNoseCap.rotation.x = 0.24;
+    this.bodyTilt.add(frontNoseCap);
+
+    // 2013 Facelift Signature Wide Trapezoidal Black Lower Grille
+    const lowerGrille = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.24, 0.08), blackTrimMat);
+    lowerGrille.position.set(0, 0.45, 1.63);
+    this.bodyTilt.add(lowerGrille);
+
+    // Trapezoidal angled side cheeks on the grille
     for (const side of [-1, 1]) {
-      const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 1.38), paintMat);
-      sidePanel.position.set(side * 0.82, 0.86, -0.06);
-      sidePanel.castShadow = true;
-      this.bodyTilt.add(sidePanel);
+      const grilleWing = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.075), blackTrimMat);
+      grilleWing.position.set(side * 0.56, 0.44, 1.625);
+      grilleWing.rotation.z = side * 0.28;
+      this.bodyTilt.add(grilleWing);
 
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 2.9), creamMat);
-      trim.position.set(side * 0.89, 0.68, 0);
-      this.bodyTilt.add(trim);
+      // 2013 Facelift Signature Vertical LED Daytime Running Light (DRL) strips!
+      const drlHousing = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.19, 0.045), blackTrimMat);
+      drlHousing.position.set(side * 0.68, 0.47, 1.62);
+      drlHousing.rotation.z = side * 0.24;
+      this.bodyTilt.add(drlHousing);
+
+      for (let d = 0; d < 4; d++) {
+        const ledDot = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.026, 0.02), drlMat);
+        ledDot.position.set(side * (0.665 + d * 0.008), 0.53 - d * 0.04, 1.645);
+        ledDot.rotation.z = side * 0.24;
+        this.bodyTilt.add(ledDot);
+      }
     }
 
-    // Interior floor & cozy coral-pink plush bench seat
-    const cabinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.08, 1.35), creamMat);
-    cabinFloor.position.set(0, 0.38, -0.06);
+    // Horizontal grille slats + slim upper intake slit
+    for (const gy of [0.39, 0.45, 0.51]) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.018, 0.025), darkInteriorMat);
+      slat.position.set(0, gy, 1.67);
+      this.bodyTilt.add(slat);
+    }
+    const upperGrilleSlit = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.055, 0.04), blackTrimMat);
+    upperGrilleSlit.position.set(0, 0.67, 1.615);
+    this.bodyTilt.add(upperGrilleSlit);
+
+    // Front Chrome Toyota Emblem centered on the nose
+    const frontEmblem = createToyotaEmblem(chromeMat, 1.05);
+    frontEmblem.position.set(0, 0.72, 1.615);
+    this.bodyTilt.add(frontEmblem);
+
+    // Front License Plate ("AYGO 13" white plate)
+    const frontPlateMat = new THREE.MeshStandardMaterial({
+      map: createLicensePlateTexture('AYGO 13', '#f5f7fa'),
+      roughness: 0.45,
+    });
+    const frontPlate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.02), frontPlateMat);
+    frontPlate.position.set(0, 0.47, 1.68);
+    this.bodyTilt.add(frontPlate);
+
+    // Swept-back Teardrop/Almond 2013 Aygo Headlights
+    for (const side of [-1, 1]) {
+      const headCluster = new THREE.Group();
+      headCluster.position.set(side * 0.59, 0.75, 1.48);
+      headCluster.rotation.y = side * 0.34;
+      headCluster.rotation.x = 0.18;
+
+      const lens = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), headlightMat);
+      lens.scale.set(1.22, 0.72, 0.55);
+      const amberCorner = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), amberMat);
+      amberCorner.position.set(side * 0.11, 0.02, -0.02);
+      amberCorner.scale.set(0.95, 0.65, 0.55);
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.06), blackTrimMat);
+      bezel.position.z = -0.04;
+
+      headCluster.add(bezel, lens, amberCorner);
+      this.bodyTilt.add(headCluster);
+    }
+
+    // --- Side Doors, Flared Wheel Arches, Mirrors & Handles ---
+    for (const side of [-1, 1]) {
+      // Upper door shoulder panel (beltline up to y=0.98)
+      const doorUpper = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 1.72), paintMat);
+      doorUpper.position.set(side * 0.78, 0.84, -0.18);
+      doorUpper.castShadow = true;
+      this.bodyTilt.add(doorUpper);
+
+      // Subtle sculpted lower side crease
+      const sideCrease = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 1.56), paintMat);
+      sideCrease.position.set(side * 0.85, 0.56, -0.06);
+      this.bodyTilt.add(sideCrease);
+
+      // Black door handles (front & rear doors)
+      const frontHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.042, 0.15), blackTrimMat);
+      frontHandle.position.set(side * 0.855, 0.86, -0.12);
+      const rearHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.042, 0.13), blackTrimMat);
+      rearHandle.position.set(side * 0.855, 0.87, -0.82);
+      this.bodyTilt.add(frontHandle, rearHandle);
+
+      // Flared wheel arch eyebrows (front & rear)
+      for (const wz of [1.04, -1.04]) {
+        const arch = new THREE.Mesh(
+          new THREE.TorusGeometry(0.39, 0.055, 8, 16, Math.PI),
+          paintMat
+        );
+        arch.rotation.y = Math.PI / 2;
+        arch.position.set(side * 0.82, 0.35, wz);
+        this.bodyTilt.add(arch);
+      }
+
+      // Body-colored side mirrors at A-pillar base
+      const mirrorStem = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.055, 0.07), blackTrimMat);
+      mirrorStem.position.set(side * 0.86, 0.99, 0.44);
+      const mirrorCap = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), paintMat);
+      mirrorCap.scale.set(1.25, 0.82, 0.85);
+      mirrorCap.position.set(side * 0.95, 1.01, 0.42);
+      mirrorCap.castShadow = true;
+      this.bodyTilt.add(mirrorStem, mirrorCap);
+    }
+
+    // --- Hatchback Greenhouse / Cabin (with Open Sunroof for Bunny Ears!) ---
+    // Sloped A-pillars + front windshield
+    for (const side of [-1, 1]) {
+      const aPillar = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.78, 0.09), paintMat);
+      aPillar.position.set(side * 0.72, 1.31, 0.42);
+      aPillar.rotation.x = -0.52;
+      aPillar.rotation.z = side * 0.12;
+      aPillar.castShadow = true;
+      this.bodyTilt.add(aPillar);
+
+      // Black B-pillar (classic Aygo blacked-out center pillar)
+      const bPillar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.68, 0.11), blackTrimMat);
+      bPillar.position.set(side * 0.72, 1.32, -0.34);
+      bPillar.rotation.z = side * 0.11;
+      this.bodyTilt.add(bPillar);
+
+      // Thick rounded C-pillar (body-colored, framing the rear glass hatch)
+      const cPillar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.68, 0.32), paintMat);
+      cPillar.position.set(side * 0.72, 1.31, -1.16);
+      cPillar.rotation.x = 0.22;
+      cPillar.rotation.z = side * 0.11;
+      cPillar.castShadow = true;
+      this.bodyTilt.add(cPillar);
+
+      // Roof side rails (leaving a wide open sunroof in the center for the bunny!)
+      const roofRail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 1.46), paintMat);
+      roofRail.position.set(side * 0.61, 1.64, -0.44);
+      roofRail.castShadow = true;
+      this.bodyTilt.add(roofRail);
+
+      // Tinted rear quarter side glass (front side windows rolled down so bunny is visible!)
+      const rearSideGlass = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.56, 0.64), glassMat);
+      rearSideGlass.position.set(side * 0.73, 1.31, -0.74);
+      rearSideGlass.rotation.z = side * 0.11;
+      this.bodyTilt.add(rearSideGlass);
+    }
+
+    // Front Windshield + Front Roof Header
+    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.74, 0.04), glassMat);
+    windshield.position.set(0, 1.31, 0.42);
+    windshield.rotation.x = -0.52;
+    this.bodyTilt.add(windshield);
+
+    const roofHeaderFront = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.08, 0.26), paintMat);
+    roofHeaderFront.position.set(0, 1.64, 0.16);
+    roofHeaderFront.castShadow = true;
+    this.bodyTilt.add(roofHeaderFront);
+
+    // Rear Roof Section + Cute Hatchback Roof Spoiler
+    const roofRear = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.08, 0.42), paintMat);
+    roofRear.position.set(0, 1.64, -1.04);
+    roofRear.castShadow = true;
+    this.bodyTilt.add(roofRear);
+
+    const roofSpoiler = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.075, 0.18), paintMat);
+    roofSpoiler.position.set(0, 1.65, -1.28);
+    roofSpoiler.rotation.x = 0.15;
+    roofSpoiler.castShadow = true;
+    this.bodyTilt.add(roofSpoiler);
+
+    // Rolled-back black fabric sunroof pack (just behind the open sunroof!)
+    const rolledSunroof = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.06, 12), canvasTopMat);
+    rolledSunroof.rotation.z = Math.PI / 2;
+    rolledSunroof.position.set(0, 1.68, -0.82);
+    this.bodyTilt.add(rolledSunroof);
+
+    // Signature 2013 Aygo front-mounted angled bee-sting roof antenna!
+    const antennaBase = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.04, 8), blackTrimMat);
+    antennaBase.position.set(0, 1.69, 0.2);
+    const antennaRod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.46, 6), blackTrimMat);
+    antennaRod.position.set(0, 1.88, 0.06);
+    antennaRod.rotation.x = -0.58;
+    this.bodyTilt.add(antennaBase, antennaRod);
+
+    // --- Iconic 2013 Toyota Aygo Rear End (All-Black Glass Tailgate + High Vertical Taillights!) ---
+    // All-black frameless glass rear hatch
+    const rearGlassHatch = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.78, 0.06), rearGlassHatchMat);
+    rearGlassHatch.position.set(0, 1.21, -1.39);
+    rearGlassHatch.rotation.x = 0.24;
+    rearGlassHatch.castShadow = true;
+    this.bodyTilt.add(rearGlassHatch);
+
+    // High-mounted red third brake light at top of hatch
+    const thirdBrake = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.045, 0.03), taillightMat);
+    thirdBrake.position.set(0, 1.56, -1.34);
+    this.bodyTilt.add(thirdBrake);
+
+    // Tiny rear wiper blade on the black glass hatch
+    const wiperPivot = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 8), blackTrimMat);
+    wiperPivot.rotation.x = Math.PI / 2;
+    wiperPivot.position.set(0, 0.96, -1.48);
+    const wiperBlade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.024, 0.02), blackTrimMat);
+    wiperBlade.position.set(0.14, 0.98, -1.49);
+    wiperBlade.rotation.z = 0.12;
+    this.bodyTilt.add(wiperPivot, wiperBlade);
+
+    // Rear Chrome Toyota Emblem on the black glass hatch
+    const rearEmblem = createToyotaEmblem(chromeMat, 0.95);
+    rearEmblem.position.set(0, 1.18, -1.44);
+    rearEmblem.rotation.y = Math.PI;
+    this.bodyTilt.add(rearEmblem);
+
+    // Rounded bright-blue rear bumper + black lower diffuser
+    const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.5, 0.26), paintMat);
+    rearBumper.position.set(0, 0.58, -1.44);
+    rearBumper.castShadow = true;
+    this.bodyTilt.add(rearBumper);
+
+    const rearDiffuser = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.14, 0.08), blackTrimMat);
+    rearDiffuser.position.set(0, 0.36, -1.55);
+    this.bodyTilt.add(rearDiffuser);
+
+    // Rear License Plate ("AYGO 13" yellow UK/HK-style rear plate)
+    const rearPlateMat = new THREE.MeshStandardMaterial({
+      map: createLicensePlateTexture('AYGO 13', '#ffd54f'),
+      roughness: 0.45,
+    });
+    const rearPlate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.02), rearPlateMat);
+    rearPlate.position.set(0, 0.56, -1.58);
+    rearPlate.rotation.y = Math.PI;
+    this.bodyTilt.add(rearPlate);
+
+    // Iconic Aygo Tall Vertical Curved Taillight Clusters flanking the black glass hatch
+    for (const side of [-1, 1]) {
+      const tailHousing = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.54, 0.1), blackTrimMat);
+      tailHousing.position.set(side * 0.69, 1.18, -1.39);
+      tailHousing.rotation.x = 0.24;
+      tailHousing.rotation.y = -side * 0.18;
+      this.bodyTilt.add(tailHousing);
+
+      // Top red brake pod
+      const topPod = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), taillightMat);
+      topPod.scale.set(0.95, 1.25, 0.55);
+      topPod.position.set(side * 0.7, 1.35, -1.39);
+      // Middle clear/amber indicator pod
+      const midPod = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 10), reverseLightMat);
+      midPod.scale.set(0.95, 1.05, 0.55);
+      midPod.position.set(side * 0.7, 1.18, -1.43);
+      // Bottom red tail pod
+      const botPod = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), taillightMat);
+      botPod.scale.set(0.95, 1.25, 0.55);
+      botPod.position.set(side * 0.7, 1.01, -1.47);
+
+      // Lower bumper reflector strip
+      const reflector = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.02), taillightMat);
+      reflector.position.set(side * 0.58, 0.46, -1.575);
+
+      this.bodyTilt.add(topPod, midPod, botPod, reflector);
+    }
+
+    // --- Modern Aygo Interior (Dark Charcoal + Bright Blue Accent Rings!) ---
+    const cabinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.08, 1.48), darkInteriorMat);
+    cabinFloor.position.set(0, 0.36, -0.14);
     this.bodyTilt.add(cabinFloor);
 
-    const seatBase = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.24, 0.68), seatMat);
-    seatBase.position.set(0, 0.52, -0.34);
+    // Sporty bucket-style driver seat with bright blue side bolster accents
+    const seatBase = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.22, 0.66), seatMat);
+    seatBase.position.set(0, 0.5, -0.32);
     seatBase.castShadow = true;
-    const seatBack = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.62, 0.22), seatMat);
-    seatBack.position.set(0, 0.86, -0.66);
+    const seatBack = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.64, 0.2), seatMat);
+    seatBack.position.set(0, 0.85, -0.62);
     seatBack.rotation.x = -0.16;
     seatBack.castShadow = true;
     this.bodyTilt.add(seatBase, seatBack);
 
-    // Windshield frame + clear glass
-    const frameLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.68, 8), creamMat);
-    frameLeft.position.set(-0.76, 1.28, 0.42);
-    frameLeft.rotation.x = -0.24;
-    const frameRight = frameLeft.clone();
-    frameRight.position.x = 0.76;
-    const frameTop = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.56, 8), creamMat);
-    frameTop.rotation.z = Math.PI / 2;
-    frameTop.position.set(0, 1.59, 0.34);
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.62, 0.04), glassMat);
-    windshield.position.set(0, 1.28, 0.42);
-    windshield.rotation.x = -0.24;
-    this.bodyTilt.add(frameLeft, frameRight, frameTop, windshield);
-
-    // Dashboard & steering wheel
-    const dash = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.26, 0.28), creamMat);
-    dash.position.set(0, 0.92, 0.42);
-    this.bodyTilt.add(dash);
-
-    this.steeringWheel = new THREE.Group();
-    this.steeringWheel.position.set(0, 1.06, 0.24);
-    this.steeringWheel.rotation.x = -0.55;
-    const wheelRing = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.028, 10, 20), chromeMat);
-    const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 10), seatMat);
-    wheelHub.rotation.x = Math.PI / 2;
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 0.02), chromeMat);
-    this.steeringWheel.add(wheelRing, wheelHub, spoke);
-    this.bodyTilt.add(this.steeringWheel);
-
-    // Chrome front & rear bumpers
-    const frontBumper = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 1.56, 8, 12), chromeMat);
-    frontBumper.rotation.z = Math.PI / 2;
-    frontBumper.position.set(0, 0.42, 1.62);
-    frontBumper.castShadow = true;
-    const rearBumper = frontBumper.clone();
-    rearBumper.position.z = -1.62;
-    this.bodyTilt.add(frontBumper, rearBumper);
-
-    // Cute round headlights & taillights
     for (const side of [-1, 1]) {
-      const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.12, 16), chromeMat);
-      bezel.rotation.x = Math.PI / 2;
-      bezel.position.set(side * 0.56, 0.78, 1.56);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 12), headlightMat);
-      lamp.position.set(side * 0.56, 0.78, 1.6);
-      lamp.scale.z = 0.45;
-      this.bodyTilt.add(bezel, lamp);
-
-      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 12), taillightMat);
-      tail.position.set(side * 0.58, 0.76, -1.58);
-      tail.scale.z = 0.5;
-      this.bodyTilt.add(tail);
+      const bolster = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, 0.22), seatBlueAccentMat);
+      bolster.position.set(side * 0.56, 0.83, -0.6);
+      bolster.rotation.x = -0.16;
+      this.bodyTilt.add(bolster);
     }
 
-    // --- 4 Chunky Retro Wheels (Front pair steers!) ---
+    // Dashboard with iconic Aygo round speedo pod + blue vent trim rings
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.26, 0.34), darkInteriorMat);
+    dash.position.set(0, 0.92, 0.46);
+    this.bodyTilt.add(dash);
+
+    // Iconic round speedometer dome + floating mini rev-counter pod
+    const speedoPod = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.14, 14), darkInteriorMat);
+    speedoPod.rotation.x = Math.PI / 2;
+    speedoPod.position.set(0, 1.07, 0.38);
+    const speedoRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.014, 8, 18), paintMat);
+    speedoRing.position.set(0, 1.07, 0.31);
+    const revPod = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.1, 12), darkInteriorMat);
+    revPod.rotation.x = Math.PI / 2;
+    revPod.position.set(-0.15, 1.13, 0.38);
+    this.bodyTilt.add(speedoPod, speedoRing, revPod);
+
+    // Bright-blue air vent rings on left & right of dash
+    for (const side of [-1, 1]) {
+      const ventRing = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.012, 8, 16), paintMat);
+      ventRing.position.set(side * 0.54, 0.96, 0.29);
+      this.bodyTilt.add(ventRing);
+    }
+
+    // Modern 3-spoke dark charcoal steering wheel with silver center cap
+    this.steeringWheel = new THREE.Group();
+    this.steeringWheel.position.set(0, 1.04, 0.22);
+    this.steeringWheel.rotation.x = -0.52;
+    const wheelRing = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.026, 10, 20), blackTrimMat);
+    const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.045, 12), darkInteriorMat);
+    wheelHub.rotation.x = Math.PI / 2;
+    const wheelBadge = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.052, 12), chromeMat);
+    wheelBadge.rotation.x = Math.PI / 2;
+    const spokeH = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.032, 0.022), alloyMat);
+    const spokeV = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.16, 0.022), alloyMat);
+    spokeV.position.y = -0.08;
+    this.steeringWheel.add(wheelRing, wheelHub, wheelBadge, spokeH, spokeV);
+    this.bodyTilt.add(this.steeringWheel);
+
+    // --- 4 Modern 5-Spoke Alloy Wheels (Pushed to the corners like a real Aygo!) ---
     const createWheel = (): THREE.Group => {
       const w = new THREE.Group();
-      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.24, 20), tireMat);
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.23, 22), tireMat);
       tire.rotation.z = Math.PI / 2;
       tire.castShadow = true;
-      const whitewall = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.255, 18), creamMat);
-      whitewall.rotation.z = Math.PI / 2;
-      const hubcap = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.27, 14), chromeMat);
+
+      // Dark inner brake rotor
+      const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.238, 16), brakeRotorMat);
+      rotor.rotation.z = Math.PI / 2;
+
+      // Silver alloy rim lip
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.024, 8, 20), alloyMat);
+      rim.rotation.y = Math.PI / 2;
+      const rimOuterLeft = rim.clone();
+      rimOuterLeft.position.x = 0.115;
+      const rimOuterRight = rim.clone();
+      rimOuterRight.position.x = -0.115;
+
+      // 5 alloy spokes on both faces
+      const spokeGroup = new THREE.Group();
+      for (let i = 0; i < 5; i++) {
+        const angle = (i * Math.PI * 2) / 5;
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.248, 0.038, 0.21), alloyMat);
+        spoke.rotation.x = angle;
+        spoke.position.set(0, -Math.sin(angle) * 0.095, Math.cos(angle) * 0.095);
+        spokeGroup.add(spoke);
+      }
+
+      // Silver center hub cap
+      const hubcap = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.258, 14), chromeMat);
       hubcap.rotation.z = Math.PI / 2;
-      w.add(tire, whitewall, hubcap);
+
+      w.add(tire, rotor, rimOuterLeft, rimOuterRight, spokeGroup, hubcap);
       this.wheelMeshes.push(w);
       return w;
     };
 
     this.frontLeftWheelPivot = new THREE.Group();
-    this.frontLeftWheelPivot.position.set(-0.92, 0.36, 0.98);
+    this.frontLeftWheelPivot.position.set(-0.88, 0.34, 1.04);
     this.frontLeftWheelPivot.add(createWheel());
 
     this.frontRightWheelPivot = new THREE.Group();
-    this.frontRightWheelPivot.position.set(0.92, 0.36, 0.98);
+    this.frontRightWheelPivot.position.set(0.88, 0.34, 1.04);
     this.frontRightWheelPivot.add(createWheel());
 
     const rearLeft = createWheel();
-    rearLeft.position.set(-0.92, 0.36, -0.98);
+    rearLeft.position.set(-0.88, 0.34, -1.04);
     const rearRight = createWheel();
-    rearRight.position.set(0.92, 0.36, -0.98);
+    rearRight.position.set(0.88, 0.34, -1.04);
 
     this.bodyTilt.add(this.frontLeftWheelPivot, this.frontRightWheelPivot, rearLeft, rearRight);
 
     // Seat contact surface where the active rabbit doll sits while driving
     this.driverSeat = new THREE.Group();
-    this.driverSeat.position.set(0, 0.88, -0.22);
+    this.driverSeat.position.set(0, 0.85, -0.2);
     this.bodyTilt.add(this.driverSeat);
 
     window.addEventListener('keydown', this.onKeyDown);
@@ -459,7 +825,7 @@ export class CozyCar {
     this.bodyTilt.rotation.z = THREE.MathUtils.lerp(this.bodyTilt.rotation.z, targetRoll, tiltLerp);
 
     // Spin wheels matching travel distance
-    this.wheelSpin += (this.speed * dt) / 0.36;
+    this.wheelSpin += (this.speed * dt) / 0.34;
     for (const w of this.wheelMeshes) {
       w.rotation.x = this.wheelSpin;
     }

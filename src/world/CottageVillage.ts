@@ -2221,7 +2221,7 @@ function buildParkingLot(
 
   // Cute wheel-stop blocks at the back of each bay + subtle pastel bay badge strips
   const bayOffsetsX = [-bayWidth, 0, bayWidth];
-  const bayAccentColors = ['#f5cf70', '#7ec4b6', '#f09ca8']; // Bus yellow, Car mint, Bike pink
+  const bayAccentColors = ['#f5cf70', '#1296f0', '#f09ca8']; // Bus yellow, Aygo bright blue, Bike pink
   for (let i = 0; i < 3; i++) {
     const bx = bayOffsetsX[i];
 
