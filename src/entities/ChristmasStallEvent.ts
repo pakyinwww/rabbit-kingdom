@@ -15,8 +15,8 @@ import {
 } from './rabbitFamily';
 import type { RabbitExpression } from './RabbitDoll';
 
-type StallRole = 'noel' | 'willow' | 'bluebell' | 'heartie' | 'velvet';
-const ALL_ROLES: StallRole[] = ['noel', 'heartie', 'willow', 'bluebell', 'velvet'];
+type StallRole = 'noel' | 'willow' | 'bluebell' | 'heartie' | 'velvet' | 'clover';
+const ALL_ROLES: StallRole[] = ['noel', 'heartie', 'willow', 'bluebell', 'velvet', 'clover'];
 
 const MAX_EVENT_DURATION = 68.0;
 const RECRUIT_CHECK_INTERVAL = 1.0;
@@ -49,6 +49,7 @@ function pickLine(lines: string[]): string {
  * - 大B (heartie): reliably helps rebuild heavy structure & pick up parcels.
  * - 蠢蠢 (willow): eagerly tries to help, but trips and drops/knocks things over.
  * - 訓覺兔 (bluebell): sneaks over in a bandit bandana and steals gift parcels.
+ * - 木咀兔 (clover): chases down and catches 訓覺兔 red-handed, making her drop the gift & flee!
  * - 黑裙兔 (velvet): stands on the sidelines smoking a cigarette and watching.
  */
 export class ChristmasStallEvent {
@@ -60,6 +61,7 @@ export class ChristmasStallEvent {
   private active = false;
   private eventTimer = 0;
   private recruitTimer = 0;
+  private bluebellFinished = false;
   private readonly tmpVec = new THREE.Vector3();
 
   constructor(
@@ -76,6 +78,7 @@ export class ChristmasStallEvent {
       bluebell: byId('bluebell'),
       heartie: byId('heartie'),
       velvet: byId('velvet'),
+      clover: byId('clover'),
     };
   }
 
@@ -96,6 +99,7 @@ export class ChristmasStallEvent {
     this.active = true;
     this.eventTimer = 0;
     this.recruitTimer = 0;
+    this.bluebellFinished = false;
     this.states.clear();
 
     // Startle 聖誕兔 slightly right near the stall
@@ -198,14 +202,22 @@ export class ChristmasStallEvent {
       case 'velvet':
         this.updateVelvet(st, dt, elapsed);
         break;
+      case 'clover':
+        this.updateClover(st, dt, elapsed);
+        break;
     }
   }
 
   private recruitAvailable(activeActor: RabbitActor, cancelLampRepair: () => void): void {
     for (const role of ALL_ROLES) {
       if (this.states.has(role)) continue;
-      // Don't re-recruit 訓覺兔 late in the event if she already left
-      if (role === 'bluebell' && this.eventTimer > 36) continue;
+      // Don't re-recruit 訓覺兔 or 木咀兔 once the stealing spree is over or late in the event
+      if ((role === 'bluebell' || role === 'clover') && (this.bluebellFinished || this.eventTimer > 36)) {
+        continue;
+      }
+      if (role === 'clover' && !this.states.has('bluebell')) {
+        continue;
+      }
       const actor = this.cast[role];
       if (!actor || actor === activeActor) continue;
       if (
@@ -275,6 +287,11 @@ export class ChristmasStallEvent {
         resolveCircleCollisions(st.targetPos, 0.45, this.colliders);
         st.targetPos.y = getTerrainHeight(st.targetPos.x, st.targetPos.z);
         st.lineTimer = 4.5 + Math.random() * 3.0;
+      } else if (role === 'clover') {
+        st.sub = 'watch';
+        st.targetPos.set(this.stall.x - 4.2, this.stall.y, this.stall.z - 3.0);
+        resolveCircleCollisions(st.targetPos, 0.45, this.colliders);
+        st.targetPos.y = getTerrainHeight(st.targetPos.x, st.targetPos.z);
       }
 
       this.states.set(role, st);
@@ -728,6 +745,7 @@ export class ChristmasStallEvent {
 
     if (st.sub === 'seek') {
       if (st.counter >= 2 || this.eventTimer > 38) {
+        this.bluebellFinished = true;
         st.done = true;
         return;
       }
@@ -746,6 +764,7 @@ export class ChristmasStallEvent {
         if (dist > 4.2) {
           speed = this.stepToward(st, actor, this.stall.x, this.stall.z, dist > 16 ? 5.8 : 4.2, dt);
         } else {
+          this.bluebellFinished = true;
           st.done = true;
         }
       }
@@ -787,10 +806,10 @@ export class ChristmasStallEvent {
       const dist = Math.hypot(st.targetPos.x - pos.x, st.targetPos.z - pos.z);
       if (dist <= 1.1) {
         st.sub = 'stashPause';
-        st.timer = 2.0;
+        st.timer = 3.5;
         actor.dialogueCloud.showTemporaryLine(pickLine(t().christmasStall.bluebellStashLines), 3.2);
       } else {
-        speed = this.stepToward(st, actor, st.targetPos.x, st.targetPos.z, 5.0, dt);
+        speed = this.stepToward(st, actor, st.targetPos.x, st.targetPos.z, 4.2, dt);
       }
       this.updateCarriedPiece(st, actor);
     } else if (st.sub === 'stashPause') {
@@ -817,7 +836,16 @@ export class ChristmasStallEvent {
     } else if (st.sub === 'cooldown') {
       st.timer -= dt;
       if (st.timer <= 0) st.sub = 'seek';
+    } else if (st.sub === 'fleeing') {
+      expr = 'surprised';
+      st.timer -= dt;
+      speed = this.stepToward(st, actor, st.targetPos.x, st.targetPos.z, 7.6, dt);
+      if (st.timer <= 0) {
+        this.bluebellFinished = true;
+        st.done = true;
+      }
     } else if (st.sub === 'doneWait') {
+      this.bluebellFinished = true;
       st.done = true;
     }
 
@@ -850,6 +878,114 @@ export class ChristmasStallEvent {
       return;
     }
     out.set(this.stall.x - 8.5, getTerrainHeight(this.stall.x - 8.5, this.stall.z - 2.0), this.stall.z - 2.0);
+  }
+
+  // --- 木咀兔 (clover): Catches 訓覺兔 stealing so she drops the gift & flees! ---
+  private updateClover(st: RoleState, dt: number, elapsed: number): void {
+    const actor = st.actor;
+    const pos = actor.doll.root.position;
+    let speed = 0;
+    let pushing = false;
+    let expr: RabbitExpression = 'angry';
+
+    const bluebellSt = this.states.get('bluebell');
+    const bluebellHolding =
+      bluebellSt !== undefined &&
+      bluebellSt.carriedPieceId >= 0 &&
+      (bluebellSt.sub === 'stealRun' || bluebellSt.sub === 'stashPause');
+
+    if (st.sub === 'scolding') {
+      st.timer -= dt;
+      pushing = st.timer > 1.4;
+      expr = st.timer > 0.7 ? 'angry' : 'happy';
+      if (bluebellSt) {
+        const bp = bluebellSt.actor.doll.root.position;
+        this.facePoint(actor, bp.x, bp.z, dt);
+      } else {
+        this.facePoint(actor, this.stall.x, this.stall.z, dt);
+      }
+      if (st.timer <= 0) {
+        actor.dialogueCloud.showTemporaryLine(pickLine(t().christmasStall.cloverDoneLines), 3.4);
+        st.done = true;
+      }
+    } else if (!bluebellSt || this.bluebellFinished || bluebellSt.sub === 'fleeing') {
+      st.done = true;
+    } else if (bluebellHolding) {
+      if (!st.spokeArrive) {
+        st.spokeArrive = true;
+        actor.dialogueCloud.showTemporaryLine(pickLine(t().christmasStall.cloverChaseLines), 3.6);
+      }
+      const bp = bluebellSt.actor.doll.root.position;
+      const dist = Math.hypot(bp.x - pos.x, bp.z - pos.z);
+      if (dist <= 1.35) {
+        // Caught 訓覺兔 red-handed!
+        this.facePoint(actor, bp.x, bp.z, dt);
+        if (actor.isGrounded) {
+          actor.verticalVelocity = 3.8;
+          actor.isGrounded = false;
+        }
+        actor.dialogueCloud.showTemporaryLine(pickLine(t().christmasStall.cloverCatchLines), 3.8);
+        st.sub = 'scolding';
+        st.timer = 2.0;
+
+        // 訓覺兔 drops the stolen parcel & sprints away in panic!
+        const ang = Math.random() * Math.PI * 2;
+        this.stall.scatterPiece(
+          bluebellSt.carriedPieceId,
+          Math.cos(ang) * 1.4,
+          2.8,
+          Math.sin(ang) * 1.4
+        );
+        bluebellSt.carriedPieceId = -1;
+        bluebellSt.targetPieceId = -1;
+        bluebellSt.counter = 2;
+        bluebellSt.sub = 'fleeing';
+        bluebellSt.timer = 2.8;
+        this.bluebellFinished = true;
+
+        const awayX = bp.x - pos.x;
+        const awayZ = bp.z - pos.z;
+        const awayLen = Math.max(0.1, Math.hypot(awayX, awayZ));
+        const fx = bp.x + (awayX / awayLen) * 18.0;
+        const fz = bp.z + (awayZ / awayLen) * 18.0;
+        bluebellSt.targetPos.set(fx, getTerrainHeight(fx, fz), fz);
+        if (bluebellSt.actor.isGrounded) {
+          bluebellSt.actor.verticalVelocity = 4.4;
+          bluebellSt.actor.isGrounded = false;
+        }
+        bluebellSt.actor.dialogueCloud.showTemporaryLine(
+          pickLine(t().christmasStall.bluebellCaughtLines),
+          3.6
+        );
+      } else {
+        const chaseSpd = dist > 18 ? 9.8 : 7.4;
+        speed = this.stepToward(st, actor, bp.x, bp.z, chaseSpd, dt);
+      }
+    } else {
+      // Wait nearby keeping a suspicious eye on 訓覺兔 / the stall
+      expr = 'neutral';
+      const dist = Math.hypot(st.targetPos.x - pos.x, st.targetPos.z - pos.z);
+      if (dist > 0.6) {
+        const spd = dist > 18 ? 9.2 : 5.6;
+        speed = this.stepToward(st, actor, st.targetPos.x, st.targetPos.z, spd, dt);
+      } else {
+        const bp = bluebellSt.actor.doll.root.position;
+        this.facePoint(actor, bp.x, bp.z, dt);
+      }
+    }
+
+    const justLanded = this.stepGrounding(actor, dt);
+    actor.doll.updateAnimation({
+      dt,
+      elapsed,
+      speed,
+      maxSpeed: 5.5,
+      verticalVelocity: actor.verticalVelocity,
+      isGrounded: actor.isGrounded,
+      justLanded,
+      pushing,
+      expression: expr,
+    });
   }
 
   // --- 黑裙兔 (velvet): Stands on the sidelines smoking & watching ---

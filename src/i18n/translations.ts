@@ -224,6 +224,10 @@ export interface Translations {
     bluebellSneakLines: string[];
     bluebellStealLines: string[];
     bluebellStashLines: string[];
+    bluebellCaughtLines: string[];
+    cloverChaseLines: string[];
+    cloverCatchLines: string[];
+    cloverDoneLines: string[];
     heartieArriveLines: string[];
     heartieHelpLines: string[];
     heartieDoneLines: string[];
@@ -563,6 +567,25 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       bluebellStashLines: [
         '收埋喺度先，真係好運～😏🎁',
         '哎呀有少少重，放低抖下先～🤭',
+      ],
+      bluebellCaughtLines: [
+        '呀！！木咀兔好惡呀！！放低啦放低啦！！😱💨',
+        '被捉到啦！！走先走先～🏃💨',
+        '我…我只係幫手睇住咋！！拜拜！！😭💨',
+      ],
+      cloverChaseLines: [
+        '喂！訓覺兔你企喺度！！唔准偷嘢！！😠💨',
+        '木咀兔捉賊出動！！放低份禮物！！🚨',
+        '好大膽！竟敢趁亂偷聖誕禮物！！😤',
+      ],
+      cloverCatchLines: [
+        '捉到正！！訓覺兔竟敢趁火打劫！！😠👉',
+        '唔准走！即刻放低份聖誕禮物！！🚨',
+        '畀木咀兔捉到你偷嘢啦！曳曳！！😤',
+      ],
+      cloverDoneLines: [
+        '正義必勝！啲禮物返嚟啦～✨',
+        '哼，下次再偷嘢照捉！😤✨',
       ],
       heartieArriveLines: [
         '嘩，咁大單嘢！大B即刻嚟幫手！🔧✨',
@@ -1744,6 +1767,25 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       bluebellStashLines: [
         'Stashing it right here, lucky me~ 😏🎁',
         'Oof kinda heavy, dropping it for a sec~ 🤭',
+      ],
+      bluebellCaughtLines: [
+        'Eek!! Clover is scary!! Dropping it, dropping it!! 😱💨',
+        'Busted!! Gotta run!! 🏃💨',
+        'I—I was just guarding it for Noel!! Bye!! 😭💨',
+      ],
+      cloverChaseLines: [
+        'Hey! Stop right there, Bluebell!! No stealing!! 😠💨',
+        'Clover patrol on the case!! Drop that present!! 🚨',
+        'How dare you steal Christmas gifts in the chaos!! 😤',
+      ],
+      cloverCatchLines: [
+        'Caught red-handed!! Stealing during a crash!! 😠👉',
+        'Freeze! Put that Christmas present down right now!! 🚨',
+        'Clover caught the sneaky thief!! Naughty bunny!! 😤',
+      ],
+      cloverDoneLines: [
+        'Justice served! The present is safe now~ ✨',
+        "Hmph, I'll catch you again if you try that! 😤✨",
       ],
       heartieArriveLines: [
         'Whoa, what a crash! Big B is on the way to help! 🔧✨',

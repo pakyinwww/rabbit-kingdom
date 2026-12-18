@@ -247,7 +247,7 @@ function init(): void {
 
   const mobileControls = new MobileControls({
     onHopOrHonk: () => {
-      if (dialogueBox.isOpen() || isPolaroidOpen()) return;
+      if (dialogueBox.isOpen() || isPolaroidOpen() || isSettingsOpen()) return;
       if (isWeddingPhotoActive) {
         snapWeddingPhoto();
       } else if (isDriving || isBiking || playerBusRole === 'driver') {
@@ -260,6 +260,7 @@ function init(): void {
       if (
         !dialogueBox.isOpen() &&
         !isPolaroidOpen() &&
+        !isSettingsOpen() &&
         !isWeddingPhotoActive &&
         !isIndoors &&
         !isDriving &&
@@ -273,6 +274,7 @@ function init(): void {
       if (
         !dialogueBox.isOpen() &&
         !isPolaroidOpen() &&
+        !isSettingsOpen() &&
         !isWeddingPhotoActive &&
         !isIndoors &&
         !isDriving &&
@@ -379,6 +381,137 @@ function init(): void {
   const polaroidCaptionEl = document.getElementById('polaroid-caption') as HTMLElement;
   const polaroidDownloadBtn = document.getElementById('polaroid-download-btn') as HTMLButtonElement;
   const polaroidCloseBtn = document.getElementById('polaroid-close-btn') as HTMLButtonElement;
+  const hudTopEl = document.querySelector('.hud-top') as HTMLElement | null;
+  const hudControlsEl = document.getElementById('hud-controls') as HTMLElement | null;
+  const promptStackEl = document.getElementById('prompt-stack') as HTMLElement | null;
+  const mobileControlsEl = document.getElementById('mobile-controls') as HTMLElement | null;
+  const mobileJoyEl = document.getElementById('mobile-joystick') as HTMLElement | null;
+  const mobileActionPadEl = document.querySelector('.mobile-action-pad') as HTMLElement | null;
+  const dialogueBoxEl = document.getElementById('dialogue-box') as HTMLElement | null;
+  const dialogueCardEl = document.getElementById('dialogue-card') as HTMLElement | null;
+  let lastDialogueAvailH = -1;
+  let lastDialogueScale = '';
+  let dialogueScaleRafId = 0;
+
+  function syncDialogueScale(): void {
+    if (!dialogueBoxEl || !dialogueCardEl) return;
+    const vh = window.visualViewport?.height ?? window.innerHeight;
+    const hudTopBottom =
+      hudTopEl && getComputedStyle(hudTopEl).display !== 'none'
+        ? Math.ceil(hudTopEl.getBoundingClientRect().bottom)
+        : 0;
+    const bottomOffset = parseFloat(getComputedStyle(dialogueBoxEl).bottom) || 18;
+    const availH = Math.max(96, Math.floor(vh - hudTopBottom - bottomOffset - 12));
+
+    if (availH !== lastDialogueAvailH) {
+      lastDialogueAvailH = availH;
+      dialogueBoxEl.style.setProperty('--dialogue-avail-h', `${availH}px`);
+    }
+
+    if (dialogueBoxEl.classList.contains('hidden')) {
+      return;
+    }
+
+    const borderY = dialogueCardEl.offsetHeight - dialogueCardEl.clientHeight;
+    const naturalH = dialogueCardEl.scrollHeight + borderY;
+    const rawScale = naturalH > availH && naturalH > 0 ? availH / naturalH : 1;
+    const scale = Math.min(1, Math.max(0.62, rawScale));
+    const scaleStr = scale.toFixed(3);
+    if (scaleStr !== lastDialogueScale) {
+      lastDialogueScale = scaleStr;
+      dialogueBoxEl.style.setProperty('--dialogue-scale', scaleStr);
+    }
+  }
+
+  function scheduleDialogueScale(): void {
+    if (dialogueScaleRafId !== 0) return;
+    dialogueScaleRafId = requestAnimationFrame(() => {
+      dialogueScaleRafId = 0;
+      syncDialogueScale();
+    });
+  }
+
+  function syncHudLayoutMetrics(): void {
+    const rootStyle = document.documentElement.style;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    const hudTopVisible =
+      hudTopEl !== null && getComputedStyle(hudTopEl).display !== 'none';
+    const hudTopBottom =
+      hudTopVisible && hudTopEl
+        ? Math.ceil(hudTopEl.getBoundingClientRect().bottom)
+        : 0;
+    rootStyle.setProperty('--hud-top-bottom', `${hudTopBottom}px`);
+
+    let hudControlsTopOffset = 0;
+    if (hudControlsEl && getComputedStyle(hudControlsEl).display !== 'none') {
+      const rect = hudControlsEl.getBoundingClientRect();
+      if (rect.height > 0) {
+        hudControlsTopOffset = Math.max(0, Math.ceil(vh - rect.top));
+      }
+    }
+    rootStyle.setProperty('--hud-controls-top-offset', `${hudControlsTopOffset}px`);
+
+    let mobileH = 0;
+    let mobileLeftW = 0;
+    let mobileRightW = 0;
+    const mobileVisible =
+      mobileControlsEl !== null &&
+      getComputedStyle(mobileControlsEl).display !== 'none' &&
+      mobileControlsEl.getBoundingClientRect().height > 0;
+    if (mobileVisible && mobileControlsEl) {
+      mobileH = Math.ceil(mobileControlsEl.getBoundingClientRect().height);
+      if (mobileJoyEl) {
+        mobileLeftW = Math.max(0, Math.ceil(mobileJoyEl.getBoundingClientRect().right));
+      }
+      if (mobileActionPadEl) {
+        mobileRightW = Math.max(0, Math.ceil(vw - mobileActionPadEl.getBoundingClientRect().left));
+      }
+    }
+    rootStyle.setProperty('--mobile-controls-h', `${mobileH}px`);
+    rootStyle.setProperty('--mobile-left-w', `${mobileLeftW}px`);
+    rootStyle.setProperty('--mobile-right-w', `${mobileRightW}px`);
+
+    if (promptStackEl) {
+      const middleWidth = vw - mobileLeftW - mobileRightW;
+      promptStackEl.classList.toggle('prompts-above', mobileVisible && middleWidth < 190);
+    }
+
+    syncDialogueScale();
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    const hudResizeObserver = new ResizeObserver(syncHudLayoutMetrics);
+    if (hudTopEl) hudResizeObserver.observe(hudTopEl);
+    if (hudControlsEl) hudResizeObserver.observe(hudControlsEl);
+    if (mobileControlsEl) hudResizeObserver.observe(mobileControlsEl);
+    if (mobileActionPadEl) hudResizeObserver.observe(mobileActionPadEl);
+    if (dialogueCardEl) {
+      const dialogueResizeObserver = new ResizeObserver(scheduleDialogueScale);
+      dialogueResizeObserver.observe(dialogueCardEl);
+    }
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    if (dialogueCardEl) {
+      const dialogueContentObserver = new MutationObserver(scheduleDialogueScale);
+      dialogueContentObserver.observe(dialogueCardEl, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
+    if (dialogueBoxEl) {
+      const dialogueOpenObserver = new MutationObserver(syncDialogueScale);
+      dialogueOpenObserver.observe(dialogueBoxEl, {
+        attributes: true,
+        attributeFilter: ['class'],
+      });
+    }
+  }
+  window.addEventListener('resize', syncHudLayoutMetrics, { passive: true });
+  window.visualViewport?.addEventListener('resize', syncHudLayoutMetrics, { passive: true });
+  syncHudLayoutMetrics();
 
   let nearTalkRabbit: RabbitActor | null = null;
 
@@ -4154,6 +4287,14 @@ function init(): void {
             ? 'bike'
             : 'foot';
     mobileControls.setMode(controlMode, playerController.isHelicopterToggled());
+    const suppressMobileControls =
+      dialogueBox.isOpen() ||
+      isWeddingPhotoActive ||
+      isSleeping ||
+      playerBusRole === 'passenger';
+    if (mobileControls.setSuppressed(suppressMobileControls)) {
+      syncHudLayoutMetrics();
+    }
 
     const touchHonkNow = mobileHonkQueued;
     mobileHonkQueued = false;
@@ -4191,7 +4332,6 @@ function init(): void {
       bikePromptEl.classList.add('hidden');
       busPromptEl.classList.add('hidden');
       talkPromptEl.classList.add('hidden');
-      talkPromptEl.classList.remove('stacked');
       photoPromptEl.classList.add('hidden');
 
       if (isSleeping) {
@@ -5105,6 +5245,11 @@ function init(): void {
       }
     }
 
+    const onPlaygroundRide =
+      playerSpinnerSeatIndex >= 0 ||
+      playerSwingSeatIndex >= 0 ||
+      playerSeesawSeatIndex >= 0;
+
     // Bus proximity prompt
     const distToBus = Math.hypot(
       activePos.x - bus.root.position.x,
@@ -5116,6 +5261,7 @@ function init(): void {
       !onBusAsPlayer &&
       !isDriving &&
       !isBiking &&
+      !onPlaygroundRide &&
       !playerBusyTransition &&
       distToBus < 4.5;
     busPromptEl.classList.toggle('hidden', isWeddingPhotoActive || isTalking || !(onBusAsPlayer || nearBus));
@@ -5131,6 +5277,7 @@ function init(): void {
       !isDriving &&
       !isBiking &&
       !onBusAsPlayer &&
+      !onPlaygroundRide &&
       !playerBusyTransition &&
       !nearBus &&
       distToCar < 3.8;
@@ -5147,6 +5294,7 @@ function init(): void {
       !isBiking &&
       !isDriving &&
       !onBusAsPlayer &&
+      !onPlaygroundRide &&
       !playerBusyTransition &&
       !nearCar &&
       !nearBus &&
@@ -5164,6 +5312,7 @@ function init(): void {
       !isDriving &&
       !isBiking &&
       !onBusAsPlayer &&
+      !onPlaygroundRide &&
       !playerBusyTransition &&
       !nearCar &&
       !nearBike &&
@@ -5192,6 +5341,7 @@ function init(): void {
       !isDriving &&
       !isBiking &&
       !onBusAsPlayer &&
+      !onPlaygroundRide &&
       !playerBusyTransition &&
       !nearCar &&
       !nearBike &&
@@ -5216,13 +5366,13 @@ function init(): void {
       !isRoasting &&
       !isFishing &&
       playerSlidePhase === 'none' &&
-      playerSeesawSeatIndex === -1 &&
-      playerSwingSeatIndex === -1 &&
+      !onPlaygroundRide &&
       playerSpinnerKnockedTimer <= 0 &&
       !nearCar &&
       !nearBike &&
       !nearBus &&
       !nearBbq &&
+      !nearPond &&
       distToSpinner < 4.0;
     const showSpinnerPrompt =
       !isWeddingPhotoActive && !isTalking && (playerSpinnerSeatIndex >= 0 || nearSpinner);
@@ -5257,6 +5407,7 @@ function init(): void {
       !nearBike &&
       !nearBus &&
       !nearBbq &&
+      !nearPond &&
       !nearSpinner
     ) {
       let bestSitDist = 3.9;
@@ -5304,6 +5455,7 @@ function init(): void {
       !nearBike &&
       !nearBus &&
       !nearBbq &&
+      !nearPond &&
       !nearSpinner &&
       !nearSwing
     ) {
@@ -5338,12 +5490,11 @@ function init(): void {
       !nearBike &&
       !nearBus &&
       !nearBbq &&
+      !nearPond &&
       !nearSpinner &&
       !nearSwing &&
       !nearSeesaw &&
-      playerSpinnerSeatIndex === -1 &&
-      playerSwingSeatIndex === -1 &&
-      playerSeesawSeatIndex === -1
+      !onPlaygroundRide
     ) {
       let bestD = 3.1;
       for (const door of village.cottageDoors) {
@@ -5380,7 +5531,9 @@ function init(): void {
       !nearBike &&
       !nearBus &&
       !nearBbq &&
+      !nearPond &&
       !nearSpinner &&
+      !nearSwing &&
       !nearSeesaw &&
       !nearDoor &&
       brideActor &&
@@ -5398,7 +5551,7 @@ function init(): void {
         nearWeddingPhoto = true;
       }
     }
-    photoPromptEl.classList.toggle('hidden', !(isWeddingPhotoActive || nearWeddingPhoto));
+    photoPromptEl.classList.toggle('hidden', isTalking || !(isWeddingPhotoActive || nearWeddingPhoto));
 
     // Nearby rabbit conversation & switch prompt (shown when on foot, even alongside an E-key prompt)
     let closestTalkTarget: RabbitActor | null = null;
@@ -5421,19 +5574,7 @@ function init(): void {
       nearTalkRabbit = closestTalkTarget;
       updateTalkHudText();
     }
-    const hasPrimaryActionPrompt =
-      nearBus ||
-      nearCar ||
-      nearBike ||
-      nearBbq ||
-      nearPond ||
-      showSpinnerPrompt ||
-      showSwingPrompt ||
-      showSeesawPrompt ||
-      Boolean(nearDoor) ||
-      nearWeddingPhoto;
     talkPromptEl.classList.toggle('hidden', !nearTalkRabbit || isWeddingPhotoActive);
-    talkPromptEl.classList.toggle('stacked', hasPrimaryActionPrompt);
 
     if (isRoasting) {
       if (!nearBbq) {

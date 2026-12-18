@@ -6,6 +6,11 @@
   --accent-pink: #e58399;
   --accent-cream: #f5efe0;
   --shadow-soft: 0 8px 28px rgba(84, 62, 46, 0.14);
+  --hud-top-bottom: 110px;
+  --hud-controls-top-offset: 58px;
+  --mobile-controls-h: 154px;
+  --mobile-left-w: 0px;
+  --mobile-right-w: 0px;
 }
 
 * {
@@ -197,6 +202,8 @@ body,
 
 .settings-card {
   width: min(360px, 92vw);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
   background: rgba(255, 251, 245, 0.95);
   border: 1.5px solid rgba(255, 255, 255, 0.92);
   border-radius: 24px;
@@ -1074,6 +1081,8 @@ body,
   padding: 14px 14px 18px;
   box-shadow: 0 22px 54px rgba(34, 22, 30, 0.35);
   max-width: min(520px, 92vw);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -1236,12 +1245,60 @@ body,
   box-shadow: 0 3px 10px rgba(196, 102, 126, 0.14);
 }
 
+/* Unified bottom prompt stack (prevents multi-line prompts & talk prompt from overlapping) */
+.prompt-stack {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--hud-controls-top-offset, 58px) + 12px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 14;
+}
+
+.prompt-stack > [class$='-prompt'] {
+  position: static;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  pointer-events: auto;
+  animation: promptPopIn 0.16s ease-out;
+}
+
+.prompt-stack > .talk-prompt {
+  order: 1;
+}
+
+.prompt-stack > [class$='-prompt'].hidden {
+  display: none;
+}
+
+@keyframes promptPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* --- Storybook Interactive Dialogue Box --- */
 .dialogue-box {
   position: fixed;
   left: 50%;
-  bottom: 66px;
-  transform: translateX(-50%);
+  bottom: calc(var(--hud-controls-top-offset, 58px) + 12px);
+  transform-origin: center bottom;
+  transform: translateX(-50%) scale(var(--dialogue-scale, 1));
   width: min(620px, calc(100vw - 28px));
   z-index: 25;
   pointer-events: auto;
@@ -1251,10 +1308,12 @@ body,
 .dialogue-box.hidden {
   opacity: 0;
   pointer-events: none;
-  transform: translateX(-50%) translateY(14px);
+  transform: translateX(-50%) translateY(14px) scale(var(--dialogue-scale, 1));
 }
 
 .dialogue-card {
+  max-height: calc(var(--dialogue-avail-h, calc(100dvh - var(--hud-top-bottom, 110px) - var(--hud-controls-top-offset, 58px) - 28px)) / var(--dialogue-scale, 1));
+  overflow-y: auto;
   background: rgba(255, 252, 246, 0.95);
   border: 2px solid rgba(244, 182, 198, 0.85);
   border-radius: 24px;
@@ -1486,6 +1545,10 @@ body,
 
 .mobile-controls.force-visible {
   display: flex;
+}
+
+.mobile-controls.is-hidden {
+  display: none !important;
 }
 
 .mobile-joystick {
@@ -1740,28 +1803,16 @@ body,
     display: none;
   }
 
-  .bbq-prompt,
-  .pond-prompt,
-  .spinner-prompt,
-  .swing-prompt,
-  .seesaw-prompt,
-  .car-prompt,
-  .bike-prompt,
-  .bus-prompt,
-  .cottage-prompt,
-  .talk-prompt,
-  .photo-prompt {
-    bottom: calc(168px + env(safe-area-inset-bottom, 0px));
-    max-width: calc(100vw - 24px);
-    flex-wrap: wrap;
-    justify-content: center;
-    border-radius: 20px;
-    padding: 7px 10px;
+  .prompt-stack {
+    bottom: max(calc(18px + env(safe-area-inset-bottom, 0px)), calc(var(--mobile-controls-h, 154px) + 14px));
+    max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
     gap: 6px;
   }
 
-  .talk-prompt.stacked {
-    bottom: calc(232px + env(safe-area-inset-bottom, 0px));
+  .prompt-stack > [class$='-prompt'] {
+    border-radius: 20px;
+    padding: 7px 10px;
+    gap: 6px;
   }
 
   .bbq-btn,
@@ -1782,7 +1833,7 @@ body,
 
   .dialogue-box {
     bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-    width: calc(100vw - 20px);
+    width: min(620px, calc(100vw - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
   }
 
   .dialogue-card {
@@ -1802,6 +1853,9 @@ body,
 
   .bbq-status,
   .pond-status,
+  .spinner-status,
+  .swing-status,
+  .seesaw-status,
   .car-status,
   .bike-status,
   .bus-status,
@@ -1843,7 +1897,7 @@ body,
   }
 }
 
-@media (max-height: 500px) and (pointer: coarse), (max-height: 500px) and (max-width: 960px) {
+@media (max-height: 500px) and (pointer: coarse), (max-height: 500px) and (max-width: 900px) {
   .hud-top {
     flex-direction: row;
     align-items: center;
@@ -1892,22 +1946,34 @@ body,
     height: 62px;
   }
 
-  .bbq-prompt,
-  .pond-prompt,
-  .spinner-prompt,
-  .swing-prompt,
-  .seesaw-prompt,
-  .car-prompt,
-  .bike-prompt,
-  .bus-prompt,
-  .cottage-prompt,
-  .talk-prompt,
-  .photo-prompt {
-    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-    max-width: 46vw;
+  .prompt-stack {
+    left: max(calc(12px + env(safe-area-inset-left, 0px)), calc(var(--mobile-left-w, 0px) + 10px));
+    right: max(calc(12px + env(safe-area-inset-right, 0px)), calc(var(--mobile-right-w, 0px) + 10px));
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    transform: none;
+    width: auto;
+    max-width: none;
   }
 
-  .talk-prompt.stacked {
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  .prompt-stack.prompts-above {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    bottom: max(calc(12px + env(safe-area-inset-bottom, 0px)), calc(var(--mobile-controls-h, 120px) + 10px));
+  }
+
+  .dialogue-box {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .dialogue-card {
+    padding: 10px 13px 10px;
+    border-radius: 18px;
+  }
+
+  .polaroid-frame img {
+    max-height: 46vh;
   }
 }

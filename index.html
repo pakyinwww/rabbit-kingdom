@@ -62,71 +62,73 @@
         <nav class="rabbit-switcher" id="rabbit-switcher" aria-label="Switch rabbit doll"></nav>
       </header>
 
-      <div class="bbq-prompt hidden" id="bbq-prompt">
-        <button type="button" class="bbq-btn primary" id="bbq-toggle-btn">按 E 燒嘢食 🔥</button>
-        <button type="button" class="bbq-btn secondary" id="bbq-swap-btn">換食材</button>
-        <span class="bbq-status" id="bbq-status"></span>
-      </div>
+      <div class="prompt-stack" id="prompt-stack">
+        <div class="bbq-prompt hidden" id="bbq-prompt">
+          <button type="button" class="bbq-btn primary" id="bbq-toggle-btn">按 E 燒嘢食 🔥</button>
+          <button type="button" class="bbq-btn secondary" id="bbq-swap-btn">換食材</button>
+          <span class="bbq-status" id="bbq-status"></span>
+        </div>
 
-      <div class="pond-prompt hidden" id="pond-prompt">
-        <button type="button" class="pond-btn primary" id="pond-fish-btn">按 H 釣魚 🎣</button>
-        <button type="button" class="pond-btn secondary" id="pond-feed-btn">按 B 餵鴨 🦆</button>
-        <span class="pond-status" id="pond-status"></span>
-      </div>
+        <div class="pond-prompt hidden" id="pond-prompt">
+          <button type="button" class="pond-btn primary" id="pond-fish-btn">按 H 釣魚 🎣</button>
+          <button type="button" class="pond-btn secondary" id="pond-feed-btn">按 B 餵鴨 🦆</button>
+          <span class="pond-status" id="pond-status"></span>
+        </div>
 
-      <div class="spinner-prompt hidden" id="spinner-prompt">
-        <button type="button" class="spinner-btn primary" id="spinner-toggle-btn">按 E 坐氹氹轉 🎠</button>
-        <button type="button" class="spinner-btn secondary" id="spinner-spin-btn">按 R 加速 💨</button>
-        <button type="button" class="spinner-btn secondary" id="spinner-invite-btn">叫兔仔嚟玩 (G)</button>
-        <span class="spinner-status" id="spinner-status"></span>
-      </div>
+        <div class="spinner-prompt hidden" id="spinner-prompt">
+          <button type="button" class="spinner-btn primary" id="spinner-toggle-btn">按 E 坐氹氹轉 🎠</button>
+          <button type="button" class="spinner-btn secondary" id="spinner-spin-btn">按 R 加速 💨</button>
+          <button type="button" class="spinner-btn secondary" id="spinner-invite-btn">叫兔仔嚟玩 (G)</button>
+          <span class="spinner-status" id="spinner-status"></span>
+        </div>
 
-      <div class="swing-prompt hidden" id="swing-prompt">
-        <button type="button" class="swing-btn primary" id="swing-toggle-btn">按 E 坐上千秋 🌤️</button>
-        <button type="button" class="swing-btn secondary hidden" id="swing-push-btn">按 R / P 推千秋 💨</button>
-        <button type="button" class="swing-btn secondary" id="swing-invite-btn">叫兔仔嚟玩 (G)</button>
-        <span class="swing-status" id="swing-status"></span>
-      </div>
+        <div class="swing-prompt hidden" id="swing-prompt">
+          <button type="button" class="swing-btn primary" id="swing-toggle-btn">按 E 坐上千秋 🌤️</button>
+          <button type="button" class="swing-btn secondary hidden" id="swing-push-btn">按 R / P 推千秋 💨</button>
+          <button type="button" class="swing-btn secondary" id="swing-invite-btn">叫兔仔嚟玩 (G)</button>
+          <span class="swing-status" id="swing-status"></span>
+        </div>
 
-      <div class="seesaw-prompt hidden" id="seesaw-prompt">
-        <button type="button" class="seesaw-btn primary" id="seesaw-toggle-btn">按 E 坐上搖搖板 ⚖️</button>
-        <button type="button" class="seesaw-btn secondary hidden" id="seesaw-pump-btn">按 R / Space 加力 💨</button>
-        <button type="button" class="seesaw-btn secondary" id="seesaw-invite-btn">叫兔仔嚟玩 (G)</button>
-        <span class="seesaw-status" id="seesaw-status"></span>
-      </div>
+        <div class="seesaw-prompt hidden" id="seesaw-prompt">
+          <button type="button" class="seesaw-btn primary" id="seesaw-toggle-btn">按 E 坐上搖搖板 ⚖️</button>
+          <button type="button" class="seesaw-btn secondary hidden" id="seesaw-pump-btn">按 R / Space 加力 💨</button>
+          <button type="button" class="seesaw-btn secondary" id="seesaw-invite-btn">叫兔仔嚟玩 (G)</button>
+          <span class="seesaw-status" id="seesaw-status"></span>
+        </div>
 
-      <div class="car-prompt hidden" id="car-prompt">
-        <button type="button" class="car-btn" id="car-toggle-btn">按 E 上車兜風 🚗</button>
-        <span class="car-status" id="car-status"></span>
-      </div>
+        <div class="car-prompt hidden" id="car-prompt">
+          <button type="button" class="car-btn" id="car-toggle-btn">按 E 上車兜風 🚗</button>
+          <span class="car-status" id="car-status"></span>
+        </div>
 
-      <div class="bike-prompt hidden" id="bike-prompt">
-        <button type="button" class="bike-btn" id="bike-toggle-btn">按 E 踩單車 🚲</button>
-        <span class="bike-status" id="bike-status"></span>
-      </div>
+        <div class="bike-prompt hidden" id="bike-prompt">
+          <button type="button" class="bike-btn" id="bike-toggle-btn">按 E 踩單車 🚲</button>
+          <span class="bike-status" id="bike-status"></span>
+        </div>
 
-      <div class="bus-prompt hidden" id="bus-prompt">
-        <button type="button" class="bus-btn primary" id="bus-toggle-btn">按 E 坐司機位 🚌</button>
-        <button type="button" class="bus-btn secondary" id="bus-passenger-btn">按 R 坐乘客位 💺</button>
-        <button type="button" class="bus-btn secondary hidden" id="bus-board-btn">叫兔仔上車 (G)</button>
-        <span class="bus-status" id="bus-status"></span>
-      </div>
+        <div class="bus-prompt hidden" id="bus-prompt">
+          <button type="button" class="bus-btn primary" id="bus-toggle-btn">按 E 坐司機位 🚌</button>
+          <button type="button" class="bus-btn secondary" id="bus-passenger-btn">按 R 坐乘客位 💺</button>
+          <button type="button" class="bus-btn secondary hidden" id="bus-board-btn">叫兔仔上車 (G)</button>
+          <span class="bus-status" id="bus-status"></span>
+        </div>
 
-      <div class="cottage-prompt hidden" id="cottage-prompt">
-        <button type="button" class="cottage-btn" id="cottage-action-btn">按 E 入屋休息 🏠</button>
-        <span class="cottage-status" id="cottage-status"></span>
-      </div>
+        <div class="cottage-prompt hidden" id="cottage-prompt">
+          <button type="button" class="cottage-btn" id="cottage-action-btn">按 E 入屋休息 🏠</button>
+          <span class="cottage-status" id="cottage-status"></span>
+        </div>
 
-      <div class="talk-prompt hidden" id="talk-prompt">
-        <button type="button" class="talk-btn" id="talk-action-btn">按 T 傾偈 💬</button>
-        <button type="button" class="talk-btn secondary" id="talk-switch-btn">按 Q 換成兔仔 🐰</button>
-      </div>
+        <div class="photo-prompt hidden" id="photo-prompt">
+          <button type="button" class="photo-btn primary" id="photo-toggle-btn">按 E 同結B婚B合照 📸</button>
+          <button type="button" class="photo-btn snap hidden" id="photo-snap-btn">影相 📸</button>
+          <button type="button" class="photo-btn secondary hidden" id="photo-invite-btn">叫更多兔仔 (G)</button>
+          <span class="photo-status" id="photo-status"></span>
+        </div>
 
-      <div class="photo-prompt hidden" id="photo-prompt">
-        <button type="button" class="photo-btn primary" id="photo-toggle-btn">按 E 同結B婚B合照 📸</button>
-        <button type="button" class="photo-btn snap hidden" id="photo-snap-btn">影相 📸</button>
-        <button type="button" class="photo-btn secondary hidden" id="photo-invite-btn">叫更多兔仔 (G)</button>
-        <span class="photo-status" id="photo-status"></span>
+        <div class="talk-prompt hidden" id="talk-prompt">
+          <button type="button" class="talk-btn" id="talk-action-btn">按 T 傾偈 💬</button>
+          <button type="button" class="talk-btn secondary" id="talk-switch-btn">按 Q 換成兔仔 🐰</button>
+        </div>
       </div>
 
       <div class="camera-flash" id="camera-flash" aria-hidden="true"></div>

@@ -121,8 +121,20 @@ export class MobileControls {
     this.shoveBtn.classList.toggle('m-hidden', !isFoot);
   }
 
+  private suppressed = false;
+
   public setVisible(visible: boolean): void {
     this.rootEl.classList.toggle('force-visible', visible);
+  }
+
+  public setSuppressed(suppressed: boolean): boolean {
+    if (this.suppressed === suppressed) return false;
+    this.suppressed = suppressed;
+    this.rootEl.classList.toggle('is-hidden', suppressed);
+    if (suppressed) {
+      this.resetAll();
+    }
+    return true;
   }
 
   private readonly resetAll = (): void => {
