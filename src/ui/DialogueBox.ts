@@ -1,11 +1,21 @@
 import type { RabbitActor } from '../entities/rabbitFamily';
 import { getLocale, t } from '../i18n/translations';
 import {
+  getDialoguePoolInfo,
   getDialogueScript,
+  getScriptOpenings,
   normalizeLine,
   type DialogueLine,
   type DialogueScript,
 } from '../i18n/dialogues';
+
+function shuffleInPlace(arr: number[]): number[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
 type DialoguePhase = 'opening' | 'choices' | 'reply' | 'done';
 
@@ -29,6 +39,7 @@ export class DialogueBox {
   private npc: RabbitActor | null = null;
   private script: DialogueScript | null = null;
   private currentChatIndex = 0;
+  private currentOpeningIndex = 0;
   private isNight = false;
 
   private phase: DialoguePhase = 'opening';
@@ -39,7 +50,10 @@ export class DialogueBox {
   private fullText = '';
   private revealedChars = 0;
   private charAccum = 0;
-  private readonly chatCounts = new Map<string, number>();
+  private readonly chatQueues = new Map<string, number[]>();
+  private readonly lastChatIndex = new Map<string, number>();
+  private readonly openingQueues = new Map<string, number[]>();
+  private readonly lastOpeningIndex = new Map<string, number>();
 
   constructor(private readonly callbacks: DialogueBoxCallbacks = {}) {
     this.rootEl = document.getElementById('dialogue-box') as HTMLElement;
@@ -73,13 +87,64 @@ export class DialogueBox {
     return this.npc;
   }
 
+  private pickNextChatIndex(key: string): number {
+    if (!this.player || !this.npc) return 0;
+    const { total, hasPairSpecial } = getDialoguePoolInfo(
+      getLocale(),
+      this.player.doll.config.id,
+      this.npc.doll.config.id,
+      this.isNight
+    );
+    if (total <= 1) return 0;
+
+    let queue = this.chatQueues.get(key);
+    if (!queue || queue.length === 0) {
+      const isFirstTime = !this.lastChatIndex.has(key);
+      if (isFirstTime && hasPairSpecial) {
+        const rest = Array.from({ length: total - 1 }, (_, i) => i + 1);
+        shuffleInPlace(rest);
+        queue = [0, ...rest];
+      } else {
+        queue = Array.from({ length: total }, (_, i) => i);
+        shuffleInPlace(queue);
+        const prev = this.lastChatIndex.get(key);
+        if (prev !== undefined && queue[0] === prev) {
+          const swapIdx = 1 + Math.floor(Math.random() * (total - 1));
+          [queue[0], queue[swapIdx]] = [queue[swapIdx], queue[0]];
+        }
+      }
+      this.chatQueues.set(key, queue);
+    }
+
+    const next = queue.shift()!;
+    this.lastChatIndex.set(key, next);
+    return next;
+  }
+
+  private pickNextOpeningIndex(scriptKey: string, count: number): number {
+    if (count <= 1) return 0;
+    let queue = this.openingQueues.get(scriptKey);
+    if (!queue || queue.length === 0) {
+      queue = Array.from({ length: count }, (_, i) => i);
+      shuffleInPlace(queue);
+      const prev = this.lastOpeningIndex.get(scriptKey);
+      if (prev !== undefined && queue[0] === prev) {
+        const swapIdx = 1 + Math.floor(Math.random() * (count - 1));
+        [queue[0], queue[swapIdx]] = [queue[swapIdx], queue[0]];
+      }
+      this.openingQueues.set(scriptKey, queue);
+    }
+    const next = queue.shift()!;
+    this.lastOpeningIndex.set(scriptKey, next);
+    return next;
+  }
+
   public start(player: RabbitActor, npc: RabbitActor, isNight = false): void {
     this.player = player;
     this.npc = npc;
     this.isNight = isNight;
     const key = `${isNight ? 'night:' : ''}${player.doll.config.id}:${npc.doll.config.id}`;
-    this.currentChatIndex = this.chatCounts.get(key) ?? 0;
-    this.chatCounts.set(key, this.currentChatIndex + 1);
+    this.currentChatIndex = this.pickNextChatIndex(key);
 
     this.loadScript(this.currentChatIndex);
     this.rootEl.classList.remove('hidden');
@@ -95,10 +160,14 @@ export class DialogueBox {
       chatIndex,
       this.isNight
     );
+    const openings = getScriptOpenings(script);
+    const scriptKey = `${this.isNight ? 'night:' : ''}${this.player.doll.config.id}:${this.npc.doll.config.id}:${chatIndex}`;
+    this.currentOpeningIndex = this.pickNextOpeningIndex(scriptKey, openings.length);
+
     this.script = script;
     this.phase = 'opening';
     this.selectedChoiceIndex = -1;
-    this.lines = script.opening.map(normalizeLine);
+    this.lines = openings[this.currentOpeningIndex].map(normalizeLine);
     this.lineIndex = 0;
 
     this.pairBadgeEl.textContent = t().talk.pairBadge;
@@ -199,8 +268,7 @@ export class DialogueBox {
   private startNextTopic(): void {
     if (!this.player || !this.npc) return;
     const key = `${this.isNight ? 'night:' : ''}${this.player.doll.config.id}:${this.npc.doll.config.id}`;
-    this.currentChatIndex = this.chatCounts.get(key) ?? this.currentChatIndex + 1;
-    this.chatCounts.set(key, this.currentChatIndex + 1);
+    this.currentChatIndex = this.pickNextChatIndex(key);
     this.loadScript(this.currentChatIndex);
     this.callbacks.onNpcReact?.(this.npc);
   }
@@ -277,7 +345,9 @@ export class DialogueBox {
     this.closeBtn.title = t().talk.escHint;
 
     if (this.phase === 'opening' || this.phase === 'choices') {
-      this.lines = script.opening.map(normalizeLine);
+      const openings = getScriptOpenings(script);
+      const openingLines = openings[this.currentOpeningIndex % openings.length] ?? script.opening;
+      this.lines = openingLines.map(normalizeLine);
       this.lineIndex = Math.min(this.lineIndex, Math.max(0, this.lines.length - 1));
       const cur = this.lines[this.lineIndex];
       if (cur) {

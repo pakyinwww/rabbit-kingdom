@@ -405,6 +405,10 @@ export interface RabbitActor {
   pushTimer: number;
   knockedDownTimer: number;
   knockVelocity: THREE.Vector3;
+  /** 0..1 dizziness buildup from spinning fast on the merry-go-round. */
+  dizzy: number;
+  /** Tracks which escalating dizzy speech bubble stage (0, 1, 2) has already been shown. */
+  dizzyLineStage: number;
   inRingMatch: boolean;
   ringState: RingState;
   ringCornerPos: THREE.Vector3;
@@ -414,6 +418,7 @@ export interface RabbitActor {
   isNpcDriving: boolean;
   isNpcBiking: boolean;
   isOnBus: boolean;
+  isRepairingLamp: boolean;
   talkingToPlayer: boolean;
   photoPoseActive: boolean;
   photoPoseTarget: THREE.Vector3;
@@ -522,6 +527,8 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       pushTimer: 0,
       knockedDownTimer: 0,
       knockVelocity: new THREE.Vector3(),
+      dizzy: 0,
+      dizzyLineStage: 0,
       inRingMatch: false,
       ringState: 'none',
       ringCornerPos: new THREE.Vector3(),
@@ -531,6 +538,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isNpcDriving: false,
       isNpcBiking: false,
       isOnBus: false,
+      isRepairingLamp: false,
       talkingToPlayer: false,
       photoPoseActive: false,
       photoPoseTarget: new THREE.Vector3(),
@@ -558,6 +566,11 @@ export function cancelNpcBbq(actor: RabbitActor): void {
 
 export function cancelNpcPark(actor: RabbitActor): void {
   if (actor.parkState !== 'none') {
+    if (actor.parkSpotKind === 'swing') {
+      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(actor.doll.root.quaternion);
+      const uprightYaw = Math.hypot(fwd.x, fwd.z) > 0.05 ? Math.atan2(fwd.x, fwd.z) : 0;
+      actor.doll.root.rotation.set(0, uprightYaw, 0);
+    }
     actor.parkState = 'none';
     actor.parkSpotIndex = -1;
     actor.parkSeatObject = null;
@@ -780,7 +793,9 @@ export function updateRabbitInteractions(
   bbqSeats?: THREE.Vector3[],
   playerBbqSeatIndex = -1,
   boxingRingCenter?: THREE.Vector3,
-  parkPlaySpots?: ParkPlaySpot[]
+  parkPlaySpots?: ParkPlaySpot[],
+  playerSpinnerSeat: THREE.Object3D | null = null,
+  playerSwingSeat: THREE.Object3D | null = null
 ): void {
   // Cancel interaction / BBQ / Park if participant became player-controlled
   const activeActor = rabbits[activeIndex];
@@ -840,6 +855,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.isRepairingLamp ||
         r.vehicleTransition !== null
       ) {
         clearInteraction(r);
@@ -937,6 +953,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.isRepairingLamp ||
         r.vehicleTransition !== null ||
         r.inRingMatch ||
         r.interactionMode !== 'none' ||
@@ -951,7 +968,11 @@ export function updateRabbitInteractions(
       const startOffset = Math.floor(Math.random() * parkPlaySpots.length);
       for (let k = 0; k < parkPlaySpots.length; k++) {
         const sIdx = (startOffset + k) % parkPlaySpots.length;
-        if (!usedParkSpots.has(sIdx)) {
+        if (
+          !usedParkSpots.has(sIdx) &&
+          (!playerSpinnerSeat || parkPlaySpots[sIdx].seatObject !== playerSpinnerSeat) &&
+          (!playerSwingSeat || parkPlaySpots[sIdx].seatObject !== playerSwingSeat)
+        ) {
           chosen = sIdx;
           break;
         }
@@ -990,6 +1011,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.isRepairingLamp ||
         r.vehicleTransition !== null ||
         r.inRingMatch ||
         r.interactionMode !== 'none' ||
@@ -1097,6 +1119,7 @@ export function updateRabbitInteractions(
       a.isNpcDriving ||
       a.isNpcBiking ||
       a.isOnBus ||
+      a.isRepairingLamp ||
       a.vehicleTransition !== null ||
       a.inRingMatch ||
       a.bbqState !== 'none' ||
@@ -1119,6 +1142,7 @@ export function updateRabbitInteractions(
         b.isNpcDriving ||
         b.isNpcBiking ||
         b.isOnBus ||
+        b.isRepairingLamp ||
         b.vehicleTransition !== null ||
         b.inRingMatch ||
         b.bbqState !== 'none' ||
@@ -1693,15 +1717,25 @@ export function updateAutonomousRabbit(
       // Smoothly sit onto the moving 3D Swing seat, Seesaw seat, or Spinning Merry-Go-Round!
       const seatWorldPos = new THREE.Vector3();
       actor.parkSeatObject.getWorldPosition(seatWorldPos);
-      pos.lerp(seatWorldPos, 1 - Math.exp(-16 * dt));
       const fwd = new THREE.Vector3();
       actor.parkSeatObject.getWorldDirection(fwd);
       const targetYaw = Math.atan2(fwd.x, fwd.z);
-      const diff = Math.atan2(
-        Math.sin(targetYaw - actor.doll.root.rotation.y),
-        Math.cos(targetYaw - actor.doll.root.rotation.y)
-      );
-      actor.doll.root.rotation.y += diff * (1 - Math.exp(-14 * dt));
+      if (actor.parkSpotKind === 'swing') {
+        // Lock to full 3D seat transform so rabbits tilt and loop 360° upside-down cleanly with the swing
+        pos.copy(seatWorldPos);
+        actor.parkSeatObject.getWorldQuaternion(actor.doll.root.quaternion);
+      } else if (actor.parkSpotKind === 'spinner') {
+        // Track spinning disk tightly so bunnies stay glued to the seat even at high speed
+        pos.lerp(seatWorldPos, 1 - Math.exp(-36 * dt));
+        actor.doll.root.rotation.y = targetYaw;
+      } else {
+        pos.lerp(seatWorldPos, 1 - Math.exp(-16 * dt));
+        const diff = Math.atan2(
+          Math.sin(targetYaw - actor.doll.root.rotation.y),
+          Math.cos(targetYaw - actor.doll.root.rotation.y)
+        );
+        actor.doll.root.rotation.y += diff * (1 - Math.exp(-14 * dt));
+      }
     } else if (actor.parkSpotKind === 'slide' && slidePath) {
       // Really climb up the wooden stairs (梯級) and then slide down the pink chute!
       actor.doll.root.rotation.y = slidePath.slideYaw;
@@ -1997,5 +2031,6 @@ export function updateAutonomousRabbit(
     sliding: actor.slidePhase === 'sliding',
     sitting: onSeatRide,
     thorStrike,
+    dizzy: actor.dizzy,
   });
 }

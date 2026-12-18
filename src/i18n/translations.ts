@@ -60,6 +60,30 @@ export interface Translations {
     foods: Record<BbqFoodId, string>;
     npcLines: string[];
   };
+  spinner: {
+    enterPrompt: string;
+    exitPrompt: string;
+    spinBtn: string;
+    speedFast: string;
+    speedTurbo: string;
+    dizzyLabel: string;
+    dizzyLines1: string[];
+    dizzyLines2: string[];
+    flingLines: string[];
+  };
+  swing: {
+    enterPrompt: string;
+    exitPrompt: string;
+    pushBtnPrefix: string;
+    pushBtnSuffix: string;
+    pushBtnGeneric: string;
+    swingingHint: string;
+    higherStatus: string;
+    almostLoopStatus: string;
+    loopStatus: string;
+    pushLines: string[];
+    loopLines: string[];
+  };
   car: {
     enterPrompt: string;
     exitPrompt: string;
@@ -133,6 +157,11 @@ export interface Translations {
   chapelPhotoLines: string[];
   hitByVehicleLines: string[];
   vehicleLaunchLines: string[];
+  lampRepair: {
+    dispatchLines: string[];
+    fixingLines: string[];
+    doneLines: string[];
+  };
   pushLines: Array<[string, string]>;
   ringKungfuLines: Array<[string, string]>;
   ringWeddingLines: Array<[string, string]>;
@@ -216,6 +245,52 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '我有帶胃口，冇帶食物😋',
       ],
     },
+    spinner: {
+      enterPrompt: '按 E 坐氹氹轉 🎠',
+      exitPrompt: '按 E 落嚟',
+      spinBtn: '按 R 加速 💨',
+      speedFast: '越轉越快啦！',
+      speedTurbo: '太快啦！！🌀',
+      dizzyLabel: '頭暈暈',
+      dizzyLines1: [
+        '嘩～開始有啲頭暈啦～😵‍💫',
+        '轉得好快呀！慢少少～',
+        '咦？個天好似轉緊嘅？🌀',
+      ],
+      dizzyLines2: [
+        '唔掂啦！好暈呀呀呀！！😵',
+        '救命！我見到好多星星！！⭐',
+        '就嚟抓唔實啦！！停呀！！',
+      ],
+      flingLines: [
+        '哇呀呀呀——飛出去啦！！💨',
+        '嗚哇！！跌落草地啦！！💫',
+        '哎呀～暈到轉晒圈呀！！😵‍💫',
+      ],
+    },
+    swing: {
+      enterPrompt: '按 E 坐上千秋 🌤️',
+      exitPrompt: '按 E 落千秋',
+      pushBtnPrefix: '按 R / P 推',
+      pushBtnSuffix: ' 💨',
+      pushBtnGeneric: '按 R / P 推千秋 💨',
+      swingingHint: '盪千秋中～ 🌤️',
+      higherStatus: '越盪越高啦！',
+      almostLoopStatus: '就嚟360°反轉啦！！',
+      loopStatus: '360° 旋轉中！！🌀',
+      pushLines: [
+        '哇～推得更高呀！！✨',
+        '好爽呀！再推大力啲！💨',
+        '嘩！！飛到好高啦！！',
+        '好刺激呀哈哈哈哈！',
+      ],
+      loopLines: [
+        '哇呀呀呀——360° 轉緊圈呀！！🌀',
+        '救命呀我倒轉咗啦！！🤯',
+        '世界上下反轉啦！！好好玩呀！！✨',
+        '呼哇！！360度大迴環！！🌪️',
+      ],
+    },
     car: {
       enterPrompt: '按 E 上車兜風 🚗',
       exitPrompt: '按 E 落車',
@@ -249,6 +324,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '搞掂！泊返入停車場格仔啦！✨🅿️',
         '整整齊齊，完美泊車！👍🅿️',
         '下次記得泊返停車場呀大家～❤️',
+      ],
+    },
+    lampRepair: {
+      dispatchLines: [
+        '又有燈柱被撞斷啦？大B去整返好佢！🔧',
+        '村莊維修專員大B出動！去駁返盞燈柱先～🛠️',
+        '邊架車咁唔小心撞斷燈柱呀？等大B幫手修！💡',
+        '拎好士巴拿，大B去巡查修理燈柱囉！🔧✨',
+      ],
+      fixingLines: [
+        '叮叮噹噹～擰緊啲螺絲先！🔧✨',
+        '駁好啲電線，再扶返直佢…唔好急！🛠️',
+        '大B出品，必屬佳品！就嚟整好啦～💡',
+      ],
+      doneLines: [
+        '搞掂！盞燈柱企返直啦！💡✨',
+        '完美修復！今晚又可以照亮兔兔王國啦～🌟',
+        '大家揸車記得小心啲唔好再撞啦！👍🔧',
       ],
     },
     bike: {
@@ -538,6 +631,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '大腳板一踩，草都彈返起！',
         '頭先見啲鴨仔排隊行好得意🦆',
         '行多兩步當做今日運動！',
+        '巴士後座係我嘅 VIP 位🚌',
+        '粉紅滑梯好似細咗少少😂',
+        '巨型抱抱免費供應中！',
+        '今個下午曬到毛毛暖笠笠☀️',
       ],
       clover: [
         '細細隻都要去冒險！',
@@ -558,6 +655,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '聞到草香，心情即刻滿分🌿',
         '今日要揀朵最靚嘅小花！',
         '企喺巨B隔離好似粒花生😂',
+        '阿藍同阿蛋黃今日好精神🌸',
+        '盪千秋離地五厘米已經好爽！',
+        '小屋入面啲燈光好溫暖🏠',
+        '慢慢行先睇到更多風景～',
       ],
       bluebell: [
         '再瞓五分鐘…真係五分鐘咋',
@@ -578,6 +679,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '邊度有軟枕頭我就去邊度～',
         '再打個哈欠我就滿血復活！',
         '夢入面有條無限長嘅滑梯💤',
+        '紅格仔巾隨時變身小被仔！',
+        '巨B肚腩係五星級枕頭⭐',
+        '而家開啟省電模式 15%…',
+        '今日計劃：曬太陽然後瞓覺',
       ],
       maple: [
         '我呢條係限量版復古花裙！',
@@ -598,6 +703,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '揀衫揀咗半個鐘，值回票價～',
         '草地係我嘅專屬花園🌸',
         '飲杯下午茶先夠優雅嘛☕',
+        '黃昏嘅水塘金閃閃好浪漫🌇',
+        '花拱門影相角度一百昏📸',
+        '花籃單車同我條裙超夾🚲',
+        '唔好行太急，保持繪本感✨',
       ],
       plum: [
         '唔好整污糟我啲白毛呀！',
@@ -618,6 +727,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '聞落去有淡淡嘅陽光味～',
         '圍裙袋入面收埋咗條手帕！',
         '乾淨企理，心情都靚啲💜',
+        '好彩冇沾到黃色花粉🌼',
+        '夜晚路燈下我自帶反光💡',
+        '頭頂舊白雲係我孖生兄弟☁️',
+        '拍拍身就繼續白到發光✨',
       ],
       willow: [
         '咦？我頭先諗緊乜話？',
@@ -638,6 +751,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '唔記得件事係咪就唔會有煩惱？',
         '好似漏咗啲嘢…算啦唔緊要！',
         '條牛仔短褲今日都好襯我～',
+        '跟住香味行就搵到BBQ🔥',
+        '一、二、咦係蝴蝶飛過🦋',
+        '水塘個倒影同我好似樣！',
+        '今日背熟咗路（應該係）📍',
       ],
       bean: [
         '我得手掌咁大隻咋！',
@@ -658,6 +775,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '企喺木橋望落去好似懸崖😂',
         '我係全村最輕嘅飛天小兔！',
         '捉迷藏我從來未輸過✨',
+        '草地對我嚟講係熱帶雨林🌿',
+        '揸車要墊三個枕頭先睇到😂',
+        '執到粒超圓嘅小石頭！',
+        '迷你兔號巴士船長上任🚌',
       ],
       peachy: [
         '我頂粉紅耳仔帽好唔好睇？',
@@ -678,6 +799,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '邊個又想偷掂我粒波波呀？',
         '條間條衫百搭又唔怕過時！',
         '同大B企埋一齊會唔會變雙胞胎？',
+        '一二一二，波波節拍器🎀',
+        '粉紅毛毛超人準備出動🦸',
+        '今日粒波波值 100 分！',
+        '大小B秘密協會永遠溫馨❤️',
       ],
       chloe: [
         '我條白毛領好暖又時髦～',
@@ -696,6 +821,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '毛領一戴，氣場即刻兩米八！',
         '邊個想請教我穿搭秘訣？',
         '影相唔使濾鏡，我自帶光芒📸',
+        '啲鴨仔偷學我行貓步🦆',
+        '時尚唔受季節同溫度限制！',
+        '草地時裝週 VIP 位有限✨',
+        '每一步都要當係巴黎伸展台',
       ],
       bride: [
         '我條白色婚紗閃令令呀✨',
@@ -714,6 +843,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '條裙擺咁長，轉圈超夢幻✨',
         '人情簿寫滿晒我哋嘅好朋友～',
         '花拱門下面嘅風特別甜💐',
+        '蛋糕最頂粒士多啤梨係我嘅🎂',
+        '好開心全村兔仔都嚟祝福💕',
+        '陣間拋花球唔好用力過猛😂',
+        '結B記得幫我看實個蛋糕！',
       ],
       groom: [
         '着住銀灰西裝係咪好型？',
@@ -732,6 +865,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '其實洗碗都係愛老婆嘅表現啦💕',
         '結婚蛋糕一定要留最大嚿俾婚B🎂',
         '呢套西裝着落仲挺過巨B件褸！',
+        '綁條煲呔綁咗十五分鐘😂',
+        '今晚BBQ派對全村任食🔥',
+        '包觀光巴士度蜜月好熱鬧🚌',
+        '人情全部存入慶祝基金🧧',
       ],
       ribbonWhite: [
         '橙色波點絲帶最搶眼～',
@@ -750,6 +887,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '粗腳唔止好打，跑得仲快！',
         '邊個想試下我招輕功水上漂？',
         '打完拳記得一齊抱抱和好～',
+        '轉轉盤抗暈特訓完成🎠',
+        '滑梯俯衝無影腳研發中🛝',
+        '打完拳最啱分條燒番薯🍠',
+        '功夫孖寶永不言敗！🥋',
       ],
       ribbonTan: [
         '薄荷綠波點絲帶好清新～',
@@ -768,6 +909,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '今日陣風好適合練掌法💨',
         '白色粗腳兔，一齊跑個圈熱身！',
         '靜心打坐三分鐘，功力大增✨',
+        '鴨仔太極班招生失敗🦆😂',
+        '練功夫係為咗守護大家🥋',
+        '彈床單腳紮馬差啲翻筋斗！',
+        '粗腳門精神：又型又溫柔～',
       ],
       shaggy: [
         '我隻垂耳係我嘅招牌呀～',
@@ -786,6 +931,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '聽住風聲散步，好似拍MV咁🌹',
         '毛毛軟到連自己都想摸！',
         '大隻兔仔通常心腸最軟㗎～',
+        '隻右耳堅持垂住先夠型🌹',
+        '腦入面作緊首新歌啦啦啦♪',
+        '尋日BBQ啲烤腸味仲喺度😂',
+        '一飛起隻垂耳就會自動企直！',
       ],
       noel: [
         '聖誕快樂！揀份禮物啦～',
@@ -804,6 +953,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '有緣行過嘅兔送你一個祝福🎁',
         '好想試下坐觀光巴士派禮物🚌',
         '條紅絲帶配我件衫最應節！',
+        '全村十八隻兔全部滿分乖🎄',
+        '你今日都做得好棒呀🎁',
+        '冇落雪都有聖誕奇蹟✨',
+        '好心情神秘禮盒限量供應！',
       ],
       poppy: [
         '我個兔頭手袋都有對粉紅耳仔㗎！',
@@ -822,6 +975,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '水塘邊嘅微風啱晒開茶會☕',
         '行路嗰陣個袋輕輕搖好得意👜',
         '幫你睇下袋入面仲有冇糖～',
+        '我個兔頭袋叫做「小白耳」！',
+        '籌備緊優雅下午茶派對☕',
+        '袋底搵返張秘密野餐地圖🗺️',
+        '檸檬糖定士多啤梨糖好呢🍬',
       ],
       velvet: [
         '我條頸飾係個粉紅色兔頭呀！',
@@ -840,6 +997,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '邊個想同我一齊去跳彈床？',
         '黑與粉紅係世上最夾嘅配色✨',
         '得閒過嚟小屋門口搵我傾偈呀～',
+        '夜晚着黑裙開啟隱形模式🖤',
+        '同自己個影子練轉圈圈💃',
+        '其實我係「優雅黑裙怪盜」！',
+        '今晚想同大家開草地舞會✨',
       ],
       heartie: [
         '我件心心冷衫好暖好軟熟❤️',
@@ -858,6 +1019,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '太陽出嚟啦，草地好香呀☀️',
         '一個抱抱可以解決九成煩惱❤️',
         '我行路慢，係因為要睇實大家～',
+        '全村最強行動充電寶在此❤️',
+        '車泊好、大家開心就最安樂🅿️',
+        '隨時過嚟靠住我充下電～',
+        '兔兔王國每日都咁幸福✨',
       ],
     },
     nightRabbitLines: {
@@ -1087,6 +1252,52 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'BBQ time is the best time!',
       ],
     },
+    spinner: {
+      enterPrompt: 'Press E to Ride 🎠',
+      exitPrompt: 'Press E to Get Off',
+      spinBtn: 'Press R to Spin Faster 💨',
+      speedFast: 'Spinning fast!',
+      speedTurbo: 'Way too fast!! 🌀',
+      dizzyLabel: 'Dizzy',
+      dizzyLines1: [
+        'Whoa~ getting a little dizzy~ 😵‍💫',
+        'So fast! Slow down a bit~',
+        'Wait... is the sky spinning?! 🌀',
+      ],
+      dizzyLines2: [
+        'Too dizzy!! Make it stop!! 😵',
+        'Help! I see spinning stars!! ⭐',
+        "I can't hold on much longer!!",
+      ],
+      flingLines: [
+        'Waaaah—I am flying off!! 💨',
+        'Whoa!! *plop* onto the grass!! 💫',
+        'Oof~ everything is still spinning!! 😵‍💫',
+      ],
+    },
+    swing: {
+      enterPrompt: 'Press E to Swing 🌤️',
+      exitPrompt: 'Press E to Get Off',
+      pushBtnPrefix: 'Press R / P to Push ',
+      pushBtnSuffix: ' 💨',
+      pushBtnGeneric: 'Press R / P to Push 💨',
+      swingingHint: 'Swinging~ 🌤️',
+      higherStatus: 'Higher & higher!',
+      almostLoopStatus: 'Almost looping 360°!!',
+      loopStatus: '360° looping!! 🌀',
+      pushLines: [
+        'Whoa~ push me higher!! ✨',
+        'So fun! Push even harder! 💨',
+        'Wheee!! So high up!!',
+        'Haha this is thrilling!',
+      ],
+      loopLines: [
+        'Waaaah—doing a full 360° loop!! 🌀',
+        "Help I'm upside down!! 🤯",
+        'The whole world is flipping!! ✨',
+        'Whoooa!! 360° loop-the-loop!! 🌪️',
+      ],
+    },
     car: {
       enterPrompt: 'Press E to Drive 🚗',
       exitPrompt: 'Press E to Exit',
@@ -1113,6 +1324,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'All done! Parked neatly back in the lot! ✨🅿️',
         'Nice and tidy inside the parking lines! 👍🅿️',
         'Remember to park in the lot next time, everyone~ ❤️',
+      ],
+    },
+    lampRepair: {
+      dispatchLines: [
+        'Another snapped lamppost? Big B to the rescue! 🔧',
+        'Village handyman Big B on duty~ Going to fix that lamp! 🛠️',
+        'Who bumped into the lamppost? Big B will patch it right up! 💡',
+        'Grabbing my wrench! Time to repair the streetlamp! 🔧✨',
+      ],
+      fixingLines: [
+        'Clink clank~ Tightening up the bolts! 🔧✨',
+        'Reconnecting the wires and lifting it steady… 🛠️',
+        'Big B craftsmanship! Almost good as new~ 💡',
+      ],
+      doneLines: [
+        'All fixed! Standing tall and shiny again! 💡✨',
+        'Good as new! Ready to light up the village tonight~ 🌟',
+        'Drive safely everyone, watch out for the lamps! 👍🔧',
       ],
     },
     bike: {
@@ -1393,6 +1622,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Who wants a shoulder-ride view?',
         'My fluff is warmer than a heater!',
         'Saw the duckies marching in a line 🦆',
+        'Back row of the tour bus is my VIP seat 🚌',
+        'That pink slide looks slightly tiny for me 😂',
+        'Free giant plushie hugs on demand!',
+        'Afternoon sun makes my fluff extra warm ☀️',
       ],
       clover: [
         'Tiny paws, big adventures!',
@@ -1409,6 +1642,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Calmest little bunny in the meadow~',
         'Smelling fresh grass = instant joy 🌿',
         'Next to Giant B I look like a peanut 😂',
+        'Blueberry and Egg Yolk look bright today 🌸',
+        'Swinging five centimeters high is plenty!',
+        'The glowing cottage lights feel so warm 🏠',
+        'Walking slow lets you spot more flowers~',
       ],
       bluebell: [
         'Five more minutes... really!',
@@ -1425,6 +1662,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'What time is it? Always nap o’clock.',
         'Warm sunshine makes my eyelids heavy... ☀️',
         'Too sleepy to even wiggle my ears...',
+        'My scarf doubles as an instant blanket!',
+        'Giant B’s tummy is a five-star pillow ⭐',
+        'Running on 15% battery standby mode...',
+        'Today’s plan: sunbathe, then nap.',
       ],
       maple: [
         'Limited-edition vintage floral!',
@@ -1441,6 +1682,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Walking gently—no wrinkles allowed~',
         'This lighting hits my best angle 📸',
         'This meadow is my personal garden 🌸',
+        'The pond glows pure gold at dusk 🌇',
+        'Floral arch photo angle = 10/10 📸',
+        'The basket bike matches my dress so well 🚲',
+        'Keep strolling slowly for storybook vibes ✨',
       ],
       plum: [
         "Don't get my white fur dirty!",
@@ -1457,6 +1702,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'If it rains, I am staying indoors!',
         'Smells like fresh sunshine and clean fluff~',
         'Lavender and gingham never go out of style 💜',
+        'Phew, zero yellow pollen on my fur 🌼',
+        'I practically glow under the street lamps 💡',
+        'That fluffy cloud up there is my twin ☁️',
+        'Two quick pats and back to sparkling white ✨',
       ],
       willow: [
         'Wait... what was I thinking about?',
@@ -1473,6 +1722,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Who was I just chatting with... 🤔',
         'If I forget a worry, does it vanish?',
         'Did I forget something? Oh well!',
+        'Just follow the BBQ smell to find it 🔥',
+        'One, two—ooh, a butterfly flew by 🦋',
+        'That pond reflection looks so familiar!',
+        'Memorized every road today (probably) 📍',
       ],
       bean: [
         "I'm literally palm-sized!",
@@ -1489,6 +1742,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'One marshmallow is bigger than my head 🍡',
         'One giant step = ten tiny sprints!',
         'Undefeated hide-and-seek champion ✨',
+        'Every blade of grass is a giant jungle 🌿',
+        'Need three pillows to see over the wheel 😂',
+        'Found the roundest little pebble today!',
+        'Captain Mini B on the tour bus front row 🚌',
       ],
       peachy: [
         'Like my pink bunny bonnet~?',
@@ -1505,6 +1762,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Ear helicopter in a hood is 2x cooler! 🚁',
         'Pink is the softest color in the world 🎀',
         'This hood doubles as a cozy pillow!',
+        'One-two, bouncing pom-pom metronome 🎀',
+        'Super Pink Fluff reporting for duty 🦸',
+        'Today’s pom-poms score 100/100!',
+        'Secret Big B Club stays cozy forever ❤️',
       ],
       chloe: [
         'Cozy white fur collar vibes~',
@@ -1520,6 +1781,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Fur collar on = instant runway aura!',
         'No filter needed, I glow naturally 📸',
         'Ask me for styling tips anytime~',
+        'The pond ducks are copying my catwalk 🦆',
+        'True fashion icons ignore the season!',
+        'VIP seats for Meadow Fashion Week are limited ✨',
+        'Every step is a Paris runway strut.',
       ],
       bride: [
         'My satin wedding gown sparkles ✨',
@@ -1535,6 +1800,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'First thing after the wedding: BBQ feast!',
         'The breeze under the floral arch feels sweet 💐',
         'My gown twirls like a fairytale ✨',
+        'The top cake strawberry is strictly mine 🎂',
+        'So happy the whole village came to celebrate 💕',
+        'Hope I don’t toss the bouquet too far 😂',
+        'Groom B, keep an eye on our wedding cake!',
       ],
       groom: [
         'Looking sharp in my silver tux!',
@@ -1550,6 +1819,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Biggest slice of cake goes to Bride B 🎂',
         'My silver tux practically glows in the sun ✨',
         'Sorry Bride B, please spare my face! 😂',
+        'Wrestled with this bow tie for 15 minutes 😂',
+        'All-you-can-roast BBQ feast tonight 🔥',
+        'Chartering the tour bus for our honeymoon 🚌',
+        'Every red packet goes to the party fund 🧧',
       ],
       ribbonWhite: [
         'Orange polka-dot bow power~',
@@ -1565,6 +1838,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Sturdy legs aren’t chubby—they’re power!',
         'My right kick makes the wind whistle! 💨',
         'Always hug it out after a good spar~',
+        'Anti-dizzy spinner training complete 🎠',
+        'Turbo Slide Shadowless Kick in progress 🛝',
+        'Nothing beats splitting a sweet potato after 🍠',
+        'Kung Fu twins never back down! 🥋',
       ],
       ribbonTan: [
         'Mint polka-dot bow is so fresh~',
@@ -1580,6 +1857,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Martial artists remember to stay hydrated~',
         'White Chubby-Legs, let’s jog a warm-up lap!',
         'Three minutes of calm meditation = power ✨',
+        'Duck Tai Chi class recruitment failed 🦆😂',
+        'I train Kung Fu to protect my friends 🥋',
+        'Trampoline horse stance turned into flips!',
+        'Chubby-Legs Dojo: fierce yet gentle~',
       ],
       shaggy: [
         'One floppy ear is my signature~',
@@ -1595,6 +1876,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'My navy bow is extra crisp today~',
         'So soft I even want to hug myself!',
         'Biggest bunnies have the gentlest hearts~',
+        'My right ear insists on staying floppy 🌹',
+        'Humming a brand-new song in my head ♪',
+        'Still faintly smell like yesterday’s BBQ 😂',
+        'My floppy ear snaps straight in flight mode!',
       ],
       noel: [
         'Merry Christmas! Pick a present!',
@@ -1611,6 +1896,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Ran out of wrap, almost wrapped myself 😂',
         'A festive blessing for every passerby 🎁',
         'I’d love to hand out gifts from the bus 🚌',
+        'All eighteen bunnies made the nice list 🎄',
+        'You are doing awesome today 🎁',
+        'No snow needed for a Christmas miracle ✨',
+        'Limited-edition Good Mood Mystery Boxes!',
       ],
       poppy: [
         'My bunny bag has pink ears!',
@@ -1627,6 +1916,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'My black fur feels just like velvet 🖤',
         'Pond breeze is ideal for afternoon tea ☕',
         'Let me check what sweets are inside~ 👜',
+        'My bunny bag’s name is Snowy-Ears!',
+        'Planning a fancy afternoon tea party ☕',
+        'Found my secret picnic map at the bottom 🗺️',
+        'Lemon drop or strawberry candy today? 🍬',
       ],
       velvet: [
         'See the little pink bunny on my necklace?',
@@ -1644,6 +1937,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Cool on the outside, marshmallow inside 🍡',
         'Anyone up for bouncing on the trampoline?',
         'Black and pink is the ultimate combo ✨',
+        'Little black dress = nighttime stealth mode 🖤',
+        'Practicing ballet twirls with my shadow 💃',
+        'Secretly the Chic Velvet Thief!',
+        'Who wants a meadow dance party tonight? ✨',
       ],
       heartie: [
         'My heart knit sweater is so cozy ❤️',
@@ -1659,6 +1956,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'The sun is out and the grass smells fresh ☀️',
         'One warm hug fixes almost everything ❤️',
         'I walk slow to look out for everyone~',
+        'Village’s #1 cozy power bank right here ❤️',
+        'Cars parked, friends smiling—all good 🅿️',
+        'Drop by anytime for a warm recharge~',
+        'Every day in Rabbit Kingdom feels so sweet ✨',
       ],
     },
     nightRabbitLines: {

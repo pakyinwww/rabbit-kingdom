@@ -35,6 +35,7 @@ export interface CircleCollider {
   z: number;
   radius: number;
   height?: number;
+  disabled?: boolean;
 }
 
 export function resolveCircleCollisions(
@@ -43,6 +44,7 @@ export function resolveCircleCollisions(
   colliders: CircleCollider[]
 ): void {
   for (const col of colliders) {
+    if (col.disabled) continue;
     if (col.height !== undefined && pos.y > getTerrainHeight(col.x, col.z) + col.height) {
       continue;
     }
@@ -121,17 +123,115 @@ export interface SlidePathData {
   slideYaw: number;
 }
 
+export interface SpinnerData {
+  center: THREE.Vector3;
+  radius: number;
+  baseSpeed: number;
+  maxSpeed: number;
+  seats: THREE.Object3D[];
+  getSpeed: () => number;
+  setSpeed: (speed: number) => void;
+  boost: (delta: number) => void;
+  updateMatrixWorld: () => void;
+}
+
+export interface SwingSeatData {
+  index: number;
+  pivot: THREE.Group;
+  seatAnchor: THREE.Group;
+  restPos: THREE.Vector3;
+  yaw: number;
+}
+
+export interface SwingSetData {
+  center: THREE.Vector3;
+  yaw: number;
+  seats: SwingSeatData[];
+  push: (index: number, preferredDir?: number) => { isLooping: boolean; energyRatio: number };
+  getAngle: (index: number) => number;
+  getAngularVelocity: (index: number) => number;
+  getEnergyRatio: (index: number) => number;
+  isLooping: (index: number) => boolean;
+  updateMatrixWorld: () => void;
+}
+
+export type LampPostState = 'intact' | 'falling' | 'broken' | 'repairing';
+
+export interface BreakableLampPost {
+  readonly id: number;
+  readonly kind: 'road' | 'village';
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly radius: number;
+  state: LampPostState;
+}
+
+interface LampPartRef {
+  inst: THREE.InstancedMesh;
+  index: number;
+  px: number;
+  py: number;
+  pz: number;
+  rx?: number;
+  hideWhenBroken?: boolean;
+}
+
+interface LampPostRecord extends BreakableLampPost {
+  yaw: number;
+  snapY: number;
+  collider: CircleCollider;
+  parts: LampPartRef[];
+  halo: THREE.Sprite;
+  poolInst?: THREE.InstancedMesh;
+  poolIndex?: number;
+  fallYaw: number;
+  fallAngle: number;
+  fallVel: number;
+  targetFallAngle: number;
+  bounces: number;
+  repairProgress: number;
+  sparkAccum: number;
+  dirty: boolean;
+}
+
+interface LampLightAnchor {
+  pos: THREE.Vector3;
+  lampId: number;
+}
+
+interface LampBurstParticle {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+  size: number;
+}
+
 export interface VillageWorld {
   root: THREE.Group;
   colliders: CircleCollider[];
+  lampPosts: readonly BreakableLampPost[];
   bbqSpot: THREE.Vector3;
   bbqSeats: THREE.Vector3[];
   boxingRingCenter: THREE.Vector3;
   trampolineSpot: THREE.Vector3;
   parkPlaySpots: ParkPlaySpot[];
   slidePath: SlidePathData;
+  spinner: SpinnerData;
+  swingSet: SwingSetData;
   cottageDoors: CottageDoorSpot[];
   parkingSpots: VillageParkingSpots;
+  breakLampPost: (id: number, hitDirX: number, hitDirZ: number, impactSpeed?: number) => boolean;
+  startRepairLampPost: (id: number) => boolean;
+  setLampRepairProgress: (id: number, progress: number) => void;
+  cancelRepairLampPost: (id: number) => void;
+  completeRepairLampPost: (id: number) => void;
   setAtmosphere: (
     lampFactor: number,
     windowFactor: number,
@@ -172,7 +272,8 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   const windowGlowMats: THREE.MeshStandardMaterial[] = [];
   const lampHaloMats: THREE.SpriteMaterial[] = [];
   const lampPoolMats: THREE.MeshBasicMaterial[] = [];
-  const lampLightAnchors: THREE.Vector3[] = [];
+  const lampLightAnchors: LampLightAnchor[] = [];
+  const lampPosts: LampPostRecord[] = [];
 
   // 1. Sunlit Rolling Meadow Terrain with Vertex-Colored Paths
   buildTerrainMesh(root);
@@ -274,7 +375,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   const park = buildPlaygroundPark(root, colliders);
 
   // 12. Scenic Outer Ring Road (環村外圍馬路), Roadside Parking Lot & Stepped Apartment Building No. 256 (門牌256大屋)
-  buildRingRoad(root, colliders, lampGlowMats, lampHaloMats);
+  buildRingRoad(root, colliders, lampGlowMats, lampHaloMats, lampPosts);
   const parkingSpots = buildParkingLot(root, colliders, lampGlowMats);
   buildApartment256(root, colliders);
 
@@ -285,8 +386,135 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     lampGlowMats,
     lampHaloMats,
     lampPoolMats,
-    lampLightAnchors
+    lampLightAnchors,
+    lampPosts
   );
+
+  // Reusable scratch objects for updating breakable lamppost instanced matrices
+  const lampPivotMat = new THREE.Matrix4();
+  const lampFallYawMat = new THREE.Matrix4();
+  const lampFallXMat = new THREE.Matrix4();
+  const lampLocalYawMat = new THREE.Matrix4();
+  const lampUnpivotMat = new THREE.Matrix4();
+  const lampUpperMat = new THREE.Matrix4();
+  const lampFinalMat = new THREE.Matrix4();
+  const lampPartObj = new THREE.Object3D();
+  const lampZeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
+
+  const applyLampTransform = (rec: LampPostRecord): void => {
+    if (rec.state === 'intact') {
+      lampPartObj.position.set(rec.x, rec.y, rec.z);
+      lampPartObj.rotation.set(0, rec.yaw, 0);
+      lampPartObj.scale.set(1, 1, 1);
+      lampPartObj.updateMatrix();
+      lampUpperMat.copy(lampPartObj.matrix);
+    } else {
+      lampPivotMat.makeTranslation(rec.x, rec.y + rec.snapY, rec.z);
+      lampFallYawMat.makeRotationY(rec.fallYaw);
+      lampFallXMat.makeRotationX(rec.fallAngle);
+      lampLocalYawMat.makeRotationY(rec.yaw - rec.fallYaw);
+      lampUnpivotMat.makeTranslation(0, -rec.snapY, 0);
+      lampUpperMat
+        .copy(lampPivotMat)
+        .multiply(lampFallYawMat)
+        .multiply(lampFallXMat)
+        .multiply(lampLocalYawMat)
+        .multiply(lampUnpivotMat);
+    }
+
+    const isIntact = rec.state === 'intact';
+    for (const part of rec.parts) {
+      if (part.hideWhenBroken && !isIntact) {
+        part.inst.setMatrixAt(part.index, lampZeroMat);
+      } else {
+        lampPartObj.position.set(part.px, part.py, part.pz);
+        lampPartObj.rotation.set(part.rx ?? 0, 0, 0);
+        lampPartObj.scale.set(1, 1, 1);
+        lampPartObj.updateMatrix();
+        lampFinalMat.multiplyMatrices(lampUpperMat, lampPartObj.matrix);
+        part.inst.setMatrixAt(part.index, lampFinalMat);
+      }
+      part.inst.instanceMatrix.needsUpdate = true;
+    }
+
+    rec.halo.visible = isIntact;
+    if (rec.poolInst && rec.poolIndex !== undefined) {
+      lampPartObj.position.set(rec.x, rec.y + 0.055, rec.z);
+      lampPartObj.rotation.set(-Math.PI / 2, 0, 0);
+      lampPartObj.scale.setScalar(isIntact ? 1 : 0);
+      lampPartObj.updateMatrix();
+      rec.poolInst.setMatrixAt(rec.poolIndex, lampPartObj.matrix);
+      rec.poolInst.instanceMatrix.needsUpdate = true;
+    }
+    rec.dirty = false;
+  };
+
+  // Pooled spark / sparkle particles for lamppost break & repair effects
+  const maxLampBursts = 36;
+  const lampBurstGeo = new THREE.OctahedronGeometry(0.07, 0);
+  const lampBurstMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  const lampBurstInst = new THREE.InstancedMesh(lampBurstGeo, lampBurstMat, maxLampBursts);
+  lampBurstInst.frustumCulled = false;
+  const lampBursts: LampBurstParticle[] = [];
+  const sparkColor = new THREE.Color();
+  for (let i = 0; i < maxLampBursts; i++) {
+    lampBursts.push({
+      active: false,
+      x: 0,
+      y: 0,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      life: 0,
+      maxLife: 0.4,
+      size: 1,
+    });
+    lampBurstInst.setMatrixAt(i, lampZeroMat);
+    lampBurstInst.setColorAt(i, sparkColor.set('#ffe27a'));
+  }
+  lampBurstInst.instanceMatrix.needsUpdate = true;
+  if (lampBurstInst.instanceColor) lampBurstInst.instanceColor.needsUpdate = true;
+  lampBurstInst.visible = false;
+  root.add(lampBurstInst);
+  let lampBurstCursor = 0;
+  let activeLampBurstCount = 0;
+
+  const spawnLampBurst = (
+    x: number,
+    y: number,
+    z: number,
+    count: number,
+    colors: string[],
+    speedMin: number,
+    speedMax: number,
+    upMin: number,
+    upMax: number,
+    size = 1
+  ): void => {
+    for (let i = 0; i < count; i++) {
+      const idx = lampBurstCursor;
+      lampBurstCursor = (lampBurstCursor + 1) % maxLampBursts;
+      const p = lampBursts[idx];
+      if (!p.active) activeLampBurstCount++;
+      const ang = Math.random() * Math.PI * 2;
+      const spd = speedMin + Math.random() * (speedMax - speedMin);
+      p.active = true;
+      p.x = x + (Math.random() - 0.5) * 0.16;
+      p.y = y + (Math.random() - 0.5) * 0.12;
+      p.z = z + (Math.random() - 0.5) * 0.16;
+      p.vx = Math.cos(ang) * spd;
+      p.vy = upMin + Math.random() * (upMax - upMin);
+      p.vz = Math.sin(ang) * spd;
+      p.maxLife = 0.28 + Math.random() * 0.28;
+      p.life = p.maxLife;
+      p.size = size * (0.7 + Math.random() * 0.65);
+      sparkColor.set(colors[Math.floor(Math.random() * colors.length)]);
+      lampBurstInst.setColorAt(idx, sparkColor);
+    }
+    if (lampBurstInst.instanceColor) lampBurstInst.instanceColor.needsUpdate = true;
+    lampBurstInst.visible = true;
+  };
 
   // Reusable pool of up to 4 dynamic PointLights that follow the closest street lamps to the player.
   // Quality presets control how many are active at once (0 on low, 2 on medium, 4 on high).
@@ -313,14 +541,106 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   return {
     root,
     colliders,
+    lampPosts,
     bbqSpot: bbqResult.center,
     bbqSeats: bbqResult.seats,
     boxingRingCenter: park.boxingRingCenter,
     trampolineSpot: park.trampolineSpot,
     parkPlaySpots: park.playSpots,
     slidePath: park.slidePath,
+    spinner: park.spinner,
+    swingSet: park.swingSet,
     cottageDoors,
     parkingSpots,
+    breakLampPost(id: number, hitDirX: number, hitDirZ: number, impactSpeed = 6): boolean {
+      const rec = lampPosts[id];
+      if (!rec || rec.state !== 'intact') return false;
+      const len = Math.hypot(hitDirX, hitDirZ);
+      const fx = len > 1e-4 ? hitDirX / len : Math.sin(rec.yaw);
+      const fz = len > 1e-4 ? hitDirZ / len : Math.cos(rec.yaw);
+      rec.state = 'falling';
+      rec.collider.disabled = true;
+      rec.fallYaw = Math.atan2(fx, fz);
+      rec.fallAngle = 0.04;
+      rec.fallVel = 2.0 + THREE.MathUtils.clamp(Math.abs(impactSpeed) * 0.28, 0, 3.8);
+      rec.bounces = 0;
+      rec.repairProgress = 0;
+      rec.dirty = true;
+      applyLampTransform(rec);
+      spawnLampBurst(
+        rec.x,
+        rec.y + rec.snapY,
+        rec.z,
+        12,
+        rec.kind === 'road'
+          ? ['#ffe580', '#fff7cc', '#c99b6d', '#ffa84c']
+          : ['#ffe580', '#fff7cc', '#9be4ff', '#ffb84d'],
+        1.4,
+        4.2,
+        2.0,
+        5.0,
+        1.15
+      );
+      return true;
+    },
+    startRepairLampPost(id: number): boolean {
+      const rec = lampPosts[id];
+      if (!rec || rec.state !== 'broken') return false;
+      rec.state = 'repairing';
+      rec.repairProgress = 0;
+      rec.sparkAccum = 0;
+      rec.dirty = true;
+      return true;
+    },
+    setLampRepairProgress(id: number, progress: number): void {
+      const rec = lampPosts[id];
+      if (!rec || rec.state !== 'repairing') return;
+      rec.repairProgress = THREE.MathUtils.clamp(progress, 0, 1);
+      if (rec.repairProgress < 0.55) {
+        const wobble = Math.sin(rec.repairProgress * 44) * 0.035;
+        rec.fallAngle = rec.targetFallAngle - Math.abs(wobble);
+      } else {
+        const liftT = (rec.repairProgress - 0.55) / 0.45;
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        const eased = 1 + c3 * Math.pow(liftT - 1, 3) + c1 * Math.pow(liftT - 1, 2);
+        rec.fallAngle = rec.targetFallAngle * (1 - eased);
+      }
+      rec.dirty = true;
+    },
+    cancelRepairLampPost(id: number): void {
+      const rec = lampPosts[id];
+      if (!rec || rec.state !== 'repairing') return;
+      rec.state = 'broken';
+      rec.fallAngle = rec.targetFallAngle;
+      rec.repairProgress = 0;
+      rec.dirty = true;
+      applyLampTransform(rec);
+    },
+    completeRepairLampPost(id: number): void {
+      const rec = lampPosts[id];
+      if (!rec || rec.state === 'intact') return;
+      rec.state = 'intact';
+      rec.fallAngle = 0;
+      rec.fallVel = 0;
+      rec.bounces = 0;
+      rec.repairProgress = 0;
+      rec.collider.disabled = false;
+      rec.dirty = true;
+      applyLampTransform(rec);
+      spawnLampBurst(
+        rec.x,
+        rec.y + rec.snapY + 0.45,
+        rec.z,
+        14,
+        ['#fff5b8', '#ffd24d', '#8ef5c8', '#ffffff'],
+        1.2,
+        3.6,
+        2.2,
+        5.4,
+        1.2
+      );
+    },
     setAtmosphere(
       lampFactor: number,
       windowFactor: number,
@@ -455,22 +775,100 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         }
       }
 
-      // Position pooled street lamp PointLights at the nearest lamps to the active focus
+      // Animate falling/repairing lampposts
+      for (const rec of lampPosts) {
+        if (rec.state === 'falling') {
+          rec.fallVel += (12.5 * Math.sin(rec.fallAngle + 0.22) + 5.5) * dt;
+          rec.fallAngle += rec.fallVel * dt;
+          if (rec.fallAngle >= rec.targetFallAngle) {
+            rec.fallAngle = rec.targetFallAngle;
+            if (rec.bounces === 0 && rec.fallVel > 1.8) {
+              rec.fallVel = -rec.fallVel * 0.26;
+              rec.bounces = 1;
+            } else {
+              rec.fallVel = 0;
+              rec.state = 'broken';
+            }
+          }
+          rec.dirty = true;
+        } else if (rec.state === 'repairing') {
+          rec.sparkAccum += dt;
+          if (rec.sparkAccum >= 0.24) {
+            rec.sparkAccum -= 0.24;
+            spawnLampBurst(
+              rec.x,
+              rec.y + rec.snapY + 0.08,
+              rec.z,
+              3,
+              ['#fff2a6', '#ffcf54', '#9beeff'],
+              0.7,
+              2.2,
+              1.4,
+              3.2,
+              0.78
+            );
+          }
+        }
+        if (rec.dirty) {
+          applyLampTransform(rec);
+        }
+      }
+
+      // Update pooled lamppost break/repair spark particles
+      if (activeLampBurstCount > 0) {
+        for (let i = 0; i < maxLampBursts; i++) {
+          const p = lampBursts[i];
+          if (!p.active) continue;
+          p.life -= dt;
+          if (p.life <= 0) {
+            p.active = false;
+            activeLampBurstCount--;
+            lampBurstInst.setMatrixAt(i, lampZeroMat);
+            continue;
+          }
+          p.vy -= 14 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.z += p.vz * dt;
+          const lifeRatio = p.life / p.maxLife;
+          lampPartObj.position.set(p.x, p.y, p.z);
+          lampPartObj.rotation.set(elapsed * 8 + i, elapsed * 6 - i, 0);
+          lampPartObj.scale.setScalar(p.size * lifeRatio);
+          lampPartObj.updateMatrix();
+          lampBurstInst.setMatrixAt(i, lampPartObj.matrix);
+        }
+        lampBurstInst.instanceMatrix.needsUpdate = true;
+        if (activeLampBurstCount <= 0) {
+          activeLampBurstCount = 0;
+          lampBurstInst.visible = false;
+        }
+      }
+
+      // Position pooled street lamp PointLights at the nearest intact lamps to the active focus
       if (currentLampFactor > 0.015 && maxActiveLampLights > 0) {
         const fx = focusPos ? focusPos.x : 0;
         const fz = focusPos ? focusPos.z : 0;
         lampAnchorOrder.sort((a, b) => {
-          const pa = lampLightAnchors[a];
-          const pb = lampLightAnchors[b];
-          const da = (pa.x - fx) * (pa.x - fx) + (pa.z - fz) * (pa.z - fz);
-          const db = (pb.x - fx) * (pb.x - fx) + (pb.z - fz) * (pb.z - fz);
+          const aa = lampLightAnchors[a];
+          const ab = lampLightAnchors[b];
+          const brokenA = lampPosts[aa.lampId]?.state !== 'intact' ? 1e12 : 0;
+          const brokenB = lampPosts[ab.lampId]?.state !== 'intact' ? 1e12 : 0;
+          const da = brokenA + (aa.pos.x - fx) * (aa.pos.x - fx) + (aa.pos.z - fz) * (aa.pos.z - fz);
+          const db = brokenB + (ab.pos.x - fx) * (ab.pos.x - fx) + (ab.pos.z - fz) * (ab.pos.z - fz);
           return da - db;
         });
         for (let i = 0; i < maxActiveLampLights; i++) {
           const anchorIdx = lampAnchorOrder[i];
           const anchor = lampLightAnchors[anchorIdx];
           const light = lampPointLights[i];
-          light.position.copy(anchor);
+          const intact = lampPosts[anchor.lampId]?.state === 'intact';
+          if (!intact) {
+            light.visible = false;
+            light.intensity = 0;
+            continue;
+          }
+          light.visible = true;
+          light.position.copy(anchor.pos);
           const pulse = 0.96 + Math.sin(elapsed * 2.4 + anchorIdx * 1.7) * 0.04;
           light.intensity = currentLampFactor * 8.5 * pulse;
         }
@@ -1799,6 +2197,8 @@ function buildPlaygroundPark(
   trampolineSpot: THREE.Vector3;
   playSpots: ParkPlaySpot[];
   slidePath: SlidePathData;
+  spinner: SpinnerData;
+  swingSet: SwingSetData;
   update: (dt: number, elapsed: number) => void;
 } {
   const px = 0.0;
@@ -2082,15 +2482,13 @@ function buildPlaygroundPark(
     rail.rotation.y = -a + Math.PI / 2;
     spinnerGroup.add(rail);
 
-    if (i < 2) {
-      // Mount rider seat directly on the spinning disk facing the center wheel!
-      const sAnchor = new THREE.Group();
-      const sa = a + Math.PI / 4;
-      sAnchor.position.set(Math.cos(sa) * 0.92, 0.14, Math.sin(sa) * 0.92);
-      sAnchor.rotation.y = Math.atan2(-Math.cos(sa), -Math.sin(sa));
-      spinnerGroup.add(sAnchor);
-      spinnerSeatAnchors.push(sAnchor);
-    }
+    // Mount rider seat directly on the spinning disk facing the center wheel (all 4 quadrants)!
+    const sAnchor = new THREE.Group();
+    const sa = a + Math.PI / 4;
+    sAnchor.position.set(Math.cos(sa) * 0.92, 0.14, Math.sin(sa) * 0.92);
+    sAnchor.rotation.y = Math.atan2(-Math.cos(sa), -Math.sin(sa));
+    spinnerGroup.add(sAnchor);
+    spinnerSeatAnchors.push(sAnchor);
   }
   park.add(spinnerGroup);
 
@@ -2165,7 +2563,7 @@ function buildPlaygroundPark(
   const playSpots: ParkPlaySpot[] = [
     { kind: 'trampoline', pos: trampolineSpot.clone() },
     { kind: 'spinner', pos: worldPosOf(spinnerSeatAnchors[0]), seatObject: spinnerSeatAnchors[0] },
-    { kind: 'spinner', pos: worldPosOf(spinnerSeatAnchors[1]), seatObject: spinnerSeatAnchors[1] },
+    { kind: 'spinner', pos: worldPosOf(spinnerSeatAnchors[2]), seatObject: spinnerSeatAnchors[2] },
     { kind: 'swing', pos: worldPosOf(swingSeatAnchors[0]), seatObject: swingSeatAnchors[0] },
     { kind: 'swing', pos: worldPosOf(swingSeatAnchors[1]), seatObject: swingSeatAnchors[1] },
     { kind: 'seesaw', pos: worldPosOf(seesawSeatAnchors[0]), seatObject: seesawSeatAnchors[0] },
@@ -2173,19 +2571,151 @@ function buildPlaygroundPark(
     { kind: 'slide', pos: slidePath.stairsBottom.clone() },
   ];
 
+  const SPINNER_BASE_SPEED = 0.85;
+  const SPINNER_MAX_SPEED = 18.5;
+  let spinnerSpeed = SPINNER_BASE_SPEED;
+  const spinnerCenter = worldPosOf(spinnerGroup);
+  const spinner: SpinnerData = {
+    center: spinnerCenter,
+    radius: 1.6,
+    baseSpeed: SPINNER_BASE_SPEED,
+    maxSpeed: SPINNER_MAX_SPEED,
+    seats: spinnerSeatAnchors,
+    getSpeed: () => spinnerSpeed,
+    setSpeed: (s: number) => {
+      spinnerSpeed = THREE.MathUtils.clamp(s, 0, SPINNER_MAX_SPEED);
+    },
+    boost: (delta: number) => {
+      spinnerSpeed = THREE.MathUtils.clamp(spinnerSpeed + delta, 0, SPINNER_MAX_SPEED);
+    },
+    updateMatrixWorld: () => {
+      spinnerGroup.updateMatrixWorld(true);
+    },
+  };
+
+  // Real pendulum simulation for each of the 2 swings (supports gentle idle sway,
+  // progressive pumping/pushing from outside, and full 360-degree overhead loops!)
+  const SWING_G_OVER_L = 6.2;
+  const SWING_E_CRIT = 2 * SWING_G_OVER_L; // Energy required to clear the top bar (theta = ±pi)
+  const SWING_MAX_OMEGA = 13.0;
+  const SWING_E_MAX = 0.5 * SWING_MAX_OMEGA * SWING_MAX_OMEGA + SWING_E_CRIT;
+  const SWING_PUSH_ENERGY_STEP = 3.85; // ~3-4 pushes from gentle sway launches into 360° loops
+  const SWING_IDLE_AMPS = [0.42, 0.38];
+  const SWING_IDLE_PHASES = [0, 1.9];
+  const swingStates = [0, 1].map((i) => ({
+    angle: Math.sin(SWING_IDLE_PHASES[i]) * SWING_IDLE_AMPS[i],
+    omega: Math.cos(SWING_IDLE_PHASES[i]) * SWING_IDLE_AMPS[i] * Math.sqrt(SWING_G_OVER_L),
+    excited: false,
+  }));
+
+  const swingEnergyOf = (angle: number, omega: number): number =>
+    SWING_G_OVER_L * (1 - Math.cos(angle)) + 0.5 * omega * omega;
+
+  const swingWorldFwd = new THREE.Vector3();
+  swingGroup.getWorldDirection(swingWorldFwd);
+  const swingGroupYaw = Math.atan2(swingWorldFwd.x, swingWorldFwd.z);
+
+  const swingSeats: SwingSeatData[] = swingSeatAnchors.map((seatAnchor, index) => {
+    const fwd = new THREE.Vector3();
+    seatAnchor.getWorldDirection(fwd);
+    return {
+      index,
+      pivot: swingPivots[index],
+      seatAnchor,
+      restPos: worldPosOf(seatAnchor),
+      yaw: Math.atan2(fwd.x, fwd.z),
+    };
+  });
+
+  const swingSet: SwingSetData = {
+    center: worldPosOf(swingGroup),
+    yaw: swingGroupYaw,
+    seats: swingSeats,
+    push(index: number, preferredDir = -1) {
+      const st = swingStates[index];
+      if (!st) return { isLooping: false, energyRatio: 0 };
+      const u = SWING_G_OVER_L * (1 - Math.cos(st.angle));
+      const eNow = u + 0.5 * st.omega * st.omega;
+      const eTarget = Math.min(SWING_E_MAX, eNow + SWING_PUSH_ENERGY_STEP);
+      let dir = preferredDir >= 0 ? 1 : -1;
+      if (Math.abs(st.omega) > 0.28) {
+        dir = Math.sign(st.omega);
+      } else if (Math.abs(Math.sin(st.angle)) > 0.12) {
+        dir = -Math.sign(Math.sin(st.angle));
+      }
+      st.omega = dir * Math.sqrt(Math.max(0, 2 * (eTarget - u)));
+      st.excited = true;
+      return {
+        isLooping: eTarget >= SWING_E_CRIT * 1.02,
+        energyRatio: THREE.MathUtils.clamp(eTarget / SWING_E_CRIT, 0, SWING_E_MAX / SWING_E_CRIT),
+      };
+    },
+    getAngle: (index: number) => swingStates[index]?.angle ?? 0,
+    getAngularVelocity: (index: number) => swingStates[index]?.omega ?? 0,
+    getEnergyRatio: (index: number) => {
+      const st = swingStates[index];
+      if (!st) return 0;
+      return swingEnergyOf(st.angle, st.omega) / SWING_E_CRIT;
+    },
+    isLooping: (index: number) => {
+      const st = swingStates[index];
+      if (!st) return false;
+      return swingEnergyOf(st.angle, st.omega) >= SWING_E_CRIT * 1.02;
+    },
+    updateMatrixWorld: () => {
+      swingGroup.updateMatrixWorld(true);
+    },
+  };
+
   return {
     boxingRingCenter,
     trampolineSpot,
     playSpots,
     slidePath,
+    spinner,
+    swingSet,
     update(dt: number, elapsed: number) {
-      // Gentle swaying swings
-      swingPivots[0].rotation.x = Math.sin(elapsed * 2.2) * 0.42;
-      swingPivots[1].rotation.x = Math.sin(elapsed * 2.2 + 1.9) * 0.38;
+      // Pendulum physics for both swings (smooth 360° loops decay back into gentle idle sway)
+      const substeps = dt > 0.02 ? 2 : 1;
+      const subDt = dt / substeps;
+      for (let i = 0; i < 2; i++) {
+        const st = swingStates[i];
+        if (!st.excited) {
+          const targetAngle = Math.sin(elapsed * 2.2 + SWING_IDLE_PHASES[i]) * SWING_IDLE_AMPS[i];
+          st.angle += (targetAngle - st.angle) * (1 - Math.exp(-8 * dt));
+          st.omega = Math.cos(elapsed * 2.2 + SWING_IDLE_PHASES[i]) * SWING_IDLE_AMPS[i] * 2.2;
+        } else {
+          for (let s = 0; s < substeps; s++) {
+            const e = swingEnergyOf(st.angle, st.omega);
+            const damping = e >= SWING_E_CRIT ? 0.16 : 0.24;
+            const alpha = -SWING_G_OVER_L * Math.sin(st.angle) - damping * st.omega;
+            st.omega += alpha * subDt;
+            st.angle += st.omega * subDt;
+          }
+          const eAfter = swingEnergyOf(st.angle, st.omega);
+          // Wrap angle cleanly to [-pi, pi] once no longer looping to keep numbers bounded
+          if (eAfter < SWING_E_CRIT * 0.92 && Math.abs(st.angle) > Math.PI) {
+            st.angle = Math.atan2(Math.sin(st.angle), Math.cos(st.angle));
+          }
+          const idleEnergy = SWING_G_OVER_L * (1 - Math.cos(SWING_IDLE_AMPS[i]));
+          if (eAfter <= idleEnergy * 1.15) {
+            st.excited = false;
+          }
+        }
+        swingPivots[i].rotation.x = st.angle;
+      }
+      swingGroup.updateMatrixWorld(true);
       // Gentle rocking seesaw
       seesawPlankPivot.rotation.z = Math.sin(elapsed * 1.6) * 0.24;
-      // Smoothly spinning merry-go-round
-      spinnerGroup.rotation.y += dt * 0.85;
+      // Smoothly spinning merry-go-round with gentle friction decay back to idle speed
+      spinnerGroup.rotation.y += dt * spinnerSpeed;
+      if (spinnerSpeed > SPINNER_BASE_SPEED) {
+        spinnerSpeed += (SPINNER_BASE_SPEED - spinnerSpeed) * (1 - Math.exp(-0.26 * dt));
+        if (spinnerSpeed - SPINNER_BASE_SPEED < 0.01) {
+          spinnerSpeed = SPINNER_BASE_SPEED;
+        }
+      }
+      spinnerGroup.updateMatrixWorld(true);
     },
   };
 }
@@ -2198,7 +2728,8 @@ function buildRingRoad(
   parent: THREE.Object3D,
   colliders: CircleCollider[],
   lampGlowMats: THREE.MeshStandardMaterial[],
-  lampHaloMats: THREE.SpriteMaterial[]
+  lampHaloMats: THREE.SpriteMaterial[],
+  lampPosts: LampPostRecord[]
 ): void {
   const roadGroup = new THREE.Group();
 
@@ -2327,12 +2858,13 @@ function buildRingRoad(
 
   // Storybook roadside lantern posts along the outer edge of the ring road (instanced)
   const lampCount = 18;
-  const postGeo = new THREE.CylinderGeometry(0.08, 0.11, 2.75, 8);
+  const stumpGeo = new THREE.CylinderGeometry(0.105, 0.115, 0.46, 8);
+  const postGeo = new THREE.CylinderGeometry(0.08, 0.105, 2.31, 8);
   const armGeo = new THREE.BoxGeometry(0.08, 0.08, 0.55);
   const bulbGeo = new THREE.SphereGeometry(0.18, 10, 8);
   const capGeo = new THREE.ConeGeometry(0.24, 0.18, 8);
 
-  const roadLamps: Array<{ x: number; y: number; z: number; yaw: number }> = [];
+  const roadLamps: Array<{ x: number; y: number; z: number; yaw: number; collider: CircleCollider }> = [];
   for (let i = 0; i < lampCount; i++) {
     const theta = (i / lampCount) * Math.PI * 2;
     const p = sampleRingRoadPoint(theta, halfW + 1.05);
@@ -2346,11 +2878,14 @@ function buildRingRoad(
 
     const y = getTerrainHeight(p.x, p.z);
     const yaw = Math.atan2(-p.nx, -p.nz);
-    roadLamps.push({ x: p.x, y, z: p.z, yaw });
-    colliders.push({ x: p.x, z: p.z, radius: 0.35, height: 2.8 });
+    const collider: CircleCollider = { x: p.x, z: p.z, radius: 0.35, height: 2.8 };
+    roadLamps.push({ x: p.x, y, z: p.z, yaw, collider });
+    colliders.push(collider);
   }
 
   if (roadLamps.length > 0) {
+    const stumpInst = new THREE.InstancedMesh(stumpGeo, woodMat, roadLamps.length);
+    stumpInst.castShadow = !IS_MOBILE;
     const postInst = new THREE.InstancedMesh(postGeo, woodMat, roadLamps.length);
     postInst.castShadow = !IS_MOBILE;
     const armInst = new THREE.InstancedMesh(armGeo, woodMat, roadLamps.length);
@@ -2372,7 +2907,12 @@ function buildRingRoad(
       partObj.rotation.set(0, 0, 0);
       partObj.scale.set(1, 1, 1);
 
-      partObj.position.set(0, 1.375, 0);
+      partObj.position.set(0, 0.23, 0);
+      partObj.updateMatrix();
+      mat.multiplyMatrices(lampObj.matrix, partObj.matrix);
+      stumpInst.setMatrixAt(i, mat);
+
+      partObj.position.set(0, 1.595, 0);
       partObj.updateMatrix();
       mat.multiplyMatrices(lampObj.matrix, partObj.matrix);
       postInst.setMatrixAt(i, mat);
@@ -2397,13 +2937,42 @@ function buildRingRoad(
       halo.position.copy(haloPos);
       halo.scale.set(2.1, 2.1, 1);
       roadGroup.add(halo);
+
+      lampPosts.push({
+        id: lampPosts.length,
+        kind: 'road',
+        x: l.x,
+        y: l.y,
+        z: l.z,
+        radius: 0.35,
+        state: 'intact',
+        yaw: l.yaw,
+        snapY: 0.44,
+        collider: l.collider,
+        parts: [
+          { inst: postInst, index: i, px: 0, py: 1.595, pz: 0 },
+          { inst: armInst, index: i, px: 0, py: 2.68, pz: 0.24 },
+          { inst: bulbInst, index: i, px: 0, py: 2.5, pz: 0.48, hideWhenBroken: true },
+          { inst: capInst, index: i, px: 0, py: 2.7, pz: 0.48 },
+        ],
+        halo,
+        fallYaw: 0,
+        fallAngle: 0,
+        fallVel: 0,
+        targetFallAngle: Math.PI / 2 - 0.08,
+        bounces: 0,
+        repairProgress: 0,
+        sparkAccum: 0,
+        dirty: false,
+      });
     }
 
+    stumpInst.instanceMatrix.needsUpdate = true;
     postInst.instanceMatrix.needsUpdate = true;
     armInst.instanceMatrix.needsUpdate = true;
     bulbInst.instanceMatrix.needsUpdate = true;
     capInst.instanceMatrix.needsUpdate = true;
-    roadGroup.add(postInst, armInst, bulbInst, capInst);
+    roadGroup.add(stumpInst, postInst, armInst, bulbInst, capInst);
   }
 
   parent.add(roadGroup);
@@ -2632,7 +3201,8 @@ function buildVillageStreetLamps(
   lampGlowMats: THREE.MeshStandardMaterial[],
   lampHaloMats: THREE.SpriteMaterial[],
   lampPoolMats: THREE.MeshBasicMaterial[],
-  lampLightAnchors: THREE.Vector3[]
+  lampLightAnchors: LampLightAnchor[],
+  lampPosts: LampPostRecord[]
 ): void {
   const lampsGroup = new THREE.Group();
   const ironMat = new THREE.MeshStandardMaterial({
@@ -2722,7 +3292,14 @@ function buildVillageStreetLamps(
     [9.6, 47.2, Math.PI, false],
   ];
 
-  const placedLamps: Array<{ x: number; y: number; z: number; yaw: number }> = [];
+  const placedLamps: Array<{
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+    hasPointLight: boolean;
+    collider: CircleCollider;
+  }> = [];
 
   for (const [x, z, yaw, hasPointLight] of spots) {
     // Keep clear of pond basin & existing buildings/trees/props
@@ -2738,11 +3315,9 @@ function buildVillageStreetLamps(
     if (blocked) continue;
 
     const y = getTerrainHeight(x, z);
-    placedLamps.push({ x, y, z, yaw });
-    if (hasPointLight) {
-      lampLightAnchors.push(new THREE.Vector3(x, y + 3.15, z));
-    }
-    colliders.push({ x, z, radius: 0.28, height: 3.7 });
+    const collider: CircleCollider = { x, z, radius: 0.28, height: 3.7 };
+    placedLamps.push({ x, y, z, yaw, hasPointLight, collider });
+    colliders.push(collider);
   }
 
   const n = placedLamps.length;
@@ -2807,6 +3382,45 @@ function buildVillageStreetLamps(
     halo.position.set(l.x, l.y + 3.28, l.z);
     halo.scale.set(2.5, 2.5, 1);
     lampsGroup.add(halo);
+
+    const lampId = lampPosts.length;
+    if (l.hasPointLight) {
+      lampLightAnchors.push({ pos: new THREE.Vector3(l.x, l.y + 3.15, l.z), lampId });
+    }
+    lampPosts.push({
+      id: lampId,
+      kind: 'village',
+      x: l.x,
+      y: l.y,
+      z: l.z,
+      radius: 0.28,
+      state: 'intact',
+      yaw: l.yaw,
+      snapY: 0.45,
+      collider: l.collider,
+      parts: [
+        { inst: poleInst, index: i, px: 0, py: 1.72, pz: 0 },
+        { inst: ringInst, index: i, px: 0, py: 2.68, pz: 0, rx: Math.PI / 2 },
+        { inst: crossBarInst, index: i, px: 0, py: 2.86, pz: 0 },
+        { inst: knobInst, index: i * 2, px: -0.28, py: 2.86, pz: 0 },
+        { inst: knobInst, index: i * 2 + 1, px: 0.28, py: 2.86, pz: 0 },
+        { inst: lanternBaseInst, index: i, px: 0, py: 3.04, pz: 0 },
+        { inst: lanternGlassInst, index: i, px: 0, py: 3.28, pz: 0, hideWhenBroken: true },
+        { inst: lanternCapInst, index: i, px: 0, py: 3.57, pz: 0 },
+        { inst: finialInst, index: i, px: 0, py: 3.71, pz: 0 },
+      ],
+      halo,
+      poolInst,
+      poolIndex: i,
+      fallYaw: 0,
+      fallAngle: 0,
+      fallVel: 0,
+      targetFallAngle: Math.PI / 2 - 0.06,
+      bounces: 0,
+      repairProgress: 0,
+      sparkAccum: 0,
+      dirty: false,
+    });
   }
 
   for (const inst of [

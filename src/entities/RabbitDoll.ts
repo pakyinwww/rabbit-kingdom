@@ -84,6 +84,10 @@ export interface RabbitAnimationInput {
   sliding?: boolean;
   sitting?: boolean;
   thorStrike?: boolean;
+  /** True when 大B is actively tightening/hammering a broken lamppost with a wrench. */
+  repairing?: boolean;
+  /** 0..1 dizziness intensity (e.g. from spinning rapidly on the merry-go-round). */
+  dizzy?: number;
 }
 
 /**
@@ -126,6 +130,12 @@ export class RabbitDoll {
 
   // Cute 3D wedding red packet (利是) held out when asking for 人情
   private readonly laiseeMesh: THREE.Group;
+
+  // Lazily created 3D repair wrench held in right paw (used by 大B when fixing lampposts)
+  private wrenchGroup: THREE.Group | null = null;
+
+  // Orbiting golden dizzy stars shown above the head when spinning fast / knocked dizzy
+  private readonly dizzyStarsGroup: THREE.Group;
 
   // Optional removable gingham neckerchief (for 訓覺兔's Thor-Shawl Easter egg!)
   private scarfMesh: THREE.Object3D | null = null;
@@ -935,6 +945,28 @@ export class RabbitDoll {
     this.earRotorGroup.position.set(0, 0.67, -0.01);
     this.headGroup.add(this.earRotorGroup);
 
+    // Orbiting dizzy star halo above the head (visible when dizzy > 0.12)
+    this.dizzyStarsGroup = new THREE.Group();
+    this.dizzyStarsGroup.position.set(0, 0.92, 0);
+    this.dizzyStarsGroup.visible = false;
+    const starGeo = new THREE.OctahedronGeometry(0.085, 0);
+    const starColors = ['#ffe066', '#ffd1dc', '#b8f2e6'];
+    for (let s = 0; s < 3; s++) {
+      const ang = (s / 3) * Math.PI * 2;
+      const starMat = new THREE.MeshStandardMaterial({
+        color: starColors[s],
+        emissive: starColors[s],
+        emissiveIntensity: 0.75,
+        roughness: 0.25,
+        metalness: 0.15,
+      });
+      const star = new THREE.Mesh(starGeo, starMat);
+      star.position.set(Math.cos(ang) * 0.42, (s % 2 === 0 ? 1 : -1) * 0.04, Math.sin(ang) * 0.42);
+      star.scale.set(1, 0.45, 1);
+      this.dizzyStarsGroup.add(star);
+    }
+    this.headGroup.add(this.dizzyStarsGroup);
+
     const earOuterMat = hoodMaterial ?? furMaterial;
     const earInnerMat = hoodMaterial ?? innerEarMaterial;
     this.leftEarPivot = this.createEar(-1, earOuterMat, earInnerMat);
@@ -1601,6 +1633,44 @@ export class RabbitDoll {
     }
   }
 
+  /** Shows or hides a cute 3D silver wrench held in the right paw (lazily built). */
+  public setWrenchVisible(visible: boolean): void {
+    if (!visible) {
+      if (this.wrenchGroup) this.wrenchGroup.visible = false;
+      return;
+    }
+    if (!this.wrenchGroup) {
+      const group = new THREE.Group();
+      group.position.set(0.08, -0.5, 0.14);
+      group.rotation.set(Math.PI * 0.42, 0, -0.22);
+      const steelMat = new THREE.MeshStandardMaterial({
+        color: '#cfd6df',
+        metalness: 0.72,
+        roughness: 0.28,
+      });
+      const gripMat = new THREE.MeshStandardMaterial({
+        color: '#e65c4f',
+        roughness: 0.65,
+      });
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.42, 0.028), steelMat);
+      handle.position.y = 0.22;
+      handle.castShadow = true;
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.18, 0.042), gripMat);
+      grip.position.y = 0.1;
+      const jawHead = new THREE.Mesh(
+        new THREE.TorusGeometry(0.068, 0.024, 6, 12, Math.PI * 1.45),
+        steelMat
+      );
+      jawHead.position.y = 0.44;
+      jawHead.rotation.z = Math.PI * 0.78;
+      jawHead.castShadow = true;
+      group.add(handle, grip, jawHead);
+      this.rightArmPivot.add(group);
+      this.wrenchGroup = group;
+    }
+    this.wrenchGroup.visible = true;
+  }
+
   /** Shows or hides the 3D BBQ roasting skewer with the selected food on the tip. */
   public setRoastingFood(food: BbqFoodId | null): void {
     if (food === this.currentSkewerFood) return;
@@ -1674,6 +1744,8 @@ export class RabbitDoll {
       sliding = false,
       sitting = false,
       thorStrike = false,
+      repairing = false,
+      dizzy = 0,
     } = input;
     const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 3.5);
     const sprintBoost = THREE.MathUtils.clamp((moveFactor - 1.15) / 1.5, 0, 1);
@@ -1962,6 +2034,16 @@ export class RabbitDoll {
       leftArmX = -0.35;
       this.skewerGroup.rotation.y = Math.sin(elapsed * 2.5) * 0.55;
       bodyPitch = 0.05;
+    } else if (repairing) {
+      // Energetic hammering / wrench-turning pose while fixing a snapped lamppost!
+      const swing = Math.sin(elapsed * 15.0);
+      rightArmX = -1.35 + swing * 0.52;
+      rightArmZ = 0.24 - swing * 0.08;
+      leftArmX = -0.68 - swing * 0.12;
+      leftArmZ = -0.22;
+      bodyPitch = 0.16 + Math.abs(swing) * 0.06;
+      bodyRoll = swing * 0.05;
+      headPitch = -0.1 + swing * 0.04;
     } else if (isHoldingSaber && isDefaultPose) {
       // Heroic Jedi guard pose for 巨B holding the glowing lightsaber!
       const sway = Math.sin(elapsed * 2.4 + this.idleOffset);
@@ -2001,6 +2083,22 @@ export class RabbitDoll {
     this.rightArmPivot.rotation.z = THREE.MathUtils.lerp(this.rightArmPivot.rotation.z, rightArmZ, 1 - Math.exp(-14 * dt));
 
     // Body bob & forward lean (bigger joyful bounding strides when sprinting!)
+    const dizzyClamped = THREE.MathUtils.clamp(dizzy, 0, 1);
+    if (dizzyClamped > 0.01 && !sleeping) {
+      const wobbleFreq = 6.5 + dizzyClamped * 13.0;
+      const phase = elapsed * wobbleFreq + this.idleOffset;
+      headRoll += Math.sin(phase) * dizzyClamped * 0.48;
+      headPitch += Math.cos(phase * 0.9) * dizzyClamped * 0.28;
+      headYaw += Math.sin(phase * 0.6) * dizzyClamped * 0.36;
+      if (sitting && !knockedDown) {
+        // Lean progressively backward & sway outward as centrifugal force builds!
+        bodyPitch -= dizzyClamped * 0.46;
+        bodyRoll += Math.sin(phase * 0.8) * dizzyClamped * 0.3;
+      } else if (!knockedDown) {
+        bodyRoll += Math.sin(phase * 0.7) * dizzyClamped * 0.2;
+      }
+    }
+
     const sneakCrouch = isSneakingWithFlashlight && isDefaultPose ? -0.075 : 0;
     const targetBodyY =
       0.66 +
@@ -2018,6 +2116,17 @@ export class RabbitDoll {
 
     const earSway = Math.sin(elapsed * 1.9 + this.idleOffset) * 0.04;
     this.laiseeMesh.visible = laisee;
+
+    // Spin cute golden stars around the head when dizzy!
+    if (dizzyClamped > 0.12 && !sleeping) {
+      this.dizzyStarsGroup.visible = true;
+      const starScale = THREE.MathUtils.clamp((dizzyClamped - 0.12) / 0.35, 0.35, 1.15);
+      this.dizzyStarsGroup.scale.setScalar(starScale);
+      this.dizzyStarsGroup.rotation.y += dt * (4.2 + dizzyClamped * 11.5);
+      this.dizzyStarsGroup.rotation.z = Math.sin(elapsed * 5.5 + this.idleOffset) * 0.16;
+    } else {
+      this.dizzyStarsGroup.visible = false;
+    }
 
     if (thorStrike) {
       // Heroic Thor lightning power-up pose: arms raised high to the sky + electric tremble!
@@ -2166,6 +2275,10 @@ export class RabbitDoll {
       expr = 'sleepy';
     } else if (knockedDown) {
       expr = 'surprised';
+    } else if (dizzyClamped > 0.48) {
+      expr = 'surprised';
+    } else if (dizzyClamped > 0.2) {
+      expr = 'sleepy';
     } else if (pushing) {
       expr = 'angry';
     } else if (sliding || sitting) {

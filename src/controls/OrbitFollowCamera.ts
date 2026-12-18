@@ -11,6 +11,9 @@ export class OrbitFollowCamera {
   public distance = 7.4;
   /** True when the user has dragged the mouse/touch to freely orbit while in lock-back mode. */
   public freeLookActive = false;
+  /** 0..1 dizziness wobble intensity (adds gentle roll/sway without locking controls). */
+  public dizzyAmount = 0;
+  private dizzyPhase = 0;
 
   private readonly minPitch = 0.08;
   private readonly maxPitch = 1.18;
@@ -189,5 +192,12 @@ export class OrbitFollowCamera {
     const posAlpha = 1 - Math.exp(-12 * dt);
     this.camera.position.lerp(this.desiredPos, posAlpha);
     this.camera.lookAt(this.currentTarget);
+
+    if (this.dizzyAmount > 0.01) {
+      const d = THREE.MathUtils.clamp(this.dizzyAmount, 0, 1);
+      this.dizzyPhase += dt * (4.2 + d * 6.8);
+      this.camera.rotation.z += Math.sin(this.dizzyPhase) * d * 0.22;
+      this.camera.position.y += Math.cos(this.dizzyPhase * 1.15) * d * 0.08;
+    }
   }
 }

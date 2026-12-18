@@ -18,6 +18,7 @@ import {
 } from './entities/rabbitFamily';
 import { ThorScarfEvent } from './entities/ThorScarfEvent';
 import { WeddingCameraProp } from './entities/WeddingCameraProp';
+import { LampRepairRoutine } from './entities/LampRepairRoutine';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
 import { MobileControls } from './controls/MobileControls';
@@ -181,6 +182,10 @@ function init(): void {
   const thorScarf = new ThorScarfEvent(scene);
   setOnBluebellHit((actor) => thorScarf.trigger(actor));
   const weddingCamera = new WeddingCameraProp(scene);
+  const lampRepair = new LampRepairRoutine(
+    rabbits.find((r) => r.doll.config.id === 'heartie') ?? null,
+    village
+  );
 
   let activeIndex = 0;
 
@@ -198,9 +203,15 @@ function init(): void {
       isDriving ||
       isBiking ||
       playerBusRole !== 'none' ||
+      playerSwingSeatIndex >= 0 ||
       player.vehicleTransition
     )
       return;
+    // Standing outside next to an occupied swing? Push the bunny on the swing instead of knocking them over!
+    if (nearPushSwingIndex >= 0) {
+      pushSwing(nearPushSwingIndex);
+      return;
+    }
     let target: RabbitActor | null = null;
     let bestDist = 2.8;
     for (let i = 0; i < rabbits.length; i++) {
@@ -211,6 +222,7 @@ function init(): void {
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        (r.parkState === 'playing' && r.parkSpotKind === 'swing') ||
         r.vehicleTransition ||
         r.knockedDownTimer > 0
       )
@@ -309,6 +321,14 @@ function init(): void {
   const bbqToggleBtn = document.getElementById('bbq-toggle-btn') as HTMLButtonElement;
   const bbqSwapBtn = document.getElementById('bbq-swap-btn') as HTMLButtonElement;
   const bbqStatusEl = document.getElementById('bbq-status') as HTMLElement;
+  const spinnerPromptEl = document.getElementById('spinner-prompt') as HTMLElement;
+  const spinnerToggleBtn = document.getElementById('spinner-toggle-btn') as HTMLButtonElement;
+  const spinnerSpinBtn = document.getElementById('spinner-spin-btn') as HTMLButtonElement;
+  const spinnerStatusEl = document.getElementById('spinner-status') as HTMLElement;
+  const swingPromptEl = document.getElementById('swing-prompt') as HTMLElement;
+  const swingToggleBtn = document.getElementById('swing-toggle-btn') as HTMLButtonElement;
+  const swingPushBtn = document.getElementById('swing-push-btn') as HTMLButtonElement;
+  const swingStatusEl = document.getElementById('swing-status') as HTMLElement;
   const carPromptEl = document.getElementById('car-prompt') as HTMLElement;
   const carToggleBtn = document.getElementById('car-toggle-btn') as HTMLButtonElement;
   const carStatusEl = document.getElementById('car-status') as HTMLElement;
@@ -331,6 +351,7 @@ function init(): void {
   const photoInviteBtn = document.getElementById('photo-invite-btn') as HTMLButtonElement;
   const photoStatusEl = document.getElementById('photo-status') as HTMLElement;
   const cameraFlashEl = document.getElementById('camera-flash') as HTMLElement;
+  const dizzyVignetteEl = document.getElementById('dizzy-vignette') as HTMLElement;
   const polaroidModalEl = document.getElementById('polaroid-modal') as HTMLElement;
   const polaroidImgEl = document.getElementById('polaroid-img') as HTMLImageElement;
   const polaroidCaptionEl = document.getElementById('polaroid-caption') as HTMLElement;
@@ -441,6 +462,9 @@ function init(): void {
   }
 
   function detachNpcForPhoto(actor: RabbitActor): void {
+    if (lampRepair.isActiveFor(actor)) {
+      lampRepair.cancel();
+    }
     if (actor.vehicleTransition) {
       actor.vehicleTransition = null;
     }
@@ -722,6 +746,9 @@ function init(): void {
     const target = nearTalkRabbit;
     if (!target) return;
 
+    if (lampRepair.isActiveFor(target)) {
+      lampRepair.cancel();
+    }
     cancelNpcBbq(target);
     cancelNpcPark(target);
     target.laiseeTimer = 0;
@@ -873,6 +900,20 @@ function init(): void {
   let bbqFoodIndex = 0;
   let isRoasting = false;
   let playerBbqSeatIndex = -1;
+  let playerSpinnerSeatIndex = -1;
+  let playerSpinnerKnockedTimer = 0;
+  let playerSpinnerCloudTimer = 0;
+  let nearSpinner = false;
+  let isSpinKeyHeld = false;
+  let spinnerHudRefreshTimer = 0;
+  let playerSwingSeatIndex = -1;
+  let nearSitSwingIndex = -1;
+  let nearPushSwingIndex = -1;
+  let playerSwingPushTimer = 0;
+  let swingHudRefreshTimer = 0;
+  const swingLineCooldowns = [0, 0];
+  const swingWasLooping = [false, false];
+  let dizzyVignetteAngle = 0;
   let nearBbq = false;
   let roastElapsed = 0;
   let roastReadyShown = false;
@@ -959,6 +1000,7 @@ function init(): void {
       !heartieActor.isNpcDriving &&
       !heartieActor.isNpcBiking &&
       !heartieActor.isOnBus &&
+      !heartieActor.isRepairingLamp &&
       heartieActor.vehicleTransition === null
     );
   }
@@ -1836,6 +1878,7 @@ function init(): void {
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.isRepairingLamp ||
         r.vehicleTransition
       )
         continue;
@@ -2025,6 +2068,8 @@ function init(): void {
     roastReadyShown = false;
     rabbits[activeIndex].doll.setRoastingFood(null);
     updateBbqHudText();
+    updateSpinnerHudText();
+    updateSwingHudText();
     updateCarHudText();
     updateBikeHudText();
     updateBusHudText();
@@ -2077,6 +2122,8 @@ function init(): void {
       rabbits[activeIndex].doll.setRoastingFood(BBQ_FOODS[bbqFoodIndex]);
     }
     updateBbqHudText();
+    updateSpinnerHudText();
+    updateSwingHudText();
     updateCarHudText();
     updateBikeHudText();
     updateBusHudText();
@@ -2104,6 +2151,350 @@ function init(): void {
   bbqToggleBtn.addEventListener('click', toggleRoasting);
   bbqSwapBtn.addEventListener('click', swapBbqFood);
 
+  // --- Interactive Merry-Go-Round (氹氹轉): sit, accelerate (inside or outside), get dizzy & fling off! ---
+  const SPINNER_DIZZY_START_SPEED = 4.2;
+  const SPINNER_GRAVITY = 20.0;
+  const spinnerTmpPos = new THREE.Vector3();
+  const spinnerTmpFwd = new THREE.Vector3();
+
+  function pickSpinnerLine(lines: string[]): string {
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+
+  function updateSpinnerHudText(): void {
+    const tr = t().spinner;
+    const isOnSpinner = playerSpinnerSeatIndex >= 0;
+    spinnerToggleBtn.textContent = isOnSpinner ? tr.exitPrompt : tr.enterPrompt;
+    spinnerSpinBtn.textContent = tr.spinBtn;
+
+    const speed = village.spinner.getSpeed();
+    const activeActor = rabbits[activeIndex];
+    if (isOnSpinner && activeActor && activeActor.dizzy > 0.08) {
+      const pct = Math.min(99, Math.round(activeActor.dizzy * 100));
+      spinnerStatusEl.textContent = `${tr.dizzyLabel} 😵‍💫 ${pct}%`;
+    } else if (speed >= 10.5) {
+      spinnerStatusEl.textContent = tr.speedTurbo;
+    } else if (speed >= SPINNER_DIZZY_START_SPEED) {
+      spinnerStatusEl.textContent = tr.speedFast;
+    } else {
+      spinnerStatusEl.textContent = '';
+    }
+  }
+
+  function syncPlayerToSpinnerSeat(actor: RabbitActor, dt: number, snap = false): void {
+    if (playerSpinnerSeatIndex < 0) return;
+    const seat = village.spinner.seats[playerSpinnerSeatIndex];
+    if (!seat) return;
+    seat.getWorldPosition(spinnerTmpPos);
+    seat.getWorldDirection(spinnerTmpFwd);
+    const targetYaw = Math.atan2(spinnerTmpFwd.x, spinnerTmpFwd.z);
+    if (snap) {
+      actor.doll.root.position.copy(spinnerTmpPos);
+      actor.doll.root.rotation.y = targetYaw;
+    } else {
+      actor.doll.root.position.lerp(spinnerTmpPos, 1 - Math.exp(-36 * dt));
+      actor.doll.root.rotation.y = targetYaw;
+    }
+  }
+
+  function enterSpinner(): void {
+    if (
+      playerSpinnerSeatIndex >= 0 ||
+      playerSpinnerKnockedTimer > 0 ||
+      isIndoors ||
+      isDriving ||
+      isBiking ||
+      playerBusRole !== 'none' ||
+      isWeddingPhotoActive ||
+      dialogueBox.isOpen()
+    ) {
+      return;
+    }
+    if (isRoasting) stopRoasting();
+    playerSlidePhase = 'none';
+    const actor = rabbits[activeIndex];
+    village.spinner.updateMatrixWorld();
+
+    // Pick the closest unoccupied seat; if all 4 are taken, gently reclaim the closest one
+    let bestFreeIdx = -1;
+    let bestFreeDist = Infinity;
+    let bestAnyIdx = 0;
+    let bestAnyDist = Infinity;
+    village.spinner.seats.forEach((seat, idx) => {
+      seat.getWorldPosition(spinnerTmpPos);
+      const d = Math.hypot(
+        actor.doll.root.position.x - spinnerTmpPos.x,
+        actor.doll.root.position.z - spinnerTmpPos.z
+      );
+      if (d < bestAnyDist) {
+        bestAnyDist = d;
+        bestAnyIdx = idx;
+      }
+      const occupied = rabbits.some(
+        (r) => r !== actor && r.parkState !== 'none' && r.parkSeatObject === seat
+      );
+      if (!occupied && d < bestFreeDist) {
+        bestFreeDist = d;
+        bestFreeIdx = idx;
+      }
+    });
+
+    const chosenIdx = bestFreeIdx >= 0 ? bestFreeIdx : bestAnyIdx;
+    const chosenSeat = village.spinner.seats[chosenIdx];
+    for (const r of rabbits) {
+      if (r !== actor && r.parkState !== 'none' && r.parkSeatObject === chosenSeat) {
+        cancelNpcPark(r);
+      }
+    }
+
+    playerSpinnerSeatIndex = chosenIdx;
+    actor.velocity.set(0, 0, 0);
+    actor.knockVelocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.dizzyLineStage = 0;
+    syncPlayerToSpinnerSeat(actor, 0, true);
+    updateSpinnerHudText();
+  }
+
+  function exitSpinner(placeOutside = true): void {
+    if (playerSpinnerSeatIndex < 0) return;
+    const actor = rabbits[activeIndex];
+    const seat = village.spinner.seats[playerSpinnerSeatIndex];
+    playerSpinnerSeatIndex = -1;
+    isSpinKeyHeld = false;
+    actor.dizzyLineStage = 0;
+    if (placeOutside && actor && seat) {
+      seat.getWorldPosition(spinnerTmpPos);
+      let ox = spinnerTmpPos.x - village.spinner.center.x;
+      let oz = spinnerTmpPos.z - village.spinner.center.z;
+      const len = Math.hypot(ox, oz);
+      if (len > 1e-4) {
+        ox /= len;
+        oz /= len;
+      } else {
+        ox = 1;
+        oz = 0;
+      }
+      const exitDist = village.spinner.radius + 1.05;
+      const ex = village.spinner.center.x + ox * exitDist;
+      const ez = village.spinner.center.z + oz * exitDist;
+      actor.doll.root.position.set(ex, getTerrainHeight(ex, ez), ez);
+      actor.velocity.set(0, 0, 0);
+      actor.verticalVelocity = 0;
+      actor.isGrounded = true;
+    }
+    updateSpinnerHudText();
+  }
+
+  function toggleSpinner(): void {
+    if (playerSpinnerSeatIndex >= 0) {
+      exitSpinner(true);
+    } else if (nearSpinner) {
+      enterSpinner();
+    }
+  }
+
+  function boostSpinner(impulse = 2.5): void {
+    if (playerSpinnerSeatIndex < 0 && !nearSpinner) return;
+    village.spinner.boost(impulse);
+    updateSpinnerHudText();
+  }
+
+  spinnerToggleBtn.addEventListener('click', toggleSpinner);
+  spinnerSpinBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    boostSpinner(2.5);
+    isSpinKeyHeld = true;
+  });
+  const releaseSpinHold = (): void => {
+    isSpinKeyHeld = false;
+  };
+  spinnerSpinBtn.addEventListener('pointerup', releaseSpinHold);
+  spinnerSpinBtn.addEventListener('pointerleave', releaseSpinHold);
+  spinnerSpinBtn.addEventListener('pointercancel', releaseSpinHold);
+
+  const swingTmpPos = new THREE.Vector3();
+  const swingTmpQuat = new THREE.Quaternion();
+  const swingCamTarget = new THREE.Vector3();
+
+  function getSwingOccupant(seatIndex: number): RabbitActor | null {
+    const seat = village.swingSet.seats[seatIndex];
+    if (!seat) return null;
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (
+        r.parkState === 'playing' &&
+        r.parkSpotKind === 'swing' &&
+        r.parkSeatObject === seat.seatAnchor
+      ) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  function findSwingParkSpotIndex(seatIndex: number): number {
+    const seat = village.swingSet.seats[seatIndex];
+    if (!seat) return -1;
+    return village.parkPlaySpots.findIndex(
+      (s) => s.kind === 'swing' && s.seatObject === seat.seatAnchor
+    );
+  }
+
+  function syncActorToSwingSeat(actor: RabbitActor, seatIndex: number): void {
+    const seat = village.swingSet.seats[seatIndex];
+    if (!seat) return;
+    seat.seatAnchor.getWorldPosition(swingTmpPos);
+    seat.seatAnchor.getWorldQuaternion(swingTmpQuat);
+    actor.doll.root.position.copy(swingTmpPos);
+    actor.doll.root.quaternion.copy(swingTmpQuat);
+  }
+
+  function updateSwingHudText(): void {
+    const tr = t();
+    const sTr = tr.swing;
+    const isOnSwing = playerSwingSeatIndex >= 0;
+    const canSit = isOnSwing || nearSitSwingIndex >= 0;
+    const pushIdx = !isOnSwing ? nearPushSwingIndex : -1;
+    const pushOccupant = pushIdx >= 0 ? getSwingOccupant(pushIdx) : null;
+
+    swingToggleBtn.classList.toggle('hidden', !canSit);
+    if (canSit) {
+      swingToggleBtn.textContent = isOnSwing ? sTr.exitPrompt : sTr.enterPrompt;
+    }
+
+    swingPushBtn.classList.toggle('hidden', !pushOccupant);
+    if (pushOccupant) {
+      const occName = tr.rabbitNames[pushOccupant.doll.config.id] ?? pushOccupant.doll.config.name;
+      swingPushBtn.textContent = `${sTr.pushBtnPrefix}${occName}${sTr.pushBtnSuffix}`;
+    }
+
+    const activeSeatIdx = isOnSwing ? playerSwingSeatIndex : pushIdx;
+    if (activeSeatIdx >= 0) {
+      const energyRatio = village.swingSet.getEnergyRatio(activeSeatIdx);
+      const looping = village.swingSet.isLooping(activeSeatIdx);
+      if (looping) {
+        swingStatusEl.textContent = sTr.loopStatus;
+      } else if (energyRatio >= 0.72) {
+        swingStatusEl.textContent = sTr.almostLoopStatus;
+      } else if (energyRatio >= 0.28) {
+        swingStatusEl.textContent = sTr.higherStatus;
+      } else {
+        swingStatusEl.textContent = isOnSwing ? sTr.swingingHint : '';
+      }
+    } else {
+      swingStatusEl.textContent = '';
+    }
+  }
+
+  function enterSwing(seatIndex: number): void {
+    const seat = village.swingSet.seats[seatIndex];
+    if (
+      !seat ||
+      playerSwingSeatIndex >= 0 ||
+      playerSpinnerSeatIndex >= 0 ||
+      playerSpinnerKnockedTimer > 0 ||
+      isDriving ||
+      isBiking ||
+      playerBusRole !== 'none' ||
+      isRoasting ||
+      isIndoors ||
+      isWeddingPhotoActive ||
+      getSwingOccupant(seatIndex) !== null
+    ) {
+      return;
+    }
+    const actor = rabbits[activeIndex];
+    if (actor.vehicleTransition) return;
+    cancelNpcPark(actor);
+    // Reassign any NPC merely walking toward this seat so they don't climb on top of the player
+    for (const r of rabbits) {
+      if (r !== actor && r.parkState === 'walking' && r.parkSeatObject === seat.seatAnchor) {
+        cancelNpcPark(r);
+      }
+    }
+    village.swingSet.updateMatrixWorld();
+    playerSwingSeatIndex = seatIndex;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.setSelected(false);
+    syncActorToSwingSeat(actor, seatIndex);
+    updateSwingHudText();
+  }
+
+  function exitSwing(placeOutside = true): void {
+    if (playerSwingSeatIndex < 0) return;
+    const actor = rabbits[activeIndex];
+    const seat = village.swingSet.seats[playerSwingSeatIndex];
+    playerSwingSeatIndex = -1;
+    actor.doll.setSelected(true);
+    actor.doll.root.rotation.set(0, seat.yaw, 0);
+    if (placeOutside) {
+      const ex = seat.restPos.x + Math.sin(seat.yaw) * 1.45;
+      const ez = seat.restPos.z + Math.cos(seat.yaw) * 1.45;
+      actor.doll.root.position.set(ex, getTerrainHeight(ex, ez), ez);
+      resolveCircleCollisions(actor.doll.root.position, 0.5, village.colliders);
+      actor.doll.root.position.y = getTerrainHeight(
+        actor.doll.root.position.x,
+        actor.doll.root.position.z
+      );
+    }
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    updateSwingHudText();
+  }
+
+  function toggleSwing(): void {
+    if (playerSwingSeatIndex >= 0) {
+      exitSwing(true);
+    } else if (nearSitSwingIndex >= 0) {
+      enterSwing(nearSitSwingIndex);
+    } else if (nearPushSwingIndex >= 0) {
+      pushSwing(nearPushSwingIndex);
+    }
+  }
+
+  function pushSwing(seatIndex: number): void {
+    const seat = village.swingSet.seats[seatIndex];
+    const occupant = getSwingOccupant(seatIndex);
+    if (!seat || !occupant || playerSwingSeatIndex >= 0) return;
+    const player = rabbits[activeIndex];
+    const dx = seat.restPos.x - player.doll.root.position.x;
+    const dz = seat.restPos.z - player.doll.root.position.z;
+    // Push away from the player along the swing's arc when starting from rest
+    const dotFwd = dx * Math.sin(seat.yaw) + dz * Math.cos(seat.yaw);
+    const preferredDir = dotFwd >= 0 ? -1 : 1;
+    const res = village.swingSet.push(seatIndex, preferredDir);
+    if (Math.hypot(dx, dz) > 0.05) {
+      player.doll.root.rotation.y = Math.atan2(dx, dz);
+    }
+    playerSwingPushTimer = 0.28;
+    // Keep the bunny happily seated while being pushed!
+    occupant.parkTimer = Math.max(occupant.parkTimer, 12.0);
+    const sTr = t().swing;
+    if (res.isLooping && !swingWasLooping[seatIndex]) {
+      swingWasLooping[seatIndex] = true;
+      occupant.dialogueCloud.showTemporaryLine(pickSpinnerLine(sTr.loopLines), 3.0);
+      swingLineCooldowns[seatIndex] = 2.0;
+    } else if (swingLineCooldowns[seatIndex] <= 0) {
+      const lines = res.isLooping ? sTr.loopLines : sTr.pushLines;
+      occupant.dialogueCloud.showTemporaryLine(pickSpinnerLine(lines), 2.5);
+      swingLineCooldowns[seatIndex] = 1.5;
+    }
+    updateSwingHudText();
+  }
+
+  swingToggleBtn.addEventListener('click', toggleSwing);
+  swingPushBtn.addEventListener('click', () => {
+    if (nearPushSwingIndex >= 0) {
+      pushSwing(nearPushSwingIndex);
+    }
+  });
+
   function selectRabbit(index: number): void {
     if (index < 0 || index >= rabbits.length) return;
     exitWeddingPhoto();
@@ -2120,9 +2511,32 @@ function init(): void {
     exitBike(true);
     exitBus(true);
     stopRoasting();
+    exitSpinner(true);
+    // Keep the previous rabbit seated on the swing as an NPC when switching away so you can walk over and push them!
+    if (playerSwingSeatIndex >= 0 && index !== activeIndex) {
+      const keptIdx = playerSwingSeatIndex;
+      const keptSeat = village.swingSet.seats[keptIdx];
+      playerSwingSeatIndex = -1;
+      prevActor.parkState = 'playing';
+      prevActor.parkSpotKind = 'swing';
+      prevActor.parkSeatObject = keptSeat.seatAnchor;
+      prevActor.parkSpotTarget.copy(keptSeat.restPos);
+      prevActor.parkSpotIndex = findSwingParkSpotIndex(keptIdx);
+      prevActor.parkTimer = 20.0;
+      prevActor.parkCooldown = 0;
+      prevActor.velocity.set(0, 0, 0);
+      prevActor.verticalVelocity = 0;
+      prevActor.isGrounded = true;
+      updateSwingHudText();
+    }
+    playerSpinnerKnockedTimer = 0;
+    playerSpinnerCloudTimer = 0;
     playerSlidePhase = 'none';
     // If the user switches to the bunny currently NPC-driving, seamlessly take over!
     const targetActor = rabbits[index];
+    if (lampRepair.isActiveFor(targetActor)) {
+      lampRepair.cancel();
+    }
     if (targetActor.vehicleTransition) {
       targetActor.vehicleTransition = null;
     }
@@ -2166,9 +2580,28 @@ function init(): void {
       updateBusHudText();
       return;
     }
+    if (
+      targetActor.parkState === 'playing' &&
+      targetActor.parkSpotKind === 'swing' &&
+      targetActor.parkSeatObject
+    ) {
+      const swingIdx = village.swingSet.seats.findIndex(
+        (s) => s.seatAnchor === targetActor.parkSeatObject
+      );
+      if (swingIdx >= 0) {
+        cancelNpcPark(targetActor);
+        playerSwingSeatIndex = swingIdx;
+        activeIndex = index;
+        rabbits.forEach((actor) => actor.doll.setSelected(false));
+        pillButtons.forEach((btn, idx) => btn.classList.toggle('active', idx === activeIndex));
+        syncActorToSwingSeat(targetActor, swingIdx);
+        updateSwingHudText();
+        return;
+      }
+    }
     activeIndex = index;
     rabbits.forEach((actor, idx) => {
-      actor.doll.setSelected(idx === activeIndex);
+      actor.doll.setSelected(idx === activeIndex && playerSwingSeatIndex < 0);
     });
     pillButtons.forEach((btn, idx) => {
       btn.classList.toggle('active', idx === activeIndex);
@@ -2201,6 +2634,7 @@ function init(): void {
     if (isDriving) return car.root.rotation.y;
     if (isBiking) return bike.root.rotation.y;
     if (playerBusRole === 'driver') return bus.root.rotation.y;
+    if (playerSwingSeatIndex >= 0) return village.swingSet.seats[playerSwingSeatIndex].yaw;
     return rabbits[activeIndex].doll.root.rotation.y;
   }
 
@@ -2409,6 +2843,8 @@ function init(): void {
       actor.dialogueCloud.refreshLocale();
     });
     updateBbqHudText();
+    updateSpinnerHudText();
+    updateSwingHudText();
     updateCarHudText();
     updateBikeHudText();
     updateBusHudText();
@@ -2436,7 +2872,10 @@ function init(): void {
       !isBiking &&
       playerBusRole === 'none' &&
       !isRoasting &&
-      playerSlidePhase === 'none'
+      playerSlidePhase === 'none' &&
+      playerSpinnerSeatIndex === -1 &&
+      playerSwingSeatIndex === -1 &&
+      playerSpinnerKnockedTimer <= 0
   );
 
   // Number keys 1-9 and 0 (for #10) to quick-switch rabbit dolls; E to BBQ/Photo; R to swap food; T to talk
@@ -2518,6 +2957,10 @@ function init(): void {
         toggleBike();
       } else if (nearBbq || isRoasting) {
         toggleRoasting();
+      } else if (playerSpinnerSeatIndex >= 0 || nearSpinner) {
+        toggleSpinner();
+      } else if (playerSwingSeatIndex >= 0 || nearSitSwingIndex >= 0 || nearPushSwingIndex >= 0) {
+        toggleSwing();
       } else if (nearWeddingPhoto) {
         enterWeddingPhoto();
       } else if (nearTalkRabbit) {
@@ -2530,12 +2973,26 @@ function init(): void {
         handleBusPassengerBtn();
       } else if (nearBbq) {
         swapBbqFood();
+      } else if (playerSpinnerSeatIndex >= 0 || nearSpinner) {
+        boostSpinner(2.5);
+        isSpinKeyHeld = true;
+      } else if (nearPushSwingIndex >= 0) {
+        pushSwing(nearPushSwingIndex);
       }
     } else if (e.code === 'KeyP' && !e.repeat) {
       triggerPlayerShove();
     } else if (e.code === 'KeyV' && !e.repeat) {
       setLockBackMode(!isLockBackMode);
     }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'KeyR') {
+      isSpinKeyHeld = false;
+    }
+  });
+  window.addEventListener('blur', () => {
+    isSpinKeyHeld = false;
   });
 
   // --- Click any rabbit in 3D to switch control ---
@@ -2666,6 +3123,10 @@ function init(): void {
     if (isIndoors) {
       // Cozy indoor bedroom loop
       bbqPromptEl.classList.add('hidden');
+      spinnerPromptEl.classList.add('hidden');
+      swingPromptEl.classList.add('hidden');
+      followCamera.dizzyAmount = 0;
+      dizzyVignetteEl.style.opacity = '0';
       carPromptEl.classList.add('hidden');
       bikePromptEl.classList.add('hidden');
       busPromptEl.classList.add('hidden');
@@ -2714,6 +3175,44 @@ function init(): void {
       renderer.render(scene, camera);
       return;
     }
+
+    // Moving cars & bus can snap roadside and village lampposts before collision pushback
+    const checkVehicleLampHits = (
+      vPos: THREE.Vector3,
+      vYaw: number,
+      vSpeed: number,
+      vRadius: number,
+      onHit: () => void
+    ): void => {
+      const absSpeed = Math.abs(vSpeed);
+      if (absSpeed < 1.8) return;
+      const fwdX = Math.sin(vYaw);
+      const fwdZ = Math.cos(vYaw);
+      const predX = vPos.x + fwdX * vSpeed * dt;
+      const predZ = vPos.z + fwdZ * vSpeed * dt;
+      const hitPad = 0.24;
+      for (const lamp of village.lampPosts) {
+        if (lamp.state !== 'intact') continue;
+        if (Math.abs(vPos.y - lamp.y) > 2.2) continue;
+        const dx = lamp.x - predX;
+        const dz = lamp.z - predZ;
+        const minDist = vRadius + lamp.radius + hitPad;
+        if (dx * dx + dz * dz < minDist * minDist) {
+          const dirSign = vSpeed >= 0 ? 1 : -1;
+          const hitDirX = dx * 0.45 + fwdX * dirSign * 0.85;
+          const hitDirZ = dz * 0.45 + fwdZ * dirSign * 0.85;
+          if (village.breakLampPost(lamp.id, hitDirX, hitDirZ, absSpeed)) {
+            onHit();
+          }
+        }
+      }
+    };
+    checkVehicleLampHits(car.root.position, car.root.rotation.y, car.speed, 1.35, () => {
+      car.speed *= 0.72;
+    });
+    checkVehicleLampHits(bus.root.position, bus.root.rotation.y, bus.speed, 1.75, () => {
+      bus.speed *= 0.86;
+    });
 
     // Autonomous NPC car driving when player isn't driving
     if (!isDriving) {
@@ -2789,6 +3288,7 @@ function init(): void {
                 r.bbqState !== 'none' ||
                 r.isNpcBiking ||
                 r.isOnBus ||
+                r.isRepairingLamp ||
                 r.vehicleTransition
               )
                 continue;
@@ -2895,6 +3395,7 @@ function init(): void {
                 r.bbqState !== 'none' ||
                 r.isNpcDriving ||
                 r.isOnBus ||
+                r.isRepairingLamp ||
                 r.vehicleTransition
               )
                 continue;
@@ -3023,6 +3524,7 @@ function init(): void {
                 r.isNpcDriving ||
                 r.isNpcBiking ||
                 r.isOnBus ||
+                r.isRepairingLamp ||
                 r.vehicleTransition
               )
                 continue;
@@ -3151,6 +3653,73 @@ function init(): void {
         isGrounded: true,
         justLanded: false,
       });
+    } else if (playerSpinnerKnockedTimer > 0) {
+      // Player bunny was flung off the merry-go-round — tumble through the air and lie dizzy on the ground!
+      playerSpinnerKnockedTimer = Math.max(0, playerSpinnerKnockedTimer - dt);
+      const pos = activeActor.doll.root.position;
+      pos.x += activeActor.knockVelocity.x * dt;
+      pos.z += activeActor.knockVelocity.z * dt;
+      const drag = activeActor.isGrounded ? 6.2 : 0.9;
+      activeActor.knockVelocity.multiplyScalar(Math.exp(-drag * dt));
+      if (activeActor.knockVelocity.lengthSq() < 0.01) {
+        activeActor.knockVelocity.set(0, 0, 0);
+      }
+      resolveCircleCollisions(pos, 0.45, village.colliders);
+
+      const groundY = getTerrainHeight(pos.x, pos.z);
+      let justLanded = false;
+      if (!activeActor.isGrounded || pos.y > groundY + 0.005) {
+        activeActor.verticalVelocity -= SPINNER_GRAVITY * dt;
+        pos.y += activeActor.verticalVelocity * dt;
+        if (pos.y <= groundY) {
+          pos.y = groundY;
+          activeActor.verticalVelocity = 0;
+          activeActor.isGrounded = true;
+          justLanded = true;
+        }
+      } else {
+        pos.y = groundY;
+      }
+      if (!activeActor.staysAtHome) activeActor.homePos.copy(pos);
+
+      activeActor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 0,
+        maxSpeed: 4.5,
+        verticalVelocity: activeActor.verticalVelocity,
+        isGrounded: activeActor.isGrounded,
+        justLanded,
+        knockedDown: true,
+        dizzy: activeActor.dizzy,
+      });
+    } else if (playerSpinnerSeatIndex >= 0) {
+      // Seated on the spinning merry-go-round!
+      syncPlayerToSpinnerSeat(activeActor, dt);
+      activeActor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 0,
+        maxSpeed: 4.5,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+        sitting: true,
+        dizzy: activeActor.dizzy,
+      });
+    } else if (playerSwingSeatIndex >= 0) {
+      // Seated on the swinging wooden swing!
+      syncActorToSwingSeat(activeActor, playerSwingSeatIndex);
+      activeActor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 0,
+        maxSpeed: 4.5,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+        sitting: true,
+      });
     } else if (playerSlidePhase !== 'none') {
       // Player bunny is climbing up the wooden stairs (梯級) and sliding down the pink chute!
       const sp = village.slidePath;
@@ -3263,13 +3832,18 @@ function init(): void {
         roasting: true,
       });
     } else {
+      if (playerSwingPushTimer > 0) {
+        playerSwingPushTimer = Math.max(0, playerSwingPushTimer - dt);
+      }
       playerController.update(
         activeActor,
         followCamera.yaw,
         dt,
         elapsed,
         village.colliders,
-        false
+        false,
+        undefined,
+        playerSwingPushTimer > 0
       );
     }
 
@@ -3291,7 +3865,10 @@ function init(): void {
       !onBusAsPlayer &&
       !playerBusyTransition &&
       !isRoasting &&
-      playerSlidePhase === 'none'
+      playerSlidePhase === 'none' &&
+      playerSpinnerSeatIndex === -1 &&
+      playerSwingSeatIndex === -1 &&
+      playerSpinnerKnockedTimer <= 0
     ) {
       const distToTramp = Math.hypot(
         activePos.x - village.trampolineSpot.x,
@@ -3381,6 +3958,80 @@ function init(): void {
       distToBbq < 4.4;
     bbqPromptEl.classList.toggle('hidden', !nearBbq);
 
+    // Merry-go-round (氹氹轉) proximity & riding prompt
+    const distToSpinner = Math.hypot(
+      activePos.x - village.spinner.center.x,
+      activePos.z - village.spinner.center.z
+    );
+    nearSpinner =
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !isRoasting &&
+      playerSlidePhase === 'none' &&
+      playerSpinnerKnockedTimer <= 0 &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq &&
+      distToSpinner < 4.0;
+    const showSpinnerPrompt =
+      !isWeddingPhotoActive && !isTalking && (playerSpinnerSeatIndex >= 0 || nearSpinner);
+    spinnerPromptEl.classList.toggle('hidden', !showSpinnerPrompt);
+    if (!showSpinnerPrompt) {
+      isSpinKeyHeld = false;
+    }
+
+    // Double wooden swing set (雙人千秋) proximity — sit on empty seat or push an occupied seat from outside!
+    const prevSitSwingIdx = nearSitSwingIndex;
+    const prevPushSwingIdx = nearPushSwingIndex;
+    nearSitSwingIndex = -1;
+    nearPushSwingIndex = -1;
+    if (
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !isRoasting &&
+      playerSlidePhase === 'none' &&
+      playerSpinnerSeatIndex === -1 &&
+      playerSwingSeatIndex === -1 &&
+      playerSpinnerKnockedTimer <= 0 &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq &&
+      !nearSpinner
+    ) {
+      let bestSitDist = 3.9;
+      let bestPushDist = 4.1;
+      for (const seat of village.swingSet.seats) {
+        const d = Math.hypot(activePos.x - seat.restPos.x, activePos.z - seat.restPos.z);
+        const occupant = getSwingOccupant(seat.index);
+        if (occupant) {
+          if (d < bestPushDist) {
+            bestPushDist = d;
+            nearPushSwingIndex = seat.index;
+          }
+        } else if (d < bestSitDist) {
+          bestSitDist = d;
+          nearSitSwingIndex = seat.index;
+        }
+      }
+    }
+    const nearSwing = nearSitSwingIndex >= 0 || nearPushSwingIndex >= 0;
+    const showSwingPrompt =
+      !isWeddingPhotoActive && !isTalking && (playerSwingSeatIndex >= 0 || nearSwing);
+    if (nearSitSwingIndex !== prevSitSwingIdx || nearPushSwingIndex !== prevPushSwingIdx) {
+      updateSwingHudText();
+    }
+    swingPromptEl.classList.toggle('hidden', !showSwingPrompt);
+
     // Cottage front-door proximity (hidden while riding or near vehicle/BBQ)
     let closestDoor: CottageDoorSpot | null = null;
     if (
@@ -3393,7 +4044,11 @@ function init(): void {
       !nearCar &&
       !nearBike &&
       !nearBus &&
-      !nearBbq
+      !nearBbq &&
+      !nearSpinner &&
+      !nearSwing &&
+      playerSpinnerSeatIndex === -1 &&
+      playerSwingSeatIndex === -1
     ) {
       let bestD = 3.1;
       for (const door of village.cottageDoors) {
@@ -3420,11 +4075,15 @@ function init(): void {
       !onBusAsPlayer &&
       !isRoasting &&
       playerSlidePhase === 'none' &&
+      playerSpinnerSeatIndex === -1 &&
+      playerSwingSeatIndex === -1 &&
+      playerSpinnerKnockedTimer <= 0 &&
       !playerBusyTransition &&
       !nearCar &&
       !nearBike &&
       !nearBus &&
       !nearBbq &&
+      !nearSpinner &&
       !nearDoor &&
       brideActor &&
       groomActor
@@ -3453,6 +4112,9 @@ function init(): void {
       !onBusAsPlayer &&
       !isRoasting &&
       playerSlidePhase === 'none' &&
+      playerSpinnerSeatIndex === -1 &&
+      playerSwingSeatIndex === -1 &&
+      playerSpinnerKnockedTimer <= 0 &&
       !playerBusyTransition
     ) {
       let bestDist = 3.35;
@@ -3485,6 +4147,8 @@ function init(): void {
       nearCar ||
       nearBike ||
       nearBbq ||
+      showSpinnerPrompt ||
+      showSwingPrompt ||
       Boolean(nearDoor) ||
       nearWeddingPhoto;
     talkPromptEl.classList.toggle('hidden', !nearTalkRabbit || isWeddingPhotoActive);
@@ -3524,7 +4188,9 @@ function init(): void {
       village.bbqSeats,
       playerBbqSeatIndex,
       village.boxingRingCenter,
-      village.parkPlaySpots
+      village.parkPlaySpots,
+      playerSpinnerSeatIndex >= 0 ? village.spinner.seats[playerSpinnerSeatIndex] : null,
+      playerSwingSeatIndex >= 0 ? village.swingSet.seats[playerSwingSeatIndex].seatAnchor : null
     );
 
     for (let i = 0; i < rabbits.length; i++) {
@@ -3568,6 +4234,8 @@ function init(): void {
             driving: isDriver,
             sitting: !isDriver,
           });
+        } else if (lampRepair.isActiveFor(actor)) {
+          lampRepair.updateActor(dt, elapsed);
         } else {
           updateAutonomousRabbit(
             actor,
@@ -3589,9 +4257,12 @@ function init(): void {
             ? bike.root.position
             : actor.doll.root.position;
       const distToPlayer = isPlayer ? 0 : actorWorldPos.distanceTo(activePos);
-      // Keep dialogue cloud visible even if player is controlling 訓覺兔 during the sacred Thor Shawl chant, or posing in a wedding photo!
+      // Keep dialogue cloud visible for player during Thor Shawl chant, wedding photo, or spinner dizziness!
       const hideCloud =
-        (isPlayer && !thorScarf.isActiveFor(actor) && !actor.photoPoseActive) ||
+        (isPlayer &&
+          !thorScarf.isActiveFor(actor) &&
+          !actor.photoPoseActive &&
+          playerSpinnerCloudTimer <= 0) ||
         actor.talkingToPlayer ||
         isPolaroidOpen();
       actor.dialogueCloud.update(
@@ -3605,9 +4276,18 @@ function init(): void {
     }
 
     thorScarf.update(dt, elapsed);
+    lampRepair.updateSchedule(
+      dt,
+      isHeartieFreeForValet() && Boolean(heartieActor && heartieActor.knockedDownTimer <= 0)
+    );
 
     // Soft plushie-to-plushie collision so bunnies don't clip through each other
-    resolveRabbitCollisions(rabbits, activeIndex, isDriving || isBiking || onBusAsPlayer, isRoasting);
+    resolveRabbitCollisions(
+      rabbits,
+      activeIndex,
+      isDriving || isBiking || onBusAsPlayer,
+      isRoasting || playerSpinnerSeatIndex >= 0 || playerSwingSeatIndex >= 0
+    );
 
     // --- Vehicle Physical Space & Launch-Into-The-Air Collisions ---
     // Size hierarchy: Bus (3) > Car (2) > Bike (1) > Bunny on foot (0)
@@ -3736,6 +4416,8 @@ function init(): void {
             const launchSpeed = THREE.MathUtils.clamp(Math.abs(v.speed) * 1.15, 7.5, 16);
             if (isPlayer) {
               if (isRoasting) stopRoasting();
+              if (playerSpinnerSeatIndex >= 0) exitSpinner(false);
+              if (playerSwingSeatIndex >= 0) exitSwing(false);
               actor.velocity.set(0, 0, 0);
               actor.knockVelocity.set(hitDirX * launchSpeed, 0, hitDirZ * launchSpeed);
               actor.verticalVelocity = 12.5 + v.tier * 1.2;
@@ -3766,11 +4448,178 @@ function init(): void {
 
     weddingCamera.update(dt, elapsed);
     const focusPos = isWeddingPhotoActive ? photoStageCenter : activePos;
-    village.update(dt, elapsed, focusPos);
-    if (isLockBackMode && !isWeddingPhotoActive) {
-      followCamera.followBackYaw(getActiveFacingYaw(), dt);
+
+    // Continuous spin boost while holding R or the Accelerate button (inside or outside the spinner)
+    if (isSpinKeyHeld && showSpinnerPrompt) {
+      village.spinner.boost(dt * 4.8);
     }
-    followCamera.update(focusPos, dt);
+
+    village.update(dt, elapsed, focusPos);
+
+    // Keep seated spinner riders synced tightly after village.update advances the disk rotation
+    if (playerSpinnerSeatIndex >= 0) {
+      syncPlayerToSpinnerSeat(activeActor, dt, true);
+    }
+
+    // Keep seated swing riders locked to their swinging seats with zero frame lag (including 360° loops!)
+    for (let sIdx = 0; sIdx < village.swingSet.seats.length; sIdx++) {
+      if (swingLineCooldowns[sIdx] > 0) {
+        swingLineCooldowns[sIdx] = Math.max(0, swingLineCooldowns[sIdx] - dt);
+      }
+      const looping = village.swingSet.isLooping(sIdx);
+      const energyRatio = village.swingSet.getEnergyRatio(sIdx);
+      if (!looping && energyRatio < 0.85) {
+        swingWasLooping[sIdx] = false;
+      }
+      if (playerSwingSeatIndex === sIdx) {
+        syncActorToSwingSeat(activeActor, sIdx);
+      } else {
+        const occ = getSwingOccupant(sIdx);
+        if (occ) {
+          syncActorToSwingSeat(occ, sIdx);
+          // Prevent an NPC from hopping off mid-air during high swings or 360° loops
+          if (energyRatio > 0.45) {
+            occ.parkTimer = Math.max(occ.parkTimer, 1.8);
+          }
+        }
+      }
+    }
+
+    // Update dizziness buildup & fling any rider (player or NPC) backwards off the merry-go-round!
+    if (playerSpinnerCloudTimer > 0) {
+      playerSpinnerCloudTimer = Math.max(0, playerSpinnerCloudTimer - dt);
+    }
+    const spinnerSpeed = village.spinner.getSpeed();
+    const spinnerTr = t().spinner;
+    for (let i = 0; i < rabbits.length; i++) {
+      const actor = rabbits[i];
+      const isPlayer = i === activeIndex;
+      const isRidingSpinner = isPlayer
+        ? playerSpinnerSeatIndex >= 0
+        : actor.parkState === 'playing' && actor.parkSpotKind === 'spinner';
+
+      if (isRidingSpinner) {
+        if (spinnerSpeed > SPINNER_DIZZY_START_SPEED) {
+          const speedRatio =
+            (spinnerSpeed - SPINNER_DIZZY_START_SPEED) /
+            Math.max(0.01, village.spinner.maxSpeed - SPINNER_DIZZY_START_SPEED);
+          actor.dizzy = Math.min(1, actor.dizzy + dt * (0.14 + speedRatio * 0.58));
+
+          if (actor.dizzy >= 0.35 && actor.dizzyLineStage < 1) {
+            actor.dizzyLineStage = 1;
+            actor.dialogueCloud.showTemporaryLine(pickSpinnerLine(spinnerTr.dizzyLines1), 2.8);
+            if (isPlayer) playerSpinnerCloudTimer = Math.max(playerSpinnerCloudTimer, 2.8);
+          } else if (actor.dizzy >= 0.72 && actor.dizzyLineStage < 2) {
+            actor.dizzyLineStage = 2;
+            actor.dialogueCloud.showTemporaryLine(pickSpinnerLine(spinnerTr.dizzyLines2), 2.8);
+            if (isPlayer) playerSpinnerCloudTimer = Math.max(playerSpinnerCloudTimer, 2.8);
+          }
+
+          if (actor.dizzy >= 1) {
+            // Compute outward backward direction (riders face inward toward the center hub)
+            const rPos = actor.doll.root.position;
+            let outX = rPos.x - village.spinner.center.x;
+            let outZ = rPos.z - village.spinner.center.z;
+            const outLen = Math.hypot(outX, outZ);
+            if (outLen > 1e-4) {
+              outX /= outLen;
+              outZ /= outLen;
+            } else {
+              outX = 1;
+              outZ = 0;
+            }
+            // Slight tangent flair (18%) mixed with strong outward backward throw (82%)
+            const tanX = outZ;
+            const tanZ = -outX;
+            let dirX = outX * 0.88 + tanX * 0.18;
+            let dirZ = outZ * 0.88 + tanZ * 0.18;
+            const dirLen = Math.hypot(dirX, dirZ) || 1;
+            dirX /= dirLen;
+            dirZ /= dirLen;
+
+            const launchSpeed = Math.min(17.5, 9.2 + spinnerSpeed * 0.44);
+            const launchVy = 8.4 + Math.random() * 2.2;
+
+            // Face inward slightly so the tumble pitches them dramatically backward
+            actor.doll.root.rotation.y = Math.atan2(-outX, -outZ);
+            actor.knockVelocity.set(dirX * launchSpeed, 0, dirZ * launchSpeed);
+            actor.verticalVelocity = launchVy;
+            actor.isGrounded = false;
+            actor.dizzyLineStage = 0;
+            actor.dialogueCloud.showTemporaryLine(pickSpinnerLine(spinnerTr.flingLines), 3.4);
+
+            if (isPlayer) {
+              playerSpinnerSeatIndex = -1;
+              isSpinKeyHeld = false;
+              actor.velocity.set(0, 0, 0);
+              playerSpinnerKnockedTimer = 3.2;
+              playerSpinnerCloudTimer = 3.4;
+              actor.dizzy = 0.92;
+              updateSpinnerHudText();
+            } else {
+              cancelNpcPark(actor);
+              actor.parkCooldown = 12 + Math.random() * 6;
+              actor.knockedDownTimer = 3.6 + Math.random() * 0.8;
+              actor.dizzy = 0.88;
+            }
+          }
+        } else {
+          actor.dizzy = Math.max(0, actor.dizzy - dt * 0.24);
+          if (actor.dizzy < 0.2) actor.dizzyLineStage = 0;
+        }
+      } else if (actor.dizzy > 0) {
+        const isKnocked = isPlayer ? playerSpinnerKnockedTimer > 0 : actor.knockedDownTimer > 0;
+        actor.dizzy = Math.max(0, actor.dizzy - dt * (isKnocked ? 0.24 : 0.65));
+        if (actor.dizzy === 0) actor.dizzyLineStage = 0;
+      }
+    }
+
+    // Refresh spinner status HUD while visible
+    if (showSpinnerPrompt) {
+      spinnerHudRefreshTimer -= dt;
+      if (spinnerHudRefreshTimer <= 0) {
+        spinnerHudRefreshTimer = 0.1;
+        updateSpinnerHudText();
+      }
+    }
+
+    // Refresh swing status HUD while visible
+    if (showSwingPrompt) {
+      swingHudRefreshTimer -= dt;
+      if (swingHudRefreshTimer <= 0) {
+        swingHudRefreshTimer = 0.12;
+        updateSwingHudText();
+      }
+    }
+
+    // Apply subtle camera wobble & dizzy vignette for the active player rabbit
+    const playerDizzy = activeActor.dizzy;
+    followCamera.dizzyAmount = playerDizzy;
+    if (playerDizzy > 0.02) {
+      dizzyVignetteAngle = (dizzyVignetteAngle + dt * (28 + playerDizzy * 145)) % 360;
+      const scale = 1.04 + Math.sin(elapsed * (4 + playerDizzy * 7)) * 0.03 * playerDizzy;
+      dizzyVignetteEl.style.opacity = String(THREE.MathUtils.clamp(playerDizzy * 0.88, 0, 0.88));
+      dizzyVignetteEl.style.transform = `rotate(${dizzyVignetteAngle.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+    } else if (dizzyVignetteEl.style.opacity !== '0') {
+      dizzyVignetteEl.style.opacity = '0';
+    }
+
+    // Keep camera stable (no high-speed yaw spinning!) while riding or knocked down from the spinner
+    if (isLockBackMode && !isWeddingPhotoActive && playerSpinnerSeatIndex === -1 && playerSpinnerKnockedTimer <= 0) {
+      followCamera.followBackYaw(getActiveFacingYaw(), dt);
+    } else if (playerSpinnerSeatIndex >= 0 && !followCamera.isDragging() && playerDizzy > 0.05) {
+      followCamera.yaw += dt * (0.28 + playerDizzy * 0.95);
+    }
+    let cameraTargetPos = focusPos;
+    if (playerSpinnerSeatIndex >= 0) {
+      cameraTargetPos = village.spinner.center;
+    } else if (playerSwingSeatIndex >= 0) {
+      const seat = village.swingSet.seats[playerSwingSeatIndex];
+      const lift = THREE.MathUtils.clamp(village.swingSet.getEnergyRatio(playerSwingSeatIndex) * 1.4, 0, 1.8);
+      swingCamTarget.set(seat.restPos.x, seat.restPos.y + lift, seat.restPos.z);
+      cameraTargetPos = swingCamTarget;
+    }
+    followCamera.update(cameraTargetPos, dt);
 
     renderer.render(scene, camera);
   }

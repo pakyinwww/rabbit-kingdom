@@ -1,4 +1,13 @@
 import type { Locale } from './translations';
+import {
+  BASE_OPENING_VARIANTS_ZH,
+  EXTRA_RABBIT_DIALOGUES_ZH,
+  type OpeningSeq,
+} from './dialogueExpansionsZh';
+import {
+  BASE_OPENING_VARIANTS_EN,
+  EXTRA_RABBIT_DIALOGUES_EN,
+} from './dialogueExpansionsEn';
 
 export type DialogueSpeaker = 'npc' | 'player';
 
@@ -14,8 +23,18 @@ export interface DialogueChoice {
 
 export interface DialogueScript {
   opening: Array<string | DialogueLine>;
+  /** Optional alternative opening sequences (same tone/topic) picked randomly. */
+  openingVariants?: Array<Array<string | DialogueLine>>;
   choices: DialogueChoice[];
   farewellCloud?: string;
+}
+
+/** Returns all opening sequences available for a script (primary + variants). */
+export function getScriptOpenings(script: DialogueScript): Array<Array<string | DialogueLine>> {
+  if (!script.openingVariants || script.openingVariants.length === 0) {
+    return [script.opening];
+  }
+  return [script.opening, ...script.openingVariants];
 }
 
 export function normalizeLine(line: string | DialogueLine): DialogueLine {
@@ -3225,6 +3244,30 @@ export interface DialogueLookupResult {
   isPairSpecial: boolean;
 }
 
+function applyDialogueExpansions(
+  locale: Locale,
+  baseVariants: Record<string, OpeningSeq[][]>,
+  extraScripts: Record<string, DialogueScript[]>
+): void {
+  const target = RABBIT_DIALOGUES[locale];
+  for (const [id, scripts] of Object.entries(target)) {
+    const variantsForRabbit = baseVariants[id];
+    if (variantsForRabbit) {
+      for (let i = 0; i < Math.min(scripts.length, variantsForRabbit.length); i++) {
+        const existing = scripts[i].openingVariants ?? [];
+        scripts[i].openingVariants = [...existing, ...variantsForRabbit[i]];
+      }
+    }
+    const extras = extraScripts[id];
+    if (extras && extras.length > 0) {
+      scripts.push(...extras);
+    }
+  }
+}
+
+applyDialogueExpansions('zh-TW', BASE_OPENING_VARIANTS_ZH, EXTRA_RABBIT_DIALOGUES_ZH);
+applyDialogueExpansions('en', BASE_OPENING_VARIANTS_EN, EXTRA_RABBIT_DIALOGUES_EN);
+
 /**
  * Special night-time pair conversations (e.g. Jedi Giant B meeting Burglar Sleepy Bunny).
  */
@@ -3534,10 +3577,39 @@ export const NIGHT_RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScrip
 };
 
 /**
- * Picks a dialogue script for `playerId` talking to `npcId`.
+ * Returns the total number of distinct dialogue slots available for `playerId` -> `npcId`,
+ * plus whether slot 0 is a special pair dialogue.
+ */
+export function getDialoguePoolInfo(
+  locale: Locale,
+  playerId: string,
+  npcId: string,
+  isNight = false
+): { total: number; hasPairSpecial: boolean } {
+  const pairKey = `${playerId}:${npcId}`;
+
+  if (isNight) {
+    const nightPair = NIGHT_PAIR_DIALOGUES[locale]?.[pairKey];
+    const nightNpc = NIGHT_RABBIT_DIALOGUES[locale]?.[npcId] ?? [];
+    if (nightPair || nightNpc.length > 0) {
+      return {
+        total: (nightPair ? 1 : 0) + nightNpc.length,
+        hasPairSpecial: Boolean(nightPair),
+      };
+    }
+  }
+
+  const pairScript = PAIR_DIALOGUES[locale]?.[pairKey];
+  const npcScripts = RABBIT_DIALOGUES[locale]?.[npcId] ?? [];
+  const total = (pairScript ? 1 : 0) + npcScripts.length;
+  return { total: Math.max(1, total), hasPairSpecial: Boolean(pairScript) };
+}
+
+/**
+ * Picks a dialogue script for `playerId` talking to `npcId` by slot index.
  * At night, prefers special night-time dialogues if defined for the pair or NPC.
- * Otherwise prefers a special pair dialogue on the first chat (index 0) if one exists,
- * then cycles through the NPC's individual personality scripts.
+ * Otherwise slot 0 is the special pair dialogue if one exists, followed by
+ * the NPC's individual personality scripts.
  */
 export function getDialogueScript(
   locale: Locale,

@@ -105,6 +105,8 @@ export class DialogueCloud {
   private readonly baseY: number;
 
   private lineIndex = 0;
+  private lineQueue: number[] = [];
+  private lastPoolKey = '';
   private visiblePhase = true;
   private phaseTimer: number;
   private currentScale = 0;
@@ -117,7 +119,7 @@ export class DialogueCloud {
     this.accentHex = accentHex;
     this.baseY = 2.62 * scale;
     const lines = this.getLines();
-    this.lineIndex = seed % lines.length;
+    this.lineIndex = Math.floor(Math.random() * lines.length);
 
     // Stagger initial visibility so some rabbits are chatting right away
     this.visiblePhase = seed % 2 === 0;
@@ -162,7 +164,21 @@ export class DialogueCloud {
 
   private setNextLine(): void {
     const lines = this.getLines();
-    this.lineIndex = (this.lineIndex + 1) % lines.length;
+    const poolKey = `${this.inPhotoMode ? 'p' : this.isNight ? 'n' : 'd'}:${lines.length}`;
+    if (poolKey !== this.lastPoolKey || this.lineQueue.length === 0) {
+      this.lastPoolKey = poolKey;
+      const bag = Array.from({ length: lines.length }, (_, i) => i);
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      if (bag.length > 1 && bag[0] === this.lineIndex) {
+        const swapIdx = 1 + Math.floor(Math.random() * (bag.length - 1));
+        [bag[0], bag[swapIdx]] = [bag[swapIdx], bag[0]];
+      }
+      this.lineQueue = bag;
+    }
+    this.lineIndex = this.lineQueue.shift() ?? 0;
     this.setText(lines[this.lineIndex]);
   }
 
@@ -205,9 +221,11 @@ export class DialogueCloud {
       this.isNight = isNight;
       const hasNightLines = (t().nightRabbitLines[this.rabbitId]?.length ?? 0) > 0;
       if (hasNightLines && !photoMode) {
-        this.lineIndex = 0;
+        this.lineQueue = [];
+        const nightLines = this.getLines();
+        this.lineIndex = Math.floor(Math.random() * nightLines.length);
         if (this.visiblePhase) {
-          this.setText(this.getLines()[0]);
+          this.setText(nightLines[this.lineIndex]);
           this.phaseTimer = Math.max(this.phaseTimer, 4.0);
         } else {
           this.greetedNearby = false;

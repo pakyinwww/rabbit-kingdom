@@ -140,7 +140,8 @@ export class PlayerController {
     elapsed: number,
     colliders: CircleCollider[],
     roasting = false,
-    indoorBounds?: { halfW: number; halfD: number }
+    indoorBounds?: { halfW: number; halfD: number },
+    pushing = false
   ): void {
     const kbForward =
       (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
@@ -320,6 +321,8 @@ export class PlayerController {
       roasting,
       helicopter: isHelicopter,
       kungfu: this.kungfuPose,
+      pushing,
+      dizzy: actor.dizzy,
     });
   }
 }
