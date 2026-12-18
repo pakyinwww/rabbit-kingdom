@@ -231,6 +231,7 @@ export interface Translations {
     bluebellStealLines: string[];
     bluebellStashLines: string[];
     bluebellCaughtLines: string[];
+    bluebellRetryLines: string[];
     cloverChaseLines: string[];
     cloverCatchLines: string[];
     cloverDoneLines: string[];
@@ -583,6 +584,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '呀！！木咀兔好惡呀！！放低啦放低啦！！😱💨',
         '被捉到啦！！走先走先～🏃💨',
         '我…我只係幫手睇住咋！！拜拜！！😭💨',
+      ],
+      bluebellRetryLines: [
+        '佢哋好似唔記得我啦…再試多次先！🤫🎁',
+        '嘿嘿，我又返嚟啦～今次一定唔會被捉到！👀',
+        '應該安全喇掛…趁機再偷多份！🤭🎁',
       ],
       cloverChaseLines: [
         '喂！訓覺兔你企喺度！！唔准偷嘢！！😠💨',
@@ -1807,6 +1813,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Eek!! Clover is scary!! Dropping it, dropping it!! 😱💨',
         'Busted!! Gotta run!! 🏃💨',
         'I—I was just guarding it for Noel!! Bye!! 😭💨',
+      ],
+      bluebellRetryLines: [
+        "Looks like they forgot about me… let's try again! 🤫🎁",
+        "Hehe, I'm back~ Definitely won't get caught this time! 👀",
+        'Coast is clear… sneaking back for one more gift! 🤭🎁',
       ],
       cloverChaseLines: [
         'Hey! Stop right there, Bluebell!! No stealing!! 😠💨',

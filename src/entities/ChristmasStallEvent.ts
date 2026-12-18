@@ -777,7 +777,7 @@ export class ChristmasStallEvent {
     let expr: RabbitExpression = 'sleepy';
 
     if (st.sub === 'seek') {
-      if (st.counter >= 2 || this.eventTimer > 62) {
+      if (this.eventTimer > MAX_EVENT_DURATION - 12) {
         this.bluebellFinished = true;
         st.done = true;
         return;
@@ -785,7 +785,7 @@ export class ChristmasStallEvent {
       sneaking = true;
       let id = this.findNearestScattered(pos, (_h, k) => k === 'parcel');
       // If all parcels were put back already, swipe one off the counter!
-      if (id < 0 && this.eventTimer < 50 && this.countUnrestored() >= 3) {
+      if (id < 0 && this.eventTimer < MAX_EVENT_DURATION - 20 && this.countUnrestored() >= 2) {
         const intactParcel = this.stall.pieces.find((p) => p.state === 'intact' && p.kind === 'parcel');
         if (intactParcel) id = intactParcel.id;
       }
@@ -863,19 +863,30 @@ export class ChristmasStallEvent {
           st.carriedPieceId = -1;
         }
         st.counter++;
-        st.sub = st.counter >= 2 ? 'doneWait' : 'cooldown';
-        st.timer = 1.6;
+        st.sub = 'cooldown';
+        st.timer = 5.0 + Math.random() * 5.0;
       }
     } else if (st.sub === 'cooldown') {
+      this.facePoint(actor, this.stall.x, this.stall.z, dt);
       st.timer -= dt;
-      if (st.timer <= 0) st.sub = 'seek';
+      if (st.timer <= 0) {
+        st.spokeArrive = false;
+        actor.dialogueCloud.showTemporaryLine(pickLine(t().christmasStall.bluebellRetryLines), 3.4);
+        st.sub = 'seek';
+      }
     } else if (st.sub === 'fleeing') {
       expr = 'surprised';
       st.timer -= dt;
       speed = this.stepToward(st, actor, st.targetPos.x, st.targetPos.z, 7.6, dt);
       if (st.timer <= 0) {
-        this.bluebellFinished = true;
-        st.done = true;
+        if (this.eventTimer < MAX_EVENT_DURATION - 14) {
+          // Lay low for 5–10 seconds before sneaking back to try stealing again!
+          st.sub = 'cooldown';
+          st.timer = 5.0 + Math.random() * 5.0;
+        } else {
+          this.bluebellFinished = true;
+          st.done = true;
+        }
       }
     } else if (st.sub === 'doneWait') {
       this.bluebellFinished = true;
@@ -939,9 +950,10 @@ export class ChristmasStallEvent {
       }
       if (st.timer <= 0) {
         actor.dialogueCloud.showTemporaryLine(pickLine(t().christmasStall.cloverDoneLines), 3.4);
-        st.done = true;
+        st.sub = 'watch';
+        st.spokeArrive = false;
       }
-    } else if (!bluebellSt || this.bluebellFinished || bluebellSt.sub === 'fleeing') {
+    } else if (!bluebellSt || this.bluebellFinished) {
       st.done = true;
     } else if (bluebellHolding) {
       if (!st.spokeArrive) {
@@ -961,7 +973,7 @@ export class ChristmasStallEvent {
         st.sub = 'scolding';
         st.timer = 2.0;
 
-        // 訓覺兔 drops the stolen parcel & sprints away in panic!
+        // 訓覺兔 drops the stolen parcel & sprints away in panic (will retry in 5–10s!)
         const ang = Math.random() * Math.PI * 2;
         this.stall.scatterPiece(
           bluebellSt.carriedPieceId,
@@ -971,10 +983,8 @@ export class ChristmasStallEvent {
         );
         bluebellSt.carriedPieceId = -1;
         bluebellSt.targetPieceId = -1;
-        bluebellSt.counter = 2;
         bluebellSt.sub = 'fleeing';
-        bluebellSt.timer = 2.8;
-        this.bluebellFinished = true;
+        bluebellSt.timer = 2.6;
 
         const awayX = bp.x - pos.x;
         const awayZ = bp.z - pos.z;
@@ -1046,11 +1056,12 @@ export class ChristmasStallEvent {
       }
       if (st.timer <= 0) {
         actor.dialogueCloud.showTemporaryLine(pickLine(t().christmasStall.mapleDoneLines), 3.6);
-        st.done = true;
+        st.sub = 'watch';
+        st.spokeArrive = false;
       }
-    } else if (!bluebellSt) {
+    } else if (!bluebellSt || this.bluebellFinished) {
       st.done = true;
-    } else if (bluebellSt.sub === 'fleeing' || this.bluebellFinished) {
+    } else if (bluebellSt.sub === 'fleeing') {
       const bp = bluebellSt.actor.doll.root.position;
       this.facePoint(actor, bp.x, bp.z, dt);
       if (!st.spokeArrive) {
@@ -1089,10 +1100,8 @@ export class ChristmasStallEvent {
           );
           bluebellSt.carriedPieceId = -1;
           bluebellSt.targetPieceId = -1;
-          bluebellSt.counter = 2;
           bluebellSt.sub = 'fleeing';
-          bluebellSt.timer = 2.8;
-          this.bluebellFinished = true;
+          bluebellSt.timer = 2.6;
           const awayX = bp.x - pos.x;
           const awayZ = bp.z - pos.z;
           const awayLen = Math.max(0.1, Math.hypot(awayX, awayZ));
