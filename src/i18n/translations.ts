@@ -33,6 +33,13 @@ export interface Translations {
     dusk: string;
     night: string;
     autoHintPrefix: string;
+    qualityLabel: string;
+    qualityLow: string;
+    qualityMedium: string;
+    qualityHigh: string;
+    qualityHintLow: string;
+    qualityHintMedium: string;
+    qualityHintHigh: string;
   };
   mobile: {
     hop: string;
@@ -164,6 +171,13 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       dusk: '🌇 黃昏',
       night: '🌙 夜晚',
       autoHintPrefix: '目前跟隨電腦時間：',
+      qualityLabel: '畫質 / 效能',
+      qualityLow: '🔋 省電',
+      qualityMedium: '⚖️ 中',
+      qualityHigh: '✨ 高',
+      qualityHintLow: '關閉即時陰影與動態路燈光源，最省電最流暢',
+      qualityHintMedium: '平衡畫質與流暢度，適合手機日常遊玩',
+      qualityHintHigh: '高解析度與柔和陰影，適合電腦或高階裝置',
     },
     mobile: {
       hop: '跳躍',
@@ -894,6 +908,13 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       dusk: '🌇 Dusk',
       night: '🌙 Night',
       autoHintPrefix: 'Currently matching clock: ',
+      qualityLabel: 'Graphics / Performance',
+      qualityLow: '🔋 Low',
+      qualityMedium: '⚖️ Medium',
+      qualityHigh: '✨ High',
+      qualityHintLow: 'Shadows & dynamic lamp lights off — smoothest on phones',
+      qualityHintMedium: 'Balanced visuals & frame rate for mobile devices',
+      qualityHintHigh: 'Sharp resolution & soft shadows for desktop / flagship devices',
     },
     mobile: {
       hop: 'Hop',

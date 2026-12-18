@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createFabricMaterial } from '../config/performance';
 import type { BbqFoodId } from '../i18n/translations';
 import {
   createClothingTexture,
@@ -162,7 +163,7 @@ export class RabbitDoll {
     const shortsTex = createShortsTexture(config.shortsColor);
 
     const furSheenColor = new THREE.Color(config.furColor).lerp(new THREE.Color('#ffffff'), 0.45);
-    const furMaterial = new THREE.MeshPhysicalMaterial({
+    const furMaterial = createFabricMaterial({
       map: furTex,
       bumpMap: plushBump,
       bumpScale: 0.022,
@@ -173,7 +174,7 @@ export class RabbitDoll {
       sheenColor: furSheenColor,
     });
 
-    const innerEarMaterial = new THREE.MeshPhysicalMaterial({
+    const innerEarMaterial = createFabricMaterial({
       color: config.innerEarColor,
       bumpMap: fabricBump,
       bumpScale: 0.006,
@@ -200,7 +201,7 @@ export class RabbitDoll {
 
     const shirtMaterial = isRibbon
       ? furMaterial
-      : new THREE.MeshPhysicalMaterial({
+      : createFabricMaterial({
           map: isBride || isSuit ? null : shirtTex,
           color: isBride || isSuit ? config.shirtColor : '#ffffff',
           bumpMap: isBride || isSuit ? null : isCoat ? plushBump : fabricBump,
@@ -213,7 +214,7 @@ export class RabbitDoll {
         });
 
     const underShirtMaterial = config.underShirtColor
-      ? new THREE.MeshPhysicalMaterial({
+      ? createFabricMaterial({
           color: config.underShirtColor,
           bumpMap: fabricBump,
           bumpScale: 0.007,
@@ -231,7 +232,7 @@ export class RabbitDoll {
       : null;
 
     const hoodMaterial = config.hoodColor
-      ? new THREE.MeshPhysicalMaterial({
+      ? createFabricMaterial({
           color: config.hoodColor,
           bumpMap: plushBump,
           bumpScale: 0.015,
@@ -244,7 +245,7 @@ export class RabbitDoll {
 
     const shortsMaterial = isSuit || isSanta
       ? shirtMaterial
-      : new THREE.MeshPhysicalMaterial({
+      : createFabricMaterial({
           map: shortsTex,
           bumpMap: fabricBump,
           bumpScale: 0.009,
@@ -265,7 +266,7 @@ export class RabbitDoll {
       metalness: 0.08,
     });
 
-    const noseMaterial = new THREE.MeshPhysicalMaterial({
+    const noseMaterial = createFabricMaterial({
       color: config.noseColor,
       bumpMap: fabricBump,
       bumpScale: 0.01,
@@ -304,7 +305,7 @@ export class RabbitDoll {
           config.skirtColor ?? '#f6f3ea',
           config.bowColor
         );
-        skirtMat = new THREE.MeshPhysicalMaterial({
+        skirtMat = createFabricMaterial({
           map: skTex,
           bumpMap: fabricBump,
           bumpScale: 0.008,
@@ -313,7 +314,7 @@ export class RabbitDoll {
           sheenColor: new THREE.Color('#ffffff'),
         });
       } else if (config.skirtColor) {
-        skirtMat = new THREE.MeshPhysicalMaterial({
+        skirtMat = createFabricMaterial({
           color: config.skirtColor,
           bumpMap: fabricBump,
           bumpScale: 0.008,
@@ -443,7 +444,7 @@ export class RabbitDoll {
       }
     } else if (isVest) {
       // Natural linen sleeveless tie-front vest layered over the floral dress
-      const vestMat = new THREE.MeshPhysicalMaterial({
+      const vestMat = createFabricMaterial({
         color: config.vestColor ?? '#d6cbb8',
         bumpMap: fabricBump,
         bumpScale: 0.011,
@@ -488,7 +489,7 @@ export class RabbitDoll {
     } else if (isTunic) {
       // Red-and-white gingham neckerchief tucked under the neckline
       const scarfTex = createClothingTexture('gingham', config.scarfColor ?? '#c94343', '#ffffff');
-      const scarfMat = new THREE.MeshPhysicalMaterial({
+      const scarfMat = createFabricMaterial({
         map: scarfTex,
         bumpMap: fabricBump,
         bumpScale: 0.008,
@@ -527,7 +528,7 @@ export class RabbitDoll {
       }
     } else if (isPinafore) {
       // Dusty-lavender pinafore apron layered over the front of the gingham blouse
-      const apronMat = new THREE.MeshPhysicalMaterial({
+      const apronMat = createFabricMaterial({
         color: config.vestColor ?? '#b598ad',
         bumpMap: fabricBump,
         bumpScale: 0.009,
@@ -580,7 +581,7 @@ export class RabbitDoll {
       this.bodyGroup.add(pom2);
     } else if (isKnitHoodie) {
       // Cozy cream knit hood resting behind the neck + two long flat cream drawstrings in front
-      const knitMat = new THREE.MeshPhysicalMaterial({
+      const knitMat = createFabricMaterial({
         color: config.shirtColor,
         bumpMap: fabricBump,
         bumpScale: 0.014,
@@ -636,7 +637,7 @@ export class RabbitDoll {
       band.position.y = 0.6;
       this.bodyGroup.add(band);
 
-      const plush = new THREE.MeshPhysicalMaterial({
+      const plush = createFabricMaterial({
         color: config.bunnyCharmColor,
         bumpMap: plushBump,
         bumpScale: 0.015,
@@ -650,7 +651,7 @@ export class RabbitDoll {
       this.bodyGroup.add(charm);
     } else if (config.furCollarColor) {
       // Fluffy white shearling/fleece collar ring (e.g. 毛領兔)
-      const furCollarMat = new THREE.MeshPhysicalMaterial({
+      const furCollarMat = createFabricMaterial({
         color: config.furCollarColor,
         bumpMap: plushBump,
         bumpScale: 0.02,
@@ -929,7 +930,7 @@ export class RabbitDoll {
     // Optional plush 5-petal flower head accessory nestled at the front base of her ear
     if (config.headFlower) {
       const flowerGroup = new THREE.Group();
-      const petalMat = new THREE.MeshPhysicalMaterial({
+      const petalMat = createFabricMaterial({
         color: config.headFlower.petalColor,
         bumpMap: plushBump,
         bumpScale: 0.015,
@@ -938,7 +939,7 @@ export class RabbitDoll {
         sheenRoughness: 0.75,
         sheenColor: new THREE.Color('#c2d8e8'),
       });
-      const centerMat = new THREE.MeshPhysicalMaterial({
+      const centerMat = createFabricMaterial({
         color: config.headFlower.centerColor,
         bumpMap: plushBump,
         bumpScale: 0.014,
@@ -971,7 +972,7 @@ export class RabbitDoll {
 
     // Optional sheer white wedding veil + pearl satin bow between the ears for Bride bunny!
     if (isBride) {
-      const veilMat = new THREE.MeshPhysicalMaterial({
+      const veilMat = createFabricMaterial({
         color: '#ffffff',
         transparent: true,
         opacity: 0.52,
@@ -994,7 +995,7 @@ export class RabbitDoll {
 
       const pearl = new THREE.Mesh(
         new THREE.SphereGeometry(0.036, 12, 12),
-        new THREE.MeshPhysicalMaterial({ color: '#fffdf8', roughness: 0.12, metalness: 0.15, clearcoat: 1 })
+        createFabricMaterial({ color: '#fffdf8', roughness: 0.12, metalness: 0.15, clearcoat: 1 })
       );
       pearl.position.set(0.06, 0.685, 0.205);
       this.headGroup.add(pearl);

@@ -261,6 +261,18 @@ body,
   gap: 8px;
 }
 
+.quality-option-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.settings-section-divider {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(132, 111, 100, 0.14);
+}
+
 .time-option-btn {
   border: 1.5px solid rgba(132, 111, 100, 0.18);
   background: rgba(255, 255, 255, 0.78);

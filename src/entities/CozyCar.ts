@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createFabricMaterial } from '../config/performance';
 import { getTerrainHeight } from '../world/terrain';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
 
@@ -94,7 +95,7 @@ export class CozyCar {
     this.root.add(this.bodyTilt);
 
     // --- Materials (2013 Bright Blue Toyota Aygo / Blue Lagoon Metallic) ---
-    const paintMat = new THREE.MeshPhysicalMaterial({
+    const paintMat = createFabricMaterial({
       color: '#1296f0',
       roughness: 0.24,
       metalness: 0.14,
@@ -110,7 +111,7 @@ export class CozyCar {
       color: '#2d3138',
       roughness: 0.82,
     });
-    const seatMat = new THREE.MeshPhysicalMaterial({
+    const seatMat = createFabricMaterial({
       color: '#343a44',
       roughness: 0.88,
       sheen: 0.35,
@@ -169,14 +170,14 @@ export class CozyCar {
       emissiveIntensity: 0.25,
       roughness: 0.18,
     });
-    const glassMat = new THREE.MeshPhysicalMaterial({
+    const glassMat = createFabricMaterial({
       color: '#cbe8ff',
       transparent: true,
       opacity: 0.38,
       roughness: 0.08,
       metalness: 0.08,
     });
-    const rearGlassHatchMat = new THREE.MeshPhysicalMaterial({
+    const rearGlassHatchMat = createFabricMaterial({
       color: '#171b22',
       roughness: 0.08,
       metalness: 0.18,

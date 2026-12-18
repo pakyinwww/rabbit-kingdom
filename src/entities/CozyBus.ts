@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createFabricMaterial } from '../config/performance';
 import { getTerrainHeight } from '../world/terrain';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
 
@@ -44,7 +45,7 @@ export class CozyBus {
     this.root.add(this.bodyTilt);
 
     // --- Materials (Butter-yellow & warm cream storybook tour bus) ---
-    const yellowMat = new THREE.MeshPhysicalMaterial({
+    const yellowMat = createFabricMaterial({
       color: '#f5cf70',
       roughness: 0.34,
       metalness: 0.06,
@@ -52,7 +53,7 @@ export class CozyBus {
     });
     const creamMat = new THREE.MeshStandardMaterial({ color: '#fff8ec', roughness: 0.52 });
     const coralMat = new THREE.MeshStandardMaterial({ color: '#eb8890', roughness: 0.65 });
-    const seatMat = new THREE.MeshPhysicalMaterial({
+    const seatMat = createFabricMaterial({
       color: '#8cc2b4',
       roughness: 0.86,
       sheen: 0.4,
@@ -76,7 +77,7 @@ export class CozyBus {
       emissiveIntensity: 0.65,
       roughness: 0.3,
     });
-    const glassMat = new THREE.MeshPhysicalMaterial({
+    const glassMat = createFabricMaterial({
       color: '#dcf2ff',
       transparent: true,
       opacity: 0.46,

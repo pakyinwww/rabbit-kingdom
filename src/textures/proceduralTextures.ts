@@ -1,10 +1,25 @@
 import * as THREE from 'three';
+import { IS_MOBILE } from '../config/performance';
 
 function createCanvas(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
+  return [canvas, ctx];
+}
+
+/**
+ * Creates a logical `logicalSize` drawing context backed by a smaller canvas on mobile
+ * to cut texture VRAM by 4x without changing any pattern proportions.
+ */
+function createScaledCanvas(logicalSize: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const actualSize = IS_MOBILE ? Math.max(64, logicalSize >> 1) : logicalSize;
+  const [canvas, ctx] = createCanvas(actualSize);
+  if (actualSize !== logicalSize) {
+    const scale = actualSize / logicalSize;
+    ctx.scale(scale, scale);
+  }
   return [canvas, ctx];
 }
 
@@ -33,6 +48,11 @@ function mulberry32(seed: number): () => number {
 
 let cachedPlushBump: THREE.CanvasTexture | null = null;
 let cachedFabricBump: THREE.CanvasTexture | null = null;
+const plushFurCache = new Map<string, THREE.CanvasTexture>();
+const clothingCache = new Map<string, THREE.CanvasTexture>();
+const shortsCache = new Map<string, THREE.CanvasTexture>();
+const plasterCache = new Map<string, THREE.CanvasTexture>();
+const roofShingleCache = new Map<string, THREE.CanvasTexture>();
 
 /**
  * Shared terry/bouclé plush bump map — gives rabbit fur a soft, looped stuffed-toy texture.
@@ -41,14 +61,15 @@ export function getPlushBumpTexture(): THREE.CanvasTexture {
   if (cachedPlushBump) return cachedPlushBump;
 
   const size = 256;
-  const [canvas, ctx] = createCanvas(size);
+  const [canvas, ctx] = createScaledCanvas(size);
   const rand = mulberry32(1042);
 
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, size, size);
 
   // Soft bouclé curls / tufts wrapped across edges for seamless tiling
-  for (let i = 0; i < 2400; i++) {
+  const count = IS_MOBILE ? 900 : 2400;
+  for (let i = 0; i < count; i++) {
     const x = rand() * size;
     const y = rand() * size;
     const r = 1.3 + rand() * 2.8;
@@ -100,8 +121,12 @@ export function getFabricBumpTexture(): THREE.CanvasTexture {
  * Soft mottled plush fur diffuse texture based on a base hex color.
  */
 export function createPlushFurTexture(baseHex: string, seed = 77): THREE.CanvasTexture {
+  const cacheKey = `${baseHex.toLowerCase()}_${seed}`;
+  const cached = plushFurCache.get(cacheKey);
+  if (cached) return cached;
+
   const size = 256;
-  const [canvas, ctx] = createCanvas(size);
+  const [canvas, ctx] = createScaledCanvas(size);
   const rand = mulberry32(seed);
   const base = new THREE.Color(baseHex);
 
@@ -111,7 +136,8 @@ export function createPlushFurTexture(baseHex: string, seed = 77): THREE.CanvasT
   const darker = base.clone().multiplyScalar(0.92);
   const lighter = base.clone().lerp(new THREE.Color('#ffffff'), 0.25);
 
-  for (let i = 0; i < 1800; i++) {
+  const count = IS_MOBILE ? 750 : 1800;
+  for (let i = 0; i < count; i++) {
     const x = rand() * size;
     const y = rand() * size;
     const r = 1.5 + rand() * 3.2;
@@ -122,7 +148,9 @@ export function createPlushFurTexture(baseHex: string, seed = 77): THREE.CanvasT
     ctx.fill();
   }
 
-  return configureRepeat(new THREE.CanvasTexture(canvas), 3, 3, true);
+  const tex = configureRepeat(new THREE.CanvasTexture(canvas), 3, 3, true);
+  plushFurCache.set(cacheKey, tex);
+  return tex;
 }
 
 export type ShirtPattern =
@@ -144,8 +172,12 @@ export function createClothingTexture(
   baseHex: string,
   accentHex: string
 ): THREE.CanvasTexture {
+  const cacheKey = `${pattern}_${baseHex.toLowerCase()}_${accentHex.toLowerCase()}`;
+  const cached = clothingCache.get(cacheKey);
+  if (cached) return cached;
+
   const size = 256;
-  const [canvas, ctx] = createCanvas(size);
+  const [canvas, ctx] = createScaledCanvas(size);
 
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, size, size);
@@ -200,7 +232,8 @@ export function createClothingTexture(
     const base = new THREE.Color(baseHex);
     const dark = base.clone().multiplyScalar(0.84);
     const light = base.clone().lerp(new THREE.Color(accentHex), 0.35);
-    for (let i = 0; i < 2200; i++) {
+    const count = IS_MOBILE ? 850 : 2200;
+    for (let i = 0; i < count; i++) {
       const x = rand() * size;
       const y = rand() * size;
       const r = 1.2 + rand() * 2.8;
@@ -305,15 +338,21 @@ export function createClothingTexture(
     }
   }
 
-  return configureRepeat(new THREE.CanvasTexture(canvas), 2, 2, true);
+  const tex = configureRepeat(new THREE.CanvasTexture(canvas), 2, 2, true);
+  clothingCache.set(cacheKey, tex);
+  return tex;
 }
 
 /**
  * Soft chambray / cotton texture for cuffed shorts.
  */
 export function createShortsTexture(baseHex: string): THREE.CanvasTexture {
+  const cacheKey = baseHex.toLowerCase();
+  const cached = shortsCache.get(cacheKey);
+  if (cached) return cached;
+
   const size = 128;
-  const [canvas, ctx] = createCanvas(size);
+  const [canvas, ctx] = createScaledCanvas(size);
   const rand = mulberry32(551);
   const base = new THREE.Color(baseHex);
   const light = base.clone().lerp(new THREE.Color('#ffffff'), 0.22);
@@ -329,15 +368,21 @@ export function createShortsTexture(baseHex: string): THREE.CanvasTexture {
     ctx.fillRect(rand() * size, rand() * size, 2, 1);
   }
 
-  return configureRepeat(new THREE.CanvasTexture(canvas), 3, 3, true);
+  const tex = configureRepeat(new THREE.CanvasTexture(canvas), 3, 3, true);
+  shortsCache.set(cacheKey, tex);
+  return tex;
 }
 
 /**
  * Subtle painted plaster texture for cozy cottage walls.
  */
 export function createPlasterTexture(baseHex: string, seed = 99): THREE.CanvasTexture {
+  const cacheKey = `${baseHex.toLowerCase()}_${seed}`;
+  const cached = plasterCache.get(cacheKey);
+  if (cached) return cached;
+
   const size = 256;
-  const [canvas, ctx] = createCanvas(size);
+  const [canvas, ctx] = createScaledCanvas(size);
   const rand = mulberry32(seed);
   const base = new THREE.Color(baseHex);
   const warm = base.clone().multiplyScalar(0.95);
@@ -345,7 +390,8 @@ export function createPlasterTexture(baseHex: string, seed = 99): THREE.CanvasTe
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 700; i++) {
+  const count = IS_MOBILE ? 300 : 700;
+  for (let i = 0; i < count; i++) {
     const x = rand() * size;
     const y = rand() * size;
     const r = 3 + rand() * 8;
@@ -355,15 +401,21 @@ export function createPlasterTexture(baseHex: string, seed = 99): THREE.CanvasTe
     ctx.fill();
   }
 
-  return configureRepeat(new THREE.CanvasTexture(canvas), 2, 2, true);
+  const tex = configureRepeat(new THREE.CanvasTexture(canvas), 2, 2, true);
+  plasterCache.set(cacheKey, tex);
+  return tex;
 }
 
 /**
  * Storybook shingled roof texture.
  */
 export function createRoofShingleTexture(baseHex: string): THREE.CanvasTexture {
+  const cacheKey = baseHex.toLowerCase();
+  const cached = roofShingleCache.get(cacheKey);
+  if (cached) return cached;
+
   const size = 256;
-  const [canvas, ctx] = createCanvas(size);
+  const [canvas, ctx] = createScaledCanvas(size);
   const base = new THREE.Color(baseHex);
   const dark = base.clone().multiplyScalar(0.78);
   const light = base.clone().lerp(new THREE.Color('#ffffff'), 0.14);
@@ -390,5 +442,7 @@ export function createRoofShingleTexture(baseHex: string): THREE.CanvasTexture {
     }
   }
 
-  return configureRepeat(new THREE.CanvasTexture(canvas), 3, 2, true);
+  const tex = configureRepeat(new THREE.CanvasTexture(canvas), 3, 2, true);
+  roofShingleCache.set(cacheKey, tex);
+  return tex;
 }

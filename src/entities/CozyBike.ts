@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createFabricMaterial } from '../config/performance';
 import { getTerrainHeight } from '../world/terrain';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
 
@@ -45,7 +46,7 @@ export class CozyBike {
     this.root.add(this.frameTilt);
 
     // --- Materials (Vintage strawberry-pink + cream tires + woven basket) ---
-    const frameMat = new THREE.MeshPhysicalMaterial({
+    const frameMat = createFabricMaterial({
       color: '#f09ca8',
       roughness: 0.35,
       metalness: 0.14,

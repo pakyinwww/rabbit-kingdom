@@ -13,6 +13,7 @@ import {
 } from './terrain';
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
 import { buildApartment256 } from './Apartment256';
+import { createFabricMaterial, IS_MOBILE } from '../config/performance';
 
 export { PARKING_LOT_CENTER };
 export const CHRISTMAS_STALL = { x: -9.5, z: 28.0, rotY: Math.PI };
@@ -138,7 +139,8 @@ export interface VillageWorld {
     cloudEmissive: THREE.Color,
     cloudEmissiveIntensity: number
   ) => void;
-  update: (dt: number, elapsed: number) => void;
+  setMaxLampLights: (maxLights: number) => void;
+  update: (dt: number, elapsed: number, focusPos?: THREE.Vector3) => void;
 }
 
 function mulberry32(seed: number): () => number {
@@ -159,7 +161,6 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   const colliders: CircleCollider[] = [];
   const smokePuffs: SmokePuff[] = [];
   const clouds: CloudActor[] = [];
-  const flowerGroups: THREE.Group[] = [];
   const flames: FlameActor[] = [];
   const sparks: SparkActor[] = [];
   const ducks: PondDuck[] = [];
@@ -171,7 +172,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   const windowGlowMats: THREE.MeshStandardMaterial[] = [];
   const lampHaloMats: THREE.SpriteMaterial[] = [];
   const lampPoolMats: THREE.MeshBasicMaterial[] = [];
-  const lampPointLights: THREE.PointLight[] = [];
+  const lampLightAnchors: THREE.Vector3[] = [];
 
   // 1. Sunlit Rolling Meadow Terrain with Vertex-Colored Paths
   buildTerrainMesh(root);
@@ -252,8 +253,8 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   // 5. Stylized Puffy Storybook Trees
   buildTrees(root, colliders);
 
-  // 6. Swaying Wildflowers & Meadow Grass Tufts
-  buildMeadowFlora(root, flowerGroups, colliders);
+  // 6. Swaying Wildflowers & Meadow Grass Tufts (instanced for low draw calls)
+  buildMeadowFlora(root, colliders);
 
   // 7. Drifting Pastel Clouds
   const cloudMat = buildClouds(root, clouds);
@@ -284,13 +285,30 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     lampGlowMats,
     lampHaloMats,
     lampPoolMats,
-    lampPointLights
+    lampLightAnchors
   );
+
+  // Reusable pool of up to 4 dynamic PointLights that follow the closest street lamps to the player.
+  // Quality presets control how many are active at once (0 on low, 2 on medium, 4 on high).
+  const lampLightPoolSize = Math.min(4, lampLightAnchors.length);
+  const lampPointLights: THREE.PointLight[] = [];
+  for (let i = 0; i < lampLightPoolSize; i++) {
+    const pointLight = new THREE.PointLight('#ffbe6b', 0, 15, 1.85);
+    pointLight.visible = false;
+    root.add(pointLight);
+    lampPointLights.push(pointLight);
+  }
+  let maxActiveLampLights = Math.min(IS_MOBILE ? 2 : 4, lampPointLights.length);
+  const lampAnchorOrder = lampLightAnchors.map((_, idx) => idx);
 
   const lampOffColor = new THREE.Color('#efe9dc');
   const lampOnColor = new THREE.Color('#fff5d1');
   const lampEmissiveColor = new THREE.Color('#ffbe55');
-  let currentLampFactor = 0;
+  let currentLampFactor = -1;
+  let lastWindowFactor = -1;
+  let lastCloudEmissiveIntensity = -1;
+  const lastCloudColor = new THREE.Color(-1, -1, -1);
+  const lastCloudEmissive = new THREE.Color(-1, -1, -1);
 
   return {
     root,
@@ -310,7 +328,25 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       cloudEmissive: THREE.Color,
       cloudEmissiveIntensity: number
     ) {
+      if (
+        Math.abs(lampFactor - currentLampFactor) < 1e-4 &&
+        Math.abs(windowFactor - lastWindowFactor) < 1e-4 &&
+        Math.abs(cloudEmissiveIntensity - lastCloudEmissiveIntensity) < 1e-4 &&
+        Math.abs(cloudColor.r - lastCloudColor.r) < 1e-4 &&
+        Math.abs(cloudColor.g - lastCloudColor.g) < 1e-4 &&
+        Math.abs(cloudColor.b - lastCloudColor.b) < 1e-4 &&
+        Math.abs(cloudEmissive.r - lastCloudEmissive.r) < 1e-4 &&
+        Math.abs(cloudEmissive.g - lastCloudEmissive.g) < 1e-4 &&
+        Math.abs(cloudEmissive.b - lastCloudEmissive.b) < 1e-4
+      ) {
+        return;
+      }
       currentLampFactor = lampFactor;
+      lastWindowFactor = windowFactor;
+      lastCloudEmissiveIntensity = cloudEmissiveIntensity;
+      lastCloudColor.copy(cloudColor);
+      lastCloudEmissive.copy(cloudEmissive);
+
       const lampsActive = lampFactor > 0.015;
       for (const mat of lampGlowMats) {
         mat.color.copy(lampOffColor).lerp(lampOnColor, lampFactor);
@@ -325,9 +361,10 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         mat.opacity = lampFactor * 0.34;
         mat.visible = lampsActive;
       }
-      for (const light of lampPointLights) {
-        light.visible = lampsActive;
-        light.intensity = lampFactor * 8.5;
+      for (let i = 0; i < lampPointLights.length; i++) {
+        const active = lampsActive && i < maxActiveLampLights;
+        lampPointLights[i].visible = active;
+        lampPointLights[i].intensity = active ? lampFactor * 8.5 : 0;
       }
       for (const mat of windowGlowMats) {
         mat.emissiveIntensity = 0.12 + windowFactor * 0.95;
@@ -336,7 +373,18 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       cloudMat.emissive.copy(cloudEmissive);
       cloudMat.emissiveIntensity = cloudEmissiveIntensity;
     },
-    update(dt: number, elapsed: number) {
+    setMaxLampLights(maxLights: number) {
+      maxActiveLampLights = Math.max(0, Math.min(maxLights, lampPointLights.length));
+      const lampsActive = currentLampFactor > 0.015;
+      for (let i = 0; i < lampPointLights.length; i++) {
+        const active = lampsActive && i < maxActiveLampLights;
+        lampPointLights[i].visible = active;
+        if (!active) {
+          lampPointLights[i].intensity = 0;
+        }
+      }
+    },
+    update(dt: number, elapsed: number, focusPos?: THREE.Vector3) {
       park.update(dt, elapsed);
       // Gentle shimmering pond water, bobbing lily pads & swimming duckies
       if (pondWaterMesh) {
@@ -398,13 +446,6 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         mat.opacity = Math.sin(cycle * Math.PI) * 0.52;
       }
 
-      // Soft breeze swaying wildflowers
-      for (let i = 0; i < flowerGroups.length; i++) {
-        const fg = flowerGroups[i];
-        fg.rotation.z = Math.sin(elapsed * 1.9 + i * 0.65) * 0.08;
-        fg.rotation.x = Math.cos(elapsed * 1.5 + i * 0.4) * 0.05;
-      }
-
       // Drifting clouds
       for (const cloud of clouds) {
         cloud.group.position.x += cloud.speed * dt;
@@ -414,11 +455,24 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         }
       }
 
-      // Gentle warm breathing on lit street lamps at dusk & night
-      if (currentLampFactor > 0.015) {
-        for (let i = 0; i < lampPointLights.length; i++) {
-          const pulse = 0.96 + Math.sin(elapsed * 2.4 + i * 1.7) * 0.04;
-          lampPointLights[i].intensity = currentLampFactor * 8.5 * pulse;
+      // Position pooled street lamp PointLights at the nearest lamps to the active focus
+      if (currentLampFactor > 0.015 && maxActiveLampLights > 0) {
+        const fx = focusPos ? focusPos.x : 0;
+        const fz = focusPos ? focusPos.z : 0;
+        lampAnchorOrder.sort((a, b) => {
+          const pa = lampLightAnchors[a];
+          const pb = lampLightAnchors[b];
+          const da = (pa.x - fx) * (pa.x - fx) + (pa.z - fz) * (pa.z - fz);
+          const db = (pb.x - fx) * (pb.x - fx) + (pb.z - fz) * (pb.z - fz);
+          return da - db;
+        });
+        for (let i = 0; i < maxActiveLampLights; i++) {
+          const anchorIdx = lampAnchorOrder[i];
+          const anchor = lampLightAnchors[anchorIdx];
+          const light = lampPointLights[i];
+          light.position.copy(anchor);
+          const pulse = 0.96 + Math.sin(elapsed * 2.4 + anchorIdx * 1.7) * 0.04;
+          light.intensity = currentLampFactor * 8.5 * pulse;
         }
       }
     },
@@ -427,7 +481,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
 
 function buildTerrainMesh(parent: THREE.Object3D): void {
   const size = WORLD_RADIUS * 2.25;
-  const segments = 128;
+  const segments = IS_MOBILE ? 80 : 128;
   const geo = new THREE.PlaneGeometry(size, size, segments, segments);
   geo.rotateX(-Math.PI / 2);
 
@@ -819,7 +873,10 @@ function buildPlazaProps(parent: THREE.Object3D, colliders: CircleCollider[]): v
 function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
   const rand = mulberry32(808);
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#9c7150', roughness: 0.92 });
-  const foliagePalette = ['#7ac278', '#8ccf7f', '#6cb474', '#9cd483', '#f4b5c4'];
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88 });
+  const foliagePalette = ['#7ac278', '#8ccf7f', '#6cb474', '#9cd483', '#f4b5c4'].map(
+    (hex) => new THREE.Color(hex)
+  );
 
   const treeSpots: Array<[number, number, number]> = [
     // Curated outer ring framing the spacious cottages, gym, chapel & park
@@ -844,6 +901,25 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
     treeSpots.push([Math.cos(angle) * dist, Math.sin(angle) * dist, 0.9 + rand() * 0.55]);
   }
 
+  const puffs: Array<[number, number, number, number]> = [
+    [0, 3.05, 0, 1.38],
+    [-0.82, 2.55, 0.45, 0.98],
+    [0.85, 2.6, -0.35, 1.02],
+    [0.2, 2.65, 0.85, 0.92],
+    [-0.35, 2.75, -0.78, 0.96],
+    [0.12, 3.85, 0.1, 0.86],
+  ];
+
+  interface PlacedTree {
+    x: number;
+    y: number;
+    z: number;
+    scale: number;
+    rotY: number;
+    color: THREE.Color;
+  }
+  const placed: PlacedTree[] = [];
+
   for (let idx = 0; idx < treeSpots.length; idx++) {
     const [x, z, scale] = treeSpots[idx];
     if (getPathFactor(x, z) > 0.25) continue;
@@ -865,60 +941,85 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
     )
       continue;
 
-    const tree = new THREE.Group();
-    const y = getTerrainHeight(x, z);
-    tree.position.set(x, y - 0.1, z);
-    tree.scale.setScalar(scale);
-
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 2.3, 10), trunkMat);
-    trunk.position.y = 1.15;
-    trunk.castShadow = true;
-    trunk.receiveShadow = true;
-    tree.add(trunk);
-
+    const y = getTerrainHeight(x, z) - 0.1;
     // Every ~7th tree is a soft cherry-blossom pink accent tree
-    const leafColor = idx % 7 === 3 ? foliagePalette[4] : foliagePalette[idx % 4];
-    const leafMat = new THREE.MeshStandardMaterial({
-      color: leafColor,
-      roughness: 0.88,
-    });
-
-    const puffs: Array<[number, number, number, number]> = [
-      [0, 3.05, 0, 1.38],
-      [-0.82, 2.55, 0.45, 0.98],
-      [0.85, 2.6, -0.35, 1.02],
-      [0.2, 2.65, 0.85, 0.92],
-      [-0.35, 2.75, -0.78, 0.96],
-      [0.12, 3.85, 0.1, 0.86],
-    ];
-    for (const [px, py, pz, pr] of puffs) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(pr, 14, 12), leafMat);
-      puff.position.set(px, py, pz);
-      puff.scale.y = 0.88;
-      puff.castShadow = true;
-      puff.receiveShadow = true;
-      tree.add(puff);
-    }
-
-    tree.rotation.y = rand() * Math.PI * 2;
-    parent.add(tree);
+    const color = idx % 7 === 3 ? foliagePalette[4] : foliagePalette[idx % 4];
+    placed.push({ x, y, z, scale, rotY: rand() * Math.PI * 2, color });
     colliders.push({ x, z, radius: 0.65 * scale, height: 4.2 * scale });
   }
+
+  if (placed.length === 0) return;
+
+  const trunkGeo = new THREE.CylinderGeometry(0.24, 0.38, 2.3, IS_MOBILE ? 8 : 10);
+  const puffGeo = new THREE.SphereGeometry(1, IS_MOBILE ? 10 : 14, IS_MOBILE ? 8 : 12);
+  const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, placed.length);
+  const puffInst = new THREE.InstancedMesh(puffGeo, leafMat, placed.length * puffs.length);
+  trunkInst.castShadow = true;
+  trunkInst.receiveShadow = !IS_MOBILE;
+  puffInst.castShadow = true;
+  puffInst.receiveShadow = !IS_MOBILE;
+
+  const treeObj = new THREE.Object3D();
+  const partObj = new THREE.Object3D();
+  const mat = new THREE.Matrix4();
+  let puffIndex = 0;
+
+  for (let i = 0; i < placed.length; i++) {
+    const t = placed[i];
+    treeObj.position.set(t.x, t.y, t.z);
+    treeObj.rotation.set(0, t.rotY, 0);
+    treeObj.scale.setScalar(t.scale);
+    treeObj.updateMatrix();
+
+    partObj.position.set(0, 1.15, 0);
+    partObj.rotation.set(0, 0, 0);
+    partObj.scale.set(1, 1, 1);
+    partObj.updateMatrix();
+    mat.multiplyMatrices(treeObj.matrix, partObj.matrix);
+    trunkInst.setMatrixAt(i, mat);
+
+    for (const [px, py, pz, pr] of puffs) {
+      partObj.position.set(px, py, pz);
+      partObj.rotation.set(0, 0, 0);
+      partObj.scale.set(pr, pr * 0.88, pr);
+      partObj.updateMatrix();
+      mat.multiplyMatrices(treeObj.matrix, partObj.matrix);
+      puffInst.setMatrixAt(puffIndex, mat);
+      puffInst.setColorAt(puffIndex, t.color);
+      puffIndex++;
+    }
+  }
+
+  trunkInst.instanceMatrix.needsUpdate = true;
+  puffInst.instanceMatrix.needsUpdate = true;
+  if (puffInst.instanceColor) puffInst.instanceColor.needsUpdate = true;
+  parent.add(trunkInst, puffInst);
 }
 
 function buildMeadowFlora(
   parent: THREE.Object3D,
-  flowerGroups: THREE.Group[],
   colliders: CircleCollider[]
 ): void {
   const rand = mulberry32(4044);
   const stemMat = new THREE.MeshStandardMaterial({ color: '#6ba85a', roughness: 0.9 });
-  const petalColors = ['#fff9f0', '#f7a1b8', '#ffe07d', '#c5b4ef', '#ffb599'];
+  const petalMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.78 });
+  const petalColors = ['#fff9f0', '#f7a1b8', '#ffe07d', '#c5b4ef', '#ffb599'].map(
+    (hex) => new THREE.Color(hex)
+  );
   const centerMat = new THREE.MeshStandardMaterial({ color: '#f7c852', roughness: 0.8 });
 
   const stemGeo = new THREE.CylinderGeometry(0.025, 0.03, 0.36, 5);
-  const blossomGeo = new THREE.SphereGeometry(0.11, 7, 7);
-  const centerGeo = new THREE.SphereGeometry(0.055, 6, 6);
+  const blossomGeo = new THREE.SphereGeometry(0.11, 7, 6);
+  const centerGeo = new THREE.SphereGeometry(0.055, 6, 5);
+
+  interface PlacedFlower {
+    x: number;
+    y: number;
+    z: number;
+    scale: number;
+    color: THREE.Color;
+  }
+  const flowers: PlacedFlower[] = [];
 
   // Place charming clusters of wildflowers across the sunlit meadow
   for (let c = 0; c < 65; c++) {
@@ -953,38 +1054,50 @@ function buildMeadowFlora(
     }
     if (blocked) continue;
 
-    const cluster = new THREE.Group();
-    cluster.position.set(cx, getTerrainHeight(cx, cz), cz);
-
-    const petalMat = new THREE.MeshStandardMaterial({
-      color: petalColors[Math.floor(rand() * petalColors.length)],
-      roughness: 0.78,
-    });
-
+    const cy = getTerrainHeight(cx, cz);
+    const petalColor = petalColors[Math.floor(rand() * petalColors.length)];
     const count = 3 + Math.floor(rand() * 3);
     for (let f = 0; f < count; f++) {
-      const fx = (rand() - 0.5) * 0.9;
-      const fz = (rand() - 0.5) * 0.9;
+      const fx = cx + (rand() - 0.5) * 0.9;
+      const fz = cz + (rand() - 0.5) * 0.9;
       const scale = 0.75 + rand() * 0.55;
-
-      const stem = new THREE.Mesh(stemGeo, stemMat);
-      stem.position.set(fx, 0.18 * scale, fz);
-      stem.scale.setScalar(scale);
-
-      const blossom = new THREE.Mesh(blossomGeo, petalMat);
-      blossom.position.set(fx, 0.37 * scale, fz);
-      blossom.scale.set(scale * 1.15, scale * 0.55, scale * 1.15);
-
-      const center = new THREE.Mesh(centerGeo, centerMat);
-      center.position.set(fx, 0.41 * scale, fz);
-      center.scale.setScalar(scale);
-
-      cluster.add(stem, blossom, center);
+      flowers.push({ x: fx, y: cy, z: fz, scale, color: petalColor });
     }
-
-    parent.add(cluster);
-    flowerGroups.push(cluster);
   }
+
+  if (flowers.length === 0) return;
+
+  const stemInst = new THREE.InstancedMesh(stemGeo, stemMat, flowers.length);
+  const blossomInst = new THREE.InstancedMesh(blossomGeo, petalMat, flowers.length);
+  const centerInst = new THREE.InstancedMesh(centerGeo, centerMat, flowers.length);
+
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < flowers.length; i++) {
+    const fl = flowers[i];
+    dummy.rotation.set(0, 0, 0);
+
+    dummy.position.set(fl.x, fl.y + 0.18 * fl.scale, fl.z);
+    dummy.scale.setScalar(fl.scale);
+    dummy.updateMatrix();
+    stemInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(fl.x, fl.y + 0.37 * fl.scale, fl.z);
+    dummy.scale.set(fl.scale * 1.15, fl.scale * 0.55, fl.scale * 1.15);
+    dummy.updateMatrix();
+    blossomInst.setMatrixAt(i, dummy.matrix);
+    blossomInst.setColorAt(i, fl.color);
+
+    dummy.position.set(fl.x, fl.y + 0.41 * fl.scale, fl.z);
+    dummy.scale.setScalar(fl.scale);
+    dummy.updateMatrix();
+    centerInst.setMatrixAt(i, dummy.matrix);
+  }
+
+  stemInst.instanceMatrix.needsUpdate = true;
+  blossomInst.instanceMatrix.needsUpdate = true;
+  if (blossomInst.instanceColor) blossomInst.instanceColor.needsUpdate = true;
+  centerInst.instanceMatrix.needsUpdate = true;
+  parent.add(stemInst, blossomInst, centerInst);
 }
 
 function buildClouds(
@@ -998,15 +1111,16 @@ function buildClouds(
     emissive: '#fff8f2',
     emissiveIntensity: 0.18,
   });
+  const sharedPuffGeo = new THREE.SphereGeometry(1, 10, 8);
 
   for (let i = 0; i < 14; i++) {
     const group = new THREE.Group();
     const puffs = 3 + Math.floor(rand() * 3);
     for (let p = 0; p < puffs; p++) {
       const r = 1.6 + rand() * 1.6;
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), cloudMat);
+      const puff = new THREE.Mesh(sharedPuffGeo, cloudMat);
       puff.position.set((p - puffs / 2) * 1.75, (rand() - 0.5) * 0.65, (rand() - 0.5) * 1.1);
-      puff.scale.y = 0.68;
+      puff.scale.set(r, r * 0.68, r);
       group.add(puff);
     }
     const baseY = 20 + rand() * 11;
@@ -1234,14 +1348,16 @@ function buildVillagePond(
   const px = POND_CENTER.x;
   const pz = POND_CENTER.z;
 
-  // Shimmering translucent turquoise-sky water surface
-  const waterMat = new THREE.MeshPhysicalMaterial({
+  // Shimmering translucent turquoise-sky water surface.
+  // On mobile, createFabricMaterial drops `transmission` to avoid Three.js's extra
+  // full-scene transmission render pass every frame.
+  const waterMat = createFabricMaterial({
     color: '#6ec9d6',
     roughness: 0.14,
     metalness: 0.06,
     transmission: 0.35,
     transparent: true,
-    opacity: 0.86,
+    opacity: IS_MOBILE ? 0.8 : 0.86,
     clearcoat: 1.0,
     clearcoatRoughness: 0.12,
   });
@@ -2172,40 +2288,51 @@ function buildRingRoad(
   roadGroup.add(buildRibbon(-halfW + 0.18, -halfW + 0.3, 0.052, lineMat, false));
   roadGroup.add(buildRibbon(halfW - 0.3, halfW - 0.18, 0.052, lineMat, true));
 
-  // Dashed warm-white center lane divider around the entire loop
+  // Dashed warm-white center lane divider around the entire loop (instanced: 1 draw call)
   const dashCount = 72;
   const dashGeo = new THREE.BoxGeometry(0.16, 0.016, 2.05);
+  const dashInst = new THREE.InstancedMesh(dashGeo, lineMat, dashCount);
+  dashInst.receiveShadow = true;
+  const dashDummy = new THREE.Object3D();
   for (let i = 0; i < dashCount; i++) {
     const theta = (i / dashCount) * Math.PI * 2;
     const p = sampleRingRoadPoint(theta, 0);
     // Tangent along ellipse: (-radiusX * sin(t), radiusZ * cos(t))
     const tx = -RING_ROAD.radiusX * Math.sin(theta);
     const tz = RING_ROAD.radiusZ * Math.cos(theta);
-    const dash = new THREE.Mesh(dashGeo, lineMat);
-    dash.position.set(p.x, getTerrainHeight(p.x, p.z) + 0.052, p.z);
-    dash.rotation.y = Math.atan2(tx, tz);
-    dash.receiveShadow = true;
-    roadGroup.add(dash);
+    dashDummy.position.set(p.x, getTerrainHeight(p.x, p.z) + 0.052, p.z);
+    dashDummy.rotation.set(0, Math.atan2(tx, tz), 0);
+    dashDummy.scale.set(1, 1, 1);
+    dashDummy.updateMatrix();
+    dashInst.setMatrixAt(i, dashDummy.matrix);
   }
+  dashInst.instanceMatrix.needsUpdate = true;
+  roadGroup.add(dashInst);
 
   // Cute zebra crosswalk on the south ring road connecting the village lane to the parking lot
   const crossZ = RING_ROAD.centerZ + RING_ROAD.radiusZ;
   const stripeGeo = new THREE.BoxGeometry(0.45, 0.016, RING_ROAD.width - 1.0);
+  const stripeInst = new THREE.InstancedMesh(stripeGeo, lineMat, 7);
+  stripeInst.receiveShadow = true;
   for (let i = -3; i <= 3; i++) {
     const sx = i * 0.85;
-    const stripe = new THREE.Mesh(stripeGeo, lineMat);
-    stripe.position.set(sx, getTerrainHeight(sx, crossZ) + 0.054, crossZ);
-    stripe.receiveShadow = true;
-    roadGroup.add(stripe);
+    dashDummy.position.set(sx, getTerrainHeight(sx, crossZ) + 0.054, crossZ);
+    dashDummy.rotation.set(0, 0, 0);
+    dashDummy.scale.set(1, 1, 1);
+    dashDummy.updateMatrix();
+    stripeInst.setMatrixAt(i + 3, dashDummy.matrix);
   }
+  stripeInst.instanceMatrix.needsUpdate = true;
+  roadGroup.add(stripeInst);
 
-  // Storybook roadside lantern posts along the outer edge of the ring road
+  // Storybook roadside lantern posts along the outer edge of the ring road (instanced)
   const lampCount = 18;
   const postGeo = new THREE.CylinderGeometry(0.08, 0.11, 2.75, 8);
   const armGeo = new THREE.BoxGeometry(0.08, 0.08, 0.55);
   const bulbGeo = new THREE.SphereGeometry(0.18, 10, 8);
   const capGeo = new THREE.ConeGeometry(0.24, 0.18, 8);
 
+  const roadLamps: Array<{ x: number; y: number; z: number; yaw: number }> = [];
   for (let i = 0; i < lampCount; i++) {
     const theta = (i / lampCount) * Math.PI * 2;
     const p = sampleRingRoadPoint(theta, halfW + 1.05);
@@ -2217,27 +2344,66 @@ function buildRingRoad(
     )
       continue;
 
-    const lamp = new THREE.Group();
-    lamp.position.set(p.x, getTerrainHeight(p.x, p.z), p.z);
-    // Face inward toward the road centerline
-    lamp.rotation.y = Math.atan2(-p.nx, -p.nz);
-
-    const post = new THREE.Mesh(postGeo, woodMat);
-    post.position.y = 1.375;
-    post.castShadow = true;
-    const arm = new THREE.Mesh(armGeo, woodMat);
-    arm.position.set(0, 2.68, 0.24);
-    const bulb = new THREE.Mesh(bulbGeo, lampGlowMat);
-    bulb.position.set(0, 2.5, 0.48);
-    const halo = new THREE.Sprite(roadHaloMat);
-    halo.position.set(0, 2.5, 0.48);
-    halo.scale.set(2.1, 2.1, 1);
-    const cap = new THREE.Mesh(capGeo, woodMat);
-    cap.position.set(0, 2.7, 0.48);
-
-    lamp.add(post, arm, bulb, halo, cap);
-    roadGroup.add(lamp);
+    const y = getTerrainHeight(p.x, p.z);
+    const yaw = Math.atan2(-p.nx, -p.nz);
+    roadLamps.push({ x: p.x, y, z: p.z, yaw });
     colliders.push({ x: p.x, z: p.z, radius: 0.35, height: 2.8 });
+  }
+
+  if (roadLamps.length > 0) {
+    const postInst = new THREE.InstancedMesh(postGeo, woodMat, roadLamps.length);
+    postInst.castShadow = !IS_MOBILE;
+    const armInst = new THREE.InstancedMesh(armGeo, woodMat, roadLamps.length);
+    const bulbInst = new THREE.InstancedMesh(bulbGeo, lampGlowMat, roadLamps.length);
+    const capInst = new THREE.InstancedMesh(capGeo, woodMat, roadLamps.length);
+
+    const lampObj = new THREE.Object3D();
+    const partObj = new THREE.Object3D();
+    const mat = new THREE.Matrix4();
+    const haloPos = new THREE.Vector3();
+
+    for (let i = 0; i < roadLamps.length; i++) {
+      const l = roadLamps[i];
+      lampObj.position.set(l.x, l.y, l.z);
+      lampObj.rotation.set(0, l.yaw, 0);
+      lampObj.scale.set(1, 1, 1);
+      lampObj.updateMatrix();
+
+      partObj.rotation.set(0, 0, 0);
+      partObj.scale.set(1, 1, 1);
+
+      partObj.position.set(0, 1.375, 0);
+      partObj.updateMatrix();
+      mat.multiplyMatrices(lampObj.matrix, partObj.matrix);
+      postInst.setMatrixAt(i, mat);
+
+      partObj.position.set(0, 2.68, 0.24);
+      partObj.updateMatrix();
+      mat.multiplyMatrices(lampObj.matrix, partObj.matrix);
+      armInst.setMatrixAt(i, mat);
+
+      partObj.position.set(0, 2.5, 0.48);
+      partObj.updateMatrix();
+      mat.multiplyMatrices(lampObj.matrix, partObj.matrix);
+      bulbInst.setMatrixAt(i, mat);
+
+      partObj.position.set(0, 2.7, 0.48);
+      partObj.updateMatrix();
+      mat.multiplyMatrices(lampObj.matrix, partObj.matrix);
+      capInst.setMatrixAt(i, mat);
+
+      haloPos.set(0, 2.5, 0.48).applyMatrix4(lampObj.matrix);
+      const halo = new THREE.Sprite(roadHaloMat);
+      halo.position.copy(haloPos);
+      halo.scale.set(2.1, 2.1, 1);
+      roadGroup.add(halo);
+    }
+
+    postInst.instanceMatrix.needsUpdate = true;
+    armInst.instanceMatrix.needsUpdate = true;
+    bulbInst.instanceMatrix.needsUpdate = true;
+    capInst.instanceMatrix.needsUpdate = true;
+    roadGroup.add(postInst, armInst, bulbInst, capInst);
   }
 
   parent.add(roadGroup);
@@ -2466,7 +2632,7 @@ function buildVillageStreetLamps(
   lampGlowMats: THREE.MeshStandardMaterial[],
   lampHaloMats: THREE.SpriteMaterial[],
   lampPoolMats: THREE.MeshBasicMaterial[],
-  lampPointLights: THREE.PointLight[]
+  lampLightAnchors: THREE.Vector3[]
 ): void {
   const lampsGroup = new THREE.Group();
   const ironMat = new THREE.MeshStandardMaterial({
@@ -2556,6 +2722,8 @@ function buildVillageStreetLamps(
     [9.6, 47.2, Math.PI, false],
   ];
 
+  const placedLamps: Array<{ x: number; y: number; z: number; yaw: number }> = [];
+
   for (const [x, z, yaw, hasPointLight] of spots) {
     // Keep clear of pond basin & existing buildings/trees/props
     if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.z) < POND_RADIUS + 1.0) continue;
@@ -2569,82 +2737,93 @@ function buildVillageStreetLamps(
     }
     if (blocked) continue;
 
-    const lamp = new THREE.Group();
     const y = getTerrainHeight(x, z);
-    lamp.position.set(x, y, z);
-    lamp.rotation.y = yaw;
+    placedLamps.push({ x, y, z, yaw });
+    if (hasPointLight) {
+      lampLightAnchors.push(new THREE.Vector3(x, y + 3.15, z));
+    }
+    colliders.push({ x, z, radius: 0.28, height: 3.7 });
+  }
 
-    const plinth = new THREE.Mesh(plinthGeo, ironMat);
-    plinth.position.y = 0.17;
-    plinth.castShadow = true;
-    plinth.receiveShadow = true;
+  const n = placedLamps.length;
+  if (n === 0) return;
 
-    const collar = new THREE.Mesh(collarGeo, bronzeMat);
-    collar.position.y = 0.42;
-    collar.castShadow = true;
+  const plinthInst = new THREE.InstancedMesh(plinthGeo, ironMat, n);
+  plinthInst.castShadow = !IS_MOBILE;
+  plinthInst.receiveShadow = !IS_MOBILE;
+  const collarInst = new THREE.InstancedMesh(collarGeo, bronzeMat, n);
+  const poleInst = new THREE.InstancedMesh(poleGeo, ironMat, n);
+  poleInst.castShadow = true;
+  const ringInst = new THREE.InstancedMesh(ringGeo, bronzeMat, n);
+  const crossBarInst = new THREE.InstancedMesh(crossBarGeo, ironMat, n);
+  const knobInst = new THREE.InstancedMesh(knobGeo, bronzeMat, n * 2);
+  const lanternBaseInst = new THREE.InstancedMesh(lanternBaseGeo, ironMat, n);
+  const lanternGlassInst = new THREE.InstancedMesh(lanternGlassGeo, glassMat, n);
+  const lanternCapInst = new THREE.InstancedMesh(lanternCapGeo, ironMat, n);
+  const finialInst = new THREE.InstancedMesh(finialGeo, bronzeMat, n);
+  const poolInst = new THREE.InstancedMesh(poolGeo, poolMat, n);
 
-    const pole = new THREE.Mesh(poleGeo, ironMat);
-    pole.position.y = 1.72;
-    pole.castShadow = true;
+  const lampObj = new THREE.Object3D();
+  const partObj = new THREE.Object3D();
+  const mat = new THREE.Matrix4();
 
-    const ring = new THREE.Mesh(ringGeo, bronzeMat);
-    ring.position.y = 2.68;
-    ring.rotation.x = Math.PI / 2;
+  const setPart = (
+    inst: THREE.InstancedMesh,
+    index: number,
+    px: number,
+    py: number,
+    pz: number,
+    rx = 0
+  ) => {
+    partObj.position.set(px, py, pz);
+    partObj.rotation.set(rx, 0, 0);
+    partObj.scale.set(1, 1, 1);
+    partObj.updateMatrix();
+    mat.multiplyMatrices(lampObj.matrix, partObj.matrix);
+    inst.setMatrixAt(index, mat);
+  };
 
-    const crossBar = new THREE.Mesh(crossBarGeo, ironMat);
-    crossBar.position.y = 2.86;
-    const knobL = new THREE.Mesh(knobGeo, bronzeMat);
-    knobL.position.set(-0.28, 2.86, 0);
-    const knobR = new THREE.Mesh(knobGeo, bronzeMat);
-    knobR.position.set(0.28, 2.86, 0);
+  for (let i = 0; i < n; i++) {
+    const l = placedLamps[i];
+    lampObj.position.set(l.x, l.y, l.z);
+    lampObj.rotation.set(0, l.yaw, 0);
+    lampObj.scale.set(1, 1, 1);
+    lampObj.updateMatrix();
 
-    const lanternBase = new THREE.Mesh(lanternBaseGeo, ironMat);
-    lanternBase.position.y = 3.04;
-
-    const lanternGlass = new THREE.Mesh(lanternGlassGeo, glassMat);
-    lanternGlass.position.y = 3.28;
-
-    const lanternCap = new THREE.Mesh(lanternCapGeo, ironMat);
-    lanternCap.position.y = 3.57;
-    lanternCap.castShadow = true;
-
-    const finial = new THREE.Mesh(finialGeo, bronzeMat);
-    finial.position.y = 3.71;
+    setPart(plinthInst, i, 0, 0.17, 0);
+    setPart(collarInst, i, 0, 0.42, 0);
+    setPart(poleInst, i, 0, 1.72, 0);
+    setPart(ringInst, i, 0, 2.68, 0, Math.PI / 2);
+    setPart(crossBarInst, i, 0, 2.86, 0);
+    setPart(knobInst, i * 2, -0.28, 2.86, 0);
+    setPart(knobInst, i * 2 + 1, 0.28, 2.86, 0);
+    setPart(lanternBaseInst, i, 0, 3.04, 0);
+    setPart(lanternGlassInst, i, 0, 3.28, 0);
+    setPart(lanternCapInst, i, 0, 3.57, 0);
+    setPart(finialInst, i, 0, 3.71, 0);
+    setPart(poolInst, i, 0, 0.055, 0, -Math.PI / 2);
 
     const halo = new THREE.Sprite(haloMat);
-    halo.position.y = 3.28;
+    halo.position.set(l.x, l.y + 3.28, l.z);
     halo.scale.set(2.5, 2.5, 1);
+    lampsGroup.add(halo);
+  }
 
-    const pool = new THREE.Mesh(poolGeo, poolMat);
-    pool.rotation.x = -Math.PI / 2;
-    pool.position.y = 0.055;
-
-    lamp.add(
-      plinth,
-      collar,
-      pole,
-      ring,
-      crossBar,
-      knobL,
-      knobR,
-      lanternBase,
-      lanternGlass,
-      lanternCap,
-      finial,
-      halo,
-      pool
-    );
-
-    if (hasPointLight) {
-      const pointLight = new THREE.PointLight('#ffbe6b', 0, 15, 1.85);
-      pointLight.position.y = 3.15;
-      pointLight.visible = false;
-      lamp.add(pointLight);
-      lampPointLights.push(pointLight);
-    }
-
-    lampsGroup.add(lamp);
-    colliders.push({ x, z, radius: 0.28, height: 3.7 });
+  for (const inst of [
+    plinthInst,
+    collarInst,
+    poleInst,
+    ringInst,
+    crossBarInst,
+    knobInst,
+    lanternBaseInst,
+    lanternGlassInst,
+    lanternCapInst,
+    finialInst,
+    poolInst,
+  ]) {
+    inst.instanceMatrix.needsUpdate = true;
+    lampsGroup.add(inst);
   }
 
   parent.add(lampsGroup);

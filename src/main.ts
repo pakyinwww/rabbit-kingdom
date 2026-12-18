@@ -34,6 +34,13 @@ import {
   type TimeOfDayMode,
 } from './world/timeOfDay';
 import { getLocale, setLocale, t, type BbqFoodId, type Locale } from './i18n/translations';
+import {
+  getQualityConfig,
+  IS_MOBILE,
+  loadInitialQualityPreset,
+  QUALITY_STORAGE_KEY,
+  type QualityPreset,
+} from './config/performance';
 
 const TIME_MODE_STORAGE_KEY = 'rabbit-kingdom-time-mode';
 
@@ -59,19 +66,22 @@ function init(): void {
   const canvas = document.getElementById('scene-canvas') as HTMLCanvasElement;
   const switcherEl = document.getElementById('rabbit-switcher') as HTMLElement;
 
-  const isMobileDevice =
-    window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 820;
+  const isMobileDevice = IS_MOBILE;
+  let qualityPreset: QualityPreset = loadInitialQualityPreset();
+  const initialQuality = getQualityConfig(qualityPreset);
 
   // --- Renderer ---
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: !isMobileDevice || window.devicePixelRatio < 2,
+    antialias: !isMobileDevice,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileDevice ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, initialQuality.maxPixelRatio));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = initialQuality.shadowsEnabled;
+  renderer.shadowMap.type = initialQuality.softShadows
+    ? THREE.PCFSoftShadowMap
+    : THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
 
@@ -105,9 +115,8 @@ function init(): void {
 
   const sunLight = new THREE.DirectionalLight('#fff2d9', 1.95);
   sunLight.position.set(22, 30, 18);
-  sunLight.castShadow = true;
-  const shadowSize = isMobileDevice ? 1024 : 2048;
-  sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+  sunLight.castShadow = initialQuality.shadowsEnabled;
+  sunLight.shadow.mapSize.set(initialQuality.shadowMapSize, initialQuality.shadowMapSize);
   sunLight.shadow.camera.near = 2;
   sunLight.shadow.camera.far = 90;
   sunLight.shadow.camera.left = -32;
@@ -125,6 +134,7 @@ function init(): void {
 
   // --- World, Cottage Interior, Cozy Car & Rabbit Family ---
   const village = buildCottageVillage(scene);
+  village.setMaxLampLights(initialQuality.maxLampLights);
   skyAtmosphere.update(
     initialPreset,
     0,
@@ -289,6 +299,11 @@ function init(): void {
   const settingsTimeHintEl = document.getElementById('settings-time-hint') as HTMLElement;
   const timeOptionButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[data-time-mode]')
+  );
+  const settingsQualityLabelEl = document.getElementById('settings-quality-label') as HTMLElement;
+  const settingsQualityHintEl = document.getElementById('settings-quality-hint') as HTMLElement;
+  const qualityOptionButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-quality-preset]')
   );
   const bbqPromptEl = document.getElementById('bbq-prompt') as HTMLElement;
   const bbqToggleBtn = document.getElementById('bbq-toggle-btn') as HTMLButtonElement;
@@ -2240,9 +2255,76 @@ function init(): void {
     settingsTimeHintEl.textContent =
       timeOfDayMode === 'auto' ? `${tr.settings.autoHintPrefix}${labelMap[activeTimeOfDay]}` : '';
 
+    settingsQualityLabelEl.textContent = tr.settings.qualityLabel;
+    const qualityLabelMap: Record<QualityPreset, string> = {
+      low: tr.settings.qualityLow,
+      medium: tr.settings.qualityMedium,
+      high: tr.settings.qualityHigh,
+    };
+    const qualityHintMap: Record<QualityPreset, string> = {
+      low: tr.settings.qualityHintLow,
+      medium: tr.settings.qualityHintMedium,
+      high: tr.settings.qualityHintHigh,
+    };
+    for (const btn of qualityOptionButtons) {
+      const preset = btn.dataset.qualityPreset as QualityPreset | undefined;
+      if (!preset) continue;
+      btn.textContent = qualityLabelMap[preset];
+      const isSelected = preset === qualityPreset;
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-pressed', String(isSelected));
+    }
+    settingsQualityHintEl.textContent = qualityHintMap[qualityPreset];
+
     const open = isSettingsOpen();
     settingsBtn.classList.toggle('active', open);
     settingsBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  function applyQualityPreset(preset: QualityPreset): void {
+    qualityPreset = preset;
+    const cfg = getQualityConfig(preset);
+    const nextShadowType = cfg.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    const shadowModeChanged =
+      renderer.shadowMap.enabled !== cfg.shadowsEnabled ||
+      renderer.shadowMap.type !== nextShadowType;
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, cfg.maxPixelRatio));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = cfg.shadowsEnabled;
+    renderer.shadowMap.type = nextShadowType;
+    sunLight.castShadow = cfg.shadowsEnabled;
+    if (
+      sunLight.shadow.mapSize.x !== cfg.shadowMapSize ||
+      sunLight.shadow.mapSize.y !== cfg.shadowMapSize
+    ) {
+      sunLight.shadow.mapSize.set(cfg.shadowMapSize, cfg.shadowMapSize);
+      if (sunLight.shadow.map) {
+        sunLight.shadow.map.dispose();
+        sunLight.shadow.map = null;
+      }
+    }
+    if (shadowModeChanged) {
+      renderer.shadowMap.needsUpdate = true;
+      scene.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mat = (obj as THREE.Mesh).material;
+          if (Array.isArray(mat)) {
+            for (const m of mat) m.needsUpdate = true;
+          } else if (mat) {
+            mat.needsUpdate = true;
+          }
+        }
+      });
+    }
+    village.setMaxLampLights(cfg.maxLampLights);
+
+    try {
+      window.localStorage.setItem(QUALITY_STORAGE_KEY, preset);
+    } catch {
+      // ignore storage errors
+    }
+    updateSettingsHud();
   }
 
   function openSettingsModal(): void {
@@ -2284,6 +2366,14 @@ function init(): void {
       const mode = btn.dataset.timeMode as TimeOfDayMode | undefined;
       if (mode) {
         setTimeOfDayMode(mode);
+      }
+    });
+  }
+  for (const btn of qualityOptionButtons) {
+    btn.addEventListener('click', () => {
+      const preset = btn.dataset.qualityPreset as QualityPreset | undefined;
+      if (preset) {
+        applyQualityPreset(preset);
       }
     });
   }
@@ -3666,11 +3756,12 @@ function init(): void {
     }
 
     weddingCamera.update(dt, elapsed);
-    village.update(dt, elapsed);
+    const focusPos = isWeddingPhotoActive ? photoStageCenter : activePos;
+    village.update(dt, elapsed, focusPos);
     if (isLockBackMode && !isWeddingPhotoActive) {
       followCamera.followBackYaw(getActiveFacingYaw(), dt);
     }
-    followCamera.update(isWeddingPhotoActive ? photoStageCenter : activePos, dt);
+    followCamera.update(focusPos, dt);
 
     renderer.render(scene, camera);
   }

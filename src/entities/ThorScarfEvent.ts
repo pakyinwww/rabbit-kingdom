@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createFabricMaterial } from '../config/performance';
 import { createClothingTexture } from '../textures/proceduralTextures';
 import { getTerrainHeight } from '../world/terrain';
 import type { RabbitActor } from './rabbitFamily';
@@ -33,7 +34,7 @@ export class ThorScarfEvent {
     // --- Dropped 3D Red-White Gingham Scarf ---
     this.droppedScarf = new THREE.Group();
     const scarfTex = createClothingTexture('gingham', '#c94343', '#ffffff');
-    const scarfMat = new THREE.MeshPhysicalMaterial({
+    const scarfMat = createFabricMaterial({
       map: scarfTex,
       roughness: 0.85,
       emissive: '#6ad5ff',

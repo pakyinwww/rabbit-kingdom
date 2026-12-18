@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createFabricMaterial, IS_MOBILE } from '../config/performance';
 
 export interface CottageInterior {
   root: THREE.Group;
@@ -90,13 +91,13 @@ export function buildCottageInterior(): CottageInterior {
   const wallMat = new THREE.MeshStandardMaterial({ color: '#fff6e8', roughness: 0.92 });
   const woodMat = new THREE.MeshStandardMaterial({ color: '#b58459', roughness: 0.8 });
   const darkWoodMat = new THREE.MeshStandardMaterial({ color: '#8f623d', roughness: 0.84 });
-  const pillowMat = new THREE.MeshPhysicalMaterial({
+  const pillowMat = createFabricMaterial({
     color: '#fffbf2',
     roughness: 0.9,
     sheen: 0.5,
     sheenColor: new THREE.Color('#ffffff'),
   });
-  const blanketMat = new THREE.MeshPhysicalMaterial({
+  const blanketMat = createFabricMaterial({
     color: '#b9decb',
     roughness: 0.88,
     sheen: 0.45,
@@ -209,7 +210,7 @@ export function buildCottageInterior(): CottageInterior {
 
   const lampLight = new THREE.PointLight('#ffd28a', 2.4, 14, 1.4);
   lampLight.position.set(0.55, 1.65, -3.0);
-  lampLight.castShadow = true;
+  lampLight.castShadow = !IS_MOBILE;
   root.add(lampLight);
 
   const roomAmbient = new THREE.HemisphereLight('#fff8eb', '#d9b88f', 0.9);
