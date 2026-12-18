@@ -6,7 +6,20 @@ import { cancelNpcBbq, cancelNpcPark, cancelNpcPond, type RabbitActor } from './
 
 export type LampRepairPhase = 'idle' | 'walking' | 'repairing' | 'celebrating';
 
+interface LampRepairWorker {
+  actor: RabbitActor;
+  phase: LampRepairPhase;
+  checkTimer: number;
+  targetLampId: number;
+  phaseTimer: number;
+  walkTimer: number;
+  stuckTimer: number;
+  avoidSide: number;
+  standTarget: THREE.Vector3;
+}
+
 const INITIAL_CHECK_DELAY = 10.0;
+const WORKER_STAGGER_DELAY = 2.5;
 const PATROL_CHECK_INTERVAL = 16.0;
 const BUSY_RETRY_INTERVAL = 3.0;
 const REPAIR_DURATION = 3.2;
@@ -17,79 +30,104 @@ function pickLine(lines: string[]): string {
   return lines[Math.floor(Math.random() * lines.length)];
 }
 
+function getRepairLines(actor: RabbitActor) {
+  const lampRepair = t().lampRepair;
+  return lampRepair.byRabbit?.[actor.doll.config.id] ?? lampRepair;
+}
+
 /**
- * Periodic lamppost maintenance routine for 大B (heartie).
- * Checks on a schedule for any snapped lampposts, trots over with a 3D wrench,
- * tightens/lifts them back upright, and continues until every broken lamp is fixed.
+ * Periodic lamppost maintenance routine for the village repair crew
+ * (大B / heartie, 木咀兔 / clover, and 大B 2 號 / peachy).
+ * Each free crew member checks on a schedule for unclaimed snapped lampposts,
+ * trots over with a 3D wrench, tightens/lifts them back upright, and continues
+ * until every broken lamp is fixed.
  */
 export class LampRepairRoutine {
-  public phase: LampRepairPhase = 'idle';
-  private readonly actor: RabbitActor | null;
+  private readonly workers: LampRepairWorker[];
+  private readonly workerByActor = new Map<RabbitActor, LampRepairWorker>();
   private readonly village: VillageWorld;
 
-  private checkTimer = INITIAL_CHECK_DELAY;
-  private targetLampId = -1;
-  private phaseTimer = 0;
-  private walkTimer = 0;
-  private stuckTimer = 0;
-  private avoidSide = 1;
-  private readonly standTarget = new THREE.Vector3();
-
-  constructor(actor: RabbitActor | null, village: VillageWorld) {
-    this.actor = actor;
+  constructor(actors: RabbitActor[], village: VillageWorld) {
     this.village = village;
+    this.workers = actors.map((actor, idx) => {
+      const worker: LampRepairWorker = {
+        actor,
+        phase: 'idle',
+        checkTimer: INITIAL_CHECK_DELAY + idx * WORKER_STAGGER_DELAY,
+        targetLampId: -1,
+        phaseTimer: 0,
+        walkTimer: 0,
+        stuckTimer: 0,
+        avoidSide: 1,
+        standTarget: new THREE.Vector3(),
+      };
+      this.workerByActor.set(actor, worker);
+      return worker;
+    });
   }
 
   public isActive(): boolean {
-    return this.phase !== 'idle';
+    return this.workers.some((w) => w.phase !== 'idle');
   }
 
   public isActiveFor(actor: RabbitActor): boolean {
-    return this.phase !== 'idle' && this.actor === actor;
+    const worker = this.workerByActor.get(actor);
+    return Boolean(worker && worker.phase !== 'idle');
   }
 
-  /** Cleanly aborts an in-progress repair (e.g. player switches to 大B, talks, or takes a photo). */
-  public cancel(): void {
-    if (this.phase === 'idle') return;
-    if (this.targetLampId >= 0) {
-      this.village.cancelRepairLampPost(this.targetLampId);
-    }
-    if (this.actor) {
-      this.actor.isRepairingLamp = false;
-      this.actor.doll.setWrenchVisible(false);
-    }
-    this.phase = 'idle';
-    this.targetLampId = -1;
-    this.phaseTimer = 0;
-    this.walkTimer = 0;
-    this.stuckTimer = 0;
-    this.checkTimer = Math.max(this.checkTimer, 6.0);
-  }
-
-  /** Advances the periodic patrol timer when 大B is idle. */
-  public updateSchedule(dt: number, canStart: boolean): void {
-    if (this.phase !== 'idle' || !this.actor) return;
-    this.checkTimer -= dt;
-    if (this.checkTimer > 0) return;
-
-    if (!canStart) {
-      this.checkTimer = BUSY_RETRY_INTERVAL;
+  /** Cleanly aborts an in-progress repair for one actor (or all actors if omitted). */
+  public cancel(actor?: RabbitActor): void {
+    if (actor) {
+      const worker = this.workerByActor.get(actor);
+      if (worker) this.cancelWorker(worker);
       return;
     }
-
-    const nextLamp = this.findNearestBrokenLamp();
-    if (!nextLamp) {
-      this.checkTimer = PATROL_CHECK_INTERVAL;
-      return;
+    for (const worker of this.workers) {
+      this.cancelWorker(worker);
     }
-
-    this.dispatchToLamp(nextLamp, true);
   }
 
-  /** Moves and animates 大B while actively walking to or repairing a broken lamppost. */
-  public updateActor(dt: number, elapsed: number): void {
-    const actor = this.actor;
-    if (!actor || this.phase === 'idle') return;
+  private cancelWorker(worker: LampRepairWorker): void {
+    if (worker.phase === 'idle') return;
+    if (worker.targetLampId >= 0) {
+      this.village.cancelRepairLampPost(worker.targetLampId);
+    }
+    worker.actor.isRepairingLamp = false;
+    worker.actor.doll.setWrenchVisible(false);
+    worker.phase = 'idle';
+    worker.targetLampId = -1;
+    worker.phaseTimer = 0;
+    worker.walkTimer = 0;
+    worker.stuckTimer = 0;
+    worker.checkTimer = Math.max(worker.checkTimer, 6.0);
+  }
+
+  /** Advances the periodic patrol timers for each idle crew member. */
+  public updateSchedule(dt: number, canStart: (actor: RabbitActor) => boolean): void {
+    for (const worker of this.workers) {
+      if (worker.phase !== 'idle') continue;
+      worker.checkTimer -= dt;
+      if (worker.checkTimer > 0) continue;
+
+      if (!canStart(worker.actor)) {
+        worker.checkTimer = BUSY_RETRY_INTERVAL;
+        continue;
+      }
+
+      const nextLamp = this.findNearestBrokenLamp(worker);
+      if (!nextLamp) {
+        worker.checkTimer = PATROL_CHECK_INTERVAL;
+        continue;
+      }
+
+      this.dispatchToLamp(worker, nextLamp, true);
+    }
+  }
+
+  /** Moves and animates a crew member while actively walking to or repairing a broken lamppost. */
+  public updateActor(actor: RabbitActor, dt: number, elapsed: number): void {
+    const worker = this.workerByActor.get(actor);
+    if (!worker || worker.phase === 'idle') return;
 
     if (
       actor.knockedDownTimer > 0 ||
@@ -100,44 +138,49 @@ export class LampRepairRoutine {
       actor.isOnBus ||
       actor.vehicleTransition !== null
     ) {
-      this.cancel();
+      this.cancelWorker(worker);
       return;
     }
 
     const pos = actor.doll.root.position;
 
-    if (this.phase === 'walking') {
-      const lamp = this.village.lampPosts[this.targetLampId];
+    if (worker.phase === 'walking') {
+      const lamp = this.village.lampPosts[worker.targetLampId];
       if (!lamp || lamp.state !== 'broken') {
-        const another = this.findNearestBrokenLamp();
+        const another = this.findNearestBrokenLamp(worker);
         if (another) {
-          this.dispatchToLamp(another, false);
+          this.dispatchToLamp(worker, another, false);
         } else {
-          this.finishRound();
+          this.finishRound(worker);
         }
         return;
       }
 
-      this.walkTimer -= dt;
-      if (this.walkTimer <= 0) {
-        this.cancel();
+      worker.walkTimer -= dt;
+      if (worker.walkTimer <= 0) {
+        this.cancelWorker(worker);
         return;
       }
 
-      const dx = this.standTarget.x - pos.x;
-      const dz = this.standTarget.z - pos.z;
+      const dx = worker.standTarget.x - pos.x;
+      const dz = worker.standTarget.z - pos.z;
       const dist = Math.hypot(dx, dz);
       const distToLamp = Math.hypot(lamp.x - pos.x, lamp.z - pos.z);
 
       if (dist <= 0.35 || distToLamp <= lamp.radius + 1.05) {
         actor.velocity.set(0, 0, 0);
         if (!this.village.startRepairLampPost(lamp.id)) {
-          this.finishRound();
+          const another = this.findNearestBrokenLamp(worker);
+          if (another) {
+            this.dispatchToLamp(worker, another, false);
+          } else {
+            this.finishRound(worker);
+          }
           return;
         }
-        this.phase = 'repairing';
-        this.phaseTimer = 0;
-        actor.dialogueCloud.showTemporaryLine(pickLine(t().lampRepair.fixingLines), 3.0);
+        worker.phase = 'repairing';
+        worker.phaseTimer = 0;
+        actor.dialogueCloud.showTemporaryLine(pickLine(getRepairLines(actor).fixingLines), 3.0);
         return;
       }
 
@@ -146,9 +189,9 @@ export class LampRepairRoutine {
       let dirZ = dz / Math.max(dist, 1e-4);
 
       // Gentle sidestep around cottages/trees if progress stalls
-      if (this.stuckTimer > 0.45) {
-        const perpX = -dirZ * this.avoidSide;
-        const perpZ = dirX * this.avoidSide;
+      if (worker.stuckTimer > 0.45) {
+        const perpX = -dirZ * worker.avoidSide;
+        const perpZ = dirX * worker.avoidSide;
         const blend = 0.65;
         const bx = dirX * (1 - blend) + perpX * blend;
         const bz = dirZ * (1 - blend) + perpZ * blend;
@@ -168,13 +211,13 @@ export class LampRepairRoutine {
 
       const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
       if (moved < step * 0.25) {
-        this.stuckTimer += dt;
-        if (this.stuckTimer > 2.2) {
-          this.avoidSide *= -1;
-          this.stuckTimer = 0.5;
+        worker.stuckTimer += dt;
+        if (worker.stuckTimer > 2.2) {
+          worker.avoidSide *= -1;
+          worker.stuckTimer = 0.5;
         }
       } else {
-        this.stuckTimer = Math.max(0, this.stuckTimer - dt * 1.5);
+        worker.stuckTimer = Math.max(0, worker.stuckTimer - dt * 1.5);
       }
 
       const moveYaw = Math.atan2(dirX, dirZ);
@@ -194,10 +237,10 @@ export class LampRepairRoutine {
         isGrounded: actor.isGrounded,
         justLanded,
       });
-    } else if (this.phase === 'repairing') {
-      const lamp = this.village.lampPosts[this.targetLampId];
+    } else if (worker.phase === 'repairing') {
+      const lamp = this.village.lampPosts[worker.targetLampId];
       if (!lamp || lamp.state !== 'repairing') {
-        this.finishRound();
+        this.finishRound(worker);
         return;
       }
 
@@ -212,8 +255,8 @@ export class LampRepairRoutine {
         actor.doll.root.rotation.y += yawDiff * (1 - Math.exp(-12 * dt));
       }
 
-      this.phaseTimer += dt;
-      const progress = THREE.MathUtils.clamp(this.phaseTimer / REPAIR_DURATION, 0, 1);
+      worker.phaseTimer += dt;
+      const progress = THREE.MathUtils.clamp(worker.phaseTimer / REPAIR_DURATION, 0, 1);
       this.village.setLampRepairProgress(lamp.id, progress);
 
       const justLanded = this.stepGrounding(actor, dt);
@@ -231,13 +274,13 @@ export class LampRepairRoutine {
 
       if (progress >= 1) {
         this.village.completeRepairLampPost(lamp.id);
-        this.targetLampId = -1;
-        this.phase = 'celebrating';
-        this.phaseTimer = CELEBRATE_DURATION;
-        actor.dialogueCloud.showTemporaryLine(pickLine(t().lampRepair.doneLines), 3.4);
+        worker.targetLampId = -1;
+        worker.phase = 'celebrating';
+        worker.phaseTimer = CELEBRATE_DURATION;
+        actor.dialogueCloud.showTemporaryLine(pickLine(getRepairLines(actor).doneLines), 3.4);
       }
-    } else if (this.phase === 'celebrating') {
-      this.phaseTimer -= dt;
+    } else if (worker.phase === 'celebrating') {
+      worker.phaseTimer -= dt;
       const justLanded = this.stepGrounding(actor, dt);
       actor.doll.updateAnimation({
         dt,
@@ -250,24 +293,33 @@ export class LampRepairRoutine {
         expression: 'happy',
       });
 
-      if (this.phaseTimer <= 0) {
-        const nextLamp = this.findNearestBrokenLamp();
+      if (worker.phaseTimer <= 0) {
+        const nextLamp = this.findNearestBrokenLamp(worker);
         if (nextLamp) {
-          this.dispatchToLamp(nextLamp, false);
+          this.dispatchToLamp(worker, nextLamp, false);
         } else {
-          this.finishRound();
+          this.finishRound(worker);
         }
       }
     }
   }
 
-  private findNearestBrokenLamp(): BreakableLampPost | null {
-    if (!this.actor) return null;
-    const pos = this.actor.doll.root.position;
+  private isLampClaimed(lampId: number, excludeWorker: LampRepairWorker): boolean {
+    for (const other of this.workers) {
+      if (other !== excludeWorker && other.phase !== 'idle' && other.targetLampId === lampId) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private findNearestBrokenLamp(worker: LampRepairWorker): BreakableLampPost | null {
+    const pos = worker.actor.doll.root.position;
     let best: BreakableLampPost | null = null;
     let bestDistSq = Infinity;
     for (const lamp of this.village.lampPosts) {
       if (lamp.state !== 'broken') continue;
+      if (this.isLampClaimed(lamp.id, worker)) continue;
       const dx = lamp.x - pos.x;
       const dz = lamp.z - pos.z;
       const dSq = dx * dx + dz * dz;
@@ -279,9 +331,12 @@ export class LampRepairRoutine {
     return best;
   }
 
-  private dispatchToLamp(lamp: BreakableLampPost, showDispatchLine: boolean): void {
-    const actor = this.actor;
-    if (!actor) return;
+  private dispatchToLamp(
+    worker: LampRepairWorker,
+    lamp: BreakableLampPost,
+    showDispatchLine: boolean
+  ): void {
+    const actor = worker.actor;
 
     cancelNpcBbq(actor);
     cancelNpcPark(actor);
@@ -300,30 +355,28 @@ export class LampRepairRoutine {
     const standDist = lamp.radius + 0.72;
     const sx = lamp.x + nx * standDist;
     const sz = lamp.z + nz * standDist;
-    this.standTarget.set(sx, getTerrainHeight(sx, sz), sz);
+    worker.standTarget.set(sx, getTerrainHeight(sx, sz), sz);
 
-    this.targetLampId = lamp.id;
-    this.phase = 'walking';
-    this.walkTimer = MAX_WALK_DURATION;
-    this.stuckTimer = 0;
-    this.avoidSide = Math.random() < 0.5 ? 1 : -1;
+    worker.targetLampId = lamp.id;
+    worker.phase = 'walking';
+    worker.walkTimer = MAX_WALK_DURATION;
+    worker.stuckTimer = 0;
+    worker.avoidSide = Math.random() < 0.5 ? 1 : -1;
 
     if (showDispatchLine) {
-      actor.dialogueCloud.showTemporaryLine(pickLine(t().lampRepair.dispatchLines), 3.6);
+      actor.dialogueCloud.showTemporaryLine(pickLine(getRepairLines(actor).dispatchLines), 3.6);
     }
   }
 
-  private finishRound(): void {
-    if (this.actor) {
-      this.actor.isRepairingLamp = false;
-      this.actor.doll.setWrenchVisible(false);
-    }
-    this.phase = 'idle';
-    this.targetLampId = -1;
-    this.phaseTimer = 0;
-    this.walkTimer = 0;
-    this.stuckTimer = 0;
-    this.checkTimer = PATROL_CHECK_INTERVAL;
+  private finishRound(worker: LampRepairWorker): void {
+    worker.actor.isRepairingLamp = false;
+    worker.actor.doll.setWrenchVisible(false);
+    worker.phase = 'idle';
+    worker.targetLampId = -1;
+    worker.phaseTimer = 0;
+    worker.walkTimer = 0;
+    worker.stuckTimer = 0;
+    worker.checkTimer = PATROL_CHECK_INTERVAL;
   }
 
   private stepGrounding(actor: RabbitActor, dt: number): boolean {

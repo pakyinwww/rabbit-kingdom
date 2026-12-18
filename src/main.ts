@@ -186,7 +186,12 @@ function init(): void {
   setOnBluebellHit((actor) => thorScarf.trigger(actor));
   const weddingCamera = new WeddingCameraProp(scene);
   const lampRepair = new LampRepairRoutine(
-    rabbits.find((r) => r.doll.config.id === 'heartie') ?? null,
+    rabbits.filter(
+      (r) =>
+        r.doll.config.id === 'heartie' ||
+        r.doll.config.id === 'clover' ||
+        r.doll.config.id === 'peachy'
+    ),
     village
   );
   const stallEvent = new ChristmasStallEvent(rabbits, village.christmasStall, village.colliders);
@@ -552,7 +557,7 @@ function init(): void {
 
   function detachNpcForPhoto(actor: RabbitActor): void {
     if (lampRepair.isActiveFor(actor)) {
-      lampRepair.cancel();
+      lampRepair.cancel(actor);
     }
     if (stallEvent.isActiveFor(actor)) {
       stallEvent.releaseActor(actor);
@@ -860,7 +865,7 @@ function init(): void {
     const player = rabbits[activeIndex];
 
     if (lampRepair.isActiveFor(target)) {
-      lampRepair.cancel();
+      lampRepair.cancel(target);
     }
     if (stallEvent.isActiveFor(target)) {
       stallEvent.releaseActor(target);
@@ -1143,6 +1148,25 @@ function init(): void {
     const spot = village.parkingSpots[kind];
     const pos = getVehicleRoot(kind).position;
     return Math.hypot(pos.x - spot.x, pos.z - spot.z) > 7.5;
+  }
+
+  function isActorFreeForLampRepair(actor: RabbitActor): boolean {
+    if (rabbits[activeIndex] === actor) return false;
+    return (
+      !actor.staysAtHome &&
+      !actor.photoPoseActive &&
+      !actor.talkingToPlayer &&
+      actor.interactionMode === 'none' &&
+      !actor.inRingMatch &&
+      actor.bbqState === 'none' &&
+      !actor.isNpcDriving &&
+      !actor.isNpcBiking &&
+      !actor.isOnBus &&
+      !actor.isRepairingLamp &&
+      !actor.isInStallEvent &&
+      actor.vehicleTransition === null &&
+      actor.knockedDownTimer <= 0
+    );
   }
 
   function isHeartieFreeForValet(): boolean {
@@ -3602,7 +3626,7 @@ function init(): void {
     // If the user switches to the bunny currently NPC-driving, seamlessly take over!
     const targetActor = rabbits[index];
     if (lampRepair.isActiveFor(targetActor)) {
-      lampRepair.cancel();
+      lampRepair.cancel(targetActor);
     }
     if (stallEvent.isActiveFor(targetActor)) {
       stallEvent.releaseActor(targetActor);
@@ -4377,7 +4401,7 @@ function init(): void {
           onHit();
           npcCarStallTarget = false;
           npcBusStallTarget = false;
-          stallEvent.trigger(rabbits[activeIndex], () => lampRepair.cancel());
+          stallEvent.trigger(rabbits[activeIndex], (actor) => lampRepair.cancel(actor));
         }
       }
     };
@@ -5597,7 +5621,7 @@ function init(): void {
             sitting: !isDriver,
           });
         } else if (lampRepair.isActiveFor(actor)) {
-          lampRepair.updateActor(dt, elapsed);
+          lampRepair.updateActor(actor, dt, elapsed);
         } else if (stallEvent.isActiveFor(actor)) {
           stallEvent.updateActor(actor, dt, elapsed);
         } else {
@@ -5645,11 +5669,8 @@ function init(): void {
     }
 
     thorScarf.update(dt, elapsed);
-    stallEvent.update(dt, activeActor, () => lampRepair.cancel());
-    lampRepair.updateSchedule(
-      dt,
-      isHeartieFreeForValet() && Boolean(heartieActor && heartieActor.knockedDownTimer <= 0)
-    );
+    stallEvent.update(dt, activeActor, (actor) => lampRepair.cancel(actor));
+    lampRepair.updateSchedule(dt, isActorFreeForLampRepair);
 
     // Soft plushie-to-plushie collision so bunnies don't clip through each other
     resolveRabbitCollisions(

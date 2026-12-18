@@ -99,7 +99,7 @@ export class ChristmasStallEvent {
   }
 
   /** Triggered right when a car or bus smashes 聖誕兔's stall. */
-  public trigger(activeActor: RabbitActor, cancelLampRepair: () => void): void {
+  public trigger(activeActor: RabbitActor, cancelLampRepair: (actor: RabbitActor) => void): void {
     this.active = true;
     this.eventTimer = 0;
     this.recruitTimer = 0;
@@ -136,7 +136,7 @@ export class ChristmasStallEvent {
   }
 
   /** Advances global event lifecycle, recruitment, and safety timeout. */
-  public update(dt: number, activeActor: RabbitActor, cancelLampRepair: () => void): void {
+  public update(dt: number, activeActor: RabbitActor, cancelLampRepair: (actor: RabbitActor) => void): void {
     if (!this.active) return;
 
     this.eventTimer += dt;
@@ -218,7 +218,7 @@ export class ChristmasStallEvent {
     }
   }
 
-  private recruitAvailable(activeActor: RabbitActor, cancelLampRepair: () => void): void {
+  private recruitAvailable(activeActor: RabbitActor, cancelLampRepair: (actor: RabbitActor) => void): void {
     for (const role of ALL_ROLES) {
       if (this.states.has(role)) continue;
       // Don't re-recruit 訓覺兔, 木咀兔, or 花裙兔 once the stealing spree is over or late in the event
@@ -246,8 +246,8 @@ export class ChristmasStallEvent {
         continue;
       }
 
-      if (role === 'heartie' && actor.isRepairingLamp) {
-        cancelLampRepair();
+      if (actor.isRepairingLamp) {
+        cancelLampRepair(actor);
       }
       cancelNpcBbq(actor);
       cancelNpcPark(actor);

@@ -217,6 +217,14 @@ export interface Translations {
     dispatchLines: string[];
     fixingLines: string[];
     doneLines: string[];
+    byRabbit?: Record<
+      string,
+      {
+        dispatchLines: string[];
+        fixingLines: string[];
+        doneLines: string[];
+      }
+    >;
   };
   christmasStall: {
     noelShockLines: string[];
@@ -528,6 +536,44 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '完美修復！今晚又可以照亮兔兔王國啦～🌟',
         '大家揸車記得小心啲唔好再撞啦！👍🔧',
       ],
+      byRabbit: {
+        clover: {
+          dispatchLines: [
+            '燈柱又斷咗？細細隻木咀兔都嚟幫手修！🔧😐',
+            '木咀維修小隊出動！對腳短啲都行過去整返好！🛠️',
+            '雖然我木咀，但我整燈柱好叻㗎！💡',
+            '拎起士巴拿，等木咀兔幫大B分擔下～🔧✨',
+          ],
+          fixingLines: [
+            '趷高腳尖擰緊粒螺絲…唔好郁呀！🔧😐',
+            '細細力咁駁返好條線先…（專心木咀樣）🛠️',
+            '木咀兔出品，一樣穩陣！就嚟搞掂～💡',
+          ],
+          doneLines: [
+            '木咀式完美修復！盞燈柱企返直啦！😐✨',
+            '搞掂！細粒兔兔都一樣幫到手㗎！💡🌟',
+            '以後揸車睇路呀，唔好再撞斷盞燈啦！👍🔧',
+          ],
+        },
+        peachy: {
+          dispatchLines: [
+            '大B 2 號嚟幫手修燈柱啦！認住粉紅帽呀～🔧🎀',
+            '大B做唔晒？大B 2 號即刻拎士巴拿支援！🛠️',
+            '有燈柱撞斷咗？睇我大B 2 號顯身手！💡✨',
+            '戴住粉紅兔帽做維修，雙重可愛又專業！🔧🎀',
+          ],
+          fixingLines: [
+            '叮叮噹噹～大B 2 號擰螺絲一樣咁快手！🔧✨',
+            '小心啲唔好勾到我粒粉紅波波…駁好啲線先！🛠️',
+            '大B 2 號出品，保證同正版一樣咁靚！💡🎀',
+          ],
+          doneLines: [
+            '大B 2 號任務完成！盞燈柱閃令令啦！💡🎀',
+            '搞掂晒！唔好認錯係大B整，今次係大B 2 號呀！✨🌟',
+            '修好啦～大家揸車記得小心啲燈柱呀！👍🔧',
+          ],
+        },
+      },
     },
     christmasStall: {
       noelShockLines: [
@@ -1757,6 +1803,44 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Good as new! Ready to light up the village tonight~ 🌟',
         'Drive safely everyone, watch out for the lamps! 👍🔧',
       ],
+      byRabbit: {
+        clover: {
+          dispatchLines: [
+            'Another snapped lamp? Tiny Muzui is here to help fix it! 🔧😐',
+            'Muzui repair squad rolling out—short legs, big heart! 🛠️',
+            'Deadpan face, top-tier wrench skills! On my way~ 💡',
+            'Grabbing a wrench to lend Big B a paw! 🔧✨',
+          ],
+          fixingLines: [
+            'Standing on tiptoes to tighten this bolt… hold still! 🔧😐',
+            'Reconnecting the wires with maximum deadpan focus… 🛠️',
+            'Tiny paws, sturdy repairs! Almost done~ 💡',
+          ],
+          doneLines: [
+            'Deadpan-grade repair complete! Standing tall again! 😐✨',
+            'All fixed! Small bunnies can fix big lampposts too! 💡🌟',
+            'Watch the road next time, everyone! 👍🔧',
+          ],
+        },
+        peachy: {
+          dispatchLines: [
+            'Big B #2 on lamp repair duty! Spot the pink bonnet~ 🔧🎀',
+            'Need backup, Big B? Big B #2 is bringing a wrench! 🛠️',
+            'Snapped lamppost? Time for Big B #2 to shine! 💡✨',
+            'Pink bunny hood + silver wrench = double cute handyman! 🔧🎀',
+          ],
+          fixingLines: [
+            'Clink clank~ Big B #2 tightens bolts just as fast! 🔧✨',
+            'Careful not to tangle my pink pom-poms… wiring it up! 🛠️',
+            'Big B #2 craftsmanship—just as good as the original! 💡🎀',
+          ],
+          doneLines: [
+            'Big B #2 mission complete! Shiny and upright again! 💡🎀',
+            'All done! Give credit to Big B #2 this time~ ✨🌟',
+            'Good as new! Drive carefully around the lamps! 👍🔧',
+          ],
+        },
+      },
     },
     christmasStall: {
       noelShockLines: [
