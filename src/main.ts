@@ -26,44 +26,33 @@ import { CozyCar } from './entities/CozyCar';
 import { CozyBike } from './entities/CozyBike';
 import { CozyBus } from './entities/CozyBus';
 import { getTerrainHeight, sampleRingRoadPoint } from './world/terrain';
+import {
+  getComputerTimeOfDay,
+  SkyAtmosphere,
+  TIME_OF_DAY_PRESETS,
+  type TimeOfDay,
+  type TimeOfDayMode,
+} from './world/timeOfDay';
 import { getLocale, setLocale, t, type BbqFoodId, type Locale } from './i18n/translations';
 
-function createSkyDome(scene: THREE.Scene): void {
-  const skyGeo = new THREE.SphereGeometry(140, 32, 20);
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms: {
-      topColor: { value: new THREE.Color('#8bc6f2') },
-      horizonColor: { value: new THREE.Color('#eef7fc') },
-      sunGlowColor: { value: new THREE.Color('#fff1d2') },
-      sunDir: { value: new THREE.Vector3(0.5, 0.55, 0.45).normalize() },
-    },
-    vertexShader: `
-      varying vec3 vWorldPosition;
-      void main() {
-        vec4 worldPos = modelMatrix * vec4(position, 1.0);
-        vWorldPosition = worldPos.xyz;
-        gl_Position = projectionMatrix * viewMatrix * worldPos;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 topColor;
-      uniform vec3 horizonColor;
-      uniform vec3 sunGlowColor;
-      uniform vec3 sunDir;
-      varying vec3 vWorldPosition;
-      void main() {
-        vec3 dir = normalize(vWorldPosition);
-        float h = clamp(dir.y * 1.15 + 0.08, 0.0, 1.0);
-        vec3 col = mix(horizonColor, topColor, pow(h, 0.68));
-        float sunAmt = max(dot(dir, sunDir), 0.0);
-        col += sunGlowColor * pow(sunAmt, 14.0) * 0.38;
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
-  });
-  scene.add(new THREE.Mesh(skyGeo, skyMat));
+const TIME_MODE_STORAGE_KEY = 'rabbit-kingdom-time-mode';
+
+function loadInitialTimeMode(): TimeOfDayMode {
+  try {
+    const saved = window.localStorage.getItem(TIME_MODE_STORAGE_KEY);
+    if (
+      saved === 'auto' ||
+      saved === 'morning' ||
+      saved === 'afternoon' ||
+      saved === 'dusk' ||
+      saved === 'night'
+    ) {
+      return saved;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'auto';
 }
 
 function init(): void {
@@ -88,12 +77,17 @@ function init(): void {
 
   // --- Scene & Atmospheric Pastel Fog ---
   const scene = new THREE.Scene();
-  const outdoorBg = new THREE.Color('#d7edf9');
+  let timeOfDayMode: TimeOfDayMode = loadInitialTimeMode();
+  let activeTimeOfDay: TimeOfDay =
+    timeOfDayMode === 'auto' ? getComputerTimeOfDay() : timeOfDayMode;
+  const initialPreset = TIME_OF_DAY_PRESETS[activeTimeOfDay];
+
+  const outdoorBg = initialPreset.bgColor.clone();
   const indoorBg = new THREE.Color('#2d2536');
-  const outdoorFog = new THREE.Fog('#e6f3fa', 36, 98);
+  const outdoorFog = new THREE.Fog(initialPreset.fogColor.getHex(), 36, 98);
   scene.background = outdoorBg;
   scene.fog = outdoorFog;
-  createSkyDome(scene);
+  const skyAtmosphere = new SkyAtmosphere(scene, initialPreset);
 
   // --- Camera ---
   const getResponsiveFov = (): number =>
@@ -131,6 +125,28 @@ function init(): void {
 
   // --- World, Cottage Interior, Cozy Car & Rabbit Family ---
   const village = buildCottageVillage(scene);
+  skyAtmosphere.update(
+    initialPreset,
+    0,
+    0,
+    {
+      sunLight,
+      hemiLight,
+      rimLight,
+      outdoorFog,
+      outdoorBg,
+      renderer,
+      isIndoors: false,
+    },
+    true
+  );
+  village.setAtmosphere(
+    skyAtmosphere.state.lampFactor,
+    skyAtmosphere.state.windowFactor,
+    skyAtmosphere.state.cloudColor,
+    skyAtmosphere.state.cloudEmissive,
+    skyAtmosphere.state.cloudEmissiveIntensity
+  );
   const interior = buildCottageInterior();
   scene.add(interior.root);
   const rabbits: RabbitActor[] = createRabbitFamily(scene);
@@ -264,6 +280,16 @@ function init(): void {
   const langZhBtn = document.getElementById('lang-zh') as HTMLButtonElement;
   const langEnBtn = document.getElementById('lang-en') as HTMLButtonElement;
   const backLockBtn = document.getElementById('back-lock-btn') as HTMLButtonElement;
+  const settingsBtn = document.getElementById('settings-btn') as HTMLButtonElement;
+  const settingsBtnLabelEl = document.getElementById('settings-btn-label') as HTMLElement;
+  const settingsModalEl = document.getElementById('settings-modal') as HTMLElement;
+  const settingsTitleEl = document.getElementById('settings-title') as HTMLElement;
+  const settingsCloseBtn = document.getElementById('settings-close-btn') as HTMLButtonElement;
+  const settingsTimeLabelEl = document.getElementById('settings-time-label') as HTMLElement;
+  const settingsTimeHintEl = document.getElementById('settings-time-hint') as HTMLElement;
+  const timeOptionButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-time-mode]')
+  );
   const bbqPromptEl = document.getElementById('bbq-prompt') as HTMLElement;
   const bbqToggleBtn = document.getElementById('bbq-toggle-btn') as HTMLButtonElement;
   const bbqSwapBtn = document.getElementById('bbq-swap-btn') as HTMLButtonElement;
@@ -312,6 +338,10 @@ function init(): void {
 
   function isPolaroidOpen(): boolean {
     return !polaroidModalEl.classList.contains('hidden');
+  }
+
+  function isSettingsOpen(): boolean {
+    return !settingsModalEl.classList.contains('hidden');
   }
 
   function closePolaroidModal(): void {
@@ -776,8 +806,9 @@ function init(): void {
     });
     scene.fog = outdoorFog;
     scene.background = outdoorBg;
-    sunLight.intensity = 1.95;
-    hemiLight.intensity = 1.15;
+    sunLight.intensity = skyAtmosphere.state.sunLightIntensity;
+    hemiLight.intensity = skyAtmosphere.state.hemiIntensity;
+    rimLight.intensity = skyAtmosphere.state.rimIntensity;
 
     const actor = rabbits[activeIndex];
     actor.velocity.set(0, 0, 0);
@@ -2183,6 +2214,80 @@ function init(): void {
 
   backLockBtn.addEventListener('click', () => setLockBackMode(!isLockBackMode));
 
+  function updateSettingsHud(): void {
+    const tr = t();
+    settingsBtnLabelEl.textContent = tr.settings.btnLabel;
+    settingsBtn.setAttribute('aria-label', tr.settings.btnLabel);
+    settingsBtn.title = tr.settings.btnLabel;
+    settingsTitleEl.textContent = tr.settings.title;
+    settingsTimeLabelEl.textContent = tr.settings.timeLabel;
+
+    const labelMap: Record<TimeOfDayMode, string> = {
+      auto: tr.settings.auto,
+      morning: tr.settings.morning,
+      afternoon: tr.settings.afternoon,
+      dusk: tr.settings.dusk,
+      night: tr.settings.night,
+    };
+    for (const btn of timeOptionButtons) {
+      const mode = btn.dataset.timeMode as TimeOfDayMode | undefined;
+      if (!mode) continue;
+      btn.textContent = labelMap[mode];
+      const isSelected = mode === timeOfDayMode;
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-pressed', String(isSelected));
+    }
+    settingsTimeHintEl.textContent =
+      timeOfDayMode === 'auto' ? `${tr.settings.autoHintPrefix}${labelMap[activeTimeOfDay]}` : '';
+
+    const open = isSettingsOpen();
+    settingsBtn.classList.toggle('active', open);
+    settingsBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  function openSettingsModal(): void {
+    settingsModalEl.classList.remove('hidden');
+    updateSettingsHud();
+  }
+
+  function closeSettingsModal(): void {
+    settingsModalEl.classList.add('hidden');
+    updateSettingsHud();
+  }
+
+  function setTimeOfDayMode(mode: TimeOfDayMode): void {
+    timeOfDayMode = mode;
+    activeTimeOfDay = mode === 'auto' ? getComputerTimeOfDay() : mode;
+    try {
+      window.localStorage.setItem(TIME_MODE_STORAGE_KEY, mode);
+    } catch {
+      // ignore storage errors
+    }
+    updateSettingsHud();
+  }
+
+  settingsBtn.addEventListener('click', () => {
+    if (isSettingsOpen()) {
+      closeSettingsModal();
+    } else {
+      openSettingsModal();
+    }
+  });
+  settingsCloseBtn.addEventListener('click', () => closeSettingsModal());
+  settingsModalEl.addEventListener('click', (e) => {
+    if (e.target === settingsModalEl) {
+      closeSettingsModal();
+    }
+  });
+  for (const btn of timeOptionButtons) {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.timeMode as TimeOfDayMode | undefined;
+      if (mode) {
+        setTimeOfDayMode(mode);
+      }
+    });
+  }
+
   function applyLocale(locale: Locale): void {
     setLocale(locale);
     const tr = t();
@@ -2220,6 +2325,7 @@ function init(): void {
     updateCottageHudText();
     updateTalkHudText();
     updatePhotoHudText();
+    updateSettingsHud();
     dialogueBox.refreshLocale();
   }
 
@@ -2233,6 +2339,7 @@ function init(): void {
     () =>
       !dialogueBox.isOpen() &&
       !isPolaroidOpen() &&
+      !isSettingsOpen() &&
       !isWeddingPhotoActive &&
       !isSleeping &&
       !isDriving &&
@@ -2251,6 +2358,14 @@ function init(): void {
       if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
         closePolaroidModal();
+      }
+      return;
+    }
+
+    if (isSettingsOpen()) {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        closeSettingsModal();
       }
       return;
     }
@@ -2375,11 +2490,42 @@ function init(): void {
 
   // --- Main Loop ---
   const clock = new THREE.Clock();
+  let lastAutoClockCheck = 0;
 
   function animate(): void {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.elapsedTime;
+
+    // Periodically sync with computer clock when in Auto mode
+    if (timeOfDayMode === 'auto' && elapsed - lastAutoClockCheck >= 5) {
+      lastAutoClockCheck = elapsed;
+      const detected = getComputerTimeOfDay();
+      if (detected !== activeTimeOfDay) {
+        activeTimeOfDay = detected;
+        if (isSettingsOpen()) {
+          updateSettingsHud();
+        }
+      }
+    }
+
+    // Smoothly blend sky, lighting, clouds, cottage windows & street lamps
+    skyAtmosphere.update(TIME_OF_DAY_PRESETS[activeTimeOfDay], dt, elapsed, {
+      sunLight,
+      hemiLight,
+      rimLight,
+      outdoorFog,
+      outdoorBg,
+      renderer,
+      isIndoors,
+    });
+    village.setAtmosphere(
+      skyAtmosphere.state.lampFactor,
+      skyAtmosphere.state.windowFactor,
+      skyAtmosphere.state.cloudColor,
+      skyAtmosphere.state.cloudEmissive,
+      skyAtmosphere.state.cloudEmissiveIntensity
+    );
 
     const activeActor = rabbits[activeIndex];
 

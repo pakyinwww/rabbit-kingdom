@@ -23,6 +23,17 @@ export interface Translations {
     lockBackBtnOff: string;
     lockBackBtnOn: string;
   };
+  settings: {
+    btnLabel: string;
+    title: string;
+    timeLabel: string;
+    auto: string;
+    morning: string;
+    afternoon: string;
+    dusk: string;
+    night: string;
+    autoHintPrefix: string;
+  };
   mobile: {
     hop: string;
     honk: string;
@@ -142,6 +153,17 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       lockBack: '鎖定背脊',
       lockBackBtnOff: '🎥 鎖定背脊',
       lockBackBtnOn: '🔒 鎖定背脊',
+    },
+    settings: {
+      btnLabel: '設定',
+      title: '⚙️ 設定',
+      timeLabel: '天色 / 時間',
+      auto: '🕒 跟隨電腦時間',
+      morning: '🌅 早上',
+      afternoon: '☀️ 下午',
+      dusk: '🌇 黃昏',
+      night: '🌙 夜晚',
+      autoHintPrefix: '目前跟隨電腦時間：',
     },
     mobile: {
       hop: '跳躍',
@@ -861,6 +883,17 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       lockBack: 'Lock Back',
       lockBackBtnOff: '🎥 Lock Back',
       lockBackBtnOn: '🔒 Lock Back',
+    },
+    settings: {
+      btnLabel: 'Settings',
+      title: '⚙️ Settings',
+      timeLabel: 'Time of Day',
+      auto: '🕒 Match System Time',
+      morning: '🌅 Morning',
+      afternoon: '☀️ Afternoon',
+      dusk: '🌇 Dusk',
+      night: '🌙 Night',
+      autoHintPrefix: 'Currently matching clock: ',
     },
     mobile: {
       hop: 'Hop',

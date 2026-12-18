@@ -131,6 +131,13 @@ export interface VillageWorld {
   slidePath: SlidePathData;
   cottageDoors: CottageDoorSpot[];
   parkingSpots: VillageParkingSpots;
+  setAtmosphere: (
+    lampFactor: number,
+    windowFactor: number,
+    cloudColor: THREE.Color,
+    cloudEmissive: THREE.Color,
+    cloudEmissiveIntensity: number
+  ) => void;
   update: (dt: number, elapsed: number) => void;
 }
 
@@ -160,6 +167,11 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   let pondWaterMesh: THREE.Mesh | null = null;
   const cottageDoors: CottageDoorSpot[] = [];
   let fireLight: THREE.PointLight | null = null;
+  const lampGlowMats: THREE.MeshStandardMaterial[] = [];
+  const windowGlowMats: THREE.MeshStandardMaterial[] = [];
+  const lampHaloMats: THREE.SpriteMaterial[] = [];
+  const lampPoolMats: THREE.MeshBasicMaterial[] = [];
+  const lampPointLights: THREE.PointLight[] = [];
 
   // 1. Sunlit Rolling Meadow Terrain with Vertex-Colored Paths
   buildTerrainMesh(root);
@@ -213,7 +225,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   ];
 
   for (const c of cottages) {
-    const cottageGroup = createCottage(c, smokePuffs);
+    const cottageGroup = createCottage(c, smokePuffs, windowGlowMats);
     const y = getTerrainHeight(c.x, c.z);
     cottageGroup.position.set(c.x, y - 0.12, c.z);
     cottageGroup.rotation.y = c.rotY;
@@ -244,7 +256,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   buildMeadowFlora(root, flowerGroups, colliders);
 
   // 7. Drifting Pastel Clouds
-  buildClouds(root, clouds);
+  const cloudMat = buildClouds(root, clouds);
 
   // 8. Cozy Meadow BBQ & Campfire Grill Area
   const bbqResult = buildBbqArea(root, colliders, flames, sparks, smokePuffs);
@@ -255,15 +267,30 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
 
   // 10. Rabbit Boxing & Kung Fu Gym (West) + Romantic Wedding Chapel (East)
   buildBoxingGym(root, colliders);
-  buildWeddingChapel(root, colliders);
+  buildWeddingChapel(root, colliders, windowGlowMats);
 
   // 11. Sunny Rabbit Playground Park (North: Slide, Swings, Seesaw, Trampoline, Spinner & Boxing Ring!)
   const park = buildPlaygroundPark(root, colliders);
 
   // 12. Scenic Outer Ring Road (環村外圍馬路), Roadside Parking Lot & Stepped Apartment Building No. 256 (門牌256大屋)
-  buildRingRoad(root, colliders);
-  const parkingSpots = buildParkingLot(root, colliders);
+  buildRingRoad(root, colliders, lampGlowMats, lampHaloMats);
+  const parkingSpots = buildParkingLot(root, colliders, lampGlowMats);
   buildApartment256(root, colliders);
+
+  // 13. Storybook Wrought-Iron Village Street Lamps (along plaza, lanes, cottages & landmarks)
+  buildVillageStreetLamps(
+    root,
+    colliders,
+    lampGlowMats,
+    lampHaloMats,
+    lampPoolMats,
+    lampPointLights
+  );
+
+  const lampOffColor = new THREE.Color('#efe9dc');
+  const lampOnColor = new THREE.Color('#fff5d1');
+  const lampEmissiveColor = new THREE.Color('#ffbe55');
+  let currentLampFactor = 0;
 
   return {
     root,
@@ -276,6 +303,39 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     slidePath: park.slidePath,
     cottageDoors,
     parkingSpots,
+    setAtmosphere(
+      lampFactor: number,
+      windowFactor: number,
+      cloudColor: THREE.Color,
+      cloudEmissive: THREE.Color,
+      cloudEmissiveIntensity: number
+    ) {
+      currentLampFactor = lampFactor;
+      const lampsActive = lampFactor > 0.015;
+      for (const mat of lampGlowMats) {
+        mat.color.copy(lampOffColor).lerp(lampOnColor, lampFactor);
+        mat.emissive.copy(lampEmissiveColor);
+        mat.emissiveIntensity = lampFactor * 2.1;
+      }
+      for (const mat of lampHaloMats) {
+        mat.opacity = lampFactor * 0.72;
+        mat.visible = lampsActive;
+      }
+      for (const mat of lampPoolMats) {
+        mat.opacity = lampFactor * 0.34;
+        mat.visible = lampsActive;
+      }
+      for (const light of lampPointLights) {
+        light.visible = lampsActive;
+        light.intensity = lampFactor * 8.5;
+      }
+      for (const mat of windowGlowMats) {
+        mat.emissiveIntensity = 0.12 + windowFactor * 0.95;
+      }
+      cloudMat.color.copy(cloudColor);
+      cloudMat.emissive.copy(cloudEmissive);
+      cloudMat.emissiveIntensity = cloudEmissiveIntensity;
+    },
     update(dt: number, elapsed: number) {
       park.update(dt, elapsed);
       // Gentle shimmering pond water, bobbing lily pads & swimming duckies
@@ -353,6 +413,14 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
           cloud.group.position.x = -75;
         }
       }
+
+      // Gentle warm breathing on lit street lamps at dusk & night
+      if (currentLampFactor > 0.015) {
+        for (let i = 0; i < lampPointLights.length; i++) {
+          const pulse = 0.96 + Math.sin(elapsed * 2.4 + i * 1.7) * 0.04;
+          lampPointLights[i].intensity = currentLampFactor * 8.5 * pulse;
+        }
+      }
     },
   };
 }
@@ -418,7 +486,11 @@ interface CottageSpec {
   seed: number;
 }
 
-function createCottage(spec: CottageSpec, smokePuffs: SmokePuff[]): THREE.Group {
+function createCottage(
+  spec: CottageSpec,
+  smokePuffs: SmokePuff[],
+  windowGlowMats: THREE.MeshStandardMaterial[]
+): THREE.Group {
   const group = new THREE.Group();
 
   const wallMat = new THREE.MeshStandardMaterial({
@@ -451,6 +523,7 @@ function createCottage(spec: CottageSpec, smokePuffs: SmokePuff[]): THREE.Group 
     emissiveIntensity: 0.45,
     roughness: 0.25,
   });
+  windowGlowMats.push(windowGlowMat);
 
   // Stone foundation plinth
   const base = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.55, 4.7), stoneMat);
@@ -914,7 +987,10 @@ function buildMeadowFlora(
   }
 }
 
-function buildClouds(parent: THREE.Object3D, clouds: CloudActor[]): void {
+function buildClouds(
+  parent: THREE.Object3D,
+  clouds: CloudActor[]
+): THREE.MeshStandardMaterial {
   const rand = mulberry32(9912);
   const cloudMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
@@ -938,6 +1014,7 @@ function buildClouds(parent: THREE.Object3D, clouds: CloudActor[]): void {
     parent.add(group);
     clouds.push({ group, speed: 0.55 + rand() * 0.65, baseY });
   }
+  return cloudMat;
 }
 
 function buildBbqArea(
@@ -1441,7 +1518,11 @@ function buildBoxingGym(parent: THREE.Object3D, colliders: CircleCollider[]): vo
 /**
  * Builds a romantic white storybook Wedding Chapel (教堂) with bell steeple, rose window & floral arch!
  */
-function buildWeddingChapel(parent: THREE.Object3D, colliders: CircleCollider[]): void {
+function buildWeddingChapel(
+  parent: THREE.Object3D,
+  colliders: CircleCollider[],
+  windowGlowMats: THREE.MeshStandardMaterial[]
+): void {
   const cx = 30.5;
   const cz = 0.0;
   const cy = getTerrainHeight(cx, cz);
@@ -1470,6 +1551,7 @@ function buildWeddingChapel(parent: THREE.Object3D, colliders: CircleCollider[])
     emissiveIntensity: 0.65,
     roughness: 0.2,
   });
+  windowGlowMats.push(glassGlowMat);
 
   // White stone foundation & tall nave hall
   const foundation = new THREE.Mesh(
@@ -1996,7 +2078,12 @@ function buildPlaygroundPark(
  * Builds a scenic storybook asphalt Ring Road looping smoothly around the entire outer perimeter
  * of Rabbit Kingdom, complete with dashed lane markings, curbs, crosswalk, and roadside lamps.
  */
-function buildRingRoad(parent: THREE.Object3D, colliders: CircleCollider[]): void {
+function buildRingRoad(
+  parent: THREE.Object3D,
+  colliders: CircleCollider[],
+  lampGlowMats: THREE.MeshStandardMaterial[],
+  lampHaloMats: THREE.SpriteMaterial[]
+): void {
   const roadGroup = new THREE.Group();
 
   const asphaltMat = new THREE.MeshStandardMaterial({
@@ -2013,6 +2100,17 @@ function buildRingRoad(parent: THREE.Object3D, colliders: CircleCollider[]): voi
     emissiveIntensity: 0.75,
     roughness: 0.25,
   });
+  lampGlowMats.push(lampGlowMat);
+  const roadHaloMat = new THREE.SpriteMaterial({
+    map: createLampGlowTexture(),
+    color: '#ffd27d',
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  roadHaloMat.visible = false;
+  lampHaloMats.push(roadHaloMat);
 
   const segments = 144;
   const halfW = RING_ROAD.width * 0.5;
@@ -2131,10 +2229,13 @@ function buildRingRoad(parent: THREE.Object3D, colliders: CircleCollider[]): voi
     arm.position.set(0, 2.68, 0.24);
     const bulb = new THREE.Mesh(bulbGeo, lampGlowMat);
     bulb.position.set(0, 2.5, 0.48);
+    const halo = new THREE.Sprite(roadHaloMat);
+    halo.position.set(0, 2.5, 0.48);
+    halo.scale.set(2.1, 2.1, 1);
     const cap = new THREE.Mesh(capGeo, woodMat);
     cap.position.set(0, 2.7, 0.48);
 
-    lamp.add(post, arm, bulb, cap);
+    lamp.add(post, arm, bulb, halo, cap);
     roadGroup.add(lamp);
     colliders.push({ x: p.x, z: p.z, radius: 0.35, height: 2.8 });
   }
@@ -2148,7 +2249,8 @@ function buildRingRoad(parent: THREE.Object3D, colliders: CircleCollider[]): voi
  */
 function buildParkingLot(
   parent: THREE.Object3D,
-  colliders: CircleCollider[]
+  colliders: CircleCollider[],
+  lampGlowMats: THREE.MeshStandardMaterial[]
 ): VillageParkingSpots {
   const cx = PARKING_LOT_CENTER.x;
   const cz = PARKING_LOT_CENTER.z;
@@ -2178,6 +2280,7 @@ function buildParkingLot(
     emissiveIntensity: 0.55,
     roughness: 0.3,
   });
+  lampGlowMats.push(lanternMat);
 
   // Main paved parking apron (slightly below ring road surface so driveway merge has zero z-fighting)
   const apron = new THREE.Mesh(new THREE.BoxGeometry(lotWidth, 0.08, lotDepth), asphaltMat);
@@ -2329,4 +2432,220 @@ function buildParkingLot(
     car: { x: cx + bayOffsetsX[1], z: parkedZ, yaw: Math.PI },
     bike: { x: cx + bayOffsetsX[2], z: parkedZ, yaw: Math.PI },
   };
+}
+
+let cachedLampGlowTex: THREE.CanvasTexture | null = null;
+function createLampGlowTexture(): THREE.CanvasTexture {
+  if (cachedLampGlowTex) return cachedLampGlowTex;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, 'rgba(255, 240, 190, 0.95)');
+    grad.addColorStop(0.28, 'rgba(255, 204, 115, 0.52)');
+    grad.addColorStop(0.65, 'rgba(255, 175, 82, 0.14)');
+    grad.addColorStop(1, 'rgba(255, 165, 65, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+  cachedLampGlowTex = new THREE.CanvasTexture(canvas);
+  cachedLampGlowTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedLampGlowTex;
+}
+
+/**
+ * Places cozy wrought-iron storybook street lamps along the central plaza, village paths,
+ * park entrance, pond, BBQ area, cottages, chapel, gym, Christmas stall & crosswalk.
+ */
+function buildVillageStreetLamps(
+  parent: THREE.Object3D,
+  colliders: CircleCollider[],
+  lampGlowMats: THREE.MeshStandardMaterial[],
+  lampHaloMats: THREE.SpriteMaterial[],
+  lampPoolMats: THREE.MeshBasicMaterial[],
+  lampPointLights: THREE.PointLight[]
+): void {
+  const lampsGroup = new THREE.Group();
+  const ironMat = new THREE.MeshStandardMaterial({
+    color: '#3f454d',
+    roughness: 0.48,
+    metalness: 0.55,
+  });
+  const bronzeMat = new THREE.MeshStandardMaterial({
+    color: '#b88f56',
+    roughness: 0.36,
+    metalness: 0.62,
+  });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: '#efe9dc',
+    emissive: '#ffbe55',
+    emissiveIntensity: 0,
+    roughness: 0.22,
+  });
+  lampGlowMats.push(glassMat);
+
+  const glowTex = createLampGlowTexture();
+  const haloMat = new THREE.SpriteMaterial({
+    map: glowTex,
+    color: '#ffd584',
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  haloMat.visible = false;
+  lampHaloMats.push(haloMat);
+
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: glowTex,
+    color: '#ffcf78',
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  poolMat.visible = false;
+  lampPoolMats.push(poolMat);
+
+  // Shared geometries for a classic cozy European lamppost
+  const plinthGeo = new THREE.CylinderGeometry(0.16, 0.24, 0.34, 8);
+  const collarGeo = new THREE.CylinderGeometry(0.11, 0.16, 0.18, 8);
+  const poleGeo = new THREE.CylinderGeometry(0.058, 0.092, 2.55, 8);
+  const ringGeo = new THREE.TorusGeometry(0.09, 0.025, 6, 12);
+  const crossBarGeo = new THREE.BoxGeometry(0.54, 0.05, 0.05);
+  const knobGeo = new THREE.SphereGeometry(0.045, 7, 6);
+  const lanternBaseGeo = new THREE.CylinderGeometry(0.16, 0.1, 0.12, 6);
+  const lanternGlassGeo = new THREE.CylinderGeometry(0.22, 0.15, 0.36, 6);
+  const lanternCapGeo = new THREE.ConeGeometry(0.3, 0.22, 6);
+  const finialGeo = new THREE.SphereGeometry(0.055, 7, 6);
+  const poolGeo = new THREE.PlaneGeometry(5.6, 5.6);
+
+  // [x, z, yaw, hasPointLight]
+  const spots: Array<[number, number, number, boolean]> = [
+    // Central plaza
+    [-4.1, -3.5, Math.PI * 0.25, true],
+    [4.2, 3.3, -Math.PI * 0.75, true],
+    // North-south main lane
+    [3.1, -10.5, -Math.PI / 2, true],
+    [-3.1, -18.0, Math.PI / 2, false],
+    [-3.8, -24.8, Math.PI / 2, true],
+    [3.8, -24.8, -Math.PI / 2, false],
+    [-3.1, 10.5, Math.PI / 2, true],
+    [3.1, 18.8, -Math.PI / 2, false],
+    [-3.1, 27.6, Math.PI / 2, true],
+    [-3.1, 36.2, Math.PI / 2, true],
+    [3.1, 36.2, -Math.PI / 2, false],
+    // East-west main lane
+    [-11.2, -3.1, 0, true],
+    [-20.8, 3.1, Math.PI, false],
+    [11.2, -3.1, 0, true],
+    [20.8, 3.1, Math.PI, false],
+    [24.4, -3.4, 0, true],
+    // Diagonal cottage spurs, gym, pond & parking entrance
+    [-13.6, -11.4, Math.PI * 0.25, false],
+    [13.6, -11.2, -Math.PI * 0.25, false],
+    [-13.6, 13.8, Math.PI * 0.75, false],
+    [15.4, 17.6, -Math.PI * 0.75, false],
+    [6.6, 11.2, Math.PI * 0.3, false],
+    [-9.6, 47.2, Math.PI, false],
+    [9.6, 47.2, Math.PI, false],
+  ];
+
+  for (const [x, z, yaw, hasPointLight] of spots) {
+    // Keep clear of pond basin & existing buildings/trees/props
+    if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.z) < POND_RADIUS + 1.0) continue;
+    if (getRingRoadDistance(x, z) < RING_ROAD.width * 0.5 + 0.65) continue;
+    let blocked = false;
+    for (const col of colliders) {
+      if (Math.hypot(x - col.x, z - col.z) < col.radius + 0.55) {
+        blocked = true;
+        break;
+      }
+    }
+    if (blocked) continue;
+
+    const lamp = new THREE.Group();
+    const y = getTerrainHeight(x, z);
+    lamp.position.set(x, y, z);
+    lamp.rotation.y = yaw;
+
+    const plinth = new THREE.Mesh(plinthGeo, ironMat);
+    plinth.position.y = 0.17;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+
+    const collar = new THREE.Mesh(collarGeo, bronzeMat);
+    collar.position.y = 0.42;
+    collar.castShadow = true;
+
+    const pole = new THREE.Mesh(poleGeo, ironMat);
+    pole.position.y = 1.72;
+    pole.castShadow = true;
+
+    const ring = new THREE.Mesh(ringGeo, bronzeMat);
+    ring.position.y = 2.68;
+    ring.rotation.x = Math.PI / 2;
+
+    const crossBar = new THREE.Mesh(crossBarGeo, ironMat);
+    crossBar.position.y = 2.86;
+    const knobL = new THREE.Mesh(knobGeo, bronzeMat);
+    knobL.position.set(-0.28, 2.86, 0);
+    const knobR = new THREE.Mesh(knobGeo, bronzeMat);
+    knobR.position.set(0.28, 2.86, 0);
+
+    const lanternBase = new THREE.Mesh(lanternBaseGeo, ironMat);
+    lanternBase.position.y = 3.04;
+
+    const lanternGlass = new THREE.Mesh(lanternGlassGeo, glassMat);
+    lanternGlass.position.y = 3.28;
+
+    const lanternCap = new THREE.Mesh(lanternCapGeo, ironMat);
+    lanternCap.position.y = 3.57;
+    lanternCap.castShadow = true;
+
+    const finial = new THREE.Mesh(finialGeo, bronzeMat);
+    finial.position.y = 3.71;
+
+    const halo = new THREE.Sprite(haloMat);
+    halo.position.y = 3.28;
+    halo.scale.set(2.5, 2.5, 1);
+
+    const pool = new THREE.Mesh(poolGeo, poolMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.055;
+
+    lamp.add(
+      plinth,
+      collar,
+      pole,
+      ring,
+      crossBar,
+      knobL,
+      knobR,
+      lanternBase,
+      lanternGlass,
+      lanternCap,
+      finial,
+      halo,
+      pool
+    );
+
+    if (hasPointLight) {
+      const pointLight = new THREE.PointLight('#ffbe6b', 0, 15, 1.85);
+      pointLight.position.y = 3.15;
+      pointLight.visible = false;
+      lamp.add(pointLight);
+      lampPointLights.push(pointLight);
+    }
+
+    lampsGroup.add(lamp);
+    colliders.push({ x, z, radius: 0.28, height: 3.7 });
+  }
+
+  parent.add(lampsGroup);
 }

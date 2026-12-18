@@ -44,6 +44,19 @@
             aria-pressed="true"
             title="V"
           >🔒 鎖定背脊</button>
+
+          <button
+            type="button"
+            class="settings-btn"
+            id="settings-btn"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-label="設定"
+            title="設定"
+          >
+            <span aria-hidden="true">⚙️</span>
+            <span id="settings-btn-label">設定</span>
+          </button>
         </div>
 
         <nav class="rabbit-switcher" id="rabbit-switcher" aria-label="Switch rabbit doll"></nav>
@@ -99,6 +112,28 @@
           <div class="polaroid-actions">
             <button type="button" class="photo-btn primary" id="polaroid-download-btn">下載相片 💾</button>
             <button type="button" class="photo-btn secondary" id="polaroid-close-btn">繼續影 📸</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-modal hidden" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="settings-card">
+          <div class="settings-header">
+            <h2 class="settings-title" id="settings-title">⚙️ 設定</h2>
+            <button type="button" class="settings-close-btn" id="settings-close-btn" aria-label="Close">✕</button>
+          </div>
+          <div class="settings-section">
+            <p class="settings-label" id="settings-time-label">天色 / 時間</p>
+            <button type="button" class="time-option-btn time-option-auto active" data-time-mode="auto" id="time-opt-auto">
+              🕒 跟隨電腦時間
+            </button>
+            <div class="time-option-grid">
+              <button type="button" class="time-option-btn" data-time-mode="morning" id="time-opt-morning">🌅 早上</button>
+              <button type="button" class="time-option-btn" data-time-mode="afternoon" id="time-opt-afternoon">☀️ 下午</button>
+              <button type="button" class="time-option-btn" data-time-mode="dusk" id="time-opt-dusk">🌇 黃昏</button>
+              <button type="button" class="time-option-btn" data-time-mode="night" id="time-opt-night">🌙 夜晚</button>
+            </div>
+            <p class="settings-hint" id="settings-time-hint"></p>
           </div>
         </div>
       </div>
