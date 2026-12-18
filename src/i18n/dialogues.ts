@@ -671,6 +671,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: '記得留位俾巨B呀！🚗',
       },
+      {
+        opening: [
+          '頭先我去北面公園望住個蹺蹺板諗咗好耐，如果我坐一邊，對面要坐幾多隻吊頸兔先至平到衡？😂',
+          '我估至少要二十隻加埋一隻 ROSE 先夠秤！',
+        ],
+        choices: [
+          {
+            label: '一坐落去即刻變火箭發射台！🚀',
+            reply: [
+              '哈哈好似真係會彈飛晒全村細兔上天！',
+              '都係乖乖地坐旁邊幫大家推千秋穩陣啲～',
+            ],
+          },
+          {
+            label: '我陪你坐對面試下平衡！',
+            reply: [
+              '有膽色！不過你要準備好喺半空睇風景呀哈哈！✨',
+              '放心，我會輕輕力坐落去㗎～',
+            ],
+          },
+        ],
+        farewellCloud: '下次公園見啦朋友仔！☀️',
+      },
     ],
     clover: [
       {
@@ -718,6 +741,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: '心入面好開心～✨',
+      },
+      {
+        opening: [
+          '（蹲喺草地邊數緊嘢）一朵、兩朵、三朵……啊！被你發現我喺度幫啲小花改名啦！🌸',
+          '呢朵藍色叫阿藍，隔離嗰朵黃色叫阿蛋黃，係咪好聽呢？',
+        ],
+        choices: [
+          {
+            label: '你改名好有詩意呀～',
+            reply: [
+              '多謝你呀～（雖然面無表情但耳仔偷偷地郁咗兩下）',
+              '下次你都可以揀一朵花，由你負責幫佢改名！🌼',
+            ],
+          },
+          {
+            label: '可以幫邊朵花改我個名嗎？',
+            reply: [
+              '好呀！嗰朵最大最精神嘅雛菊就叫你個名啦～✨',
+              '每次我散步經過都會同佢打招呼！',
+            ],
+          },
+        ],
+        farewellCloud: '今日嘅花花都好精神～🌸',
       },
     ],
     bluebell: [
@@ -774,6 +820,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: '暖笠笠好適合午睡…💤',
       },
+      {
+        opening: [
+          '我啱啱做緊全村最嚴格嘅評測——「兔兔王國五大最舒服瞓覺位」！📋💤',
+          '目前第一名係西邊小屋張床，第二名係BBQ爐旁邊暖笠笠嗰塊草地～',
+        ],
+        choices: [
+          {
+            label: '觀光巴士後座排第幾？🚌',
+            reply: [
+              '排第三！因為搖下搖下好似搖籃，仲有天然微風吹住～',
+              '唯一缺點係司機太鍾意響咹，會嚇醒我！😂',
+            ],
+          },
+          {
+            label: '巨B個肚腩算唔算隱藏第一名？',
+            reply: [
+              '（雙眼發光！）嘩！！巨B個毛茸茸肚腩直頭係殿堂級五星枕頭！⭐',
+              '決定啦，陣間就去問巨B借嚟靠十分鐘！',
+            ],
+          },
+        ],
+        farewellCloud: '繼續進行午睡評測…💤',
+      },
     ],
     maple: [
       {
@@ -821,6 +890,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: '今日都要靚靚仔仔～✨',
+      },
+      {
+        opening: [
+          '你有冇留意到黃昏嗰陣，成個水塘都會映到金黃色？🌇✨',
+          '每次企喺木橋邊吹風，我都覺得自己係童話繪本入面嘅女主角～',
+        ],
+        choices: [
+          {
+            label: '你本身就係繪本女主角啦！',
+            reply: [
+              '哎呀講到我都唔好意思啦～多謝你咁識哄兔仔開心！🌸',
+              '咁呢本繪本嘅下一個章節，不如寫我哋一齊去野餐？',
+            ],
+          },
+          {
+            label: '去聖誕兔個攤睇燈飾都超浪漫！',
+            reply: [
+              '係喎！閃令令嘅燈飾襯我條復古花裙一定絕配！🎄✨',
+              '陣間天黑前我就行過去打卡！',
+            ],
+          },
+        ],
+        farewellCloud: '水塘邊嘅微風最溫柔～🌸',
       },
     ],
     plum: [
@@ -870,6 +962,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: '今日都要乾淨開心～💜',
       },
+      {
+        opening: [
+          '我頭先企喺草地度抬頭望天，發覺舊白雲嘅形狀同我一模一樣！☁️',
+          '如果我開耳仔直升機飛上去，其他兔仔係咪會搵我唔到呀？😂',
+        ],
+        choices: [
+          {
+            label: '你條紫色圍裙會出賣你㗎！💜',
+            reply: [
+              '哈哈又係喎！一舊戴住紫色圍裙嘅白雲，諗起都好得意～',
+              '全村最優雅嘅「紫裙白雲號」！✨',
+            ],
+          },
+          {
+            label: '飛上去唔驚個天落雨咩？',
+            reply: [
+              '呀！！提得太好啦！萬一飛入雨雲淋濕晒我啲白毛就大件事！',
+              '我都係留返喺乾爽嘅草地欣賞白雲算啦～🤍',
+            ],
+          },
+        ],
+        farewellCloud: '白雲同我都好軟綿綿～☁️',
+      },
     ],
     willow: [
       {
@@ -917,6 +1032,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: '原地轉圈最開心～🌀',
+      },
+      {
+        opening: [
+          '好消息好消息！我今朝終於背熟咗全村啲路啦！📍',
+          '……等等，太陽升起嗰邊係BBQ場定係拳館嚟㗎？🤔',
+        ],
+        choices: [
+          {
+            label: '跟住香味行就搵到BBQ場啦！🔥',
+            reply: [
+              '嘩！你係天才咩？！用個鼻導航就唔使記東南西北啦！',
+              '（用力聞一下）我聞到烤粟米嘅味道！出發！🌽',
+            ],
+          },
+          {
+            label: '唔怕迷路，行去邊都有朋友！',
+            reply: [
+              '講得太啱啦～反正兔兔王國咁細咁溫暖，點行都一定會撞到好朋友！💕',
+              '決定以後放棄睇地圖，隨心漫步！',
+            ],
+          },
+        ],
+        farewellCloud: '跟住香味行一定冇錯～🌼',
       },
     ],
     bean: [
@@ -966,6 +1104,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: '小心唔好踩親我呀～😂',
       },
+      {
+        opening: [
+          '噓～我有個絕密大計劃：我想組織全村玩一次「超級捉迷藏」！👀',
+          '以我嘅身型，隨便捐入一朵花後面就完全隱形，肯定攞冠軍！',
+        ],
+        choices: [
+          {
+            label: '唔准捐入聖誕禮物盒呀哈哈！🎁',
+            reply: [
+              '哎呀俾你估中我嘅終極藏身處添！😂',
+              '好啦好啦，咁我改藏喺手袋兔個兔頭袋後面！',
+            ],
+          },
+          {
+            label: '你咁細粒，我哋搵唔到點算？',
+            reply: [
+              '放心啦，如果大家搵我超過三分鐘，我就會喺草叢度跳出嚟大嗌「驚喜」！✨',
+              '到時一定要預你一齊玩呀！',
+            ],
+          },
+        ],
+        farewellCloud: '捉迷藏冠軍係我嘅！✨',
+      },
     ],
     peachy: [
       {
@@ -1014,6 +1175,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: '暖笠笠好開心～🎀',
       },
+      {
+        opening: [
+          '我啱啱學識咗一個超得意嘅新技能——行路嗰陣令兩粒粉紅波波左右輪流彈起！🎀',
+          '你覺得似唔似一隻行緊路嘅粉紅節拍器呀？',
+        ],
+        choices: [
+          {
+            label: '好似！幫大家散步打拍子♪',
+            reply: [
+              '一二一二、左彈右彈！全村兔仔可以跟住我個節奏一齊巡遊！🎉',
+              '大B 2號樂隊隊長正式上任～',
+            ],
+          },
+          {
+            label: '跳彈床嗰陣會唔會彈到打結？',
+            reply: [
+              '哈哈試過一次差啲喺半空綁咗個蝴蝶結！',
+              '好彩我轉兩個圈又甩返開，有驚無險～😂',
+            ],
+          },
+        ],
+        farewellCloud: '一二一二，波波節拍器～🎀',
+      },
     ],
     chloe: [
       {
@@ -1061,6 +1245,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: '保持型格！✨',
+      },
+      {
+        opening: [
+          '我打算喺兔兔王國舉辦第一屆「草地時裝週」，而家搵緊開場嘉賓！✨',
+          '你覺得邊隻兔仔嘅造型最有潛質同我一齊行壓軸？',
+        ],
+        choices: [
+          {
+            label: '花裙兔或者黑裙兔都超靚！',
+            reply: [
+              '有眼光！花裙兔負責復古優雅，黑裙兔負責甜酷反差，我負責壓軸登場！😎',
+              '全場門票肯定一秒搶光！',
+            ],
+          },
+          {
+            label: '叫巨B戴住光劍行壓軸！⚡',
+            reply: [
+              '嘩！！前衛科幻毛公仔風格？！呢個創意直頭可以上巴黎頭條！',
+              '決定啦，陣間去問巨B傾下檔期～📸',
+            ],
+          },
+        ],
+        farewellCloud: '時裝週VIP位留俾你！✨',
       },
     ],
     bride: [
@@ -1117,6 +1324,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: '記得嚟教堂打卡呀！💐',
       },
+      {
+        opening: [
+          '你知唔知今日邊個最有機會接到我個花球呀？💐',
+          '我頭先練咗幾次拋花球，點知太大力差啲飛過咗個花拱門！😂',
+        ],
+        choices: [
+          {
+            label: '拋俾蠢蠢，佢肯定唔記得接！',
+            reply: [
+              '哈哈佢應該會接住之後問「咦？呢束係咪新出嘅草地零食？」😂',
+              '不過蠢蠢接到肯定會開心足成個禮拜！',
+            ],
+          },
+          {
+            label: '拋俾聖誕兔，當交換禮物！🎁',
+            reply: [
+              '好主意喎！我送佢新娘花球，佢送我兩大盒神秘聖誕禮物～✨',
+              '結B知道咗一定讚我精打細算！',
+            ],
+          },
+        ],
+        farewellCloud: '準備好接我個花球未呀？💐',
+      },
     ],
     groom: [
       {
@@ -1164,6 +1394,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: '新郎哥繼續迎賓啦！💍',
+      },
+      {
+        opening: [
+          '我同婚B傾緊度蜜月去邊好，兔兔王國咁靚，其實留喺度都好似去旅行咁！✈️',
+          '你覺得應該揸架鮮藍 Aygo 自駕遊，定係包起成架觀光巴士請全村一齊去？',
+        ],
+        choices: [
+          {
+            label: '包觀光巴士！全村一齊最熱鬧🚌',
+            reply: [
+              '講得啱！大家一齊吹住風唱住歌，仲可以順便沿途繼續收人情！😂',
+              '婚B一定鍾意呢個熱鬧蜜月團～',
+            ],
+          },
+          {
+            label: '踩花籃單車慢遊水塘最浪漫🚲',
+            reply: [
+              '哇～我踩單車，婚B喺隔離聞花香，啲鴨仔幫我哋拍翼伴奏！🦆💕',
+              '不過要小心唔好俾條婚紗捲入個車轆！',
+            ],
+          },
+        ],
+        farewellCloud: '度蜜月行程計劃中～💍',
       },
     ],
     ribbonWhite: [
@@ -1213,6 +1466,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: '拳館見！🥊',
       },
+      {
+        opening: [
+          '我啱啱領悟到一招全新嘅招式——「滑梯高速俯衝無影腳」！🛝🥋',
+          '從粉紅滑梯頂瀡落嚟，落地嗰一秒擺個黃飛鴻甫士，型唔型先？',
+        ],
+        choices: [
+          {
+            label: '型到爆！但小心瀡得太快剎唔停😂',
+            reply: [
+              '哈哈頭先試過一次，直接衝咗去千秋下面打咗兩個觔斗！',
+              '不過我順勢擺返個起手式，完全冇兔睇得出我失手！😎',
+            ],
+          },
+          {
+            label: '呢招係咪要用嚟打敗啡色粗腳兔？',
+            reply: [
+              '噓！保密呀！呢招係我嘅秘密武器，等佢喺擂台度嚇一跳！',
+              '不過講真，佢可能已經喺彈床度練緊更勁嘅招啦～',
+            ],
+          },
+        ],
+        farewellCloud: '繼續研發新絕招！🥋',
+      },
     ],
     ribbonTan: [
       {
@@ -1260,6 +1536,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: '武運昌隆！🥋✨',
+      },
+      {
+        opening: [
+          '練武之兔除咗腳法要勁，平衡感都好緊要！🥋',
+          '所以我頭先企喺彈床上面單腳紮馬，結果彈咗三下就變咗空中翻騰😂',
+        ],
+        choices: [
+          {
+            label: '呢個叫「醉兔彈床神功」啦！',
+            reply: [
+              '妙呀！！呢個名夠晒霸氣，即刻寫入粗腳門秘笈第一頁！✨',
+              '明日就同白色粗腳兔一齊練！',
+            ],
+          },
+          {
+            label: '去水塘木橋邊紮馬穩陣啲～',
+            reply: [
+              '有道理！望住平靜嘅水面紮馬，心靜自然穩如泰山～',
+              '多謝指點，我呢就去修煉！🦆',
+            ],
+          },
+        ],
+        farewellCloud: '心靜自然腳法穩！🥋',
       },
     ],
     shaggy: [
@@ -1309,6 +1608,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: '記得保持毛毛順滑～🌹',
       },
+      {
+        opening: [
+          '每次我去BBQ場坐低，陣營火風吹過嚟，我成身啲長毛都會飄到好似電影海報咁～🌹',
+          '唯一煩惱係第二日會成身都係烤腸仔香味！😂',
+        ],
+        choices: [
+          {
+            label: '香噴噴烤腸味毛公仔，更搶手！',
+            reply: [
+              '哈哈結果次次行過公園，木咀兔同吊頸兔都跟住我聞！',
+              'ROSE 由浪漫大兔變咗行走嘅BBQ招牌～🌭',
+            ],
+          },
+          {
+            label: '坐遠少少吹下草地花香啦～',
+            reply: [
+              '講得啱，我係 ROSE 嘛，身上應該係淡淡嘅青草同花香先襯我！✨',
+              '陣間行去花叢邊散個步先～',
+            ],
+          },
+        ],
+        farewellCloud: '香噴噴咁散步去～🌹',
+      },
     ],
     heartie: [
       {
@@ -1356,6 +1678,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: '今日心情超好！❤️',
+      },
+      {
+        opening: [
+          '你知唔知點解我成日幫大家揸返架亂泊嘅車返停車場呀？🅿️🚗',
+          '因為見到每一架車都整整齊齊泊喺格仔入面，我個心就好似疊好晒衫咁舒服！',
+        ],
+        choices: [
+          {
+            label: '大B真係全村最靠得住嘅大哥！',
+            reply: [
+              '嘿嘿唔好咁講啦～大家玩得開心，我就負責做大家嘅安全後盾！❤️',
+              '不過下次落車記得拉好手掣呀哈哈！',
+            ],
+          },
+          {
+            label: '唔好淨係做嘢，自己都要去玩！',
+            reply: [
+              '放心啦，我幫大家泊完車之後，就會偷偷地坐上千秋盪好高放鬆下～✨',
+              '陣間一齊去公園玩呀！',
+            ],
+          },
+        ],
+        farewellCloud: '泊車專員大B隨時待命！🅿️',
       },
     ],
     velvet: [
@@ -1405,6 +1750,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: '下次再搵我傾偈呀～🖤',
       },
+      {
+        opening: [
+          '好多兔仔第一次見我着全黑裙，都以為我好高冷、唔鍾意講嘢～',
+          '其實我係見到大B或者 ROSE 行過都忍唔住想衝過去抱抱嘅類型！😂',
+        ],
+        choices: [
+          {
+            label: '呢啲就係最迷人嘅反差萌啦！🖤',
+            reply: [
+              '嘻嘻係咪呢～外表酷酷黑裙，內心係軟綿綿粉紅棉花糖！🎀',
+              '多謝你咁快就睇穿我嘅真正性格～',
+            ],
+          },
+          {
+            label: '不如陣間一齊去搵大家玩抱抱！',
+            reply: [
+              '好呀好呀！我最鍾意暖笠笠嘅毛公仔擁抱時間！✨',
+              '不過唔好話俾 Say my name 聽我咁撒嬌，我要保持型格！',
+            ],
+          },
+        ],
+        farewellCloud: '外表高冷，內心超甜～🖤',
+      },
     ],
     poppy: [
       {
@@ -1453,6 +1821,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: '有糖隨時搵我拎呀～🍬',
       },
+      {
+        opening: [
+          '我啱啱整理完我個兔頭手袋，你估我喺最底層搵返啲咩？👜',
+          '一粒上星期收埋嘅檸檬糖、一片心形樹葉，仲有一張自己畫嘅野餐地圖！🗺️',
+        ],
+        choices: [
+          {
+            label: '地圖上邊度係最佳野餐位？🧺',
+            reply: [
+              '我畫咗個大星星喺水塘東北面草地——又睇到鴨仔，又唔會太曬！⭐',
+              '下次我哋就照住呢張藏寶圖去開派對！',
+            ],
+          },
+          {
+            label: '你個袋真係兔兔版百寶袋！',
+            reply: [
+              '哈哈差隻竹蜻蜓就可以飛上天啦——不過我哋有耳仔直升機仲勁！🚁',
+              '想搵零食隨時過嚟敲敲我個兔頭袋～✨',
+            ],
+          },
+        ],
+        farewellCloud: '照住藏寶圖去野餐～🗺️',
+      },
     ],
     noel: [
       {
@@ -1500,6 +1891,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: '禮物攤永遠歡迎你～🎁',
+      },
+      {
+        opening: [
+          '噓～同你分享個聖誕兔店長嘅小秘密：我每晚都會幫大家寫一張「今日乖兔兔表揚名單」！📜🎄',
+          '不過寫到最後，全村十八隻兔仔全部都攞滿分！',
+        ],
+        choices: [
+          {
+            label: '連鍾意推人嘅兔仔都滿分？😂',
+            reply: [
+              '哈哈毛公仔之間輕輕推一下其實係撒嬌嘛，所以全部計滿分！✨',
+              '而且推完之後個個都會一齊笑住跳返起身～',
+            ],
+          },
+          {
+            label: '咁聖誕兔店長自己呢？',
+            reply: [
+              '咦？我未寫過自己個名喎……你覺得我值唔值一份禮物？🎁',
+              '有你過嚟同我傾偈，已經係最棒嘅一百分禮物啦！🎄',
+            ],
+          },
+        ],
+        farewellCloud: '全村兔仔都係乖寶寶～🎄',
       },
     ],
   },
@@ -1558,6 +1972,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: 'Save a seat for Giant B! 🚗',
       },
+      {
+        opening: [
+          'I was staring at the north park seesaw earlier—how many Mini Bs does it take to balance me? 😂',
+          'My guess is at least twenty, plus one ROSE just to be safe!',
+        ],
+        choices: [
+          {
+            label: 'It would turn into a rocket launcher! 🚀',
+            reply: [
+              'Haha true, I might accidentally launch half the village into the clouds!',
+              'Better stick to gently pushing everyone on the swings instead~',
+            ],
+          },
+          {
+            label: "I'll sit on the other side with you!",
+            reply: [
+              'Brave choice! Hope you are ready for a sky-high view haha! ✨',
+              'Don’t worry, I promise to sit down extra gently~',
+            ],
+          },
+        ],
+        farewellCloud: 'See you at the park, buddy! ☀️',
+      },
     ],
     clover: [
       {
@@ -1605,6 +2042,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: 'Quietly super happy~ ✨',
+      },
+      {
+        opening: [
+          '(crouching by the grass) One, two, three... oh! You caught me naming the wildflowers! 🌸',
+          'This blue one is Blueberry, and that yellow one is Egg Yolk. Cute, right?',
+        ],
+        choices: [
+          {
+            label: 'Those names are so poetic~',
+            reply: [
+              'Thank you~ (face stays deadpan, but ears wiggle happily twice)',
+              'Next time you can pick a flower and name it yourself! 🌼',
+            ],
+          },
+          {
+            label: 'Can you name a flower after me?',
+            reply: [
+              'Deal! That biggest, brightest daisy right there is officially named after you~ ✨',
+              'I will say hello to it on every single stroll!',
+            ],
+          },
+        ],
+        farewellCloud: 'All the flowers look happy today~ 🌸',
       },
     ],
     bluebell: [
@@ -1661,6 +2121,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: 'Perfect weather for a nap... 💤',
       },
+      {
+        opening: [
+          'I am writing the ultimate village review: "Top 5 Napping Spots in Rabbit Kingdom"! 📋💤',
+          'Number one is the west cottage bed, and number two is the warm grass by the BBQ fire~',
+        ],
+        choices: [
+          {
+            label: 'Where does the tour bus rank? 🚌',
+            reply: [
+              'Solid number three! The gentle rocking plus the breeze feels just like a cradle~',
+              'Only downside: the driver loves honking and waking me up! 😂',
+            ],
+          },
+          {
+            label: 'Is Giant B’s tummy a secret #1?',
+            reply: [
+              '(eyes sparkle!) WHOA!! Giant B’s fluffy tummy is a five-star legendary pillow! ⭐',
+              'Decided—I am going to borrow it for a ten-minute nap right now!',
+            ],
+          },
+        ],
+        farewellCloud: 'Continuing nap research... 💤',
+      },
     ],
     maple: [
       {
@@ -1708,6 +2191,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: 'Looking fabulous all day~ ✨',
+      },
+      {
+        opening: [
+          'Have you noticed how the whole pond turns glowing gold right around dusk? 🌇✨',
+          'Standing on the wooden pier in the breeze makes me feel like a storybook heroine~',
+        ],
+        choices: [
+          {
+            label: 'You already ARE a storybook heroine!',
+            reply: [
+              'Oh stop, you are making me blush~ You really know how to brighten a bunny’s day! 🌸',
+              'Let’s make the next chapter of this storybook a cozy meadow picnic!',
+            ],
+          },
+          {
+            label: 'Noel’s fairy lights are super dreamy too!',
+            reply: [
+              'Ooh yes! Twinkling lights paired with my vintage floral dress would be magical! 🎄✨',
+              'I will definitely stroll over for photos before sunset!',
+            ],
+          },
+        ],
+        farewellCloud: 'The pond breeze is so gentle~ 🌸',
       },
     ],
     plum: [
@@ -1757,6 +2263,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: 'Clean, cozy, and happy~ 💜',
       },
+      {
+        opening: [
+          'I looked up at the sky earlier and saw a fluffy white cloud shaped just like me! ☁️',
+          'If I flew up with my ear helicopter, would everyone lose track of me? 😂',
+        ],
+        choices: [
+          {
+            label: 'Your lavender apron would give you away! 💜',
+            reply: [
+              'Haha true! A floating white cloud wearing a lavender pinafore sounds adorable~',
+              'The fanciest cloud in the whole sky! ✨',
+            ],
+          },
+          {
+            label: 'Aren’t you scared of rain clouds?',
+            reply: [
+              'Gasp!! Great point! Getting my snow-white fur soaked in a rain cloud would be chaos!',
+              'I will stay right here on the dry meadow and admire them from below~ 🤍',
+            ],
+          },
+        ],
+        farewellCloud: 'Soft and fluffy as a cloud~ ☁️',
+      },
     ],
     willow: [
       {
@@ -1804,6 +2333,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: 'Spinning in circles is fun~ 🌀',
+      },
+      {
+        opening: [
+          'Big news! I finally memorized every single road in the whole village this morning! 📍',
+          '...Wait a second. Is the sunrise side the BBQ campfire or the boxing gym? 🤔',
+        ],
+        choices: [
+          {
+            label: 'Just follow the BBQ smell! 🔥',
+            reply: [
+              'Whoa, genius!! Navigating by nose means zero need to remember east or west!',
+              '*sniff sniff* I smell butter corn! Adventure awaits! 🌽',
+            ],
+          },
+          {
+            label: 'Every direction leads to a friend!',
+            reply: [
+              'Aww, so true~ Rabbit Kingdom is so cozy that you always bump into someone nice! 💕',
+              'Official plan: toss the map and wander happily!',
+            ],
+          },
+        ],
+        farewellCloud: 'Following the yummy smell~ 🌼',
       },
     ],
     bean: [
@@ -1853,6 +2405,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: "Don't step on me~ 😂",
       },
+      {
+        opening: [
+          'Shh~ I have a top-secret plan: organizing a village-wide Mega Hide-and-Seek! 👀',
+          'At my size, I just tuck behind one daisy and turn completely invisible—easy gold medal!',
+        ],
+        choices: [
+          {
+            label: 'No hiding inside Christmas gift boxes! 🎁',
+            reply: [
+              'Ack, you guessed my ultimate secret hiding spot right away! 😂',
+              'Fine, fine—I will hide behind Poppy’s bunny bag instead!',
+            ],
+          },
+          {
+            label: 'What if we never find you?!',
+            reply: [
+              'Don’t worry! If nobody finds me in three minutes, I pop out and yell "SURPRISE!" ✨',
+              'You definitely have to join the game!',
+            ],
+          },
+        ],
+        farewellCloud: 'Hide-and-seek champion incoming! ✨',
+      },
     ],
     peachy: [
       {
@@ -1901,6 +2476,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: 'Snug as a plushie in a hood~ 🎀',
       },
+      {
+        opening: [
+          'I just mastered a super cute new skill—making my two pink pom-poms bounce left-right-left-right when I walk! 🎀',
+          'Don’t I look like a cozy little walking metronome?',
+        ],
+        choices: [
+          {
+            label: 'Yes! Keep the beat for our walks ♪',
+            reply: [
+              'One-two, bounce-bounce! The whole bunny squad can march to my rhythm! 🎉',
+              'Captain Big B #2 of the Cozy Parade is on duty~',
+            ],
+          },
+          {
+            label: 'Do they ever tangle on the trampoline?',
+            reply: [
+              'Haha once they almost tied themselves into a bow mid-air!',
+              'Luckily two quick spins untangled them right away~ 😂',
+            ],
+          },
+        ],
+        farewellCloud: 'One-two, pom-pom beat~ 🎀',
+      },
     ],
     chloe: [
       {
@@ -1948,6 +2546,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: 'Stay stylish! ✨',
+      },
+      {
+        opening: [
+          'I am planning the very first Rabbit Kingdom Meadow Fashion Week—and casting our finale star! ✨',
+          'Which bunny has the style power to close the runway alongside me?',
+        ],
+        choices: [
+          {
+            label: 'Floral or Velvet would slay it!',
+            reply: [
+              'Impeccable taste! Floral brings vintage charm, Velvet brings sweet-cool edge, and I close the show! 😎',
+              'Front-row seats will sell out in one second!',
+            ],
+          },
+          {
+            label: 'Put Giant B on stage with his lightsaber! ⚡',
+            reply: [
+              'Whoa!! Avant-garde sci-fi plush couture?! That would make Paris headlines!',
+              'Done—I am going to book Giant B right after this~ 📸',
+            ],
+          },
+        ],
+        farewellCloud: 'Saving you a VIP runway seat! ✨',
       },
     ],
     bride: [
@@ -2004,6 +2625,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: 'See you under the wedding arch! 💐',
       },
+      {
+        opening: [
+          'Who do you think is most likely to catch my wedding bouquet today? 💐',
+          'I practiced tossing it earlier and nearly launched it clean over the floral arch! 😂',
+        ],
+        choices: [
+          {
+            label: 'Toss it to Silly—they’ll forget to catch!',
+            reply: [
+              'Haha they would probably catch it and ask, "Ooh, is this a new meadow snack?" 😂',
+              'Still, Silly would smile about it for a whole week!',
+            ],
+          },
+          {
+            label: 'Toss it to Noel as a gift exchange! 🎁',
+            reply: [
+              'Ooh clever! One bridal bouquet in exchange for two giant mystery Christmas boxes~ ✨',
+              'Groom B will definitely applaud my smart trading!',
+            ],
+          },
+        ],
+        farewellCloud: 'Ready to catch my bouquet? 💐',
+      },
     ],
     groom: [
       {
@@ -2051,6 +2695,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: 'Groom B back on host duty! 💍',
+      },
+      {
+        opening: [
+          'Bride B and I are planning our honeymoon—though Rabbit Kingdom already feels like a dream resort! ✈️',
+          'Should we take a road trip in the blue Aygo, or rent the whole tour bus for everyone?',
+        ],
+        choices: [
+          {
+            label: 'Tour bus! Bring the whole village 🚌',
+            reply: [
+              'Great call! Everyone singing in the breeze—and I can collect bonus red packets along the way! 😂',
+              'Bride B will love a lively group honeymoon~',
+            ],
+          },
+          {
+            label: 'Bike ride by the pond is so romantic 🚲',
+            reply: [
+              'Aww~ me pedaling, Bride B smelling the flowers, and the duckies clapping their wings! 🦆💕',
+              'Just gotta make sure her wedding gown stays clear of the wheels!',
+            ],
+          },
+        ],
+        farewellCloud: 'Honeymoon plans underway~ 💍',
       },
     ],
     ribbonWhite: [
@@ -2100,6 +2767,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: 'See you at the gym! 🥊',
       },
+      {
+        opening: [
+          'I just invented a brand-new signature move: the "Turbo Slide Shadowless Kick"! 🛝🥋',
+          'Zoom down the pink slide, stick the landing, and snap straight into a Kung Fu stance—cool, right?',
+        ],
+        choices: [
+          {
+            label: 'Epic! Just watch your braking distance 😂',
+            reply: [
+              'Haha earlier I slid so fast I somersaulted right under the swings!',
+              'Still popped straight back into my stance—nobody noticed a thing! 😎',
+            ],
+          },
+          {
+            label: 'Is this your secret move against your twin?',
+            reply: [
+              'Shh! Top secret! I am saving it to surprise Brown Chubby-Legs in the ring!',
+              'Though honestly, they are probably training an even wilder move on the trampoline~',
+            ],
+          },
+        ],
+        farewellCloud: 'Inventing new Kung Fu moves! 🥋',
+      },
     ],
     ribbonTan: [
       {
@@ -2147,6 +2837,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: 'Peace and Kung Fu! 🥋✨',
+      },
+      {
+        opening: [
+          'A true martial artist needs balance just as much as mighty kicks! 🥋',
+          'So I tried a one-legged horse stance on the trampoline—three bounces later I was doing mid-air flips 😂',
+        ],
+        choices: [
+          {
+            label: 'Call it "Bouncing Bunny Kung Fu"!',
+            reply: [
+              'Brilliant!! That name sounds legendary—writing it on page one of the dojo scroll! ✨',
+              'Tomorrow White Chubby-Legs and I will drill it together!',
+            ],
+          },
+          {
+            label: 'Try balancing on the pond pier instead~',
+            reply: [
+              'Wise advice! Watching the calm water keeps the mind steady as a mountain~',
+              'Thank you, friend—off to train by the pond! 🦆',
+            ],
+          },
+        ],
+        farewellCloud: 'Calm mind, steady kicks! 🥋',
       },
     ],
     shaggy: [
@@ -2196,6 +2909,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: 'Keep the fluff smooth~ 🌹',
       },
+      {
+        opening: [
+          'Whenever I sit by the BBQ fire, the warm breeze blows my shaggy fur like a movie poster~ 🌹',
+          'The only catch is waking up the next day smelling 100% like grilled sausages! 😂',
+        ],
+        choices: [
+          {
+            label: 'Sausage-scented plushie = even more popular!',
+            reply: [
+              'Haha explains why Muzui and Mini B keep following me around the park sniffing!',
+              'ROSE went from romantic bunny to walking BBQ billboard~ 🌭',
+            ],
+          },
+          {
+            label: 'Sit a bit back and soak up the flower scent~',
+            reply: [
+              'True! My name is ROSE—I should smell like fresh meadow blooms and sunshine! ✨',
+              'Time for a breezy stroll past the flowerbeds~',
+            ],
+          },
+        ],
+        farewellCloud: 'Strolling off smelling cozy~ 🌹',
+      },
     ],
     heartie: [
       {
@@ -2243,6 +2979,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: 'Feeling super cozy today! ❤️',
+      },
+      {
+        opening: [
+          'Ever wonder why I always drive stray cars neatly back into the parking lot? 🅿️🚗',
+          'Seeing every ride lined up inside the bays feels just as satisfying as folding warm laundry!',
+        ],
+        choices: [
+          {
+            label: 'Big B is the most reliable bunny in town!',
+            reply: [
+              'Hehe aw thanks~ Everyone goes out and has fun, and I keep the plaza tidy! ❤️',
+              'Just remember to pull the handbrake next time haha!',
+            ],
+          },
+          {
+            label: 'Make sure you take play breaks too!',
+            reply: [
+              'Promise! Right after parking the car, I sneak onto the swings and soar super high~ ✨',
+              'Come hang out at the park with me later!',
+            ],
+          },
+        ],
+        farewellCloud: 'Valet Big B, always on duty! 🅿️',
       },
     ],
     velvet: [
@@ -2292,6 +3051,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: 'Chat again soon~ 🖤',
       },
+      {
+        opening: [
+          'A lot of bunnies see my all-black dress and think I am super mysterious and shy~',
+          'Really, the second Big B or ROSE walks by, I want to sprint over for a giant hug! 😂',
+        ],
+        choices: [
+          {
+            label: 'That sweet-cool contrast is the best! 🖤',
+            reply: [
+              'Hehe right? Sleek black dress outside, fluffy pink marshmallow inside! 🎀',
+              'Thanks for seeing right through my cool-bunny act~',
+            ],
+          },
+          {
+            label: 'Let’s go pass out hugs to everyone!',
+            reply: [
+              'Yes please! Warm plushie hug time is my favorite part of the day! ✨',
+              'Just don’t tell Say my name—I have a stylish image to keep!',
+            ],
+          },
+        ],
+        farewellCloud: 'Cool outside, sweet inside~ 🖤',
+      },
     ],
     poppy: [
       {
@@ -2340,6 +3122,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         ],
         farewellCloud: 'Ask me for candy anytime~ 🍬',
       },
+      {
+        opening: [
+          'I just tidied out my bunny-head bag—guess what I found at the very bottom? 👜',
+          'One lemon drop from last week, a heart-shaped leaf, and my hand-drawn picnic map! 🗺️',
+        ],
+        choices: [
+          {
+            label: 'Where is the #1 picnic spot on your map? 🧺',
+            reply: [
+              'I drew a giant gold star on the northeast pond bank—duck views plus gentle shade! ⭐',
+              'Next time we will follow my treasure map straight there!',
+            ],
+          },
+          {
+            label: 'Your bag is basically a magic pocket!',
+            reply: [
+              'Haha all it’s missing is a flying gadget—and our ear helicopters are even better! 🚁',
+              'Whenever you want a snack, just tap my bunny bag~ ✨',
+            ],
+          },
+        ],
+        farewellCloud: 'Following the picnic map~ 🗺️',
+      },
     ],
     noel: [
       {
@@ -2387,6 +3192,29 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: 'The gift stall is always open~ 🎁',
+      },
+      {
+        opening: [
+          'Shh~ shopkeeper secret: every night I write a "Good Bunny Honor Roll" for the village! 📜🎄',
+          'Somehow, all eighteen bunnies always end up with a perfect score!',
+        ],
+        choices: [
+          {
+            label: 'Even the bunnies who playfully shove? 😂',
+            reply: [
+              'Haha a soft plushie nudge is basically a playful hello, so it still gets full marks! ✨',
+              'Besides, everyone always hops right back up giggling~',
+            ],
+          },
+          {
+            label: 'What about Shopkeeper Noel?',
+            reply: [
+              'Oh! I never actually wrote my own name down... do I earn a gift too? 🎁',
+              'Honestly, you stopping by to chat is already a 100/10 present! 🎄',
+            ],
+          },
+        ],
+        farewellCloud: 'Every bunny is on the nice list~ 🎄',
       },
     ],
   },
