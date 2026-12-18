@@ -15,10 +15,10 @@ import {
 } from './rabbitFamily';
 import type { RabbitExpression } from './RabbitDoll';
 
-type StallRole = 'noel' | 'willow' | 'bluebell' | 'heartie' | 'velvet' | 'clover';
-const ALL_ROLES: StallRole[] = ['noel', 'heartie', 'willow', 'bluebell', 'velvet', 'clover'];
+type StallRole = 'noel' | 'willow' | 'bluebell' | 'heartie' | 'barnaby' | 'velvet' | 'clover' | 'maple';
+const ALL_ROLES: StallRole[] = ['noel', 'heartie', 'barnaby', 'willow', 'bluebell', 'velvet', 'clover', 'maple'];
 
-const MAX_EVENT_DURATION = 68.0;
+const MAX_EVENT_DURATION = 120.0;
 const RECRUIT_CHECK_INTERVAL = 1.0;
 
 interface RoleState {
@@ -47,9 +47,11 @@ function pickLine(lines: string[]): string {
  * Coordinates the chaotic 5-rabbit reaction whenever 聖誕兔's stall gets smashed by a vehicle:
  * - 聖誕兔 (noel): sweats profusely and frantically cleans up.
  * - 大B (heartie): reliably helps rebuild heavy structure & pick up parcels.
+ * - 巨B (barnaby): also pitches in to haul heavy structure & scattered pieces.
  * - 蠢蠢 (willow): eagerly tries to help, but trips and drops/knocks things over.
  * - 訓覺兔 (bluebell): sneaks over in a bandit bandana and steals gift parcels.
  * - 木咀兔 (clover): chases down and catches 訓覺兔 red-handed, making her drop the gift & flee!
+ * - 花裙兔 (maple): rushes over alongside 木咀兔 to furiously scold 訓覺兔 for stealing.
  * - 黑裙兔 (velvet): stands on the sidelines smoking a cigarette and watching.
  */
 export class ChristmasStallEvent {
@@ -77,8 +79,10 @@ export class ChristmasStallEvent {
       willow: byId('willow'),
       bluebell: byId('bluebell'),
       heartie: byId('heartie'),
+      barnaby: byId('barnaby'),
       velvet: byId('velvet'),
       clover: byId('clover'),
+      maple: byId('maple'),
     };
   }
 
@@ -191,7 +195,10 @@ export class ChristmasStallEvent {
         this.updateNoel(st, dt, elapsed);
         break;
       case 'heartie':
-        this.updateHeartie(st, dt, elapsed);
+        this.updateHelper(st, dt, elapsed, true);
+        break;
+      case 'barnaby':
+        this.updateHelper(st, dt, elapsed, false);
         break;
       case 'willow':
         this.updateWillow(st, dt, elapsed);
@@ -205,17 +212,23 @@ export class ChristmasStallEvent {
       case 'clover':
         this.updateClover(st, dt, elapsed);
         break;
+      case 'maple':
+        this.updateMaple(st, dt, elapsed);
+        break;
     }
   }
 
   private recruitAvailable(activeActor: RabbitActor, cancelLampRepair: () => void): void {
     for (const role of ALL_ROLES) {
       if (this.states.has(role)) continue;
-      // Don't re-recruit 訓覺兔 or 木咀兔 once the stealing spree is over or late in the event
-      if ((role === 'bluebell' || role === 'clover') && (this.bluebellFinished || this.eventTimer > 36)) {
+      // Don't re-recruit 訓覺兔, 木咀兔, or 花裙兔 once the stealing spree is over or late in the event
+      if (
+        (role === 'bluebell' || role === 'clover' || role === 'maple') &&
+        (this.bluebellFinished || this.eventTimer > 60)
+      ) {
         continue;
       }
-      if (role === 'clover' && !this.states.has('bluebell')) {
+      if ((role === 'clover' || role === 'maple') && !this.states.has('bluebell')) {
         continue;
       }
       const actor = this.cast[role];
@@ -273,7 +286,11 @@ export class ChristmasStallEvent {
       } else if (role === 'heartie') {
         st.sub = 'seek';
         actor.dialogueCloud.showTemporaryLine(pickLine(lines.heartieArriveLines), 3.8);
-        st.lineTimer = 5.5 + Math.random() * 2.5;
+        st.lineTimer = 6.5 + Math.random() * 3.0;
+      } else if (role === 'barnaby') {
+        st.sub = 'seek';
+        actor.dialogueCloud.showTemporaryLine(pickLine(lines.barnabyArriveLines), 3.8);
+        st.lineTimer = 7.0 + Math.random() * 3.0;
       } else if (role === 'willow') {
         st.sub = 'arrive';
         st.targetPos.set(this.stall.x - 2.2, this.stall.y, this.stall.z - 2.8);
@@ -283,13 +300,18 @@ export class ChristmasStallEvent {
         actor.doll.setBandanaForced(true);
       } else if (role === 'velvet') {
         st.sub = 'walkToSpot';
-        st.targetPos.set(this.stall.x + 3.9, this.stall.y, this.stall.z - 2.4);
+        st.targetPos.set(this.stall.x + 5.0, this.stall.y, this.stall.z - 2.8);
         resolveCircleCollisions(st.targetPos, 0.45, this.colliders);
         st.targetPos.y = getTerrainHeight(st.targetPos.x, st.targetPos.z);
         st.lineTimer = 4.5 + Math.random() * 3.0;
       } else if (role === 'clover') {
         st.sub = 'watch';
-        st.targetPos.set(this.stall.x - 4.2, this.stall.y, this.stall.z - 3.0);
+        st.targetPos.set(this.stall.x - 5.2, this.stall.y, this.stall.z - 3.4);
+        resolveCircleCollisions(st.targetPos, 0.45, this.colliders);
+        st.targetPos.y = getTerrainHeight(st.targetPos.x, st.targetPos.z);
+      } else if (role === 'maple') {
+        st.sub = 'watch';
+        st.targetPos.set(this.stall.x - 3.6, this.stall.y, this.stall.z - 4.4);
         resolveCircleCollisions(st.targetPos, 0.45, this.colliders);
         st.targetPos.y = getTerrainHeight(st.targetPos.x, st.targetPos.z);
       }
@@ -324,6 +346,10 @@ export class ChristmasStallEvent {
     const heartieSt = this.states.get('heartie');
     if (heartieSt) {
       heartieSt.actor.dialogueCloud.showTemporaryLine(pickLine(lines.heartieDoneLines), 4.0);
+    }
+    const barnabySt = this.states.get('barnaby');
+    if (barnabySt) {
+      barnabySt.actor.dialogueCloud.showTemporaryLine(pickLine(lines.barnabyDoneLines), 4.0);
     }
     const velvetSt = this.states.get('velvet');
     if (velvetSt && velvetSt.sub === 'watching') {
@@ -372,7 +398,7 @@ export class ChristmasStallEvent {
     const len = Math.hypot(dx, dz);
     const nx = len > 0.1 ? dx / len : 0;
     const nz = len > 0.1 ? dz / len : -1;
-    out.set(this.stall.x + nx * 1.15, this.stall.y, this.stall.z + nz * 1.15);
+    out.set(this.stall.x + nx * 1.55, this.stall.y, this.stall.z + nz * 1.55);
   }
 
   private triggerNoelScold(kind: 'willow' | 'bluebell'): void {
@@ -419,12 +445,12 @@ export class ChristmasStallEvent {
           if (this.stall.claimPiece(piece.id, 'noel')) {
             st.carriedPieceId = piece.id;
             st.sub = 'pickup';
-            st.timer = 0.55;
+            st.timer = piece.heavy ? 1.55 : 0.95;
           } else {
             st.sub = 'seek';
           }
         } else {
-          speed = this.stepToward(st, actor, this.tmpVec.x, this.tmpVec.z, 4.5, dt);
+          speed = this.stepToward(st, actor, this.tmpVec.x, this.tmpVec.z, 2.6, dt);
         }
       }
     } else if (st.sub === 'pickup') {
@@ -437,12 +463,14 @@ export class ChristmasStallEvent {
       }
     } else if (st.sub === 'carryBack') {
       carrying = true;
+      const carried = this.stall.pieces[st.carriedPieceId];
+      const carrySpd = carried?.heavy ? 1.15 : 2.1;
       const dist = Math.hypot(st.targetPos.x - pos.x, st.targetPos.z - pos.z);
       if (dist <= 1.2) {
         st.sub = 'place';
-        st.timer = 0.35;
+        st.timer = carried?.heavy ? 1.3 : 0.7;
       } else {
-        speed = this.stepToward(st, actor, st.targetPos.x, st.targetPos.z, 4.0, dt);
+        speed = this.stepToward(st, actor, st.targetPos.x, st.targetPos.z, carrySpd, dt);
       }
       this.updateCarriedPiece(st, actor);
     } else if (st.sub === 'place') {
@@ -479,17 +507,18 @@ export class ChristmasStallEvent {
     });
   }
 
-  // --- 大B (heartie): Reliably rebuilds structure & parcels ---
-  private updateHeartie(st: RoleState, dt: number, elapsed: number): void {
+  // --- 大B (heartie) & 巨B (barnaby): Reliably rebuild structure & parcels (slow when hauling heavy items!) ---
+  private updateHelper(st: RoleState, dt: number, elapsed: number, useWrench: boolean): void {
     const actor = st.actor;
     const pos = actor.doll.root.position;
     let speed = 0;
     let tidying = false;
     let carrying = false;
     let repairing = false;
+    const isGiant = st.role === 'barnaby';
 
     if (st.sub === 'seek') {
-      actor.doll.setWrenchVisible(false);
+      if (useWrench) actor.doll.setWrenchVisible(false);
       // Prioritize heavy structure pieces first so the stall visibly gets rebuilt!
       let id = this.findNearestScattered(pos, (h) => h);
       if (id < 0) id = this.findNearestScattered(pos);
@@ -507,16 +536,16 @@ export class ChristmasStallEvent {
       } else {
         this.stall.getPieceWorldPosition(piece.id, this.tmpVec);
         const dist = Math.hypot(this.tmpVec.x - pos.x, this.tmpVec.z - pos.z);
-        if (dist <= 1.05) {
-          if (this.stall.claimPiece(piece.id, 'heartie')) {
+        if (dist <= 1.1) {
+          if (this.stall.claimPiece(piece.id, st.role)) {
             st.carriedPieceId = piece.id;
             st.sub = 'pickup';
-            st.timer = 0.28;
+            st.timer = piece.heavy ? (isGiant ? 1.05 : 1.15) : 0.65;
           } else {
             st.sub = 'seek';
           }
         } else {
-          const moveSpd = dist > 16 ? 6.6 : 5.6;
+          const moveSpd = dist > 16 ? (isGiant ? 4.6 : 4.8) : (isGiant ? 3.0 : 3.2);
           speed = this.stepToward(st, actor, this.tmpVec.x, this.tmpVec.z, moveSpd, dt);
         }
       }
@@ -530,19 +559,22 @@ export class ChristmasStallEvent {
       }
     } else if (st.sub === 'carryBack') {
       carrying = true;
+      const piece = this.stall.pieces[st.carriedPieceId];
+      const carrySpd = piece?.heavy
+        ? (isGiant ? 1.55 : 1.45)
+        : (isGiant ? 2.5 : 2.6);
       const dist = Math.hypot(st.targetPos.x - pos.x, st.targetPos.z - pos.z);
       if (dist <= 1.35) {
-        const piece = this.stall.pieces[st.carriedPieceId];
         st.sub = 'place';
-        st.timer = piece?.heavy ? 0.75 : 0.28;
-        if (piece?.heavy) actor.doll.setWrenchVisible(true);
+        st.timer = piece?.heavy ? (isGiant ? 1.25 : 1.45) : 0.6;
+        if (useWrench && piece?.heavy) actor.doll.setWrenchVisible(true);
       } else {
-        speed = this.stepToward(st, actor, st.targetPos.x, st.targetPos.z, 5.2, dt);
+        speed = this.stepToward(st, actor, st.targetPos.x, st.targetPos.z, carrySpd, dt);
       }
       this.updateCarriedPiece(st, actor);
     } else if (st.sub === 'place') {
       const piece = this.stall.pieces[st.carriedPieceId];
-      repairing = Boolean(piece?.heavy);
+      repairing = useWrench && Boolean(piece?.heavy);
       tidying = !repairing;
       this.facePoint(actor, this.stall.x, this.stall.z, dt);
       st.timer -= dt;
@@ -551,15 +583,16 @@ export class ChristmasStallEvent {
           this.stall.restorePiece(st.carriedPieceId, true);
           st.carriedPieceId = -1;
         }
-        actor.doll.setWrenchVisible(false);
+        if (useWrench) actor.doll.setWrenchVisible(false);
         st.targetPieceId = -1;
         st.sub = 'seek';
       }
     }
 
     if (st.lineTimer <= 0 && (st.sub === 'carryBack' || st.sub === 'place')) {
-      st.lineTimer = 6.5 + Math.random() * 3.0;
-      actor.dialogueCloud.showTemporaryLine(pickLine(t().christmasStall.heartieHelpLines), 3.4);
+      st.lineTimer = 7.5 + Math.random() * 3.5;
+      const pool = isGiant ? t().christmasStall.barnabyHelpLines : t().christmasStall.heartieHelpLines;
+      actor.dialogueCloud.showTemporaryLine(pickLine(pool), 3.6);
     }
 
     const justLanded = this.stepGrounding(actor, dt);
@@ -567,7 +600,7 @@ export class ChristmasStallEvent {
       dt,
       elapsed,
       speed,
-      maxSpeed: 5.0,
+      maxSpeed: 4.0,
       verticalVelocity: actor.verticalVelocity,
       isGrounded: actor.isGrounded,
       justLanded,
@@ -588,7 +621,7 @@ export class ChristmasStallEvent {
     let tripping = false;
     let expr: RabbitExpression = 'happy';
 
-    const shouldStopSabotage = st.counter >= 3 || this.countUnrestored() <= 2 || this.eventTimer > 38;
+    const shouldStopSabotage = st.counter >= 3 || this.countUnrestored() <= 2 || this.eventTimer > 65;
 
     if (st.sub === 'arrive') {
       const dist = Math.hypot(st.targetPos.x - pos.x, st.targetPos.z - pos.z);
@@ -744,7 +777,7 @@ export class ChristmasStallEvent {
     let expr: RabbitExpression = 'sleepy';
 
     if (st.sub === 'seek') {
-      if (st.counter >= 2 || this.eventTimer > 38) {
+      if (st.counter >= 2 || this.eventTimer > 62) {
         this.bluebellFinished = true;
         st.done = true;
         return;
@@ -752,7 +785,7 @@ export class ChristmasStallEvent {
       sneaking = true;
       let id = this.findNearestScattered(pos, (_h, k) => k === 'parcel');
       // If all parcels were put back already, swipe one off the counter!
-      if (id < 0 && this.eventTimer < 30 && this.countUnrestored() >= 3) {
+      if (id < 0 && this.eventTimer < 50 && this.countUnrestored() >= 3) {
         const intactParcel = this.stall.pieces.find((p) => p.state === 'intact' && p.kind === 'parcel');
         if (intactParcel) id = intactParcel.id;
       }
@@ -980,6 +1013,121 @@ export class ChristmasStallEvent {
       elapsed,
       speed,
       maxSpeed: 5.5,
+      verticalVelocity: actor.verticalVelocity,
+      isGrounded: actor.isGrounded,
+      justLanded,
+      pushing,
+      expression: expr,
+    });
+  }
+
+  // --- 花裙兔 (maple): Rushes over to furiously scold 訓覺兔 for stealing ---
+  private updateMaple(st: RoleState, dt: number, elapsed: number): void {
+    const actor = st.actor;
+    const pos = actor.doll.root.position;
+    let speed = 0;
+    let pushing = false;
+    let expr: RabbitExpression = 'angry';
+
+    const bluebellSt = this.states.get('bluebell');
+    const bluebellStealing =
+      bluebellSt !== undefined &&
+      bluebellSt.carriedPieceId >= 0 &&
+      (bluebellSt.sub === 'stealRun' || bluebellSt.sub === 'stashPause');
+
+    if (st.sub === 'scolding') {
+      st.timer -= dt;
+      pushing = st.timer > 1.2;
+      if (bluebellSt) {
+        const bp = bluebellSt.actor.doll.root.position;
+        this.facePoint(actor, bp.x, bp.z, dt);
+      } else {
+        this.facePoint(actor, this.stall.x, this.stall.z, dt);
+      }
+      if (st.timer <= 0) {
+        actor.dialogueCloud.showTemporaryLine(pickLine(t().christmasStall.mapleDoneLines), 3.6);
+        st.done = true;
+      }
+    } else if (!bluebellSt) {
+      st.done = true;
+    } else if (bluebellSt.sub === 'fleeing' || this.bluebellFinished) {
+      const bp = bluebellSt.actor.doll.root.position;
+      this.facePoint(actor, bp.x, bp.z, dt);
+      if (!st.spokeArrive) {
+        st.spokeArrive = true;
+        actor.dialogueCloud.showTemporaryLine(pickLine(t().christmasStall.mapleScoldLines), 3.8);
+        if (actor.isGrounded) {
+          actor.verticalVelocity = 3.4;
+          actor.isGrounded = false;
+        }
+      }
+      st.sub = 'scolding';
+      st.timer = 2.4;
+    } else if (bluebellStealing) {
+      const bp = bluebellSt.actor.doll.root.position;
+      const dist = Math.hypot(bp.x - pos.x, bp.z - pos.z);
+      if (dist <= 2.3) {
+        this.facePoint(actor, bp.x, bp.z, dt);
+        pushing = true;
+        if (!st.spokeArrive || st.lineTimer <= 0) {
+          st.spokeArrive = true;
+          st.lineTimer = 4.2;
+          actor.dialogueCloud.showTemporaryLine(pickLine(t().christmasStall.mapleScoldLines), 3.8);
+          if (actor.isGrounded) {
+            actor.verticalVelocity = 3.6;
+            actor.isGrounded = false;
+          }
+        }
+        // If 木咀兔 isn't available (e.g. player-controlled), 花裙兔's scolding also scares 訓覺兔 into dropping it!
+        if (!this.states.has('clover') && dist <= 1.65) {
+          const ang = Math.random() * Math.PI * 2;
+          this.stall.scatterPiece(
+            bluebellSt.carriedPieceId,
+            Math.cos(ang) * 1.4,
+            2.6,
+            Math.sin(ang) * 1.4
+          );
+          bluebellSt.carriedPieceId = -1;
+          bluebellSt.targetPieceId = -1;
+          bluebellSt.counter = 2;
+          bluebellSt.sub = 'fleeing';
+          bluebellSt.timer = 2.8;
+          this.bluebellFinished = true;
+          const awayX = bp.x - pos.x;
+          const awayZ = bp.z - pos.z;
+          const awayLen = Math.max(0.1, Math.hypot(awayX, awayZ));
+          const fx = bp.x + (awayX / awayLen) * 18.0;
+          const fz = bp.z + (awayZ / awayLen) * 18.0;
+          bluebellSt.targetPos.set(fx, getTerrainHeight(fx, fz), fz);
+          bluebellSt.actor.dialogueCloud.showTemporaryLine(
+            pickLine(t().christmasStall.bluebellCaughtLines),
+            3.6
+          );
+          st.sub = 'scolding';
+          st.timer = 2.2;
+        }
+      } else {
+        const chaseSpd = dist > 18 ? 8.8 : 6.4;
+        speed = this.stepToward(st, actor, bp.x, bp.z, chaseSpd, dt);
+      }
+    } else {
+      expr = 'neutral';
+      const dist = Math.hypot(st.targetPos.x - pos.x, st.targetPos.z - pos.z);
+      if (dist > 0.6) {
+        const spd = dist > 18 ? 8.4 : 5.2;
+        speed = this.stepToward(st, actor, st.targetPos.x, st.targetPos.z, spd, dt);
+      } else {
+        const bp = bluebellSt.actor.doll.root.position;
+        this.facePoint(actor, bp.x, bp.z, dt);
+      }
+    }
+
+    const justLanded = this.stepGrounding(actor, dt);
+    actor.doll.updateAnimation({
+      dt,
+      elapsed,
+      speed,
+      maxSpeed: 5.2,
       verticalVelocity: actor.verticalVelocity,
       isGrounded: actor.isGrounded,
       justLanded,

@@ -1,6 +1,12 @@
 import { BATCH1_LINES_EN, BATCH1_LINES_ZH } from './extraDialoguesBatch1';
 import { BATCH2_LINES_EN, BATCH2_LINES_ZH } from './extraDialoguesBatch2';
 import { BATCH3_LINES_EN, BATCH3_LINES_ZH } from './extraDialoguesBatch3';
+import { BATCH4_LINES_EN, BATCH4_LINES_ZH } from './extraDialoguesBatch4';
+import { BATCH5_LINES_EN, BATCH5_LINES_ZH } from './extraDialoguesBatch5';
+import { BATCH6_LINES_EN, BATCH6_LINES_ZH } from './extraDialoguesBatch6';
+import { BATCH7_LINES_EN, BATCH7_LINES_ZH } from './extraDialoguesBatch7';
+import { BATCH8_LINES_EN, BATCH8_LINES_ZH } from './extraDialoguesBatch8';
+import { BATCH9_LINES_EN, BATCH9_LINES_ZH } from './extraDialoguesBatch9';
 
 export type Locale = 'zh-TW' | 'en';
 
@@ -228,9 +234,14 @@ export interface Translations {
     cloverChaseLines: string[];
     cloverCatchLines: string[];
     cloverDoneLines: string[];
+    mapleScoldLines: string[];
+    mapleDoneLines: string[];
     heartieArriveLines: string[];
     heartieHelpLines: string[];
     heartieDoneLines: string[];
+    barnabyArriveLines: string[];
+    barnabyHelpLines: string[];
+    barnabyDoneLines: string[];
     velvetWatchLines: string[];
     velvetDoneLines: string[];
   };
@@ -587,6 +598,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '正義必勝！啲禮物返嚟啦～✨',
         '哼，下次再偷嘢照捉！😤✨',
       ],
+      mapleScoldLines: [
+        '訓覺兔！你點可以趁人哋慘緊偷嘢㗎！！😠💢',
+        '醜唔醜㗎訓覺兔！快啲放返低啲聖誕禮物！！😤👉',
+        '木咀兔捉得好！訓覺兔你真係好曳呀！！😠',
+        '聖誕兔執到咁辛苦你仲喺度偷禮物？！過分！！🤬',
+      ],
+      mapleDoneLines: [
+        '哼，走得咁快！下次唔准再偷嘢呀！！😤',
+        '真係激死我！好彩啲禮物冇被佢偷走～😮‍💨',
+      ],
       heartieArriveLines: [
         '嘩，咁大單嘢！大B即刻嚟幫手！🔧✨',
         '聖誕兔唔使慌，交畀我同你一齊執！💪',
@@ -600,6 +621,20 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       heartieDoneLines: [
         '大功告成！靚返晒啦聖誕兔！🎄✨',
         '搞掂晒！下次見到車衝埋嚟記得閃呀～👍❤️',
+      ],
+      barnabyArriveLines: [
+        '聖誕兔唔使驚！巨B過嚟幫你搬重嘢！🐻‍❄️💪',
+        '咁大塊帳篷交畀巨B抬啦！慢慢嚟～✨',
+      ],
+      barnabyHelpLines: [
+        '嘿咻…嘿咻…呢塊真係有啲重喎！💪💦',
+        '穩穩陣陣搬返去，唔使急～🐾',
+        '巨B大力士出動！一步一步行返去！✨',
+        '呼…放返好呢件先，就快搞掂！👍',
+      ],
+      barnabyDoneLines: [
+        '終於抬完晒！個攤檔又企返穩啦～🎄✨',
+        '大家都辛苦晒！巨B要抖下先～😌❤️',
       ],
       velvetWatchLines: [
         '……（吸一口煙）好精彩。🚬',
@@ -1787,6 +1822,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Justice served! The present is safe now~ ✨',
         "Hmph, I'll catch you again if you try that! 😤✨",
       ],
+      mapleScoldLines: [
+        'Bluebell! How could you steal when Noel is struggling?! 😠💢',
+        'Shame on you, Bluebell! Put that Christmas gift back right now!! 😤👉',
+        'Good catch, Clover! Bluebell, you are so naughty!! 😠',
+        'Noel is sweating trying to clean up and you steal presents?! Unbelievable!! 🤬',
+      ],
+      mapleDoneLines: [
+        "Hmph, running away so fast! Don't you dare steal again!! 😤",
+        'What a nerve! Good thing the presents are safe~ 😮‍💨',
+      ],
       heartieArriveLines: [
         'Whoa, what a crash! Big B is on the way to help! 🔧✨',
         "Don't panic Noel, we'll rebuild it together! 💪",
@@ -1800,6 +1845,20 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       heartieDoneLines: [
         'All done! Looking festive again, Noel! 🎄✨',
         'Good as new! Watch out for wild drivers next time~ 👍❤️',
+      ],
+      barnabyArriveLines: [
+        "Don't worry Noel! Giant B is coming to lift the heavy stuff! 💪✨",
+        'Leave those big stall pieces to Giant B! Slow and steady~ 🐾',
+      ],
+      barnabyHelpLines: [
+        'Heave-ho… oof, this piece is pretty heavy! 💪',
+        'Carrying it nice and steady, no rush~ 🐾',
+        'Giant B strength! One careful step at a time! ✨',
+        'Phew… setting this one back in place! 👍',
+      ],
+      barnabyDoneLines: [
+        'All lifted back! The stall is sturdy again~ 🎄✨',
+        'Great teamwork everyone! Giant B needs a breather~ 😌❤️',
       ],
       velvetWatchLines: [
         '…(takes a drag) Quite the show. 🚬',
@@ -2582,10 +2641,30 @@ function applyExtraRabbitLines(locale: Locale, batch: Record<string, string[]>):
   }
 }
 
-for (const batch of [BATCH1_LINES_ZH, BATCH2_LINES_ZH, BATCH3_LINES_ZH]) {
+for (const batch of [
+  BATCH1_LINES_ZH,
+  BATCH2_LINES_ZH,
+  BATCH3_LINES_ZH,
+  BATCH4_LINES_ZH,
+  BATCH5_LINES_ZH,
+  BATCH6_LINES_ZH,
+  BATCH7_LINES_ZH,
+  BATCH8_LINES_ZH,
+  BATCH9_LINES_ZH,
+]) {
   applyExtraRabbitLines('zh-TW', batch);
 }
-for (const batch of [BATCH1_LINES_EN, BATCH2_LINES_EN, BATCH3_LINES_EN]) {
+for (const batch of [
+  BATCH1_LINES_EN,
+  BATCH2_LINES_EN,
+  BATCH3_LINES_EN,
+  BATCH4_LINES_EN,
+  BATCH5_LINES_EN,
+  BATCH6_LINES_EN,
+  BATCH7_LINES_EN,
+  BATCH8_LINES_EN,
+  BATCH9_LINES_EN,
+]) {
   applyExtraRabbitLines('en', batch);
 }
 

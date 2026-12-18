@@ -387,49 +387,6 @@ function init(): void {
   const mobileControlsEl = document.getElementById('mobile-controls') as HTMLElement | null;
   const mobileJoyEl = document.getElementById('mobile-joystick') as HTMLElement | null;
   const mobileActionPadEl = document.querySelector('.mobile-action-pad') as HTMLElement | null;
-  const dialogueBoxEl = document.getElementById('dialogue-box') as HTMLElement | null;
-  const dialogueCardEl = document.getElementById('dialogue-card') as HTMLElement | null;
-  let lastDialogueAvailH = -1;
-  let lastDialogueScale = '';
-  let dialogueScaleRafId = 0;
-
-  function syncDialogueScale(): void {
-    if (!dialogueBoxEl || !dialogueCardEl) return;
-    const vh = window.visualViewport?.height ?? window.innerHeight;
-    const hudTopBottom =
-      hudTopEl && getComputedStyle(hudTopEl).display !== 'none'
-        ? Math.ceil(hudTopEl.getBoundingClientRect().bottom)
-        : 0;
-    const bottomOffset = parseFloat(getComputedStyle(dialogueBoxEl).bottom) || 18;
-    const availH = Math.max(96, Math.floor(vh - hudTopBottom - bottomOffset - 12));
-
-    if (availH !== lastDialogueAvailH) {
-      lastDialogueAvailH = availH;
-      dialogueBoxEl.style.setProperty('--dialogue-avail-h', `${availH}px`);
-    }
-
-    if (dialogueBoxEl.classList.contains('hidden')) {
-      return;
-    }
-
-    const borderY = dialogueCardEl.offsetHeight - dialogueCardEl.clientHeight;
-    const naturalH = dialogueCardEl.scrollHeight + borderY;
-    const rawScale = naturalH > availH && naturalH > 0 ? availH / naturalH : 1;
-    const scale = Math.min(1, Math.max(0.62, rawScale));
-    const scaleStr = scale.toFixed(3);
-    if (scaleStr !== lastDialogueScale) {
-      lastDialogueScale = scaleStr;
-      dialogueBoxEl.style.setProperty('--dialogue-scale', scaleStr);
-    }
-  }
-
-  function scheduleDialogueScale(): void {
-    if (dialogueScaleRafId !== 0) return;
-    dialogueScaleRafId = requestAnimationFrame(() => {
-      dialogueScaleRafId = 0;
-      syncDialogueScale();
-    });
-  }
 
   function syncHudLayoutMetrics(): void {
     const rootStyle = document.documentElement.style;
@@ -477,8 +434,6 @@ function init(): void {
       const middleWidth = vw - mobileLeftW - mobileRightW;
       promptStackEl.classList.toggle('prompts-above', mobileVisible && middleWidth < 190);
     }
-
-    syncDialogueScale();
   }
 
   if (typeof ResizeObserver !== 'undefined') {
@@ -487,27 +442,6 @@ function init(): void {
     if (hudControlsEl) hudResizeObserver.observe(hudControlsEl);
     if (mobileControlsEl) hudResizeObserver.observe(mobileControlsEl);
     if (mobileActionPadEl) hudResizeObserver.observe(mobileActionPadEl);
-    if (dialogueCardEl) {
-      const dialogueResizeObserver = new ResizeObserver(scheduleDialogueScale);
-      dialogueResizeObserver.observe(dialogueCardEl);
-    }
-  }
-  if (typeof MutationObserver !== 'undefined') {
-    if (dialogueCardEl) {
-      const dialogueContentObserver = new MutationObserver(scheduleDialogueScale);
-      dialogueContentObserver.observe(dialogueCardEl, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-      });
-    }
-    if (dialogueBoxEl) {
-      const dialogueOpenObserver = new MutationObserver(syncDialogueScale);
-      dialogueOpenObserver.observe(dialogueBoxEl, {
-        attributes: true,
-        attributeFilter: ['class'],
-      });
-    }
   }
   window.addEventListener('resize', syncHudLayoutMetrics, { passive: true });
   window.visualViewport?.addEventListener('resize', syncHudLayoutMetrics, { passive: true });
@@ -4437,7 +4371,7 @@ function init(): void {
       const sinR = Math.sin(stall.rotY);
       const lx = rx * cosR - rz * sinR;
       const lz = rx * sinR + rz * cosR;
-      if (Math.abs(lx) <= 1.85 + vRadius && Math.abs(lz) <= 0.65 + vRadius) {
+      if (Math.abs(lx) <= 1.85 * CHRISTMAS_STALL.scale + vRadius && Math.abs(lz) <= 0.65 * CHRISTMAS_STALL.scale + vRadius) {
         const dirSign = vSpeed >= 0 ? 1 : -1;
         if (stall.smash(fwdX * dirSign, fwdZ * dirSign, absSpeed)) {
           onHit();

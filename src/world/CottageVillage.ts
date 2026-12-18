@@ -16,7 +16,7 @@ import { buildApartment256 } from './Apartment256';
 import { createFabricMaterial, IS_MOBILE } from '../config/performance';
 
 export { PARKING_LOT_CENTER };
-export const CHRISTMAS_STALL = { x: -9.5, z: 28.0, rotY: Math.PI };
+export const CHRISTMAS_STALL = { x: -9.5, z: 28.0, rotY: Math.PI, scale: 1.45 };
 
 export interface ParkingSpot {
   x: number;
@@ -1498,11 +1498,12 @@ function buildChristmasStall(
   colliders: CircleCollider[],
   spawnBurst: BurstSpawner
 ): ChristmasStallController {
-  const { x, z, rotY } = CHRISTMAS_STALL;
+  const { x, z, rotY, scale } = CHRISTMAS_STALL;
   const baseY = getTerrainHeight(x, z);
   const stall = new THREE.Group();
   stall.position.set(x, baseY, z);
   stall.rotation.y = rotY;
+  stall.scale.setScalar(scale);
   parent.add(stall);
 
   const wood = new THREE.MeshStandardMaterial({ color: '#98533a' });
@@ -1626,7 +1627,12 @@ function buildChristmasStall(
   const cos = Math.cos(rotY);
   const sin = Math.sin(rotY);
   for (const dx of [-1.3, -0.65, 0, 0.65, 1.3]) {
-    const col: CircleCollider = { x: x + dx * cos, z: z - dx * sin, radius: 0.68, height: 3.2 };
+    const col: CircleCollider = {
+      x: x + dx * scale * cos,
+      z: z - dx * scale * sin,
+      radius: 0.68 * scale,
+      height: 3.2 * scale,
+    };
     colliders.push(col);
     stallColliders.push(col);
   }
@@ -1700,9 +1706,9 @@ function buildChristmasStall(
         const dirZ = lx * sa + lz * ca;
         const massScale = p.heavy ? 0.62 + Math.random() * 0.25 : 0.95 + Math.random() * 0.45;
         p.vel.set(
-          dirX * power * massScale + (Math.random() - 0.5) * 2.2,
-          (p.heavy ? 3.8 : 5.4) + Math.random() * 2.8,
-          dirZ * power * massScale + (Math.random() - 0.5) * 2.2
+          (dirX * power * massScale + (Math.random() - 0.5) * 2.2) / scale,
+          ((p.heavy ? 3.8 : 5.4) + Math.random() * 2.8) / scale,
+          (dirZ * power * massScale + (Math.random() - 0.5) * 2.2) / scale
         );
         const spin = p.heavy ? 3.2 : 6.5;
         p.rotVel.set(
@@ -1740,7 +1746,7 @@ function buildChristmasStall(
       p.carrierId = carrierId;
       p.vel.set(0, 0, 0);
       p.rotVel.set(0, 0, 0);
-      p.group.scale.setScalar(p.carryScale);
+      p.group.scale.setScalar(p.carryScale / Math.sqrt(scale));
       return true;
     },
     releasePieceToScattered(id: number): void {
@@ -1760,7 +1766,7 @@ function buildChristmasStall(
       stall.worldToLocal(tmpLocal);
       p.group.position.copy(tmpLocal);
       p.group.quaternion.setFromAxisAngle(upAxis, yaw - rotY);
-      p.group.scale.setScalar(p.carryScale);
+      p.group.scale.setScalar(p.carryScale / Math.sqrt(scale));
     },
     restorePiece(id: number, withSparkle = true): void {
       const p = pieces[id];
@@ -1797,7 +1803,7 @@ function buildChristmasStall(
       p.bounces = 0;
       p.group.scale.setScalar(1);
       const [lx, lz] = worldDirToLocal(worldVx, worldVz);
-      p.vel.set(lx, worldVy, lz);
+      p.vel.set(lx / scale, worldVy / scale, lz / scale);
       const spin = p.heavy ? 3.5 : 7.0;
       p.rotVel.set(
         (Math.random() - 0.5) * spin * 2,
@@ -1828,16 +1834,17 @@ function buildChristmasStall(
       let restoredAny = false;
       for (const p of pieces) {
         if (p.state === 'flying') {
-          p.vel.y -= 18.5 * dt;
+          p.vel.y -= (18.5 / scale) * dt;
           p.group.position.addScaledVector(p.vel, dt);
           p.group.rotation.x += p.rotVel.x * dt;
           p.group.rotation.y += p.rotVel.y * dt;
           p.group.rotation.z += p.rotVel.z * dt;
 
           // Keep scattered debris within a reasonable playable radius around the stall
+          const maxHoriz = 13.5 / scale;
           const horiz = Math.hypot(p.group.position.x, p.group.position.z);
-          if (horiz > 13.5) {
-            const s = 13.5 / horiz;
+          if (horiz > maxHoriz) {
+            const s = maxHoriz / horiz;
             p.group.position.x *= s;
             p.group.position.z *= s;
             p.vel.x *= -0.35;
@@ -1845,7 +1852,7 @@ function buildChristmasStall(
           }
 
           tmpWorld.copy(p.group.position).applyMatrix4(stall.matrixWorld);
-          const groundLocalY = getTerrainHeight(tmpWorld.x, tmpWorld.z) - baseY + p.groundOffset;
+          const groundLocalY = (getTerrainHeight(tmpWorld.x, tmpWorld.z) - baseY) / scale + p.groundOffset;
           if (p.group.position.y <= groundLocalY) {
             p.group.position.y = groundLocalY;
             if (p.bounces < 2 && Math.abs(p.vel.y) > 1.4) {
@@ -2017,7 +2024,7 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
     if (Math.hypot(x - -30.5, z - -1.2) < 9.5) continue;
     if (Math.hypot(x - -21.5, z - -19.5) < 9.5) continue;
     if (Math.hypot(x - 30.5, z - 0.0) < 9.5) continue;
-    if (Math.hypot(x - CHRISTMAS_STALL.x, z - CHRISTMAS_STALL.z) < 4.2) continue;
+    if (Math.hypot(x - CHRISTMAS_STALL.x, z - CHRISTMAS_STALL.z) < 4.2 * CHRISTMAS_STALL.scale) continue;
     if (Math.hypot(x - 0, z - -39.5) < 20.0) continue;
     if (getRingRoadDistance(x, z) < RING_ROAD.width * 0.5 + 3.0) continue;
     if (

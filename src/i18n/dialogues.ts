@@ -20,6 +20,30 @@ import {
   BATCH3_DIALOGUES_EN,
   BATCH3_DIALOGUES_ZH,
 } from './extraDialoguesBatch3';
+import {
+  BATCH4_DIALOGUES_EN,
+  BATCH4_DIALOGUES_ZH,
+} from './extraDialoguesBatch4';
+import {
+  BATCH5_DIALOGUES_EN,
+  BATCH5_DIALOGUES_ZH,
+} from './extraDialoguesBatch5';
+import {
+  BATCH6_DIALOGUES_EN,
+  BATCH6_DIALOGUES_ZH,
+} from './extraDialoguesBatch6';
+import {
+  BATCH7_DIALOGUES_EN,
+  BATCH7_DIALOGUES_ZH,
+} from './extraDialoguesBatch7';
+import {
+  BATCH8_DIALOGUES_EN,
+  BATCH8_DIALOGUES_ZH,
+} from './extraDialoguesBatch8';
+import {
+  BATCH9_DIALOGUES_EN,
+  BATCH9_DIALOGUES_ZH,
+} from './extraDialoguesBatch9';
 
 export type DialogueSpeaker = 'npc' | 'player';
 
@@ -3279,10 +3303,30 @@ function applyDialogueExpansions(
 
 applyDialogueExpansions('zh-TW', BASE_OPENING_VARIANTS_ZH, EXTRA_RABBIT_DIALOGUES_ZH);
 applyDialogueExpansions('en', BASE_OPENING_VARIANTS_EN, EXTRA_RABBIT_DIALOGUES_EN);
-for (const batch of [BATCH1_DIALOGUES_ZH, BATCH2_DIALOGUES_ZH, BATCH3_DIALOGUES_ZH]) {
+for (const batch of [
+  BATCH1_DIALOGUES_ZH,
+  BATCH2_DIALOGUES_ZH,
+  BATCH3_DIALOGUES_ZH,
+  BATCH4_DIALOGUES_ZH,
+  BATCH5_DIALOGUES_ZH,
+  BATCH6_DIALOGUES_ZH,
+  BATCH7_DIALOGUES_ZH,
+  BATCH8_DIALOGUES_ZH,
+  BATCH9_DIALOGUES_ZH,
+]) {
   applyDialogueExpansions('zh-TW', {}, batch);
 }
-for (const batch of [BATCH1_DIALOGUES_EN, BATCH2_DIALOGUES_EN, BATCH3_DIALOGUES_EN]) {
+for (const batch of [
+  BATCH1_DIALOGUES_EN,
+  BATCH2_DIALOGUES_EN,
+  BATCH3_DIALOGUES_EN,
+  BATCH4_DIALOGUES_EN,
+  BATCH5_DIALOGUES_EN,
+  BATCH6_DIALOGUES_EN,
+  BATCH7_DIALOGUES_EN,
+  BATCH8_DIALOGUES_EN,
+  BATCH9_DIALOGUES_EN,
+]) {
   applyDialogueExpansions('en', {}, batch);
 }
 
