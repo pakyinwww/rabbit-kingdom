@@ -1229,6 +1229,13 @@ body,
   filter: brightness(1.05);
 }
 
+.talk-btn.secondary {
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--text-main);
+  border: 1px solid rgba(220, 109, 136, 0.32);
+  box-shadow: 0 3px 10px rgba(196, 102, 126, 0.14);
+}
+
 /* --- Storybook Interactive Dialogue Box --- */
 .dialogue-box {
   position: fixed;

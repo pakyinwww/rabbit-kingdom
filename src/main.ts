@@ -1,6 +1,6 @@
 import './style.css';
 import * as THREE from 'three';
-import { buildCottageVillage, resolveCircleCollisions, type CottageDoorSpot } from './world/CottageVillage';
+import { buildCottageVillage, CHRISTMAS_STALL, resolveCircleCollisions, type CottageDoorSpot } from './world/CottageVillage';
 import { buildCottageInterior } from './world/CottageInterior';
 import {
   cancelNpcBbq,
@@ -21,6 +21,7 @@ import {
 import { ThorScarfEvent } from './entities/ThorScarfEvent';
 import { WeddingCameraProp } from './entities/WeddingCameraProp';
 import { LampRepairRoutine } from './entities/LampRepairRoutine';
+import { ChristmasStallEvent } from './entities/ChristmasStallEvent';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
 import { MobileControls } from './controls/MobileControls';
@@ -188,6 +189,7 @@ function init(): void {
     rabbits.find((r) => r.doll.config.id === 'heartie') ?? null,
     village
   );
+  const stallEvent = new ChristmasStallEvent(rabbits, village.christmasStall, village.colliders);
 
   let activeIndex = 0;
 
@@ -305,6 +307,7 @@ function init(): void {
   const ctrlZoomEl = document.getElementById('ctrl-zoom') as HTMLElement;
   const ctrlLockBackEl = document.getElementById('ctrl-lock-back') as HTMLElement;
   const ctrlClickKeyEl = document.getElementById('ctrl-click-key') as HTMLElement;
+  const ctrlClickTalkEl = document.getElementById('ctrl-click-talk') as HTMLElement;
   const ctrlSwitchEl = document.getElementById('ctrl-switch') as HTMLElement;
   const langZhBtn = document.getElementById('lang-zh') as HTMLButtonElement;
   const langEnBtn = document.getElementById('lang-en') as HTMLButtonElement;
@@ -363,6 +366,7 @@ function init(): void {
   const cottageStatusEl = document.getElementById('cottage-status') as HTMLElement;
   const talkPromptEl = document.getElementById('talk-prompt') as HTMLElement;
   const talkActionBtn = document.getElementById('talk-action-btn') as HTMLButtonElement;
+  const talkSwitchBtn = document.getElementById('talk-switch-btn') as HTMLButtonElement;
   const photoPromptEl = document.getElementById('photo-prompt') as HTMLElement;
   const photoToggleBtn = document.getElementById('photo-toggle-btn') as HTMLButtonElement;
   const photoSnapBtn = document.getElementById('photo-snap-btn') as HTMLButtonElement;
@@ -482,6 +486,9 @@ function init(): void {
   function detachNpcForPhoto(actor: RabbitActor): void {
     if (lampRepair.isActiveFor(actor)) {
       lampRepair.cancel();
+    }
+    if (stallEvent.isActiveFor(actor)) {
+      stallEvent.releaseActor(actor);
     }
     if (actor.vehicleTransition) {
       actor.vehicleTransition = null;
@@ -746,12 +753,13 @@ function init(): void {
     const localizedName =
       tr.rabbitNames[nearTalkRabbit.doll.config.id] ?? nearTalkRabbit.doll.config.name;
     talkActionBtn.textContent = `${tr.talk.promptPrefix}${localizedName}${tr.talk.promptSuffix}`;
+    talkSwitchBtn.textContent = `${tr.talk.switchPrefix}${localizedName}${tr.talk.switchSuffix}`;
   }
 
-  function startTalkingToNearest(): void {
-    if (dialogueBox.isOpen() || isWeddingPhotoActive) return;
+  function canPlayerStartTalk(): boolean {
+    if (dialogueBox.isOpen() || isWeddingPhotoActive) return false;
     const player = rabbits[activeIndex];
-    if (
+    return !(
       isIndoors ||
       isDriving ||
       isBiking ||
@@ -759,15 +767,36 @@ function init(): void {
       isRoasting ||
       isFishing ||
       playerSlidePhase !== 'none' ||
-      player.vehicleTransition
-    ) {
-      return;
-    }
-    const target = nearTalkRabbit;
-    if (!target) return;
+      playerSpinnerSeatIndex >= 0 ||
+      playerSwingSeatIndex >= 0 ||
+      playerSeesawSeatIndex >= 0 ||
+      playerSpinnerKnockedTimer > 0 ||
+      player.vehicleTransition !== null
+    );
+  }
+
+  function isRabbitAvailableForTalk(target: RabbitActor): boolean {
+    const player = rabbits[activeIndex];
+    return (
+      target !== player &&
+      !target.isNpcDriving &&
+      !target.isNpcBiking &&
+      !target.isOnBus &&
+      target.vehicleTransition === null &&
+      !target.inRingMatch &&
+      target.knockedDownTimer <= 0
+    );
+  }
+
+  function startTalkingTo(target: RabbitActor | null): void {
+    if (!target || !canPlayerStartTalk() || !isRabbitAvailableForTalk(target)) return;
+    const player = rabbits[activeIndex];
 
     if (lampRepair.isActiveFor(target)) {
       lampRepair.cancel();
+    }
+    if (stallEvent.isActiveFor(target)) {
+      stallEvent.releaseActor(target);
     }
     cancelNpcBbq(target);
     cancelNpcPark(target);
@@ -780,7 +809,29 @@ function init(): void {
     dialogueBox.start(player, target, activeTimeOfDay === 'night');
   }
 
+  function startTalkingToNearest(): void {
+    startTalkingTo(nearTalkRabbit);
+  }
+
+  function switchToNearestRabbit(): void {
+    if (
+      isIndoors ||
+      dialogueBox.isOpen() ||
+      isWeddingPhotoActive ||
+      isPolaroidOpen() ||
+      isSettingsOpen() ||
+      !nearTalkRabbit
+    ) {
+      return;
+    }
+    const idx = rabbits.indexOf(nearTalkRabbit);
+    if (idx !== -1 && idx !== activeIndex) {
+      selectRabbit(idx);
+    }
+  }
+
   talkActionBtn.addEventListener('click', startTalkingToNearest);
+  talkSwitchBtn.addEventListener('click', switchToNearestRabbit);
 
   let isIndoors = false;
   let isSleeping = false;
@@ -1011,8 +1062,10 @@ function init(): void {
 
   const CAR_LOOP_WAYPOINTS = buildRingRoadWaypoints(24, 1.35, 1);
   const heartieActor = rabbits.find((r) => r.doll.config.id === 'heartie') ?? null;
+  const STALL_CRASH_WAYPOINT = new THREE.Vector3(CHRISTMAS_STALL.x, 0, CHRISTMAS_STALL.z);
   let npcDriver: RabbitActor | null = null;
   let npcCarReckless = false;
+  let npcCarStallTarget = false;
   let npcCarReturningToPark = false;
   let npcDriveTimer = 0;
   let npcDriveCooldown = 12.0;
@@ -1039,6 +1092,7 @@ function init(): void {
       !heartieActor.isNpcBiking &&
       !heartieActor.isOnBus &&
       !heartieActor.isRepairingLamp &&
+      !heartieActor.isInStallEvent &&
       heartieActor.vehicleTransition === null
     );
   }
@@ -1185,6 +1239,7 @@ function init(): void {
   // --- Multi-Bunny Pastel Tour Bus (1 Driver + up to 4 Passenger Bunnies!) ---
   const BUS_LOOP_WAYPOINTS = buildRingRoadWaypoints(24, -1.25, -1);
   let npcBusReckless = false;
+  let npcBusStallTarget = false;
   let npcBusReturningToPark = false;
   let playerBusRole: 'none' | 'driver' | 'passenger' = 'none';
   let playerBusSeatIndex = -1;
@@ -1444,6 +1499,7 @@ function init(): void {
       npcCarReturningToPark = actor === heartieActor && isVehicleAwayFromParking('car');
       valetPhaseByVehicle.car = 'route';
       npcCarReckless = !npcCarReturningToPark && (isRecklessDriver(actor) || Math.random() < 0.08);
+      npcCarStallTarget = npcCarReckless && village.christmasStall.canSmash() && Math.random() < 0.35;
       npcDriveTimer = npcCarReturningToPark
         ? 42
         : npcCarReckless
@@ -1479,6 +1535,7 @@ function init(): void {
           playerBusRole !== 'passenger' && actor === heartieActor && isVehicleAwayFromParking('bus');
         valetPhaseByVehicle.bus = 'route';
         npcBusReckless = !npcBusReturningToPark && (isRecklessDriver(actor) || Math.random() < 0.08);
+        npcBusStallTarget = npcBusReckless && village.christmasStall.canSmash() && Math.random() < 0.35;
         npcBusTimer = npcBusReturningToPark
           ? 46
           : npcBusReckless
@@ -1737,6 +1794,7 @@ function init(): void {
     const driver = npcDriver;
     npcDriver = null;
     npcCarReturningToPark = false;
+    npcCarStallTarget = false;
     driver.isNpcDriving = false;
     npcDriveTimer = 0;
     npcDriveCooldown = 9 + Math.random() * 6;
@@ -1920,6 +1978,7 @@ function init(): void {
         r.isNpcBiking ||
         r.isOnBus ||
         r.isRepairingLamp ||
+        r.isInStallEvent ||
         r.vehicleTransition
       )
         continue;
@@ -1940,6 +1999,7 @@ function init(): void {
     const drv = npcBusDriver;
     npcBusDriver = null;
     npcBusReturningToPark = false;
+    npcBusStallTarget = false;
     drv.isOnBus = false;
     npcBusTimer = 0;
     npcBusCooldown = 12 + Math.random() * 8;
@@ -2439,6 +2499,7 @@ function init(): void {
           !r.isNpcBiking &&
           !r.isOnBus &&
           !r.isRepairingLamp &&
+          !r.isInStallEvent &&
           !r.vehicleTransition &&
           !r.inRingMatch &&
           !(r.parkState !== 'none' && r.parkSpotKind === kind)
@@ -3159,6 +3220,7 @@ function init(): void {
       !actor.isNpcBiking &&
       !actor.isOnBus &&
       !actor.isRepairingLamp &&
+      !actor.isInStallEvent &&
       actor.vehicleTransition === null &&
       !actor.inRingMatch &&
       actor.knockedDownTimer <= 0 &&
@@ -3233,6 +3295,7 @@ function init(): void {
         !actor.isNpcBiking &&
         !actor.isOnBus &&
         !actor.isRepairingLamp &&
+      !actor.isInStallEvent &&
         actor.vehicleTransition === null &&
         !actor.inRingMatch &&
         actor.knockedDownTimer <= 0 &&
@@ -3473,6 +3536,9 @@ function init(): void {
     const targetActor = rabbits[index];
     if (lampRepair.isActiveFor(targetActor)) {
       lampRepair.cancel();
+    }
+    if (stallEvent.isActiveFor(targetActor)) {
+      stallEvent.releaseActor(targetActor);
     }
     if (targetActor.vehicleTransition) {
       targetActor.vehicleTransition = null;
@@ -3789,6 +3855,7 @@ function init(): void {
     ctrlOrbitEl.textContent = tr.controls.orbit;
     ctrlZoomEl.textContent = tr.controls.zoom;
     ctrlClickKeyEl.textContent = tr.controls.clickRabbitKey;
+    ctrlClickTalkEl.textContent = tr.controls.talk;
     ctrlSwitchEl.textContent = tr.controls.switchRabbit;
     updateLockBackHud();
     mobileControls.setLabels(tr.mobile);
@@ -3843,7 +3910,7 @@ function init(): void {
       playerSpinnerKnockedTimer <= 0
   );
 
-  // Number keys 1-9 and 0 (for #10) to quick-switch rabbit dolls; E to BBQ/Photo; R to swap food; T to talk
+  // Number keys 1-9 and 0 (for #10) to quick-switch rabbit dolls; E to BBQ/Photo; R to swap food; T to talk; Q to switch to nearby rabbit
   window.addEventListener('keydown', (e) => {
     if (isLockBackMode) {
       followCamera.clearFreeLook();
@@ -3901,6 +3968,8 @@ function init(): void {
       selectRabbit(9);
     } else if (e.code === 'KeyT' && !e.repeat) {
       startTalkingToNearest();
+    } else if (e.code === 'KeyQ' && !e.repeat) {
+      switchToNearestRabbit();
     } else if (e.code === 'KeyE' && !e.repeat) {
       if (
         isIndoors ||
@@ -3979,7 +4048,7 @@ function init(): void {
     isSpinKeyHeld = false;
   });
 
-  // --- Click any rabbit in 3D to switch control ---
+  // --- Click any rabbit in 3D to start talking ---
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const rabbitRoots = rabbits.map((r) => r.doll.root);
@@ -3997,18 +4066,23 @@ function init(): void {
   }
 
   canvas.addEventListener('click', (e) => {
-    if (dialogueBox.isOpen() || isWeddingPhotoActive || isPolaroidOpen()) return;
+    if (dialogueBox.isOpen() || isWeddingPhotoActive || isPolaroidOpen() || isSettingsOpen()) return;
     if (!followCamera.wasClick()) return;
     const picked = pickRabbitAtEvent(e);
-    if (picked !== -1) {
-      selectRabbit(picked);
+    if (picked !== -1 && picked !== activeIndex) {
+      startTalkingTo(rabbits[picked]);
     }
   });
 
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
     const picked = pickRabbitAtEvent(e);
-    canvas.classList.toggle('hovering-rabbit', picked !== -1);
+    const canHoverTalk =
+      picked !== -1 &&
+      picked !== activeIndex &&
+      canPlayerStartTalk() &&
+      isRabbitAvailableForTalk(rabbits[picked]);
+    canvas.classList.toggle('hovering-rabbit', canHoverTalk);
   });
 
   // --- Resize Handling ---
@@ -4200,6 +4274,46 @@ function init(): void {
       bus.speed *= 0.86;
     });
 
+    // Moving cars & bus can smash 聖誕兔's Christmas stall before collision pushback!
+    const checkVehicleStallHit = (
+      vPos: THREE.Vector3,
+      vYaw: number,
+      vSpeed: number,
+      vRadius: number,
+      onHit: () => void
+    ): void => {
+      const stall = village.christmasStall;
+      if (!stall.canSmash()) return;
+      const absSpeed = Math.abs(vSpeed);
+      if (absSpeed < 2.2) return;
+      if (Math.abs(vPos.y - stall.y) > 2.4) return;
+      const fwdX = Math.sin(vYaw);
+      const fwdZ = Math.cos(vYaw);
+      const predX = vPos.x + fwdX * vSpeed * dt;
+      const predZ = vPos.z + fwdZ * vSpeed * dt;
+      const rx = predX - stall.x;
+      const rz = predZ - stall.z;
+      const cosR = Math.cos(stall.rotY);
+      const sinR = Math.sin(stall.rotY);
+      const lx = rx * cosR - rz * sinR;
+      const lz = rx * sinR + rz * cosR;
+      if (Math.abs(lx) <= 1.85 + vRadius && Math.abs(lz) <= 0.65 + vRadius) {
+        const dirSign = vSpeed >= 0 ? 1 : -1;
+        if (stall.smash(fwdX * dirSign, fwdZ * dirSign, absSpeed)) {
+          onHit();
+          npcCarStallTarget = false;
+          npcBusStallTarget = false;
+          stallEvent.trigger(rabbits[activeIndex], () => lampRepair.cancel());
+        }
+      }
+    };
+    checkVehicleStallHit(car.root.position, car.root.rotation.y, car.speed, 1.35, () => {
+      car.speed *= 0.55;
+    });
+    checkVehicleStallHit(bus.root.position, bus.root.rotation.y, bus.speed, 1.75, () => {
+      bus.speed *= 0.72;
+    });
+
     // Autonomous NPC car driving when player isn't driving
     if (!isDriving) {
       if (npcDriver) {
@@ -4251,7 +4365,17 @@ function init(): void {
               4.0
             );
           }
-          car.updateAutonomous(dt, carRoute[npcWaypointIndex], village.colliders, shouldHonk);
+          if (npcCarStallTarget) {
+            const distStall = Math.hypot(
+              STALL_CRASH_WAYPOINT.x - car.root.position.x,
+              STALL_CRASH_WAYPOINT.z - car.root.position.z
+            );
+            if (!village.christmasStall.canSmash() || distStall < 2.2) {
+              npcCarStallTarget = false;
+            }
+          }
+          const carTargetWp = npcCarStallTarget ? STALL_CRASH_WAYPOINT : carRoute[npcWaypointIndex];
+          car.updateAutonomous(dt, carTargetWp, village.colliders, shouldHonk);
         }
       } else {
         car.update(dt, false, village.colliders);
@@ -4275,6 +4399,7 @@ function init(): void {
                 r.isNpcBiking ||
                 r.isOnBus ||
                 r.isRepairingLamp ||
+        r.isInStallEvent ||
                 r.vehicleTransition
               )
                 continue;
@@ -4382,6 +4507,7 @@ function init(): void {
                 r.isNpcDriving ||
                 r.isOnBus ||
                 r.isRepairingLamp ||
+        r.isInStallEvent ||
                 r.vehicleTransition
               )
                 continue;
@@ -4483,7 +4609,17 @@ function init(): void {
               }
             }
           }
-          bus.updateAutonomous(dt, busRoute[npcBusWaypointIdx], village.colliders, shouldHonk);
+          if (npcBusStallTarget) {
+            const distStall = Math.hypot(
+              STALL_CRASH_WAYPOINT.x - bus.root.position.x,
+              STALL_CRASH_WAYPOINT.z - bus.root.position.z
+            );
+            if (!village.christmasStall.canSmash() || distStall < 2.5) {
+              npcBusStallTarget = false;
+            }
+          }
+          const busTargetWp = npcBusStallTarget ? STALL_CRASH_WAYPOINT : busRoute[npcBusWaypointIdx];
+          bus.updateAutonomous(dt, busTargetWp, village.colliders, shouldHonk);
         }
       } else {
         bus.update(dt, false, village.colliders);
@@ -4511,6 +4647,7 @@ function init(): void {
                 r.isNpcBiking ||
                 r.isOnBus ||
                 r.isRepairingLamp ||
+        r.isInStallEvent ||
                 r.vehicleTransition
               )
                 continue;
@@ -5263,35 +5400,14 @@ function init(): void {
     }
     photoPromptEl.classList.toggle('hidden', !(isWeddingPhotoActive || nearWeddingPhoto));
 
-    // Nearby rabbit conversation prompt (shown when on foot, even alongside an E-key prompt)
+    // Nearby rabbit conversation & switch prompt (shown when on foot, even alongside an E-key prompt)
     let closestTalkTarget: RabbitActor | null = null;
-    if (
-      !isWeddingPhotoActive &&
-      !isTalking &&
-      !isDriving &&
-      !isBiking &&
-      !onBusAsPlayer &&
-      !isRoasting &&
-      !isFishing &&
-      playerSlidePhase === 'none' &&
-      playerSpinnerSeatIndex === -1 &&
-      playerSwingSeatIndex === -1 &&
-      playerSeesawSeatIndex === -1 &&
-      playerSpinnerKnockedTimer <= 0 &&
-      !playerBusyTransition
-    ) {
+    if (canPlayerStartTalk()) {
       let bestDist = 3.35;
       for (let i = 0; i < rabbits.length; i++) {
         if (i === activeIndex) continue;
         const r = rabbits[i];
-        if (
-          r.isNpcDriving ||
-          r.isNpcBiking ||
-          r.isOnBus ||
-          r.vehicleTransition !== null ||
-          r.inRingMatch ||
-          r.knockedDownTimer > 0
-        ) {
+        if (!isRabbitAvailableForTalk(r)) {
           continue;
         }
         const d = r.doll.root.position.distanceTo(activePos);
@@ -5407,6 +5523,8 @@ function init(): void {
           });
         } else if (lampRepair.isActiveFor(actor)) {
           lampRepair.updateActor(dt, elapsed);
+        } else if (stallEvent.isActiveFor(actor)) {
+          stallEvent.updateActor(actor, dt, elapsed);
         } else {
           updateAutonomousRabbit(
             actor,
@@ -5452,6 +5570,7 @@ function init(): void {
     }
 
     thorScarf.update(dt, elapsed);
+    stallEvent.update(dt, activeActor, () => lampRepair.cancel());
     lampRepair.updateSchedule(
       dt,
       isHeartieFreeForValet() && Boolean(heartieActor && heartieActor.knockedDownTimer <= 0)

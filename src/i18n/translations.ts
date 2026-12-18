@@ -171,6 +171,8 @@ export interface Translations {
   talk: {
     promptPrefix: string;
     promptSuffix: string;
+    switchPrefix: string;
+    switchSuffix: string;
     nextHint: string;
     chatMore: string;
     goodbye: string;
@@ -210,6 +212,24 @@ export interface Translations {
     fixingLines: string[];
     doneLines: string[];
   };
+  christmasStall: {
+    noelShockLines: string[];
+    noelTidyLines: string[];
+    noelScoldWillowLines: string[];
+    noelScoldBluebellLines: string[];
+    noelDoneLines: string[];
+    willowArriveLines: string[];
+    willowDropLines: string[];
+    willowGiveUpLines: string[];
+    bluebellSneakLines: string[];
+    bluebellStealLines: string[];
+    bluebellStashLines: string[];
+    heartieArriveLines: string[];
+    heartieHelpLines: string[];
+    heartieDoneLines: string[];
+    velvetWatchLines: string[];
+    velvetDoneLines: string[];
+  };
   pushLines: Array<[string, string]>;
   ringKungfuLines: Array<[string, string]>;
   ringWeddingLines: Array<[string, string]>;
@@ -236,7 +256,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       orbit: '旋轉視角',
       zoom: '縮放',
       clickRabbitKey: '點擊兔兔',
-      switchRabbit: '切換',
+      switchRabbit: '換成兔兔 🐰',
       lockBack: '鎖定背脊',
       lockBackBtnOff: '🎥 鎖定背脊',
       lockBackBtnOn: '🔒 鎖定背脊',
@@ -493,6 +513,84 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '大家揸車記得小心啲唔好再撞啦！👍🔧',
       ],
     },
+    christmasStall: {
+      noelShockLines: [
+        '呀呀呀！！我個聖誕攤檔呀！！😭💦',
+        '邊個車手咁衰撞散晒我啲貨！！😱💦',
+        '唔好呀！！我啲聖誕禮物飛晒出嚟啦！！😭🎁',
+      ],
+      noelTidyLines: [
+        '呼…呼…執到成頭大汗…💦',
+        '件件都要執返好，好慘呀我…😭💦',
+        '仲有咁多件…唔好再搞亂呀！😵‍💫💦',
+        '汗流浹背…今年聖誕點開檔呀…💦🎄',
+      ],
+      noelScoldWillowLines: [
+        '蠢蠢！！你唔好再幫倒忙啦！！😭💦',
+        '哎呀蠢蠢！我啱啱先執好嗰件呀！！😫💦',
+      ],
+      noelScoldBluebellLines: [
+        '喂！！訓覺兔唔好偷我啲禮物呀！！🤬💦',
+        '賊呀！！訓覺兔放返低份禮物呀！！😭🎁',
+      ],
+      noelDoneLines: [
+        '終於執返好晒…多謝大B！！😭❤️',
+        '呼～抹一抹汗！好彩有大B幫手…🎄✨',
+      ],
+      willowArriveLines: [
+        '聖誕兔唔使驚！蠢蠢嚟幫手！💪✨',
+        '交畀我啦！我最擅長執嘢！😆',
+      ],
+      willowDropLines: [
+        '哎呀！跣親！唔好意思呀～💦',
+        '咦？點解放上去反而跌多兩件落嚟？😅',
+        '好似…越幫越亂添…我再試一次！🤪',
+        '啪嗒！咦點解飛走咗嘅？！😱',
+      ],
+      willowGiveUpLines: [
+        '呃…我好似企埋一邊打氣好啲…😅',
+        '加油呀聖誕兔！我唔敢再掂啦～💦',
+      ],
+      bluebellSneakLines: [
+        '嘿嘿…趁亂順手牽羊…🤫🎁',
+        '呢份聖誕禮物好似寫住我個名…👀',
+      ],
+      bluebellStealLines: [
+        '得手！多謝聖誕兔～💨🎁',
+        '冇人見到我呀嘛…嘿嘿！🤫',
+        '借份禮物返去墊頭瞓覺先～🎁😴',
+      ],
+      bluebellStashLines: [
+        '收埋喺度先，真係好運～😏🎁',
+        '哎呀有少少重，放低抖下先～🤭',
+      ],
+      heartieArriveLines: [
+        '嘩，咁大單嘢！大B即刻嚟幫手！🔧✨',
+        '聖誕兔唔使慌，交畀我同你一齊執！💪',
+      ],
+      heartieHelpLines: [
+        '撐返起個檔口先！搞掂！🛠️✨',
+        '穩陣晒！呢個位我幫你鎖實佢～🔧',
+        '一件接一件，好快就回復原狀！👍',
+        '呢啲重嘢交畀大B搬啦！💪✨',
+      ],
+      heartieDoneLines: [
+        '大功告成！靚返晒啦聖誕兔！🎄✨',
+        '搞掂晒！下次見到車衝埋嚟記得閃呀～👍❤️',
+      ],
+      velvetWatchLines: [
+        '……（吸一口煙）好精彩。🚬',
+        '唔關我事，我只係路過睇戲。🚬😎',
+        '蠢蠢，你啱啱又整跌多件。🚬',
+        '辛苦晒啦聖誕兔，慢慢執唔使急～💨',
+        '呢度啲混亂氣息真係濃。（吐煙）🚬',
+        '訓覺兔偷嘢都幾熟手喎…🚬',
+      ],
+      velvetDoneLines: [
+        '執完啦？散場，走先。🚬',
+        '唔錯嘅表演，下次再睇。🚬',
+      ],
+    },
     bike: {
       enterPrompt: '按 E 踩單車 🚲',
       exitPrompt: '按 E 落單車',
@@ -538,6 +636,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     talk: {
       promptPrefix: '按 T 同「',
       promptSuffix: '」傾偈 💬',
+      switchPrefix: '按 Q 換成「',
+      switchSuffix: '」 🐰',
       nextHint: '點擊 / 空白鍵 繼續 ▾',
       chatMore: '傾多陣 💬',
       goodbye: '拜拜 👋',
@@ -1350,7 +1450,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       orbit: 'Orbit',
       zoom: 'Zoom',
       clickRabbitKey: 'Click Rabbit',
-      switchRabbit: 'Switch',
+      switchRabbit: 'Switch Rabbit 🐰',
       lockBack: 'Lock Back',
       lockBackBtnOff: '🎥 Lock Back',
       lockBackBtnOn: '🔒 Lock Back',
@@ -1594,6 +1694,84 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Drive safely everyone, watch out for the lamps! 👍🔧',
       ],
     },
+    christmasStall: {
+      noelShockLines: [
+        'Nooo!! My Christmas stall!! 😭💦',
+        'Who drove straight into my stall?! 😱💦',
+        'My presents are flying everywhere!! 😭🎁',
+      ],
+      noelTidyLines: [
+        'Phew… sweating buckets cleaning this up… 💦',
+        'Gotta pick up every single piece… 😭💦',
+        'So much mess left… please stop bumping things! 😵‍💫💦',
+        'How am I gonna open for Christmas now… 💦🎄',
+      ],
+      noelScoldWillowLines: [
+        'Willow!! Please stop "helping"!! 😭💦',
+        'Oh no Willow! I literally just put that back!! 😫💦',
+      ],
+      noelScoldBluebellLines: [
+        'Hey!! Bluebell, stop stealing my presents!! 🤬💦',
+        'Thief!! Put that gift box back right now!! 😭🎁',
+      ],
+      noelDoneLines: [
+        'Finally all put back together… thank you Big B!! 😭❤️',
+        'Wipes sweat~ Good thing Big B was here… 🎄✨',
+      ],
+      willowArriveLines: [
+        "Don't worry Noel! Willow is here to help! 💪✨",
+        'Leave it to me! I am a tidying pro! 😆',
+      ],
+      willowDropLines: [
+        'Whoops! Slipped! So sorry~ 💦',
+        'Huh? Why did two more fall when I put one up? 😅',
+        'Wait… am I making it worse?! Let me try again! 🤪',
+        'Oops! How did that fly away?! 😱',
+      ],
+      willowGiveUpLines: [
+        "Uh… maybe I'll just cheer from over here… 😅",
+        "You got this Noel! I won't touch anything else~ 💦",
+      ],
+      bluebellSneakLines: [
+        'Hehe… time to swipe a little something… 🤫🎁',
+        'That present looks like it has my name on it… 👀',
+      ],
+      bluebellStealLines: [
+        'Yoink! Thanks Santa Bunny~ 💨🎁',
+        'Nobody saw me, right… hehe! 🤫',
+        'Borrowing this gift as a pillow~ 🎁😴',
+      ],
+      bluebellStashLines: [
+        'Stashing it right here, lucky me~ 😏🎁',
+        'Oof kinda heavy, dropping it for a sec~ 🤭',
+      ],
+      heartieArriveLines: [
+        'Whoa, what a crash! Big B is on the way to help! 🔧✨',
+        "Don't panic Noel, we'll rebuild it together! 💪",
+      ],
+      heartieHelpLines: [
+        'Lifting the frame back up! Got it! 🛠️✨',
+        'Nice and sturdy! Tightening this bolt down~ 🔧',
+        'One piece at a time, almost good as new! 👍',
+        'Leave the heavy lifting to Big B! 💪✨',
+      ],
+      heartieDoneLines: [
+        'All done! Looking festive again, Noel! 🎄✨',
+        'Good as new! Watch out for wild drivers next time~ 👍❤️',
+      ],
+      velvetWatchLines: [
+        '…(takes a drag) Quite the show. 🚬',
+        "Not my problem, I'm just here to watch. 🚬😎",
+        'Willow, you just dropped another one. 🚬',
+        'Hang in there Noel, take your time~ 💨',
+        'Peak chaos energy today. (exhales smoke) 🚬',
+        'Bluebell is pretty smooth at stealing… 🚬',
+      ],
+      velvetDoneLines: [
+        'All cleaned up? Show is over, bye. 🚬',
+        'Solid entertainment. Catch you later. 🚬',
+      ],
+    },
     bike: {
       enterPrompt: 'Press E to Ride Bike 🚲',
       exitPrompt: 'Press E to Dismount',
@@ -1635,6 +1813,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     talk: {
       promptPrefix: 'Press T to talk to ',
       promptSuffix: ' 💬',
+      switchPrefix: 'Press Q to switch to ',
+      switchSuffix: ' 🐰',
       nextHint: 'Click / Space to continue ▾',
       chatMore: 'Chat more 💬',
       goodbye: 'Goodbye 👋',

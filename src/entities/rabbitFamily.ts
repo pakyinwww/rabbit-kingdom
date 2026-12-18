@@ -438,6 +438,7 @@ export interface RabbitActor {
   isNpcBiking: boolean;
   isOnBus: boolean;
   isRepairingLamp: boolean;
+  isInStallEvent: boolean;
   talkingToPlayer: boolean;
   photoPoseActive: boolean;
   photoPoseTarget: THREE.Vector3;
@@ -569,6 +570,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isNpcBiking: false,
       isOnBus: false,
       isRepairingLamp: false,
+      isInStallEvent: false,
       talkingToPlayer: false,
       photoPoseActive: false,
       photoPoseTarget: new THREE.Vector3(),
@@ -919,6 +921,7 @@ export function updateRabbitInteractions(
         r.isNpcBiking ||
         r.isOnBus ||
         r.isRepairingLamp ||
+        r.isInStallEvent ||
         r.vehicleTransition !== null
       ) {
         clearInteraction(r);
@@ -1019,6 +1022,7 @@ export function updateRabbitInteractions(
         r.isNpcBiking ||
         r.isOnBus ||
         r.isRepairingLamp ||
+        r.isInStallEvent ||
         r.vehicleTransition !== null ||
         r.inRingMatch ||
         r.interactionMode !== 'none' ||
@@ -1079,6 +1083,7 @@ export function updateRabbitInteractions(
         r.isNpcBiking ||
         r.isOnBus ||
         r.isRepairingLamp ||
+        r.isInStallEvent ||
         r.vehicleTransition !== null ||
         r.inRingMatch ||
         r.interactionMode !== 'none' ||
@@ -1130,6 +1135,7 @@ export function updateRabbitInteractions(
         r.isNpcBiking ||
         r.isOnBus ||
         r.isRepairingLamp ||
+        r.isInStallEvent ||
         r.vehicleTransition !== null ||
         r.inRingMatch ||
         r.interactionMode !== 'none' ||
@@ -1244,6 +1250,7 @@ export function updateRabbitInteractions(
       a.isNpcBiking ||
       a.isOnBus ||
       a.isRepairingLamp ||
+      a.isInStallEvent ||
       a.vehicleTransition !== null ||
       a.inRingMatch ||
       a.bbqState !== 'none' ||
@@ -1268,6 +1275,7 @@ export function updateRabbitInteractions(
         b.isNpcBiking ||
         b.isOnBus ||
         b.isRepairingLamp ||
+        b.isInStallEvent ||
         b.vehicleTransition !== null ||
         b.inRingMatch ||
         b.bbqState !== 'none' ||

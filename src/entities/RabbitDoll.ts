@@ -94,6 +94,16 @@ export interface RabbitAnimationInput {
   feedingDuck?: boolean;
   /** 0..1 dizziness intensity (e.g. from spinning rapidly on the merry-go-round). */
   dizzy?: number;
+  /** True when carrying a scattered Christmas stall piece with both paws. */
+  carrying?: boolean;
+  /** True when crouched and frantically picking up scattered items. */
+  tidying?: boolean;
+  /** True when tiptoeing/sneaking (e.g. 訓覺兔 stealing gifts). */
+  sneaking?: boolean;
+  /** True when tripping and flailing wildly (e.g. 蠢蠢 dropping things). */
+  tripping?: boolean;
+  /** True when lazily smoking a cigarette on the sidelines (黑裙兔). */
+  smoking?: boolean;
 }
 
 /**
@@ -164,6 +174,17 @@ export class RabbitDoll {
   private lightsaberExtend = 0;
 
   private bandanaGroup: THREE.Group | null = null;
+  private bandanaForced = false;
+
+  // Lazily created props for the Christmas stall crash event
+  private sweatGroup: THREE.Group | null = null;
+  private sweatDrops: Array<{ mesh: THREE.Mesh; baseX: number; baseY: number; baseZ: number; phase: number; scale: number }> = [];
+  private sweating = false;
+  private cigaretteGroup: THREE.Group | null = null;
+  private cigaretteEmberMat: THREE.MeshStandardMaterial | null = null;
+  private smokeGroup: THREE.Group | null = null;
+  private smokePuffs: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number }> = [];
+  private smokingProp = false;
   private flashlightGroup: THREE.Group | null = null;
   private flashlightBeamOuterMat: THREE.MeshBasicMaterial | null = null;
   private flashlightBeamInnerMat: THREE.MeshBasicMaterial | null = null;
@@ -1683,6 +1704,102 @@ export class RabbitDoll {
     this.wrenchGroup.visible = true;
   }
 
+  /** Forces 訓覺兔's bandit bandana mask visible even during daytime (e.g. when stealing stall gifts). */
+  public setBandanaForced(forced: boolean): void {
+    this.bandanaForced = forced;
+  }
+
+  /** Shows or hides animated cartoon sweat drops on the side of the head (lazily built). */
+  public setSweating(visible: boolean): void {
+    this.sweating = visible;
+    if (!visible) {
+      if (this.sweatGroup) this.sweatGroup.visible = false;
+      return;
+    }
+    if (!this.sweatGroup) {
+      const group = new THREE.Group();
+      const dropMat = new THREE.MeshStandardMaterial({
+        color: '#8ce8ff',
+        emissive: '#38bdf8',
+        emissiveIntensity: 0.35,
+        roughness: 0.15,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.92,
+      });
+      const specs: Array<[number, number, number, number, number]> = [
+        [0.37, 0.48, 0.16, 0.0, 1.0],
+        [-0.36, 0.42, 0.19, 1.9, 0.82],
+        [0.34, 0.31, 0.24, 3.6, 0.68],
+      ];
+      for (const [bx, by, bz, phase, scale] of specs) {
+        const drop = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), dropMat);
+        drop.scale.set(0.72 * scale, 1.35 * scale, 0.68 * scale);
+        drop.position.set(bx, by, bz);
+        drop.rotation.z = bx > 0 ? -0.22 : 0.22;
+        group.add(drop);
+        this.sweatDrops.push({ mesh: drop, baseX: bx, baseY: by, baseZ: bz, phase, scale });
+      }
+      this.headGroup.add(group);
+      this.sweatGroup = group;
+    }
+    this.sweatGroup.visible = true;
+  }
+
+  /** Shows or hides a little cigarette with glowing ember & rising smoke puffs (lazily built). */
+  public setSmoking(visible: boolean): void {
+    this.smokingProp = visible;
+    if (!visible) {
+      if (this.cigaretteGroup) this.cigaretteGroup.visible = false;
+      if (this.smokeGroup) this.smokeGroup.visible = false;
+      return;
+    }
+    if (!this.cigaretteGroup) {
+      const cig = new THREE.Group();
+      cig.position.set(-0.02, -0.49, 0.11);
+      cig.rotation.set(Math.PI * 0.48, -0.25, 0.35);
+
+      const filterMat = new THREE.MeshStandardMaterial({ color: '#d89b56', roughness: 0.85 });
+      const paperMat = new THREE.MeshStandardMaterial({ color: '#f7f5f0', roughness: 0.9 });
+      const emberMat = new THREE.MeshStandardMaterial({
+        color: '#ff6a2b',
+        emissive: '#ff4500',
+        emissiveIntensity: 1.4,
+        roughness: 0.4,
+      });
+
+      const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.048, 8), filterMat);
+      filter.position.y = 0.024;
+      const paper = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.011, 0.125, 8), paperMat);
+      paper.position.y = 0.11;
+      const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.0102, 0.0105, 0.018, 8), emberMat);
+      ember.position.y = 0.181;
+      cig.add(filter, paper, ember);
+      this.rightArmPivot.add(cig);
+      this.cigaretteGroup = cig;
+      this.cigaretteEmberMat = emberMat;
+    }
+    if (!this.smokeGroup) {
+      const sGroup = new THREE.Group();
+      const puffGeo = new THREE.SphereGeometry(0.045, 8, 8);
+      for (let i = 0; i < 4; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: '#dce2e8',
+          transparent: true,
+          opacity: 0.45,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(puffGeo, mat);
+        sGroup.add(mesh);
+        this.smokePuffs.push({ mesh, mat, phase: i * 0.25 });
+      }
+      this.headGroup.add(sGroup);
+      this.smokeGroup = sGroup;
+    }
+    this.cigaretteGroup.visible = true;
+    this.smokeGroup.visible = true;
+  }
+
   /** Shows or hides a cute 3D bamboo fishing rod with line & red-white bobber (lazily built). */
   public setFishingRodVisible(visible: boolean): void {
     if (!visible) {
@@ -1844,6 +1961,11 @@ export class RabbitDoll {
       fishingBite = false,
       feedingDuck = false,
       dizzy = 0,
+      carrying = false,
+      tidying = false,
+      sneaking = false,
+      tripping = false,
+      smoking = false,
     } = input;
     const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 3.5);
     const sprintBoost = THREE.MathUtils.clamp((moveFactor - 1.15) / 1.5, 0, 1);
@@ -1923,9 +2045,14 @@ export class RabbitDoll {
       driving ||
       roasting ||
       fishing ||
-      feedingDuck;
+      feedingDuck ||
+      carrying ||
+      tidying ||
+      sneaking ||
+      tripping ||
+      smoking;
     const canHoldNightProp = this.nightMode && !busyWithOtherProp;
-    const canShowBandana = this.nightMode && !sleeping;
+    const canShowBandana = (this.nightMode || this.bandanaForced) && !sleeping;
     const isHoldingSaber = canHoldNightProp && this.lightsaberGroup !== null;
     const isSneakingWithFlashlight = canHoldNightProp && this.flashlightGroup !== null;
     const isDefaultPose =
@@ -2157,6 +2284,61 @@ export class RabbitDoll {
       leftArmX = -0.35;
       this.skewerGroup.rotation.y = Math.sin(elapsed * 2.5) * 0.55;
       bodyPitch = 0.05;
+    } else if (tripping) {
+      // Flailing clumsy stumble pose when 蠢蠢 drops/knocks things over!
+      const flail = Math.sin(elapsed * 22.0);
+      leftArmX = -1.6 + flail * 0.7;
+      rightArmX = -1.6 - flail * 0.7;
+      leftArmZ = -0.85;
+      rightArmZ = 0.85;
+      bodyPitch = 0.36 + Math.abs(flail) * 0.1;
+      bodyRoll = flail * 0.28;
+      headPitch = -0.18;
+    } else if (tidying) {
+      // Frantic crouched scooping/picking-up pose
+      const scoop = Math.sin(elapsed * 14.0);
+      leftArmX = -1.15 + scoop * 0.32;
+      rightArmX = -1.15 - scoop * 0.32;
+      leftArmZ = 0.16;
+      rightArmZ = -0.16;
+      bodyPitch = 0.44 + Math.abs(scoop) * 0.08;
+      headPitch = 0.22;
+    } else if (carrying) {
+      // Holding a scattered stall piece or parcel out in front with both paws
+      const bob = isMoving ? Math.sin(this.walkPhase * 2) * 0.05 : Math.sin(elapsed * 3.0) * 0.025;
+      leftArmX = -1.28 + bob;
+      rightArmX = -1.28 + bob;
+      leftArmZ = 0.24;
+      rightArmZ = -0.24;
+      bodyPitch = isMoving ? 0.14 : 0.06;
+    } else if (smoking) {
+      // Cool unbothered bystander pose: left arm tucked across chest, right arm lazily taking a drag
+      const cycle = (elapsed * 0.28) % 1; // ~3.5s cycle
+      const puff = cycle > 0.62 && cycle < 0.86
+        ? Math.sin(((cycle - 0.62) / 0.24) * Math.PI)
+        : 0;
+      leftArmX = -0.62;
+      leftArmZ = 0.58;
+      rightArmX = THREE.MathUtils.lerp(-0.52, -1.62, puff);
+      rightArmZ = THREE.MathUtils.lerp(-0.18, -0.52, puff);
+      headRoll = 0.08 - puff * 0.05;
+      headPitch = -0.05 - puff * 0.12;
+      bodyRoll = -0.05;
+    } else if (sneaking) {
+      // Cheeky crouched burglar walk while stealing gifts
+      const peek = Math.sin(elapsed * 2.6 + this.idleOffset);
+      bodyPitch += isMoving ? 0.32 : 0.24;
+      bodyRoll += isMoving ? Math.cos(this.walkPhase) * 0.07 : 0;
+      headPitch -= 0.16;
+      headYaw = peek * 0.42;
+      leftArmX = -0.65 - (isMoving ? stride * 0.22 : 0);
+      rightArmX = -0.65 + (isMoving ? stride * 0.22 : 0);
+      leftArmZ = -0.35;
+      rightArmZ = 0.35;
+      if (isMoving) {
+        leftLegTarget *= 0.82;
+        rightLegTarget *= 0.82;
+      }
     } else if (repairing) {
       // Energetic hammering / wrench-turning pose while fixing a snapped lamppost!
       const swing = Math.sin(elapsed * 15.0);
@@ -2222,7 +2404,7 @@ export class RabbitDoll {
       }
     }
 
-    const sneakCrouch = isSneakingWithFlashlight && isDefaultPose ? -0.075 : 0;
+    const sneakCrouch = (isSneakingWithFlashlight && isDefaultPose) || sneaking ? -0.075 : tidying ? -0.11 : 0;
     const targetBodyY =
       0.66 +
       sneakCrouch +
@@ -2249,6 +2431,43 @@ export class RabbitDoll {
       this.dizzyStarsGroup.rotation.z = Math.sin(elapsed * 5.5 + this.idleOffset) * 0.16;
     } else {
       this.dizzyStarsGroup.visible = false;
+    }
+
+    if (this.sweatGroup && this.sweating && !sleeping) {
+      this.sweatGroup.visible = true;
+      for (const d of this.sweatDrops) {
+        const t = ((elapsed * 1.65 + d.phase) % 1);
+        d.mesh.position.set(
+          d.baseX + (d.baseX > 0 ? 1 : -1) * Math.sin(t * Math.PI) * 0.025,
+          d.baseY - t * 0.22,
+          d.baseZ
+        );
+        const pop = t < 0.2 ? t / 0.2 : t > 0.82 ? (1 - t) / 0.18 : 1;
+        d.mesh.scale.set(0.72 * d.scale * pop, 1.35 * d.scale * pop, 0.68 * d.scale * pop);
+      }
+    } else if (this.sweatGroup) {
+      this.sweatGroup.visible = false;
+    }
+
+    if (this.smokeGroup && this.smokingProp && !sleeping) {
+      this.smokeGroup.visible = true;
+      const cycle = (elapsed * 0.28) % 1;
+      const puffing = cycle > 0.62 && cycle < 0.86;
+      if (this.cigaretteEmberMat) {
+        this.cigaretteEmberMat.emissiveIntensity = puffing ? 2.6 + Math.sin(elapsed * 24) * 0.5 : 1.0;
+      }
+      for (const p of this.smokePuffs) {
+        const life = (elapsed * 0.55 + p.phase) % 1;
+        const driftX = 0.09 + Math.sin(elapsed * 1.9 + p.phase * 6) * 0.08 + life * 0.14;
+        const driftZ = 0.34 + life * 0.22;
+        p.mesh.position.set(driftX, 0.26 + life * 0.68, driftZ);
+        const s = 0.55 + life * 1.75;
+        p.mesh.scale.setScalar(s);
+        const fade = life < 0.18 ? life / 0.18 : (1 - life) / 0.82;
+        p.mat.opacity = fade * (puffing ? 0.5 : 0.32);
+      }
+    } else if (this.smokeGroup) {
+      this.smokeGroup.visible = false;
     }
 
     if (thorStrike) {

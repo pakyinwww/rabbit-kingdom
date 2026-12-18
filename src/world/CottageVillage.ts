@@ -211,6 +211,35 @@ export interface SeesawData {
 
 export type LampPostState = 'intact' | 'falling' | 'broken' | 'repairing';
 
+export type ChristmasStallPieceState = 'intact' | 'flying' | 'scattered' | 'carried' | 'restoring';
+
+export interface ChristmasStallPieceInfo {
+  readonly id: number;
+  readonly kind: 'structure' | 'parcel';
+  readonly heavy: boolean;
+  state: ChristmasStallPieceState;
+  carrierId: string | null;
+}
+
+export interface ChristmasStallController {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly rotY: number;
+  readonly pieces: readonly ChristmasStallPieceInfo[];
+  isBroken: () => boolean;
+  canSmash: () => boolean;
+  smash: (hitDirX: number, hitDirZ: number, impactSpeed?: number) => boolean;
+  getPieceWorldPosition: (id: number, out: THREE.Vector3) => THREE.Vector3;
+  claimPiece: (id: number, carrierId: string) => boolean;
+  releasePieceToScattered: (id: number) => void;
+  carryPieceToWorld: (id: number, worldPos: THREE.Vector3, yaw: number) => void;
+  restorePiece: (id: number, withSparkle?: boolean) => void;
+  scatterPiece: (id: number, worldVx: number, worldVy: number, worldVz: number) => void;
+  restoreAllImmediately: () => void;
+  update: (dt: number) => void;
+}
+
 export interface BreakableLampPost {
   readonly id: number;
   readonly kind: 'road' | 'village';
@@ -271,6 +300,7 @@ export interface VillageWorld {
   root: THREE.Group;
   colliders: CircleCollider[];
   lampPosts: readonly BreakableLampPost[];
+  christmasStall: ChristmasStallController;
   bbqSpot: THREE.Vector3;
   bbqSeats: THREE.Vector3[];
   pondSpots: THREE.Vector3[];
@@ -540,7 +570,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
 
   // 3. Village Plaza Details (Signpost, Bench, Stepping Stones)
   buildPlazaProps(root, colliders);
-  buildChristmasStall(root, colliders);
+  const christmasStall = buildChristmasStall(root, colliders, (...args) => spawnLampBurst(...args));
 
   // 5. Stylized Puffy Storybook Trees
   buildTrees(root, colliders);
@@ -733,6 +763,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     root,
     colliders,
     lampPosts,
+    christmasStall,
     bbqSpot: bbqResult.center,
     bbqSeats: bbqResult.seats,
     pondSpots,
@@ -901,6 +932,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     },
     update(dt: number, elapsed: number, focusPos?: THREE.Vector3) {
       park.update(dt, elapsed);
+      christmasStall.update(dt);
       // Gentle shimmering pond water, bobbing lily pads & swimming duckies
       if (pondWaterMesh) {
         pondWaterMesh.position.y = -0.14 + Math.sin(elapsed * 1.8) * 0.018;
@@ -1433,12 +1465,46 @@ function createCottage(
   return group;
 }
 
-function buildChristmasStall(parent: THREE.Group, colliders: CircleCollider[]): void {
+interface StallPieceRecord extends ChristmasStallPieceInfo {
+  group: THREE.Group;
+  restPos: THREE.Vector3;
+  restQuat: THREE.Quaternion;
+  groundOffset: number;
+  carryScale: number;
+  vel: THREE.Vector3;
+  rotVel: THREE.Vector3;
+  bounces: number;
+  restoreStartPos: THREE.Vector3;
+  restoreStartQuat: THREE.Quaternion;
+  restoreStartScale: number;
+  restoreT: number;
+}
+
+type BurstSpawner = (
+  x: number,
+  y: number,
+  z: number,
+  count: number,
+  colors: string[],
+  speedMin: number,
+  speedMax: number,
+  upMin: number,
+  upMax: number,
+  size?: number
+) => void;
+
+function buildChristmasStall(
+  parent: THREE.Group,
+  colliders: CircleCollider[],
+  spawnBurst: BurstSpawner
+): ChristmasStallController {
   const { x, z, rotY } = CHRISTMAS_STALL;
+  const baseY = getTerrainHeight(x, z);
   const stall = new THREE.Group();
-  stall.position.set(x, getTerrainHeight(x, z), z);
+  stall.position.set(x, baseY, z);
   stall.rotation.y = rotY;
   parent.add(stall);
+
   const wood = new THREE.MeshStandardMaterial({ color: '#98533a' });
   const red = new THREE.MeshStandardMaterial({ color: '#bd1735' });
   const snow = new THREE.MeshStandardMaterial({ color: '#fff6df' });
@@ -1446,55 +1512,377 @@ function buildChristmasStall(parent: THREE.Group, colliders: CircleCollider[]): 
   const gold = new THREE.MeshStandardMaterial({ color: '#ffcb56', emissive: '#a44a09' });
   const cube = new THREE.BoxGeometry();
   const ball = new THREE.SphereGeometry(1, 12, 8);
-  function part(geometry: THREE.BufferGeometry, mat: THREE.Material,
-    px: number, py: number, pz: number, w: number, h = w, d = w) {
+
+  const pieces: StallPieceRecord[] = [];
+  function createPiece(
+    kind: 'structure' | 'parcel',
+    heavy: boolean,
+    px: number,
+    py: number,
+    pz: number,
+    groundOffset: number,
+    carryScale = 1
+  ): THREE.Group {
+    const group = new THREE.Group();
+    group.position.set(px, py, pz);
+    stall.add(group);
+    pieces.push({
+      id: pieces.length,
+      kind,
+      heavy,
+      state: 'intact',
+      carrierId: null,
+      group,
+      restPos: new THREE.Vector3(px, py, pz),
+      restQuat: group.quaternion.clone(),
+      groundOffset,
+      carryScale,
+      vel: new THREE.Vector3(),
+      rotVel: new THREE.Vector3(),
+      bounces: 0,
+      restoreStartPos: new THREE.Vector3(),
+      restoreStartQuat: new THREE.Quaternion(),
+      restoreStartScale: 1,
+      restoreT: 0,
+    });
+    return group;
+  }
+
+  function addPart(
+    target: THREE.Group,
+    geometry: THREE.BufferGeometry,
+    mat: THREE.Material,
+    px: number,
+    py: number,
+    pz: number,
+    w: number,
+    h = w,
+    d = w
+  ): THREE.Mesh {
     const mesh = new THREE.Mesh(geometry, mat);
     mesh.position.set(px, py, pz);
     mesh.scale.set(w, h, d);
     mesh.castShadow = mesh.receiveShadow = true;
-    stall.add(mesh);
+    target.add(mesh);
     return mesh;
   }
 
-  part(cube, pine, 0, 0.47, 0, 3.6, 0.94, 1.2);
-  part(cube, wood, 0, 0.98, 0, 3.85, 0.14, 1.4);
+  // Counter base & wooden countertop
+  const counterBase = createPiece('structure', true, 0, 0.47, 0, 0.46, 0.36);
+  addPart(counterBase, cube, pine, 0, 0, 0, 3.6, 0.94, 1.2);
+
+  const counterTop = createPiece('structure', true, 0, 0.98, 0, 0.08, 0.34);
+  addPart(counterTop, cube, wood, 0, 0, 0, 3.85, 0.14, 1.4);
+
+  // Side wooden posts + ribbon-wrapped gift parcels on the counter
   for (const side of [-1, 1]) {
-    part(cube, wood, side * 1.68, 1.92, -0.32, 0.16, 2.1, 0.16);
-    part(cube, gold, side * 1.68, 1.86, -0.32, 0.19, 0.12, 0.19);
-    // Ribbon-wrapped parcels on the counter
+    const post = createPiece('structure', true, side * 1.68, 1.92, -0.32, 0.12, 0.48);
+    addPart(post, cube, wood, 0, 0, 0, 0.16, 2.1, 0.16);
+    addPart(post, cube, gold, 0, -0.06, 0, 0.19, 0.12, 0.19);
+
     for (const [offset, size] of [[0, 0.54], [0.53, 0.38]]) {
       const px = side * (1.26 - offset);
       const py = 1.05 + size / 2;
-      part(cube, offset ? snow : red, px, py, 0.24, size);
-      part(cube, gold, px, py, 0.24, 0.08, size + 0.01, size + 0.01);
-      part(cube, gold, px, py, 0.24, size + 0.01, 0.08, size + 0.01);
+      const parcel = createPiece('parcel', false, px, py, 0.24, size * 0.5, 0.92);
+      addPart(parcel, cube, offset ? snow : red, 0, 0, 0, size);
+      addPart(parcel, cube, gold, 0, 0, 0, 0.08, size + 0.01, size + 0.01);
+      addPart(parcel, cube, gold, 0, 0, 0, size + 0.01, 0.08, size + 0.01);
       for (const s of [-1, 1]) {
-        part(ball, gold, px + s * 0.07, py + size / 2 + 0.04, 0.24, 0.09, 0.045, 0.05)
+        addPart(parcel, ball, gold, s * 0.07, size / 2 + 0.04, 0, 0.09, 0.045, 0.05)
           .rotation.z = s * 0.45;
       }
     }
   }
-  // Striped awning with a scalloped edge and a drooping string of lights
+
+  // Striped awning split into 3 smashable chunks (left, center + cord, right)
+  const awningLeft = createPiece('structure', true, -1.33, 2.9, 0.2, 0.18, 0.42);
+  const awningCenter = createPiece('structure', true, 0, 2.9, 0.2, 0.18, 0.42);
+  const awningRight = createPiece('structure', true, 1.33, 2.9, 0.2, 0.18, 0.42);
+
   for (let i = -5; i <= 5; i++) {
     const mat = i % 2 ? red : snow;
     const px = i * 0.38;
-    part(cube, mat, px, 2.96, 0, 0.38, 0.13, 2.1).rotation.x = 0.22;
-    part(ball, mat, px, 2.72, 1, 0.19, 0.18, 0.08);
-    part(ball, gold, px, 2.38 + 0.011 * i * i, 0.93, 0.056);
+    const bucket = i <= -2 ? awningLeft : i >= 2 ? awningRight : awningCenter;
+    const ox = bucket.position.x;
+    const oy = bucket.position.y;
+    const oz = bucket.position.z;
+    addPart(bucket, cube, mat, px - ox, 2.96 - oy, 0 - oz, 0.38, 0.13, 2.1).rotation.x = 0.22;
+    addPart(bucket, ball, mat, px - ox, 2.72 - oy, 1 - oz, 0.19, 0.18, 0.08);
+    addPart(bucket, ball, gold, px - ox, 2.38 + 0.011 * i * i - oy, 0.93 - oz, 0.056);
   }
   const cord = new THREE.CatmullRomCurve3(Array.from({ length: 11 }, (_, i) =>
-    new THREE.Vector3((i - 5) * 0.38, 2.42 + 0.011 * (i - 5) ** 2, 0.93)));
-  part(new THREE.TubeGeometry(cord, 20, 0.018, 6), pine, 0, 0, 0, 1);
-  part(new THREE.TorusGeometry(0.32, 0.105, 10, 28), pine, 0, 2.87, 1.1, 1);
+    new THREE.Vector3((i - 5) * 0.38, 2.42 + 0.011 * (i - 5) ** 2 - 2.9, 0.93 - 0.2)));
+  addPart(awningCenter, new THREE.TubeGeometry(cord, 20, 0.018, 6), pine, 0, 0, 0, 1);
+
+  // Festive front wreath
+  const wreath = createPiece('structure', false, 0, 2.87, 1.12, 0.12, 0.88);
+  addPart(wreath, new THREE.TorusGeometry(0.32, 0.105, 10, 28), pine, 0, 0, -0.02, 1);
   for (let i = 0; i < 8; i++) {
     const angle = i * Math.PI / 4;
-    part(ball, i % 2 ? gold : red, Math.cos(angle) * 0.32, 2.87 + Math.sin(angle) * 0.32, 1.2, 0.06);
+    addPart(wreath, ball, i % 2 ? gold : red, Math.cos(angle) * 0.32, Math.sin(angle) * 0.32, 0.08, 0.06);
   }
+
+  const stallColliders: CircleCollider[] = [];
   const cos = Math.cos(rotY);
   const sin = Math.sin(rotY);
   for (const dx of [-1.3, -0.65, 0, 0.65, 1.3]) {
-    colliders.push({ x: x + dx * cos, z: z - dx * sin, radius: 0.68, height: 3.2 });
+    const col: CircleCollider = { x: x + dx * cos, z: z - dx * sin, radius: 0.68, height: 3.2 };
+    colliders.push(col);
+    stallColliders.push(col);
   }
+
+  const setCollidersDisabled = (disabled: boolean): void => {
+    for (const c of stallColliders) c.disabled = disabled;
+  };
+
+  let broken = false;
+  let smashCooldown = 0;
+  const tmpWorld = new THREE.Vector3();
+  const tmpLocal = new THREE.Vector3();
+  const tmpQuat = new THREE.Quaternion();
+  const upAxis = new THREE.Vector3(0, 1, 0);
+
+  const worldDirToLocal = (wx: number, wz: number): [number, number] => {
+    // Inverse rotation by rotY around Y: x' = x*cos - z*sin, z' = x*sin + z*cos
+    return [wx * cos - wz * sin, wx * sin + wz * cos];
+  };
+
+  const checkAllIntact = (): void => {
+    if (!broken) return;
+    for (const p of pieces) {
+      if (p.state !== 'intact') return;
+    }
+    broken = false;
+    smashCooldown = 5.0;
+    setCollidersDisabled(false);
+    spawnBurst(
+      x,
+      baseY + 2.0,
+      z,
+      18,
+      ['#fff5b8', '#ffcb56', '#bd1735', '#7ef2b8', '#ffffff'],
+      1.6,
+      4.4,
+      2.6,
+      6.0,
+      1.25
+    );
+  };
+
+  return {
+    x,
+    y: baseY,
+    z,
+    rotY,
+    pieces,
+    isBroken: () => broken,
+    canSmash: () => !broken && smashCooldown <= 0,
+    smash(hitDirX: number, hitDirZ: number, impactSpeed = 7): boolean {
+      if (broken || smashCooldown > 0) return false;
+      broken = true;
+      setCollidersDisabled(true);
+
+      const len = Math.hypot(hitDirX, hitDirZ);
+      const wx = len > 1e-4 ? hitDirX / len : 0;
+      const wz = len > 1e-4 ? hitDirZ / len : 1;
+      const [lx, lz] = worldDirToLocal(wx, wz);
+      const power = THREE.MathUtils.clamp(Math.abs(impactSpeed) * 0.42, 2.8, 6.8);
+
+      for (const p of pieces) {
+        p.state = 'flying';
+        p.carrierId = null;
+        p.bounces = 0;
+        p.group.scale.setScalar(1);
+        const angle = (Math.random() - 0.5) * Math.PI * 1.35;
+        const ca = Math.cos(angle);
+        const sa = Math.sin(angle);
+        const dirX = lx * ca - lz * sa;
+        const dirZ = lx * sa + lz * ca;
+        const massScale = p.heavy ? 0.62 + Math.random() * 0.25 : 0.95 + Math.random() * 0.45;
+        p.vel.set(
+          dirX * power * massScale + (Math.random() - 0.5) * 2.2,
+          (p.heavy ? 3.8 : 5.4) + Math.random() * 2.8,
+          dirZ * power * massScale + (Math.random() - 0.5) * 2.2
+        );
+        const spin = p.heavy ? 3.2 : 6.5;
+        p.rotVel.set(
+          (Math.random() - 0.5) * spin * 2,
+          (Math.random() - 0.5) * spin * 2,
+          (Math.random() - 0.5) * spin * 2
+        );
+      }
+
+      spawnBurst(
+        x,
+        baseY + 1.5,
+        z,
+        24,
+        ['#fff6df', '#ffcb56', '#bd1735', '#196046', '#98533a'],
+        2.4,
+        6.8,
+        3.2,
+        7.6,
+        1.35
+      );
+      return true;
+    },
+    getPieceWorldPosition(id: number, out: THREE.Vector3): THREE.Vector3 {
+      const p = pieces[id];
+      if (!p) return out.set(x, baseY, z);
+      stall.updateMatrixWorld();
+      return out.copy(p.group.position).applyMatrix4(stall.matrixWorld);
+    },
+    claimPiece(id: number, carrierId: string): boolean {
+      const p = pieces[id];
+      if (!p) return false;
+      if (p.state !== 'scattered' && p.state !== 'flying') return false;
+      p.state = 'carried';
+      p.carrierId = carrierId;
+      p.vel.set(0, 0, 0);
+      p.rotVel.set(0, 0, 0);
+      p.group.scale.setScalar(p.carryScale);
+      return true;
+    },
+    releasePieceToScattered(id: number): void {
+      const p = pieces[id];
+      if (!p || p.state !== 'carried') return;
+      p.state = 'flying';
+      p.carrierId = null;
+      p.bounces = 0;
+      p.group.scale.setScalar(1);
+      p.vel.set((Math.random() - 0.5) * 1.4, 1.8, (Math.random() - 0.5) * 1.4);
+      p.rotVel.set((Math.random() - 0.5) * 2.5, (Math.random() - 0.5) * 2.5, (Math.random() - 0.5) * 2.5);
+    },
+    carryPieceToWorld(id: number, worldPos: THREE.Vector3, yaw: number): void {
+      const p = pieces[id];
+      if (!p || p.state !== 'carried') return;
+      tmpLocal.copy(worldPos);
+      stall.worldToLocal(tmpLocal);
+      p.group.position.copy(tmpLocal);
+      p.group.quaternion.setFromAxisAngle(upAxis, yaw - rotY);
+      p.group.scale.setScalar(p.carryScale);
+    },
+    restorePiece(id: number, withSparkle = true): void {
+      const p = pieces[id];
+      if (!p || p.state === 'intact') return;
+      p.state = 'restoring';
+      p.carrierId = null;
+      p.restoreStartPos.copy(p.group.position);
+      p.restoreStartQuat.copy(p.group.quaternion);
+      p.restoreStartScale = p.group.scale.x;
+      p.restoreT = 0;
+      if (withSparkle) {
+        tmpWorld.copy(p.restPos).applyMatrix4(stall.matrixWorld);
+        spawnBurst(
+          tmpWorld.x,
+          tmpWorld.y,
+          tmpWorld.z,
+          8,
+          ['#fff5b8', '#ffcb56', '#8ef5c8', '#ffffff'],
+          0.9,
+          2.6,
+          1.4,
+          3.8,
+          0.95
+        );
+      }
+    },
+    scatterPiece(id: number, worldVx: number, worldVy: number, worldVz: number): void {
+      const p = pieces[id];
+      if (!p) return;
+      broken = true;
+      setCollidersDisabled(true);
+      p.state = 'flying';
+      p.carrierId = null;
+      p.bounces = 0;
+      p.group.scale.setScalar(1);
+      const [lx, lz] = worldDirToLocal(worldVx, worldVz);
+      p.vel.set(lx, worldVy, lz);
+      const spin = p.heavy ? 3.5 : 7.0;
+      p.rotVel.set(
+        (Math.random() - 0.5) * spin * 2,
+        (Math.random() - 0.5) * spin * 2,
+        (Math.random() - 0.5) * spin * 2
+      );
+    },
+    restoreAllImmediately(): void {
+      for (const p of pieces) {
+        p.state = 'intact';
+        p.carrierId = null;
+        p.vel.set(0, 0, 0);
+        p.rotVel.set(0, 0, 0);
+        p.group.position.copy(p.restPos);
+        p.group.quaternion.copy(p.restQuat);
+        p.group.scale.setScalar(1);
+      }
+      broken = false;
+      smashCooldown = 4.0;
+      setCollidersDisabled(false);
+    },
+    update(dt: number): void {
+      if (smashCooldown > 0) {
+        smashCooldown = Math.max(0, smashCooldown - dt);
+      }
+      if (!broken) return;
+
+      let restoredAny = false;
+      for (const p of pieces) {
+        if (p.state === 'flying') {
+          p.vel.y -= 18.5 * dt;
+          p.group.position.addScaledVector(p.vel, dt);
+          p.group.rotation.x += p.rotVel.x * dt;
+          p.group.rotation.y += p.rotVel.y * dt;
+          p.group.rotation.z += p.rotVel.z * dt;
+
+          // Keep scattered debris within a reasonable playable radius around the stall
+          const horiz = Math.hypot(p.group.position.x, p.group.position.z);
+          if (horiz > 13.5) {
+            const s = 13.5 / horiz;
+            p.group.position.x *= s;
+            p.group.position.z *= s;
+            p.vel.x *= -0.35;
+            p.vel.z *= -0.35;
+          }
+
+          tmpWorld.copy(p.group.position).applyMatrix4(stall.matrixWorld);
+          const groundLocalY = getTerrainHeight(tmpWorld.x, tmpWorld.z) - baseY + p.groundOffset;
+          if (p.group.position.y <= groundLocalY) {
+            p.group.position.y = groundLocalY;
+            if (p.bounces < 2 && Math.abs(p.vel.y) > 1.4) {
+              p.vel.y = Math.abs(p.vel.y) * 0.34;
+              p.vel.x *= 0.56;
+              p.vel.z *= 0.56;
+              p.rotVel.multiplyScalar(0.5);
+              p.bounces++;
+            } else {
+              p.vel.set(0, 0, 0);
+              p.rotVel.set(0, 0, 0);
+              p.state = 'scattered';
+            }
+          }
+        } else if (p.state === 'restoring') {
+          p.restoreT = Math.min(1, p.restoreT + dt / 0.34);
+          const ease = 1 - Math.pow(1 - p.restoreT, 3);
+          p.group.position.lerpVectors(p.restoreStartPos, p.restPos, ease);
+          p.group.position.y += Math.sin(p.restoreT * Math.PI) * 0.35;
+          tmpQuat.copy(p.restoreStartQuat).slerp(p.restQuat, ease);
+          p.group.quaternion.copy(tmpQuat);
+          p.group.scale.setScalar(THREE.MathUtils.lerp(p.restoreStartScale, 1, ease));
+          if (p.restoreT >= 1) {
+            p.group.position.copy(p.restPos);
+            p.group.quaternion.copy(p.restQuat);
+            p.group.scale.setScalar(1);
+            p.state = 'intact';
+            restoredAny = true;
+          }
+        }
+      }
+
+      if (restoredAny) {
+        checkAllIntact();
+      }
+    },
+  };
 }
 
 function buildPlazaProps(parent: THREE.Object3D, colliders: CircleCollider[]): void {
