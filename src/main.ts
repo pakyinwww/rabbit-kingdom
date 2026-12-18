@@ -1,9 +1,16 @@
 import './style.css';
 import * as THREE from 'three';
-import { buildCottageVillage, CHRISTMAS_STALL, resolveCircleCollisions, type CottageDoorSpot } from './world/CottageVillage';
+import {
+  buildCottageVillage,
+  CHRISTMAS_STALL,
+  getChristmasStallDrinkSpots,
+  resolveCircleCollisions,
+  type CottageDoorSpot,
+} from './world/CottageVillage';
 import { buildCottageInterior } from './world/CottageInterior';
 import {
   cancelNpcBbq,
+  cancelNpcMulledWine,
   cancelNpcPark,
   cancelNpcPond,
   clearInteraction,
@@ -12,6 +19,7 @@ import {
   releaseRabbitFromPhoto,
   resolveRabbitCollisions,
   setOnBluebellHit,
+  stepRabbitTowardTarget,
   triggerBunnyShove,
   updateAutonomousRabbit,
   updateRabbitInteractions,
@@ -195,6 +203,7 @@ function init(): void {
     village
   );
   const stallEvent = new ChristmasStallEvent(rabbits, village.christmasStall, village.colliders);
+  const mulledWineSpots = getChristmasStallDrinkSpots();
 
   let activeIndex = 0;
 
@@ -338,6 +347,10 @@ function init(): void {
   const bbqToggleBtn = document.getElementById('bbq-toggle-btn') as HTMLButtonElement;
   const bbqSwapBtn = document.getElementById('bbq-swap-btn') as HTMLButtonElement;
   const bbqStatusEl = document.getElementById('bbq-status') as HTMLElement;
+  const mulledWinePromptEl = document.getElementById('mulled-wine-prompt') as HTMLElement;
+  const mulledWineToggleBtn = document.getElementById('mulled-wine-toggle-btn') as HTMLButtonElement;
+  const mulledWineInviteBtn = document.getElementById('mulled-wine-invite-btn') as HTMLButtonElement;
+  const mulledWineStatusEl = document.getElementById('mulled-wine-status') as HTMLElement;
   const pondPromptEl = document.getElementById('pond-prompt') as HTMLElement;
   const pondFishBtn = document.getElementById('pond-fish-btn') as HTMLButtonElement;
   const pondFeedBtn = document.getElementById('pond-feed-btn') as HTMLButtonElement;
@@ -1067,6 +1080,12 @@ function init(): void {
   let roastElapsed = 0;
   let roastReadyShown = false;
 
+  // Christmas stall mulled wine state
+  let nearMulledWineStall = false;
+  let playerMulledWineState: 'none' | 'waiting' | 'drinking' = 'none';
+  let playerMulledWinePourTimer = 0;
+  let mulledWineHudRefreshTimer = 0;
+
   // Village pond fishing & duck feeding state
   let isFishing = false;
   let nearPond = false;
@@ -1747,22 +1766,20 @@ function init(): void {
         return;
       }
       const speed = isHeartieRunningToBus ? 8.8 : isRunningToBus ? 8.2 : 3.2;
-      const nx = dx / dist;
-      const nz = dz / dist;
-      pos.x += nx * speed * dt;
-      pos.z += nz * speed * dt;
-      resolveCircleCollisions(pos, 0.45, village.colliders);
-      pos.y = getTerrainHeight(pos.x, pos.z);
-      const targetYaw = Math.atan2(nx, nz);
-      const diff = Math.atan2(
-        Math.sin(targetYaw - actor.doll.root.rotation.y),
-        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      const actualSpeed = stepRabbitTowardTarget(
+        actor,
+        sidePos.x,
+        sidePos.z,
+        speed,
+        dt,
+        isRunningToBus ? 13 : 9,
+        village.colliders
       );
-      actor.doll.root.rotation.y += diff * (1 - Math.exp(-(isRunningToBus ? 13 : 9) * dt));
+      pos.y = getTerrainHeight(pos.x, pos.z);
       actor.doll.updateAnimation({
         dt,
         elapsed,
-        speed,
+        speed: actualSpeed,
         maxSpeed: 3.5,
         verticalVelocity: 0,
         isGrounded: true,
@@ -1855,23 +1872,21 @@ function init(): void {
         return;
       }
       const speed = tr.isPlayer ? 3.2 : 2.9;
-      const nx = dx / dist;
-      const nz = dz / dist;
-      pos.x += nx * speed * dt;
-      pos.z += nz * speed * dt;
-      resolveCircleCollisions(pos, 0.45, village.colliders);
+      const actualSpeed = stepRabbitTowardTarget(
+        actor,
+        tr.walkAwayTarget.x,
+        tr.walkAwayTarget.z,
+        speed,
+        dt,
+        9,
+        village.colliders
+      );
       pos.y = getTerrainHeight(pos.x, pos.z);
 
-      const targetYaw = Math.atan2(nx, nz);
-      const diff = Math.atan2(
-        Math.sin(targetYaw - actor.doll.root.rotation.y),
-        Math.cos(targetYaw - actor.doll.root.rotation.y)
-      );
-      actor.doll.root.rotation.y += diff * (1 - Math.exp(-9 * dt));
       actor.doll.updateAnimation({
         dt,
         elapsed,
-        speed,
+        speed: actualSpeed,
         maxSpeed: 3.8,
         verticalVelocity: 0,
         isGrounded: true,
@@ -2262,6 +2277,7 @@ function init(): void {
     roastReadyShown = false;
     rabbits[activeIndex].doll.setRoastingFood(null);
     updateBbqHudText();
+    updateMulledWineHudText();
     updatePondHudText();
     updateSpinnerHudText();
     updateSwingHudText();
@@ -2281,6 +2297,7 @@ function init(): void {
       stopRoasting();
     stopFishing();
     } else {
+      stopMulledWine();
       isRoasting = true;
       roastElapsed = 0;
       roastReadyShown = false;
@@ -2308,6 +2325,7 @@ function init(): void {
       actor.verticalVelocity = 0;
       actor.isGrounded = true;
       updateBbqHudText();
+    updateMulledWineHudText();
     updatePondHudText();
     }
   }
@@ -2320,6 +2338,7 @@ function init(): void {
       rabbits[activeIndex].doll.setRoastingFood(BBQ_FOODS[bbqFoodIndex]);
     }
     updateBbqHudText();
+    updateMulledWineHudText();
     updatePondHudText();
     updateSpinnerHudText();
     updateSwingHudText();
@@ -2350,6 +2369,168 @@ function init(): void {
 
   bbqToggleBtn.addEventListener('click', toggleRoasting);
   bbqSwapBtn.addEventListener('click', swapBbqFood);
+
+  function stopMulledWine(): void {
+    if (playerMulledWineState === 'none') return;
+    playerMulledWineState = 'none';
+    playerMulledWinePourTimer = 0;
+    rabbits[activeIndex].doll.setMulledWineVisible(false);
+    updateMulledWineHudText();
+  }
+
+  function countMulledWineGuests(): number {
+    let used = 0;
+    for (const r of rabbits) {
+      if (r.mulledWineState !== 'none') used++;
+    }
+    return used;
+  }
+
+  function updateMulledWineHudText(): void {
+    const tr = t().mulledWine;
+    mulledWineToggleBtn.textContent =
+      playerMulledWineState !== 'none' ? tr.promptStop : tr.promptOrder;
+    const total = mulledWineSpots.length;
+    const used = Math.min(total, countMulledWineGuests());
+    const full = used >= total || village.christmasStall.isBroken();
+    mulledWineInviteBtn.disabled = full;
+    mulledWineInviteBtn.textContent =
+      used >= total ? tr.fullBtn : `${tr.inviteBtn} (${used}/${total})`;
+    if (playerMulledWineState === 'waiting') {
+      mulledWineStatusEl.textContent = tr.pouringStatus;
+    } else if (playerMulledWineState === 'drinking') {
+      mulledWineStatusEl.textContent = tr.drinkingStatus;
+    } else {
+      mulledWineStatusEl.textContent = '';
+    }
+  }
+
+  function toggleMulledWine(): void {
+    if (playerMulledWineState !== 'none') {
+      stopMulledWine();
+      return;
+    }
+    if (!nearMulledWineStall || village.christmasStall.isBroken()) return;
+    stopRoasting();
+    stopFishing();
+    const actor = rabbits[activeIndex];
+    const tr = t().mulledWine;
+    const noel = rabbits.find((r) => r.doll.config.id === 'noel') ?? null;
+
+    playerMulledWineState = 'waiting';
+    if (
+      noel &&
+      noel !== actor &&
+      !noel.isInStallEvent &&
+      !noel.isNpcDriving &&
+      !noel.isNpcBiking &&
+      !noel.isOnBus &&
+      noel.knockedDownTimer <= 0
+    ) {
+      playerMulledWinePourTimer = 1.65;
+      noel.noelPourTimer = 1.75;
+      noel.noelPourTargetPos = actor.doll.root.position.clone();
+      noel.doll.setMulledWinePitcherVisible(true);
+      noel.dialogueCloud.showTemporaryLine(
+        tr.noelPourLines[Math.floor(Math.random() * tr.noelPourLines.length)],
+        3.6
+      );
+    } else if (actor.doll.config.id === 'noel') {
+      playerMulledWinePourTimer = 1.05;
+      actor.dialogueCloud.showTemporaryLine(
+        tr.noelSelfPourLines[Math.floor(Math.random() * tr.noelSelfPourLines.length)],
+        3.2
+      );
+    } else {
+      playerMulledWinePourTimer = 1.1;
+    }
+    actor.velocity.set(0, 0, 0);
+    updateMulledWineHudText();
+  }
+
+  function inviteBunnyToMulledWine(): void {
+    if (village.christmasStall.isBroken()) return;
+    const usedSpots = new Set<number>();
+    for (const r of rabbits) {
+      if (r.mulledWineState !== 'none' && r.mulledWineSpotIndex >= 0) {
+        usedSpots.add(r.mulledWineSpotIndex);
+      }
+    }
+    let openIdx = -1;
+    for (let i = 0; i < mulledWineSpots.length; i++) {
+      if (!usedSpots.has(i)) {
+        openIdx = i;
+        break;
+      }
+    }
+    if (openIdx === -1) {
+      updateMulledWineHudText();
+      return;
+    }
+
+    const activeActor = rabbits[activeIndex];
+    const stallPos = new THREE.Vector3(CHRISTMAS_STALL.x, 0, CHRISTMAS_STALL.z - 2.6);
+    let best: RabbitActor | null = null;
+    let bestScore = Infinity;
+    for (const r of rabbits) {
+      if (
+        r === activeActor ||
+        r.staysAtHome ||
+        r.mulledWineState !== 'none' ||
+        r.talkingToPlayer ||
+        r.photoPoseActive ||
+        r.inRingMatch ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.isRepairingLamp ||
+        r.isInStallEvent ||
+        r.vehicleTransition !== null ||
+        r.knockedDownTimer > 0
+      ) {
+        continue;
+      }
+      const d = Math.hypot(r.doll.root.position.x - stallPos.x, r.doll.root.position.z - stallPos.z);
+      const busyPenalty =
+        r.bbqState !== 'none' || r.parkState !== 'none' || r.pondState !== 'none' ? 18 : 0;
+      const score = d + busyPenalty;
+      if (score < bestScore) {
+        bestScore = score;
+        best = r;
+      }
+    }
+    if (!best) {
+      updateMulledWineHudText();
+      return;
+    }
+
+    cancelNpcBbq(best);
+    cancelNpcPark(best);
+    cancelNpcPond(best);
+    cancelNpcMulledWine(best);
+    if (best.interactionMode !== 'none') clearInteraction(best, false);
+    best.laiseeTimer = 0;
+    best.laiseeTargetPos = null;
+    best.chapelDutyActive = false;
+    best.flyTimer = 0;
+    best.kungfuPose = 'none';
+    best.mulledWineSpotIndex = openIdx;
+    best.mulledWineSpotTarget.copy(mulledWineSpots[openIdx]);
+    best.mulledWineState = 'walking';
+    best.mulledWineInvited = true;
+    best.mulledWineTimer = 0;
+    best.mulledWineCooldown = 0;
+
+    const lines = t().mulledWine.inviteLines;
+    best.dialogueCloud.showTemporaryLine(
+      lines[Math.floor(Math.random() * lines.length)],
+      3.5
+    );
+    updateMulledWineHudText();
+  }
+
+  mulledWineToggleBtn.addEventListener('click', toggleMulledWine);
+  mulledWineInviteBtn.addEventListener('click', inviteBunnyToMulledWine);
 
   function updatePondHudText(): void {
     const tr = t();
@@ -3585,6 +3766,7 @@ function init(): void {
     exitBus(true);
     stopRoasting();
     stopFishing();
+    stopMulledWine();
     exitSpinner(true);
     // Keep the previous rabbit seated on the swing as an NPC when switching away so you can walk over and push them!
     if (playerSwingSeatIndex >= 0 && index !== activeIndex) {
@@ -3962,6 +4144,7 @@ function init(): void {
       actor.dialogueCloud.refreshLocale();
     });
     updateBbqHudText();
+    updateMulledWineHudText();
     updatePondHudText();
     updateSpinnerHudText();
     updateSwingHudText();
@@ -4082,6 +4265,8 @@ function init(): void {
         toggleBike();
       } else if (nearBbq || isRoasting) {
         toggleRoasting();
+      } else if (nearMulledWineStall || playerMulledWineState !== 'none') {
+        toggleMulledWine();
       } else if (playerSpinnerSeatIndex >= 0 || nearSpinner) {
         toggleSpinner();
       } else if (playerSwingSeatIndex >= 0 || nearSitSwingIndex >= 0 || nearPushSwingIndex >= 0) {
@@ -4102,6 +4287,8 @@ function init(): void {
         inviteBunnyToSwing();
       } else if (playerSeesawSeatIndex >= 0 || nearSitSeesawIndex >= 0) {
         inviteBunnyToSeesaw();
+      } else if (nearMulledWineStall || playerMulledWineState !== 'none') {
+        inviteBunnyToMulledWine();
       }
     } else if (e.code === 'KeyR' && !e.repeat) {
       if (playerBusRole !== 'none' || nearBus) {
@@ -4280,6 +4467,7 @@ function init(): void {
     if (isIndoors) {
       // Cozy indoor bedroom loop
       bbqPromptEl.classList.add('hidden');
+      mulledWinePromptEl.classList.add('hidden');
       pondPromptEl.classList.add('hidden');
       spinnerPromptEl.classList.add('hidden');
       swingPromptEl.classList.add('hidden');
@@ -5136,6 +5324,37 @@ function init(): void {
         justLanded: false,
         roasting: true,
       });
+    } else if (playerMulledWineState === 'waiting') {
+      // Face the Christmas stall happily while 聖誕兔 pours steaming mulled wine!
+      const pos = activeActor.doll.root.position;
+      const targetYaw = Math.atan2(CHRISTMAS_STALL.x - pos.x, CHRISTMAS_STALL.z - pos.z);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - activeActor.doll.root.rotation.y),
+        Math.cos(targetYaw - activeActor.doll.root.rotation.y)
+      );
+      activeActor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+      activeActor.velocity.set(0, 0, 0);
+      activeActor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 0,
+        maxSpeed: 4.5,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+        expression: 'happy',
+      });
+      playerMulledWinePourTimer -= dt;
+      if (playerMulledWinePourTimer <= 0) {
+        playerMulledWineState = 'drinking';
+        activeActor.doll.setMulledWineVisible(true);
+        const lines = t().mulledWine.playerDrinkLines;
+        activeActor.dialogueCloud.showTemporaryLine(
+          lines[Math.floor(Math.random() * lines.length)],
+          4.2
+        );
+        updateMulledWineHudText();
+      }
     } else {
       if (playerSwingPushTimer > 0) {
         playerSwingPushTimer = Math.max(0, playerSwingPushTimer - dt);
@@ -5152,7 +5371,8 @@ function init(): void {
         false,
         undefined,
         playerSwingPushTimer > 0,
-        playerFeedTimer > 0
+        playerFeedTimer > 0,
+        playerMulledWineState === 'drinking'
       );
     }
 
@@ -5277,6 +5497,57 @@ function init(): void {
       !nearBus &&
       distToBbq < 4.4;
     bbqPromptEl.classList.toggle('hidden', !nearBbq);
+
+    // Christmas stall mulled wine proximity & prompt
+    const distToStallFront = Math.hypot(
+      activePos.x - CHRISTMAS_STALL.x,
+      activePos.z - (CHRISTMAS_STALL.z - 2.6)
+    );
+    const stallIntact = !village.christmasStall.isBroken();
+    if (
+      playerMulledWineState !== 'none' &&
+      (!stallIntact ||
+        isWeddingPhotoActive ||
+        isDriving ||
+        isBiking ||
+        onBusAsPlayer ||
+        onPlaygroundRide ||
+        isRoasting ||
+        isFishing ||
+        distToStallFront > 16.0)
+    ) {
+      stopMulledWine();
+    }
+    nearMulledWineStall =
+      stallIntact &&
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !onPlaygroundRide &&
+      !playerBusyTransition &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq &&
+      distToStallFront < 4.8;
+    const showMulledWinePrompt =
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !onPlaygroundRide &&
+      (nearMulledWineStall || playerMulledWineState !== 'none');
+    mulledWinePromptEl.classList.toggle('hidden', !showMulledWinePrompt);
+    if (showMulledWinePrompt) {
+      mulledWineHudRefreshTimer -= dt;
+      if (mulledWineHudRefreshTimer <= 0) {
+        mulledWineHudRefreshTimer = 0.35;
+        updateMulledWineHudText();
+      }
+    }
 
     // Village pond proximity & fishing / duck-feeding prompt
     if (pondToastTimer > 0) {
@@ -5557,6 +5828,7 @@ function init(): void {
         if (roastElapsed >= 2.6 && !roastReadyShown) {
           roastReadyShown = true;
           updateBbqHudText();
+    updateMulledWineHudText();
     updatePondHudText();
         }
       }
@@ -5576,7 +5848,9 @@ function init(): void {
       playerSwingSeatIndex >= 0 ? village.swingSet.seats[playerSwingSeatIndex].seatAnchor : null,
       playerSeesawSeatIndex >= 0 ? village.seesaw.seats[playerSeesawSeatIndex].seatAnchor : null,
       village.pondSpots,
-      playerPondSpotIndex
+      playerPondSpotIndex,
+      mulledWineSpots,
+      !village.christmasStall.isBroken()
     );
 
     for (let i = 0; i < rabbits.length; i++) {

@@ -24,6 +24,24 @@ export const CHRISTMAS_STALL = {
   halfDepth: 1.05,
 };
 
+/** 5 cozy standing spots in front of the Christmas stall where bunnies drink mulled wine. */
+export function getChristmasStallDrinkSpots(): THREE.Vector3[] {
+  const cos = Math.cos(CHRISTMAS_STALL.rotY);
+  const sin = Math.sin(CHRISTMAS_STALL.rotY);
+  const localSpots: Array<[number, number]> = [
+    [-1.85, 2.85],
+    [-0.78, 3.35],
+    [0.78, 3.35],
+    [1.85, 2.85],
+    [0.0, 4.1],
+  ];
+  return localSpots.map(([lx, lz]) => {
+    const wx = CHRISTMAS_STALL.x + lx * cos + lz * sin;
+    const wz = CHRISTMAS_STALL.z - lx * sin + lz * cos;
+    return new THREE.Vector3(wx, getTerrainHeight(wx, wz), wz);
+  });
+}
+
 export interface ParkingSpot {
   x: number;
   z: number;
@@ -49,21 +67,26 @@ export function resolveCircleCollisions(
   actorRadius: number,
   colliders: CircleCollider[]
 ): void {
-  for (const col of colliders) {
-    if (col.disabled) continue;
-    if (col.height !== undefined && pos.y > getTerrainHeight(col.x, col.z) + col.height) {
-      continue;
+  for (let pass = 0; pass < 2; pass++) {
+    let hit = false;
+    for (const col of colliders) {
+      if (col.disabled) continue;
+      if (col.height !== undefined && pos.y > getTerrainHeight(col.x, col.z) + col.height) {
+        continue;
+      }
+      const dx = pos.x - col.x;
+      const dz = pos.z - col.z;
+      const minDist = actorRadius + col.radius;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < minDist * minDist && distSq > 1e-6) {
+        const dist = Math.sqrt(distSq);
+        const push = minDist - dist;
+        pos.x += (dx / dist) * push;
+        pos.z += (dz / dist) * push;
+        hit = true;
+      }
     }
-    const dx = pos.x - col.x;
-    const dz = pos.z - col.z;
-    const minDist = actorRadius + col.radius;
-    const distSq = dx * dx + dz * dz;
-    if (distSq < minDist * minDist && distSq > 1e-6) {
-      const dist = Math.sqrt(distSq);
-      const push = minDist - dist;
-      pos.x += (dx / dist) * push;
-      pos.z += (dz / dist) * push;
-    }
+    if (!hit) break;
   }
 
   // Keep comfortably inside the meadow bounds
@@ -1633,6 +1656,41 @@ function buildChristmasStall(
   // Wider wooden countertop
   const counterTop = createPiece('structure', true, 0, 0.98, 0, 0.08, 0.28);
   addPart(counterTop, cube, wood, 0, 0, 0, 5.48, 0.14, 1.48);
+
+  // Steaming copper mulled wine cauldron, ladle & festive mugs on the center counter
+  const copper = new THREE.MeshStandardMaterial({
+    color: '#c86a3b',
+    roughness: 0.34,
+    metalness: 0.55,
+  });
+  const mulledWineMat = new THREE.MeshStandardMaterial({
+    color: '#7a0f24',
+    emissive: '#3d0410',
+    emissiveIntensity: 0.45,
+    roughness: 0.22,
+  });
+  // Warmer stand + copper pot
+  addPart(counterTop, cyl, charcoal, -0.25, 0.11, 0.08, 0.26, 0.08, 0.26);
+  addPart(counterTop, cyl, copper, -0.25, 0.31, 0.08, 0.29, 0.34, 0.29);
+  addPart(counterTop, new THREE.TorusGeometry(0.285, 0.032, 8, 20), gold, -0.25, 0.47, 0.08, 1).rotation.x =
+    Math.PI / 2;
+  // Glowing spiced wine surface + orange slice & cinnamon stick
+  addPart(counterTop, cyl, mulledWineMat, -0.25, 0.46, 0.08, 0.255, 0.04, 0.255);
+  addPart(counterTop, cyl, carrotOrange, -0.17, 0.485, 0.13, 0.065, 0.018, 0.065);
+  addPart(counterTop, cyl, darkWood, -0.32, 0.52, 0.05, 0.02, 0.18, 0.02).rotation.z = 0.48;
+  // Brass ladle resting in the pot
+  addPart(counterTop, cyl, gold, -0.05, 0.56, 0.04, 0.016, 0.36, 0.016).rotation.z = -0.45;
+  // Two ready-to-serve festive mugs beside the cauldron
+  for (const [mx, mz, mugMat] of [
+    [0.34, 0.24, brightRed],
+    [0.64, 0.12, snow],
+  ] as const) {
+    addPart(counterTop, cyl, mugMat, mx, 0.16, mz, 0.085, 0.17, 0.085);
+    addPart(counterTop, cyl, mulledWineMat, mx, 0.235, mz, 0.072, 0.025, 0.072);
+    const hdl = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.016, 6, 12), mugMat);
+    hdl.position.set(mx + 0.082, 0.16, mz);
+    counterTop.add(hdl);
+  }
 
   // Side wooden posts with festive gold collars & glowing mini lanterns
   for (const side of [-1, 1]) {

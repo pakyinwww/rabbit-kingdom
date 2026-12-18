@@ -104,6 +104,10 @@ export interface RabbitAnimationInput {
   tripping?: boolean;
   /** True when lazily smoking a cigarette on the sidelines (黑裙兔). */
   smoking?: boolean;
+  /** True when holding/sipping a warm mug of mulled wine from the Christmas stall. */
+  drinkingMulledWine?: boolean;
+  /** True when 聖誕兔 is pouring mulled wine from her copper pitcher for a customer. */
+  pouringMulledWine?: boolean;
 }
 
 /**
@@ -185,6 +189,13 @@ export class RabbitDoll {
   private smokeGroup: THREE.Group | null = null;
   private smokePuffs: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number }> = [];
   private smokingProp = false;
+  // Lazily created 3D festive mulled wine mug (with rising steam) & Noel's copper pouring pitcher
+  private mulledWineMugGroup: THREE.Group | null = null;
+  private mulledWineSteamPuffs: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number }> = [];
+  private mulledWineProp = false;
+  private mulledWinePitcherGroup: THREE.Group | null = null;
+  private mulledWineStreamMesh: THREE.Mesh | null = null;
+  private mulledWinePitcherProp = false;
   private flashlightGroup: THREE.Group | null = null;
   private flashlightBeamOuterMat: THREE.MeshBasicMaterial | null = null;
   private flashlightBeamInnerMat: THREE.MeshBasicMaterial | null = null;
@@ -1800,6 +1811,124 @@ export class RabbitDoll {
     this.smokeGroup.visible = true;
   }
 
+  /** Shows or hides a festive steaming mug of mulled wine held in the right paw (lazily built). */
+  public setMulledWineVisible(visible: boolean): void {
+    this.mulledWineProp = visible;
+    if (!visible) {
+      if (this.mulledWineMugGroup) this.mulledWineMugGroup.visible = false;
+      return;
+    }
+    if (!this.mulledWineMugGroup) {
+      const mug = new THREE.Group();
+      // Positioned at the end of the right paw, oriented upright when arm is held forward
+      mug.position.set(-0.04, -0.5, 0.14);
+      mug.rotation.set(Math.PI * 0.42, 0, 0.12);
+
+      const ceramicMat = new THREE.MeshStandardMaterial({ color: '#c81d38', roughness: 0.42 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: '#ffd166', roughness: 0.32, metalness: 0.35 });
+      const wineMat = new THREE.MeshStandardMaterial({
+        color: '#7a0f24',
+        emissive: '#4a0614',
+        emissiveIntensity: 0.55,
+        roughness: 0.2,
+      });
+      const cinnamonMat = new THREE.MeshStandardMaterial({ color: '#6b3a1f', roughness: 0.85 });
+      const orangeMat = new THREE.MeshStandardMaterial({ color: '#f5821f', roughness: 0.65 });
+
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.076, 0.17, 12), ceramicMat);
+      cup.castShadow = true;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.012, 6, 16), rimMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.082;
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.014, 6, 12), ceramicMat);
+      handle.position.set(0.085, 0, 0);
+      const wine = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.02, 12), wineMat);
+      wine.position.y = 0.068;
+      const cinnamon = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.13, 6), cinnamonMat);
+      cinnamon.position.set(-0.032, 0.095, 0.015);
+      cinnamon.rotation.z = 0.38;
+      const orange = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.012, 10), orangeMat);
+      orange.position.set(0.035, 0.084, -0.015);
+      orange.rotation.z = -0.5;
+
+      // Soft rising warm steam puffs above the mug
+      const puffGeo = new THREE.SphereGeometry(0.034, 7, 7);
+      for (let i = 0; i < 3; i++) {
+        const pMat = new THREE.MeshBasicMaterial({
+          color: '#fff7ef',
+          transparent: true,
+          opacity: 0.42,
+          depthWrite: false,
+        });
+        const puff = new THREE.Mesh(puffGeo, pMat);
+        mug.add(puff);
+        this.mulledWineSteamPuffs.push({ mesh: puff, mat: pMat, phase: i / 3 });
+      }
+
+      mug.add(cup, rim, handle, wine, cinnamon, orange);
+      this.rightArmPivot.add(mug);
+      this.mulledWineMugGroup = mug;
+    }
+    this.mulledWineMugGroup.visible = true;
+  }
+
+  /** Shows or hides 聖誕兔's warm copper mulled wine pitcher with pouring ruby stream (lazily built). */
+  public setMulledWinePitcherVisible(visible: boolean): void {
+    this.mulledWinePitcherProp = visible;
+    if (!visible) {
+      if (this.mulledWinePitcherGroup) this.mulledWinePitcherGroup.visible = false;
+      return;
+    }
+    if (!this.mulledWinePitcherGroup) {
+      const pitcher = new THREE.Group();
+      pitcher.position.set(-0.04, -0.52, 0.18);
+      pitcher.rotation.set(Math.PI * 0.45, 0, 0.1);
+
+      const copperMat = new THREE.MeshStandardMaterial({
+        color: '#cf6f3e',
+        roughness: 0.3,
+        metalness: 0.55,
+      });
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: '#ffcf5a',
+        roughness: 0.3,
+        metalness: 0.45,
+      });
+      const streamMat = new THREE.MeshStandardMaterial({
+        color: '#9b1330',
+        emissive: '#590819',
+        emissiveIntensity: 0.6,
+        roughness: 0.18,
+        transparent: true,
+        opacity: 0.9,
+      });
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.13, 0.25, 12), copperMat);
+      body.castShadow = true;
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.108, 0.04, 12), goldMat);
+      lid.position.y = 0.14;
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), goldMat);
+      knob.position.y = 0.175;
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.017, 6, 12), copperMat);
+      handle.position.set(0, 0.01, -0.115);
+      handle.rotation.y = Math.PI / 2;
+      const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.032, 0.15, 8), copperMat);
+      spout.position.set(0, 0.06, 0.135);
+      spout.rotation.x = 0.95;
+
+      // Pouring ruby wine arc coming out of the spout
+      const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.42, 8), streamMat);
+      stream.position.set(0, -0.06, 0.245);
+      stream.rotation.x = 0.24;
+      this.mulledWineStreamMesh = stream;
+
+      pitcher.add(body, lid, knob, handle, spout, stream);
+      this.rightArmPivot.add(pitcher);
+      this.mulledWinePitcherGroup = pitcher;
+    }
+    this.mulledWinePitcherGroup.visible = true;
+  }
+
   /** Shows or hides a cute 3D bamboo fishing rod with line & red-white bobber (lazily built). */
   public setFishingRodVisible(visible: boolean): void {
     if (!visible) {
@@ -1966,6 +2095,8 @@ export class RabbitDoll {
       sneaking = false,
       tripping = false,
       smoking = false,
+      drinkingMulledWine = false,
+      pouringMulledWine = false,
     } = input;
     const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 3.5);
     const sprintBoost = THREE.MathUtils.clamp((moveFactor - 1.15) / 1.5, 0, 1);
@@ -2050,7 +2181,9 @@ export class RabbitDoll {
       tidying ||
       sneaking ||
       tripping ||
-      smoking;
+      smoking ||
+      drinkingMulledWine ||
+      pouringMulledWine;
     const canHoldNightProp = this.nightMode && !busyWithOtherProp;
     const canShowBandana = (this.nightMode || this.bandanaForced) && !sleeping;
     const isHoldingSaber = canHoldNightProp && this.lightsaberGroup !== null;
@@ -2324,6 +2457,32 @@ export class RabbitDoll {
       headRoll = 0.08 - puff * 0.05;
       headPitch = -0.05 - puff * 0.12;
       bodyRoll = -0.05;
+    } else if (pouringMulledWine) {
+      // 聖誕兔 happily pouring steaming mulled wine from her copper pitcher!
+      const pourSway = Math.sin(elapsed * 4.5) * 0.08;
+      rightArmX = -1.38 + pourSway;
+      rightArmZ = -0.22;
+      leftArmX = -0.48;
+      leftArmZ = 0.28;
+      bodyPitch = 0.12;
+      headPitch = 0.06 + Math.sin(elapsed * 3.2) * 0.04;
+      headRoll = -0.08;
+    } else if (drinkingMulledWine) {
+      // Cozy sipping pose: holds steaming mulled wine mug, lifts it periodically for a warm sip!
+      const cycle = (elapsed * 0.34 + this.idleOffset * 0.17) % 1;
+      const sip =
+        !isMoving && cycle > 0.56 && cycle < 0.88
+          ? Math.sin(((cycle - 0.56) / 0.32) * Math.PI)
+          : 0;
+      rightArmX = THREE.MathUtils.lerp(-0.98, -1.58, sip);
+      rightArmZ = THREE.MathUtils.lerp(-0.22, -0.46, sip);
+      if (!isMoving) {
+        leftArmX = -0.46;
+        leftArmZ = 0.36;
+        headPitch = -0.04 - sip * 0.14;
+        headRoll = 0.06 + Math.sin(elapsed * 1.8 + this.idleOffset) * 0.04;
+        bodyRoll = Math.sin(elapsed * 1.6 + this.idleOffset) * 0.03;
+      }
     } else if (sneaking) {
       // Cheeky crouched burglar walk while stealing gifts
       const peek = Math.sin(elapsed * 2.6 + this.idleOffset);
@@ -2468,6 +2627,36 @@ export class RabbitDoll {
       }
     } else if (this.smokeGroup) {
       this.smokeGroup.visible = false;
+    }
+
+    if (this.mulledWineMugGroup && this.mulledWineProp && !sleeping) {
+      this.mulledWineMugGroup.visible = true;
+      for (const p of this.mulledWineSteamPuffs) {
+        const life = (elapsed * 0.65 + p.phase) % 1;
+        p.mesh.position.set(
+          Math.sin(elapsed * 2.4 + p.phase * 6) * 0.03,
+          0.12 + life * 0.32,
+          Math.cos(elapsed * 2.1 + p.phase * 5) * 0.025
+        );
+        p.mesh.scale.setScalar(0.5 + life * 1.25);
+        const fade = life < 0.2 ? life / 0.2 : (1 - life) / 0.8;
+        p.mat.opacity = fade * 0.44;
+      }
+    } else if (this.mulledWineMugGroup) {
+      this.mulledWineMugGroup.visible = false;
+    }
+
+    if (this.mulledWinePitcherGroup && this.mulledWinePitcherProp && !sleeping) {
+      this.mulledWinePitcherGroup.visible = true;
+      if (this.mulledWineStreamMesh) {
+        this.mulledWineStreamMesh.visible = pouringMulledWine;
+        if (pouringMulledWine) {
+          const pulse = 0.86 + Math.sin(elapsed * 18) * 0.14;
+          this.mulledWineStreamMesh.scale.set(pulse, 1, pulse);
+        }
+      }
+    } else if (this.mulledWinePitcherGroup) {
+      this.mulledWinePitcherGroup.visible = false;
     }
 
     if (thorStrike) {
@@ -2637,7 +2826,14 @@ export class RabbitDoll {
       expr = 'angry';
     } else if (fishingBite) {
       expr = 'surprised';
-    } else if (roasting || fishing || feedingDuck || ((driving || biking) && moveFactor > 0.35)) {
+    } else if (
+      roasting ||
+      fishing ||
+      feedingDuck ||
+      pouringMulledWine ||
+      drinkingMulledWine ||
+      ((driving || biking) && moveFactor > 0.35)
+    ) {
       expr = 'happy';
     } else if (!isGrounded && verticalVelocity > 4.5) {
       expr = 'surprised';

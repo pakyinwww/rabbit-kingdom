@@ -404,6 +404,15 @@ export interface RabbitActor {
   pondBiteTimer: number;
   pondDidCatch: boolean;
   pondFeedTossTimer: number;
+  // Autonomous Christmas stall mulled wine drinking & 聖誕兔 pouring
+  mulledWineState: 'none' | 'walking' | 'waiting' | 'drinking';
+  mulledWineSpotTarget: THREE.Vector3;
+  mulledWineSpotIndex: number;
+  mulledWineTimer: number;
+  mulledWineCooldown: number;
+  mulledWineInvited: boolean;
+  noelPourTimer: number;
+  noelPourTargetPos: THREE.Vector3 | null;
   seesawBounceY: number;
   seesawBounceVy: number;
   slidePhase: 'none' | 'climbing' | 'sliding';
@@ -448,6 +457,7 @@ export interface RabbitActor {
   vehicleSafeTimer: number;
   avoidSide: number;
   avoidTimer: number;
+  navStuckTimer: number;
 }
 
 const SPAWN_POINTS: Array<[number, number, number]> = [
@@ -534,6 +544,14 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       pondBiteTimer: 0,
       pondDidCatch: false,
       pondFeedTossTimer: 0,
+      mulledWineState: 'none',
+      mulledWineSpotTarget: new THREE.Vector3(),
+      mulledWineSpotIndex: -1,
+      mulledWineTimer: 0,
+      mulledWineCooldown: idx % 5 === 1 ? 1.8 + idx * 0.45 : 7.5 + idx * 1.9,
+      mulledWineInvited: false,
+      noelPourTimer: 0,
+      noelPourTargetPos: null,
       seesawBounceY: 0,
       seesawBounceVy: 0,
       slidePhase: 'none',
@@ -580,6 +598,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       vehicleSafeTimer: 0,
       avoidSide: 0,
       avoidTimer: 0,
+      navStuckTimer: 0,
     };
   });
 }
@@ -630,6 +649,17 @@ export function cancelNpcPond(actor: RabbitActor): void {
   }
 }
 
+export function cancelNpcMulledWine(actor: RabbitActor): void {
+  if (actor.mulledWineState !== 'none') {
+    actor.mulledWineState = 'none';
+    actor.mulledWineSpotIndex = -1;
+    actor.mulledWineTimer = 0;
+    actor.mulledWineInvited = false;
+    actor.mulledWineCooldown = 14 + Math.random() * 14;
+    actor.doll.setMulledWineVisible(false);
+  }
+}
+
 export function prepareRabbitForPhoto(
   actor: RabbitActor,
   targetPos: THREE.Vector3,
@@ -638,6 +668,7 @@ export function prepareRabbitForPhoto(
   cancelNpcBbq(actor);
   cancelNpcPark(actor);
   cancelNpcPond(actor);
+  cancelNpcMulledWine(actor);
   if (actor.interactionMode !== 'none' || actor.inRingMatch) {
     clearInteraction(actor, false);
   }
@@ -720,6 +751,7 @@ export function setOnBluebellHit(cb: (actor: RabbitActor) => void): void {
 export function triggerBunnyShove(pusher: RabbitActor, victim: RabbitActor): void {
   cancelNpcBbq(victim);
   cancelNpcPond(victim);
+  cancelNpcMulledWine(victim);
   if (victim.interactionMode !== 'none') clearInteraction(victim);
 
   const dx = victim.doll.root.position.x - pusher.doll.root.position.x;
@@ -849,7 +881,9 @@ export function updateRabbitInteractions(
   playerSwingSeat: THREE.Object3D | null = null,
   playerSeesawSeat: THREE.Object3D | null = null,
   pondSpots?: THREE.Vector3[],
-  playerPondSpotIndex = -1
+  playerPondSpotIndex = -1,
+  mulledWineSpots?: THREE.Vector3[],
+  stallIntact = true
 ): void {
   // Cancel interaction / BBQ / Park if participant became player-controlled
   const activeActor = rabbits[activeIndex];
@@ -866,6 +900,14 @@ export function updateRabbitInteractions(
     if (activeActor.pondState !== 'none') {
       cancelNpcPond(activeActor);
     }
+    if (activeActor.mulledWineState !== 'none') {
+      cancelNpcMulledWine(activeActor);
+    }
+    if (activeActor.noelPourTimer > 0) {
+      activeActor.noelPourTimer = 0;
+      activeActor.noelPourTargetPos = null;
+      activeActor.doll.setMulledWinePitcherVisible(false);
+    }
     activeActor.knockedDownTimer = 0;
     activeActor.pushTimer = 0;
   }
@@ -874,8 +916,12 @@ export function updateRabbitInteractions(
   let activeBbqCount = 0;
   let activeParkCount = 0;
   let activePondCount = 0;
+  let activeMulledWineCount = 0;
+  let noelActor: RabbitActor | null = null;
+  let waitingMulledWineNpc: RabbitActor | null = null;
   for (let i = 0; i < rabbits.length; i++) {
     const r = rabbits[i];
+    if (r.doll.config.id === 'noel') noelActor = r;
     if (r.interactionCooldown > 0) {
       r.interactionCooldown = Math.max(0, r.interactionCooldown - dt);
     }
@@ -888,6 +934,17 @@ export function updateRabbitInteractions(
     if (r.pondCooldown > 0) {
       r.pondCooldown = Math.max(0, r.pondCooldown - dt);
     }
+    if (r.mulledWineCooldown > 0) {
+      r.mulledWineCooldown = Math.max(0, r.mulledWineCooldown - dt);
+    }
+    if (!stallIntact) {
+      if (r.mulledWineState !== 'none') cancelNpcMulledWine(r);
+      if (r.noelPourTimer > 0) {
+        r.noelPourTimer = 0;
+        r.noelPourTargetPos = null;
+        r.doll.setMulledWinePitcherVisible(false);
+      }
+    }
     if (r.chapelSpot && i !== activeIndex && !r.photoPoseActive) {
       r.chapelDutyTimer -= dt;
       if (r.chapelDutyTimer <= 0) {
@@ -897,6 +954,7 @@ export function updateRabbitInteractions(
           cancelNpcBbq(r);
           cancelNpcPark(r);
           cancelNpcPond(r);
+          cancelNpcMulledWine(r);
           r.laiseeTimer = 0;
           r.laiseeTargetPos = null;
           r.chapelPhotoCallTimer = 1.6 + Math.random() * 2.5;
@@ -911,6 +969,12 @@ export function updateRabbitInteractions(
     }
     if (r.pondState !== 'none') {
       activePondCount++;
+    }
+    if (r.mulledWineState !== 'none') {
+      activeMulledWineCount++;
+      if (r.mulledWineState === 'waiting' && !waitingMulledWineNpc) {
+        waitingMulledWineNpc = r;
+      }
     }
     if (r.interactionMode !== 'none' || (r.inRingMatch && r.ringState !== 'climbingOut')) {
       r.interactionTimer -= dt;
@@ -967,6 +1031,8 @@ export function updateRabbitInteractions(
           cancelNpcPark(b);
           cancelNpcPond(a);
           cancelNpcPond(b);
+          cancelNpcMulledWine(a);
+          cancelNpcMulledWine(b);
           if (a.interactionMode !== 'none') clearInteraction(a);
           if (b.interactionMode !== 'none') clearInteraction(b);
 
@@ -1029,6 +1095,7 @@ export function updateRabbitInteractions(
         r.bbqState !== 'none' ||
         r.parkState !== 'none' ||
         r.pondState !== 'none' ||
+        r.mulledWineState !== 'none' ||
         r.parkCooldown > 0
       ) {
         continue;
@@ -1090,6 +1157,7 @@ export function updateRabbitInteractions(
         r.bbqState !== 'none' ||
         r.parkState !== 'none' ||
         r.pondState !== 'none' ||
+        r.mulledWineState !== 'none' ||
         r.bbqCooldown > 0
       ) {
         continue;
@@ -1142,6 +1210,7 @@ export function updateRabbitInteractions(
         r.bbqState !== 'none' ||
         r.parkState !== 'none' ||
         r.pondState !== 'none' ||
+        r.mulledWineState !== 'none' ||
         r.pondCooldown > 0
       ) {
         continue;
@@ -1168,6 +1237,89 @@ export function updateRabbitInteractions(
       r.pondFeedTossTimer = 0;
       activePondCount++;
       if (activePondCount >= 2) break;
+    }
+  }
+
+  // Let up to 3 random non-controlled bunnies stroll over to the Christmas stall to drink mulled wine!
+  if (stallIntact && mulledWineSpots && mulledWineSpots.length > 0 && activeMulledWineCount < 3) {
+    const usedWineSpots = new Set<number>();
+    for (const r of rabbits) {
+      if (r.mulledWineState !== 'none' && r.mulledWineSpotIndex >= 0) {
+        usedWineSpots.add(r.mulledWineSpotIndex);
+      }
+    }
+
+    const startRabbitIdx = Math.floor(Math.random() * rabbits.length);
+    for (let k = 0; k < rabbits.length; k++) {
+      const i = (startRabbitIdx + k) % rabbits.length;
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (
+        r.staysAtHome ||
+        r.photoPoseActive ||
+        r.chapelDutyActive ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.isRepairingLamp ||
+        r.isInStallEvent ||
+        r.vehicleTransition !== null ||
+        r.inRingMatch ||
+        r.interactionMode !== 'none' ||
+        r.bbqState !== 'none' ||
+        r.parkState !== 'none' ||
+        r.pondState !== 'none' ||
+        r.mulledWineState !== 'none' ||
+        r.mulledWineCooldown > 0
+      ) {
+        continue;
+      }
+      let openIdx = -1;
+      const spotOffset = Math.floor(Math.random() * mulledWineSpots.length);
+      for (let m = 0; m < mulledWineSpots.length; m++) {
+        const sIdx = (spotOffset + m) % mulledWineSpots.length;
+        if (!usedWineSpots.has(sIdx)) {
+          openIdx = sIdx;
+          break;
+        }
+      }
+      if (openIdx === -1) break;
+
+      usedWineSpots.add(openIdx);
+      r.mulledWineSpotIndex = openIdx;
+      r.mulledWineSpotTarget.copy(mulledWineSpots[openIdx]);
+      r.mulledWineState = 'walking';
+      r.mulledWineInvited = false;
+      r.mulledWineTimer = 0;
+      activeMulledWineCount++;
+      if (activeMulledWineCount >= 3) break;
+    }
+  }
+
+  // Have 聖誕兔 (noel) happily pour mulled wine whenever an NPC bunny is waiting at the counter!
+  if (
+    stallIntact &&
+    waitingMulledWineNpc &&
+    noelActor &&
+    noelActor !== activeActor &&
+    noelActor.noelPourTimer <= 0 &&
+    !noelActor.isInStallEvent &&
+    !noelActor.talkingToPlayer &&
+    !noelActor.photoPoseActive &&
+    !noelActor.isNpcDriving &&
+    !noelActor.isNpcBiking &&
+    !noelActor.isOnBus &&
+    noelActor.knockedDownTimer <= 0
+  ) {
+    noelActor.noelPourTimer = Math.max(1.35, waitingMulledWineNpc.mulledWineTimer);
+    noelActor.noelPourTargetPos = waitingMulledWineNpc.doll.root.position.clone();
+    noelActor.doll.setMulledWinePitcherVisible(true);
+    if (Math.random() < 0.6) {
+      const pourLines = t().mulledWine.noelPourLines;
+      noelActor.dialogueCloud.showTemporaryLine(
+        pourLines[Math.floor(Math.random() * pourLines.length)],
+        3.2
+      );
     }
   }
 
@@ -1255,6 +1407,7 @@ export function updateRabbitInteractions(
       a.inRingMatch ||
       a.bbqState !== 'none' ||
       a.pondState !== 'none' ||
+      a.mulledWineState !== 'none' ||
       a.laiseeTimer > 0 ||
       a.knockedDownTimer > 0 ||
       a.pushTimer > 0 ||
@@ -1280,6 +1433,7 @@ export function updateRabbitInteractions(
         b.inRingMatch ||
         b.bbqState !== 'none' ||
         b.pondState !== 'none' ||
+        b.mulledWineState !== 'none' ||
         b.laiseeTimer > 0 ||
         b.knockedDownTimer > 0 ||
         b.pushTimer > 0 ||
@@ -1326,16 +1480,145 @@ export function updateRabbitInteractions(
 const GRAVITY = 22;
 
 const AVOID_ANGLE_OFFSETS = [
-  0.42, -0.42, // ±24°
-  0.84, -0.84, // ±48°
-  1.26, -1.26, // ±72°
-  1.65, -1.65, // ±95°
-  2.05, -2.05, // ±117°
-  2.45, -2.45, // ±140°
+  0.38, -0.38, // ±22°
+  0.78, -0.78, // ±45°
+  1.22, -1.22, // ±70°
+  1.66, -1.66, // ±95°
+  2.12, -2.12, // ±121°
+  2.62, -2.62, // ±150°
 ];
+
+const STALL_DETOUR_MIN_X = CHRISTMAS_STALL.x - 4.7;
+const STALL_DETOUR_MAX_X = CHRISTMAS_STALL.x + 5.1;
+const STALL_DETOUR_MIN_Z = CHRISTMAS_STALL.z - 1.35;
+const STALL_DETOUR_MAX_Z = CHRISTMAS_STALL.z + 1.65;
+const STALL_DETOUR_WEST_X = CHRISTMAS_STALL.x - 5.3;
+const STALL_DETOUR_EAST_X = CHRISTMAS_STALL.x + 5.35;
+const STALL_DETOUR_NORTH_Z = CHRISTMAS_STALL.z - 1.9;
+const STALL_DETOUR_SOUTH_Z = CHRISTMAS_STALL.z + 2.1;
+
+function segmentIntersectsAABB(
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  minX: number,
+  maxX: number,
+  minZ: number,
+  maxZ: number
+): boolean {
+  let tMin = 0;
+  let tMax = 1;
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+
+  if (Math.abs(dx) < 1e-6) {
+    if (x0 < minX || x0 > maxX) return false;
+  } else {
+    let tx1 = (minX - x0) / dx;
+    let tx2 = (maxX - x0) / dx;
+    if (tx1 > tx2) {
+      const tmp = tx1;
+      tx1 = tx2;
+      tx2 = tmp;
+    }
+    tMin = Math.max(tMin, tx1);
+    tMax = Math.min(tMax, tx2);
+    if (tMin > tMax) return false;
+  }
+
+  if (Math.abs(dz) < 1e-6) {
+    if (z0 < minZ || z0 > maxZ) return false;
+  } else {
+    let tz1 = (minZ - z0) / dz;
+    let tz2 = (maxZ - z0) / dz;
+    if (tz1 > tz2) {
+      const tmp = tz1;
+      tz1 = tz2;
+      tz2 = tmp;
+    }
+    tMin = Math.max(tMin, tz1);
+    tMax = Math.min(tMax, tz2);
+    if (tMin > tMax) return false;
+  }
+
+  return tMax >= 0 && tMin <= 1;
+}
+
+function isChristmasStallBlocking(posY: number, colliders: CircleCollider[]): boolean {
+  if (posY > getTerrainHeight(CHRISTMAS_STALL.x, CHRISTMAS_STALL.z) + 3.0) {
+    return false;
+  }
+  for (let i = 0; i < colliders.length; i++) {
+    const col = colliders[i];
+    if (col.disabled) continue;
+    if (
+      Math.abs(col.x - CHRISTMAS_STALL.x) < 0.2 &&
+      Math.abs(col.z - CHRISTMAS_STALL.z) < 0.2
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function getChristmasStallDetourTarget(
+  actor: RabbitActor,
+  targetX: number,
+  targetZ: number,
+  colliders: CircleCollider[]
+): [number, number] | null {
+  const pos = actor.doll.root.position;
+  if (!isChristmasStallBlocking(pos.y, colliders)) return null;
+  if (
+    !segmentIntersectsAABB(
+      pos.x,
+      pos.z,
+      targetX,
+      targetZ,
+      STALL_DETOUR_MIN_X,
+      STALL_DETOUR_MAX_X,
+      STALL_DETOUR_MIN_Z,
+      STALL_DETOUR_MAX_Z
+    )
+  ) {
+    return null;
+  }
+
+  // Pick the shorter end of the stall (west past the snowman, or east past the Christmas tree),
+  // with strong hysteresis toward the already-committed side so rabbits never oscillate.
+  const midZ = CHRISTMAS_STALL.z;
+  let westCost =
+    Math.hypot(pos.x - STALL_DETOUR_WEST_X, pos.z - midZ) +
+    Math.hypot(targetX - STALL_DETOUR_WEST_X, targetZ - midZ);
+  let eastCost =
+    Math.hypot(pos.x - STALL_DETOUR_EAST_X, pos.z - midZ) +
+    Math.hypot(targetX - STALL_DETOUR_EAST_X, targetZ - midZ);
+
+  if (actor.avoidTimer > 0 && actor.avoidSide !== 0) {
+    if (actor.avoidSide < 0) westCost -= 3.5;
+    else eastCost -= 3.5;
+  }
+
+  const goWest = westCost <= eastCost;
+  actor.avoidSide = goWest ? -1 : 1;
+  actor.avoidTimer = Math.max(actor.avoidTimer, 1.8);
+  const sideX = goWest ? STALL_DETOUR_WEST_X : STALL_DETOUR_EAST_X;
+
+  if (pos.x > STALL_DETOUR_MIN_X - 0.1 && pos.x < STALL_DETOUR_MAX_X + 0.1) {
+    // Still in front of or behind the stall: walk out to the clear corner on the current side first
+    const cornerZ = pos.z < CHRISTMAS_STALL.z ? STALL_DETOUR_NORTH_Z : STALL_DETOUR_SOUTH_Z;
+    return [sideX, cornerZ];
+  }
+
+  // Already cleared the X span: walk past the stall toward the target's Z side
+  const passZ = targetZ < CHRISTMAS_STALL.z ? STALL_DETOUR_NORTH_Z : STALL_DETOUR_SOUTH_Z;
+  return [sideX, passZ];
+}
 
 function measureObstacleClearance(
   x: number,
+  y: number,
   z: number,
   dirX: number,
   dirZ: number,
@@ -1344,16 +1627,34 @@ function measureObstacleClearance(
   colliders: CircleCollider[]
 ): number {
   const stepSize = 0.45;
-  for (let d = 0.5; d <= maxLookahead + 0.001; d += stepSize) {
+  for (let d = 0.45; d <= maxLookahead + 0.001; d += stepSize) {
     const sampleDist = Math.min(d, maxLookahead);
     const px = x + dirX * sampleDist;
     const pz = z + dirZ * sampleDist;
     for (let i = 0; i < colliders.length; i++) {
       const col = colliders[i];
-      const minDist = col.radius + agentRadius + 0.14;
+      if (col.disabled) continue;
+      if (col.height !== undefined && y > getTerrainHeight(col.x, col.z) + col.height) {
+        continue;
+      }
+      const minDist = col.radius + agentRadius + 0.08;
       const dx = px - col.x;
       const dz = pz - col.z;
-      if (dx * dx + dz * dz < minDist * minDist) {
+      const distSq = dx * dx + dz * dz;
+      if (distSq < minDist * minDist) {
+        // If we are already touching this collider at the start of the ray, allow rays
+        // that move away or tangentially so the rabbit can slide cleanly around it.
+        const startDx = x - col.x;
+        const startDz = z - col.z;
+        const startDistSq = startDx * startDx + startDz * startDz;
+        if (
+          sampleDist <= 0.5 &&
+          startDistSq < (minDist + 0.12) * (minDist + 0.12) &&
+          startDx * dirX + startDz * dirZ >= -0.05 &&
+          distSq >= startDistSq - 0.01
+        ) {
+          continue;
+        }
         return Math.max(0, sampleDist - stepSize);
       }
     }
@@ -1365,42 +1666,49 @@ function measureObstacleClearance(
 /**
  * Moves a rabbit toward (targetX, targetZ) while smoothly steering around wide obstacles
  * such as the Christmas stall, cottages, chapel, gym, and trees.
+ * Returns the actual horizontal speed achieved this frame.
  */
-function stepRabbitTowardTarget(
+export function stepRabbitTowardTarget(
   actor: RabbitActor,
   targetX: number,
   targetZ: number,
   speed: number,
   dt: number,
   turnRate: number,
-  colliders: CircleCollider[]
-): void {
+  colliders: CircleCollider[],
+  actorRadius = 0.45
+): number {
   const pos = actor.doll.root.position;
-  const dx = targetX - pos.x;
-  const dz = targetZ - pos.z;
+  const detour = getChristmasStallDetourTarget(actor, targetX, targetZ, colliders);
+  const steerX = detour ? detour[0] : targetX;
+  const steerZ = detour ? detour[1] : targetZ;
+
+  const dx = steerX - pos.x;
+  const dz = steerZ - pos.z;
   const dist = Math.hypot(dx, dz);
-  if (dist < 1e-4) return;
+  if (dist < 1e-4) return 0;
 
   const baseAngle = Math.atan2(dx, dz);
   const straightX = dx / dist;
   const straightZ = dz / dist;
-  const lookahead = Math.min(3.6, Math.max(0.85, dist - 0.25));
+  const lookahead = Math.min(4.2, Math.max(0.85, dist - 0.25));
   const straightClear = measureObstacleClearance(
     pos.x,
+    pos.y,
     pos.z,
     straightX,
     straightZ,
     lookahead,
-    0.45,
+    actorRadius,
     colliders
   );
 
   let moveX = straightX;
   let moveZ = straightZ;
 
-  if (straightClear >= lookahead - 0.01) {
+  if (straightClear >= lookahead - 0.01 && actor.navStuckTimer < 0.55) {
     actor.avoidTimer = Math.max(0, actor.avoidTimer - dt);
-    if (actor.avoidTimer <= 0) {
+    if (actor.avoidTimer <= 0 && !detour) {
       actor.avoidSide = 0;
     }
   } else {
@@ -1408,16 +1716,25 @@ function stepRabbitTowardTarget(
     let bestOffset = 0;
     let bestX = straightX;
     let bestZ = straightZ;
-    const probeDist = Math.min(4.2, Math.max(2.6, dist));
+    const probeDist = Math.min(5.5, Math.max(3.0, dist));
 
     for (let i = 0; i < AVOID_ANGLE_OFFSETS.length; i++) {
       const offset = AVOID_ANGLE_OFFSETS[i];
       const candAngle = baseAngle + offset;
       const cx = Math.sin(candAngle);
       const cz = Math.cos(candAngle);
-      const clear = measureObstacleClearance(pos.x, pos.z, cx, cz, probeDist, 0.45, colliders);
-      const sideBonus = actor.avoidSide !== 0 && Math.sign(offset) === actor.avoidSide ? 1.8 : 0;
-      const score = clear * 2.2 - Math.abs(offset) * 1.15 + sideBonus;
+      const clear = measureObstacleClearance(
+        pos.x,
+        pos.y,
+        pos.z,
+        cx,
+        cz,
+        probeDist,
+        actorRadius,
+        colliders
+      );
+      const sideBonus = actor.avoidSide !== 0 && Math.sign(offset) === actor.avoidSide ? 3.2 : 0;
+      const score = clear * 2.2 - Math.abs(offset) * 1.05 + sideBonus;
       if (score > bestScore) {
         bestScore = score;
         bestOffset = offset;
@@ -1426,16 +1743,38 @@ function stepRabbitTowardTarget(
       }
     }
 
-    actor.avoidSide = Math.sign(bestOffset) || 1;
-    actor.avoidTimer = 0.85;
+    if (actor.navStuckTimer > 0.55 && bestScore < 1.5) {
+      const side = actor.avoidSide !== 0 ? actor.avoidSide : 1;
+      const escapeAngle = baseAngle + side * 1.65;
+      bestX = Math.sin(escapeAngle);
+      bestZ = Math.cos(escapeAngle);
+      bestOffset = side * 1.65;
+    }
+
+    actor.avoidSide = Math.sign(bestOffset) || actor.avoidSide || 1;
+    actor.avoidTimer = 1.8;
     moveX = bestX;
     moveZ = bestZ;
   }
 
+  const prevX = pos.x;
+  const prevZ = pos.z;
   const step = Math.min(dist, speed * dt);
   pos.x += moveX * step;
   pos.z += moveZ * step;
-  resolveCircleCollisions(pos, 0.45, colliders);
+  resolveCircleCollisions(pos, actorRadius, colliders);
+
+  const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
+  if (step > 1e-4 && moved < step * 0.25) {
+    actor.navStuckTimer += dt;
+    if (actor.navStuckTimer > 2.2) {
+      actor.avoidSide = actor.avoidSide !== 0 ? -actor.avoidSide : 1;
+      actor.avoidTimer = 2.2;
+      actor.navStuckTimer = 0.6;
+    }
+  } else {
+    actor.navStuckTimer = Math.max(0, actor.navStuckTimer - dt * 1.5);
+  }
 
   const moveYaw = Math.atan2(moveX, moveZ);
   const diff = Math.atan2(
@@ -1443,6 +1782,8 @@ function stepRabbitTowardTarget(
     Math.cos(moveYaw - actor.doll.root.rotation.y)
   );
   actor.doll.root.rotation.y += diff * (1 - Math.exp(-turnRate * dt));
+
+  return moved / Math.max(dt, 1e-4);
 }
 
 /**
@@ -1562,6 +1903,15 @@ export function updateAutonomousRabbit(
     const dz = actor.homePos.z - pos.z;
     const dist = Math.hypot(dx, dz);
     let returnSpeed = 0;
+    const isPouring = actor.noelPourTimer > 0;
+    if (isPouring) {
+      actor.noelPourTimer = Math.max(0, actor.noelPourTimer - dt);
+      actor.doll.setMulledWinePitcherVisible(true);
+      if (actor.noelPourTimer <= 0) {
+        actor.noelPourTargetPos = null;
+        actor.doll.setMulledWinePitcherVisible(false);
+      }
+    }
 
     if (dist > 0.25) {
       returnSpeed = dist > 12 ? 6.5 : 4.2;
@@ -1569,9 +1919,13 @@ export function updateAutonomousRabbit(
     } else {
       pos.x = actor.homePos.x;
       pos.z = actor.homePos.z;
+      const desiredYaw =
+        isPouring && actor.noelPourTargetPos
+          ? Math.atan2(actor.noelPourTargetPos.x - pos.x, actor.noelPourTargetPos.z - pos.z)
+          : CHRISTMAS_STALL.rotY;
       const diff = Math.atan2(
-        Math.sin(CHRISTMAS_STALL.rotY - actor.doll.root.rotation.y),
-        Math.cos(CHRISTMAS_STALL.rotY - actor.doll.root.rotation.y)
+        Math.sin(desiredYaw - actor.doll.root.rotation.y),
+        Math.cos(desiredYaw - actor.doll.root.rotation.y)
       );
       actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
     }
@@ -1600,6 +1954,7 @@ export function updateAutonomousRabbit(
       verticalVelocity: actor.verticalVelocity,
       isGrounded: actor.isGrounded,
       justLanded,
+      pouringMulledWine: isPouring && dist <= 0.35,
     });
     return;
   }
@@ -1613,6 +1968,7 @@ export function updateAutonomousRabbit(
     isKungFuMaster &&
     actor.bbqState === 'none' &&
     actor.pondState === 'none' &&
+    actor.mulledWineState === 'none' &&
     actor.interactionMode === 'none' &&
     !actor.inRingMatch &&
     actor.flyTimer <= 0 &&
@@ -1640,9 +1996,15 @@ export function updateAutonomousRabbit(
       actor.doll.root.rotation.y += diff * (1 - Math.exp(-9 * dt));
       if (dist > 1.7) {
         const chaseSpeed = 2.5;
-        pos.x += (dx / dist) * chaseSpeed * dt;
-        pos.z += (dz / dist) * chaseSpeed * dt;
-        horizontalSpeed = chaseSpeed;
+        horizontalSpeed = stepRabbitTowardTarget(
+          actor,
+          actor.laiseeTargetPos.x,
+          actor.laiseeTargetPos.z,
+          chaseSpeed,
+          dt,
+          9,
+          colliders
+        );
       }
     }
   } else if (actor.kungfuPose !== 'none') {
@@ -1706,9 +2068,15 @@ export function updateAutonomousRabbit(
       actor.doll.root.rotation.y += diff * (1 - Math.exp(-9 * dt));
       if (dist > 1.7) {
         const chaseSpeed = 2.5;
-        pos.x += (dx / dist) * chaseSpeed * dt;
-        pos.z += (dz / dist) * chaseSpeed * dt;
-        horizontalSpeed = chaseSpeed;
+        horizontalSpeed = stepRabbitTowardTarget(
+          actor,
+          actor.laiseeTargetPos.x,
+          actor.laiseeTargetPos.z,
+          chaseSpeed,
+          dt,
+          9,
+          colliders
+        );
       }
     }
   } else if (actor.kungfuPose !== 'none') {
@@ -2045,6 +2413,67 @@ export function updateAutonomousRabbit(
     if (actor.pondTimer <= 0) {
       cancelNpcPond(actor);
     }
+  } else if (actor.mulledWineState === 'walking') {
+    const dx = actor.mulledWineSpotTarget.x - pos.x;
+    const dz = actor.mulledWineSpotTarget.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    const arriveDist = actor.mulledWineInvited ? 0.85 : 0.55;
+    if (dist < arriveDist) {
+      actor.mulledWineState = 'waiting';
+      actor.mulledWineTimer = 1.55;
+      actor.mulledWineInvited = false;
+      const lines = t().mulledWine.npcOrderLines;
+      actor.dialogueCloud.showTemporaryLine(
+        lines[Math.floor(Math.random() * lines.length)],
+        3.2
+      );
+    } else {
+      const speed = actor.mulledWineInvited ? 7.4 : 2.7;
+      const turnRate = actor.mulledWineInvited ? 12 : 7;
+      horizontalSpeed = speed;
+      stepRabbitTowardTarget(
+        actor,
+        actor.mulledWineSpotTarget.x,
+        actor.mulledWineSpotTarget.z,
+        speed,
+        dt,
+        turnRate,
+        colliders
+      );
+    }
+  } else if (actor.mulledWineState === 'waiting') {
+    pos.x = THREE.MathUtils.lerp(pos.x, actor.mulledWineSpotTarget.x, 1 - Math.exp(-9 * dt));
+    pos.z = THREE.MathUtils.lerp(pos.z, actor.mulledWineSpotTarget.z, 1 - Math.exp(-9 * dt));
+    const targetYaw = Math.atan2(CHRISTMAS_STALL.x - pos.x, CHRISTMAS_STALL.z - pos.z);
+    const diff = Math.atan2(
+      Math.sin(targetYaw - actor.doll.root.rotation.y),
+      Math.cos(targetYaw - actor.doll.root.rotation.y)
+    );
+    actor.doll.root.rotation.y += diff * (1 - Math.exp(-9 * dt));
+    actor.mulledWineTimer -= dt;
+    if (actor.mulledWineTimer <= 0) {
+      actor.mulledWineState = 'drinking';
+      actor.mulledWineTimer = 11.5 + Math.random() * 6.5;
+      actor.doll.setMulledWineVisible(true);
+      const lines = t().mulledWine.npcDrinkLines;
+      actor.dialogueCloud.showTemporaryLine(
+        lines[Math.floor(Math.random() * lines.length)],
+        4.6
+      );
+    }
+  } else if (actor.mulledWineState === 'drinking') {
+    pos.x = THREE.MathUtils.lerp(pos.x, actor.mulledWineSpotTarget.x, 1 - Math.exp(-8 * dt));
+    pos.z = THREE.MathUtils.lerp(pos.z, actor.mulledWineSpotTarget.z, 1 - Math.exp(-8 * dt));
+    const targetYaw = Math.atan2(CHRISTMAS_STALL.x - pos.x, CHRISTMAS_STALL.z - pos.z);
+    const diff = Math.atan2(
+      Math.sin(targetYaw - actor.doll.root.rotation.y),
+      Math.cos(targetYaw - actor.doll.root.rotation.y)
+    );
+    actor.doll.root.rotation.y += diff * (1 - Math.exp(-7 * dt));
+    actor.mulledWineTimer -= dt;
+    if (actor.mulledWineTimer <= 0) {
+      cancelNpcMulledWine(actor);
+    }
   } else if (actor.interactionMode !== 'none' && actor.partner) {
     // Face partner and keep cozy hug distance or playful spar distance
     const partnerPos = actor.partner.doll.root.position;
@@ -2146,8 +2575,7 @@ export function updateAutonomousRabbit(
       actor.pauseTimer = 2.2 + Math.random() * 3.2;
     } else {
       const speed = 2.1;
-      horizontalSpeed = speed;
-      stepRabbitTowardTarget(
+      horizontalSpeed = stepRabbitTowardTarget(
         actor,
         actor.wanderTarget.x,
         actor.wanderTarget.z,
@@ -2156,6 +2584,10 @@ export function updateAutonomousRabbit(
         6,
         colliders
       );
+      if (actor.navStuckTimer > 2.0) {
+        actor.navStuckTimer = 0;
+        actor.pauseTimer = 0.35;
+      }
 
       // Occasional cheerful hop while strolling
       actor.hopCooldown -= dt;
@@ -2192,6 +2624,7 @@ export function updateAutonomousRabbit(
     actor.bbqState === 'none' &&
     actor.parkState === 'none' &&
     actor.pondState === 'none' &&
+    actor.mulledWineState === 'none' &&
     actor.interactionMode === 'none' &&
     !actor.chapelDutyActive &&
     !actor.inRingMatch &&
@@ -2258,11 +2691,17 @@ export function updateAutonomousRabbit(
     isGrounded: actor.isGrounded,
     justLanded,
     interaction: actor.interactionMode,
-    expression: actor.parkState === 'walking' && actor.parkInvited ? 'happy' : undefined,
+    expression:
+      (actor.parkState === 'walking' && actor.parkInvited) ||
+      (actor.mulledWineState === 'walking' && actor.mulledWineInvited) ||
+      actor.mulledWineState === 'waiting'
+        ? 'happy'
+        : undefined,
     roasting: actor.bbqState === 'roasting',
     fishing: actor.pondState === 'fishing',
     fishingBite: actor.pondState === 'fishing' && actor.pondBiteTimer > 0,
     feedingDuck: actor.pondState === 'feeding',
+    drinkingMulledWine: actor.mulledWineState === 'drinking',
     helicopter: isFlying,
     kungfu: actor.kungfuPose,
     laisee: actor.laiseeTimer > 0,

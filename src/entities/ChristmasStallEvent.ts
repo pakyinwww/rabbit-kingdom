@@ -8,9 +8,11 @@ import {
 } from '../world/CottageVillage';
 import {
   cancelNpcBbq,
+  cancelNpcMulledWine,
   cancelNpcPark,
   cancelNpcPond,
   clearInteraction,
+  stepRabbitTowardTarget,
   type RabbitActor,
 } from './rabbitFamily';
 import type { RabbitExpression } from './RabbitDoll';
@@ -252,6 +254,10 @@ export class ChristmasStallEvent {
       cancelNpcBbq(actor);
       cancelNpcPark(actor);
       cancelNpcPond(actor);
+      cancelNpcMulledWine(actor);
+      actor.noelPourTimer = 0;
+      actor.noelPourTargetPos = null;
+      actor.doll.setMulledWinePitcherVisible(false);
       if (actor.interactionMode !== 'none') clearInteraction(actor, false);
       actor.doll.setRoastingFood(null);
       actor.doll.setWrenchVisible(false);
@@ -1203,60 +1209,14 @@ export class ChristmasStallEvent {
   }
 
   private stepToward(
-    st: RoleState,
+    _st: RoleState,
     actor: RabbitActor,
     tx: number,
     tz: number,
     moveSpeed: number,
     dt: number
   ): number {
-    const pos = actor.doll.root.position;
-    const dx = tx - pos.x;
-    const dz = tz - pos.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist < 1e-4) return 0;
-
-    let dirX = dx / dist;
-    let dirZ = dz / dist;
-
-    if (st.stuckTimer > 0.45) {
-      const perpX = -dirZ * st.avoidSide;
-      const perpZ = dirX * st.avoidSide;
-      const bx = dirX * 0.35 + perpX * 0.65;
-      const bz = dirZ * 0.35 + perpZ * 0.65;
-      const bLen = Math.hypot(bx, bz);
-      if (bLen > 1e-4) {
-        dirX = bx / bLen;
-        dirZ = bz / bLen;
-      }
-    }
-
-    const prevX = pos.x;
-    const prevZ = pos.z;
-    const step = Math.min(dist, moveSpeed * dt);
-    pos.x += dirX * step;
-    pos.z += dirZ * step;
-    resolveCircleCollisions(pos, 0.38, this.colliders);
-
-    const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
-    if (moved < step * 0.25) {
-      st.stuckTimer += dt;
-      if (st.stuckTimer > 2.0) {
-        st.avoidSide *= -1;
-        st.stuckTimer = 0.5;
-      }
-    } else {
-      st.stuckTimer = Math.max(0, st.stuckTimer - dt * 1.5);
-    }
-
-    const moveYaw = Math.atan2(dirX, dirZ);
-    const yawDiff = Math.atan2(
-      Math.sin(moveYaw - actor.doll.root.rotation.y),
-      Math.cos(moveYaw - actor.doll.root.rotation.y)
-    );
-    actor.doll.root.rotation.y += yawDiff * (1 - Math.exp(-10 * dt));
-
-    return moved / Math.max(dt, 1e-4);
+    return stepRabbitTowardTarget(actor, tx, tz, moveSpeed, dt, 10, this.colliders, 0.38);
   }
 
   private facePoint(actor: RabbitActor, tx: number, tz: number, dt: number): void {

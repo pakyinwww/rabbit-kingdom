@@ -1,8 +1,14 @@
 import * as THREE from 'three';
 import { t } from '../i18n/translations';
 import { getTerrainHeight } from '../world/terrain';
-import { resolveCircleCollisions, type BreakableLampPost, type VillageWorld } from '../world/CottageVillage';
-import { cancelNpcBbq, cancelNpcPark, cancelNpcPond, type RabbitActor } from './rabbitFamily';
+import { type BreakableLampPost, type VillageWorld } from '../world/CottageVillage';
+import {
+  cancelNpcBbq,
+  cancelNpcPark,
+  cancelNpcPond,
+  stepRabbitTowardTarget,
+  type RabbitActor,
+} from './rabbitFamily';
 
 export type LampRepairPhase = 'idle' | 'walking' | 'repairing' | 'celebrating';
 
@@ -185,53 +191,22 @@ export class LampRepairRoutine {
       }
 
       const moveSpeed = dist > 18 ? 6.0 : 4.8;
-      let dirX = dx / Math.max(dist, 1e-4);
-      let dirZ = dz / Math.max(dist, 1e-4);
-
-      // Gentle sidestep around cottages/trees if progress stalls
-      if (worker.stuckTimer > 0.45) {
-        const perpX = -dirZ * worker.avoidSide;
-        const perpZ = dirX * worker.avoidSide;
-        const blend = 0.65;
-        const bx = dirX * (1 - blend) + perpX * blend;
-        const bz = dirZ * (1 - blend) + perpZ * blend;
-        const bLen = Math.hypot(bx, bz);
-        if (bLen > 1e-4) {
-          dirX = bx / bLen;
-          dirZ = bz / bLen;
-        }
-      }
-
-      const prevX = pos.x;
-      const prevZ = pos.z;
-      const step = Math.min(dist, moveSpeed * dt);
-      pos.x += dirX * step;
-      pos.z += dirZ * step;
-      resolveCircleCollisions(pos, 0.38, this.village.colliders);
-
-      const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
-      if (moved < step * 0.25) {
-        worker.stuckTimer += dt;
-        if (worker.stuckTimer > 2.2) {
-          worker.avoidSide *= -1;
-          worker.stuckTimer = 0.5;
-        }
-      } else {
-        worker.stuckTimer = Math.max(0, worker.stuckTimer - dt * 1.5);
-      }
-
-      const moveYaw = Math.atan2(dirX, dirZ);
-      const yawDiff = Math.atan2(
-        Math.sin(moveYaw - actor.doll.root.rotation.y),
-        Math.cos(moveYaw - actor.doll.root.rotation.y)
+      const actualSpeed = stepRabbitTowardTarget(
+        actor,
+        worker.standTarget.x,
+        worker.standTarget.z,
+        moveSpeed,
+        dt,
+        10,
+        this.village.colliders,
+        0.38
       );
-      actor.doll.root.rotation.y += yawDiff * (1 - Math.exp(-10 * dt));
 
       const justLanded = this.stepGrounding(actor, dt);
       actor.doll.updateAnimation({
         dt,
         elapsed,
-        speed: moved / Math.max(dt, 1e-4),
+        speed: actualSpeed,
         maxSpeed: 4.5,
         verticalVelocity: actor.verticalVelocity,
         isGrounded: actor.isGrounded,

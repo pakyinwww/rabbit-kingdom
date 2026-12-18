@@ -72,6 +72,20 @@ export interface Translations {
     foods: Record<BbqFoodId, string>;
     npcLines: string[];
   };
+  mulledWine: {
+    promptOrder: string;
+    promptStop: string;
+    inviteBtn: string;
+    fullBtn: string;
+    pouringStatus: string;
+    drinkingStatus: string;
+    noelPourLines: string[];
+    noelSelfPourLines: string[];
+    playerDrinkLines: string[];
+    npcOrderLines: string[];
+    npcDrinkLines: string[];
+    inviteLines: string[];
+  };
   pond: {
     promptFishStart: string;
     promptFishStop: string;
@@ -337,6 +351,52 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '呢度係全村最香嘅角落🔥',
         '再唔翻面就變炭啦！',
         '我有帶胃口，冇帶食物😋',
+      ],
+    },
+    mulledWine: {
+      promptOrder: '按 E 叫熱紅酒飲 🍷',
+      promptStop: '按 E 放低杯',
+      inviteBtn: '叫兔仔嚟飲 (G)',
+      fullBtn: '已滿位',
+      pouringStatus: '聖誕兔斟緊熱紅酒俾你… 🍷✨',
+      drinkingStatus: '暖笠笠嘅肉桂熱紅酒！🍷✨',
+      noelPourLines: [
+        '嚟啦～新鮮煲好嘅肉桂熱紅酒，小心辣嘴呀！🍷✨',
+        '幫你斟滿啲～加咗香橙同肉桂棒㗎！🍊🍷',
+        '請慢用～飲完包你由頭暖到落腳趾尾！❄️🍷',
+        '熱辣辣 Mulled Wine 送到！聖誕快樂呀～🎄🍷',
+        '呢壺啱啱煲起最香，快啲趁熱飲啦！✨🍷',
+      ],
+      noelSelfPourLines: [
+        '自己都斟返杯熱紅酒暖下身先～🍷✨',
+        '試下今日呢壺肉桂味夠唔夠香先～😋🍷',
+      ],
+      playerDrinkLines: [
+        '嘩～好暖好香肉桂味呀！🍷❤️',
+        '正呀！飲啖熱紅酒成個人暖晒～✨🍷',
+        '多謝聖誕兔！呢杯 Mulled Wine 一流！🎄🍷',
+        '甜甜哋又有橙香，好治癒呀～🍊🍷',
+      ],
+      npcOrderLines: [
+        '聖誕兔～唔該俾杯熱紅酒我呀！🍷',
+        '好香肉桂味呀！我要一杯 Mulled Wine！✨',
+        '天冷冷想飲杯暖笠笠嘅熱紅酒～❄️🍷',
+        '老闆！斟杯最香嘅熱紅酒嚟！😆🍷',
+      ],
+      npcDrinkLines: [
+        '呼～飲啖熱紅酒成個人暖晒！🍷❤️',
+        '肉桂加香橙真係絕配呀～🍊✨',
+        '聖誕攤檔前飲 Mulled Wine 最有氣氛！🎄🍷',
+        '好飲到想叫多杯呀！😋🍷',
+        '微醺醺好舒服～兔兔乾杯！🥂🍷',
+        '呢度係全村最暖嘅角落～❄️❤️',
+        'Cheers！祝大家聖誕快樂！🎄✨',
+      ],
+      inviteLines: [
+        '好呀！我即刻過嚟飲熱紅酒！🍷💨',
+        '等埋我！留返杯 Mulled Wine 俾我呀！🏃💨',
+        '正呀～一齊去聖誕攤檔前暖下身！🎄🍷',
+        '叫我飲熱紅酒點可以唔嚟！✨🍷',
       ],
     },
     pond: {
@@ -1611,6 +1671,51 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         "Don't burn the marshmallow~",
         'Ooh, roasted corn please!',
         'BBQ time is the best time!',
+      ],
+    },
+    mulledWine: {
+      promptOrder: 'Press E for Mulled Wine 🍷',
+      promptStop: 'Press E to Put Cup Down',
+      inviteBtn: 'Invite Bunny (G)',
+      fullBtn: 'Stall Full',
+      pouringStatus: 'Noel is pouring your mulled wine… 🍷✨',
+      drinkingStatus: 'Cozy spiced mulled wine! 🍷✨',
+      noelPourLines: [
+        'Coming right up~ Fresh spiced mulled wine, careful it’s hot! 🍷✨',
+        'Pouring you a generous mug with orange & cinnamon! 🍊🍷',
+        'Here you go~ Guaranteed to warm your fluffy ears! ❄️🍷',
+        'Piping hot mulled wine! Merry Christmas~ 🎄🍷',
+        'Just simmered a fresh pot, enjoy while it’s steaming! ✨🍷',
+      ],
+      noelSelfPourLines: [
+        'Pouring myself a cozy mug to stay warm~ 🍷✨',
+        'Gotta taste-test today’s cinnamon batch~ 😋🍷',
+      ],
+      playerDrinkLines: [
+        'Mmm~ So warm and cinnamon-y! 🍷❤️',
+        'Ahhh, nothing beats hot mulled wine by the stall! ✨🍷',
+        'Thanks Noel! Best mulled wine in the village! 🎄🍷',
+        'Sweet, spiced, and super cozy~ 🍊🍷',
+      ],
+      npcOrderLines: [
+        'Noel~ One mug of mulled wine please! 🍷',
+        'Smells like cinnamon heaven! Pour me a cup! ✨',
+        'Could really use some warm mulled wine right now~ ❄️🍷',
+        'One steaming mulled wine, please! 😆🍷',
+      ],
+      npcDrinkLines: [
+        'Ahh~ That warms me right up! 🍷❤️',
+        'Cinnamon and orange is such a cozy combo~ 🍊✨',
+        'Drinking mulled wine at the Christmas stall is peak holiday vibes! 🎄🍷',
+        'So good I might ask for a refill! 😋🍷',
+        'Cheers, bunnies! Warm and toasty~ 🥂🍷',
+        'Coziest corner in the whole village~ ❄️❤️',
+      ],
+      inviteLines: [
+        'Ooh yes! Coming right over for mulled wine! 🍷💨',
+        'Save me a mug! I’m on my way! 🏃💨',
+        'Let’s warm up at the Christmas stall together! 🎄🍷',
+        'Did someone say mulled wine?! Count me in! ✨🍷',
       ],
     },
     pond: {

@@ -142,7 +142,8 @@ export class PlayerController {
     roasting = false,
     indoorBounds?: { halfW: number; halfD: number },
     pushing = false,
-    feedingDuck = false
+    feedingDuck = false,
+    drinkingMulledWine = false
   ): void {
     const kbForward =
       (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
@@ -324,6 +325,7 @@ export class PlayerController {
       kungfu: this.kungfuPose,
       pushing,
       feedingDuck,
+      drinkingMulledWine,
       dizzy: actor.dizzy,
     });
   }
