@@ -16,7 +16,13 @@ import { buildApartment256 } from './Apartment256';
 import { createFabricMaterial, IS_MOBILE } from '../config/performance';
 
 export { PARKING_LOT_CENTER };
-export const CHRISTMAS_STALL = { x: -9.5, z: 28.0, rotY: Math.PI, scale: 1.45 };
+export const CHRISTMAS_STALL = {
+  x: -9.5,
+  z: 28.0,
+  rotY: Math.PI,
+  halfWidth: 4.1,
+  halfDepth: 1.05,
+};
 
 export interface ParkingSpot {
   x: number;
@@ -1498,21 +1504,37 @@ function buildChristmasStall(
   colliders: CircleCollider[],
   spawnBurst: BurstSpawner
 ): ChristmasStallController {
-  const { x, z, rotY, scale } = CHRISTMAS_STALL;
+  const { x, z, rotY } = CHRISTMAS_STALL;
   const baseY = getTerrainHeight(x, z);
   const stall = new THREE.Group();
   stall.position.set(x, baseY, z);
   stall.rotation.y = rotY;
-  stall.scale.setScalar(scale);
   parent.add(stall);
 
-  const wood = new THREE.MeshStandardMaterial({ color: '#98533a' });
-  const red = new THREE.MeshStandardMaterial({ color: '#bd1735' });
-  const snow = new THREE.MeshStandardMaterial({ color: '#fff6df' });
-  const pine = new THREE.MeshStandardMaterial({ color: '#196046' });
-  const gold = new THREE.MeshStandardMaterial({ color: '#ffcb56', emissive: '#a44a09' });
+  const wood = new THREE.MeshStandardMaterial({ color: '#98533a', roughness: 0.85 });
+  const darkWood = new THREE.MeshStandardMaterial({ color: '#5c3322', roughness: 0.9 });
+  const red = new THREE.MeshStandardMaterial({ color: '#bd1735', roughness: 0.68 });
+  const brightRed = new THREE.MeshStandardMaterial({ color: '#e0243c', roughness: 0.52 });
+  const snow = new THREE.MeshStandardMaterial({ color: '#fff6df', roughness: 0.82 });
+  const pureSnow = new THREE.MeshStandardMaterial({ color: '#f7fbff', roughness: 0.85 });
+  const pine = new THREE.MeshStandardMaterial({ color: '#196046', roughness: 0.85 });
+  const brightPine = new THREE.MeshStandardMaterial({ color: '#247a57', roughness: 0.82 });
+  const gold = new THREE.MeshStandardMaterial({ color: '#ffcb56', emissive: '#a44a09', roughness: 0.35 });
+  const starGold = new THREE.MeshStandardMaterial({
+    color: '#ffe07d',
+    emissive: '#ffb82e',
+    emissiveIntensity: 0.95,
+    roughness: 0.25,
+  });
+  const royalBlue = new THREE.MeshStandardMaterial({ color: '#2b6cb0', roughness: 0.6 });
+  const blushPink = new THREE.MeshStandardMaterial({ color: '#e67e9c', roughness: 0.65 });
+  const mintGreen = new THREE.MeshStandardMaterial({ color: '#38a169', roughness: 0.65 });
+  const carrotOrange = new THREE.MeshStandardMaterial({ color: '#f07b24', roughness: 0.7 });
+  const charcoal = new THREE.MeshStandardMaterial({ color: '#22252a', roughness: 0.75 });
   const cube = new THREE.BoxGeometry();
   const ball = new THREE.SphereGeometry(1, 12, 8);
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 10);
+  const cone = new THREE.ConeGeometry(1, 1, 14);
 
   const pieces: StallPieceRecord[] = [];
   function createPiece(
@@ -1568,74 +1590,192 @@ function buildChristmasStall(
     return mesh;
   }
 
-  // Counter base & wooden countertop
-  const counterBase = createPiece('structure', true, 0, 0.47, 0, 0.46, 0.36);
-  addPart(counterBase, cube, pine, 0, 0, 0, 3.6, 0.94, 1.2);
-
-  const counterTop = createPiece('structure', true, 0, 0.98, 0, 0.08, 0.34);
-  addPart(counterTop, cube, wood, 0, 0, 0, 3.85, 0.14, 1.4);
-
-  // Side wooden posts + ribbon-wrapped gift parcels on the counter
-  for (const side of [-1, 1]) {
-    const post = createPiece('structure', true, side * 1.68, 1.92, -0.32, 0.12, 0.48);
-    addPart(post, cube, wood, 0, 0, 0, 0.16, 2.1, 0.16);
-    addPart(post, cube, gold, 0, -0.06, 0, 0.19, 0.12, 0.19);
-
-    for (const [offset, size] of [[0, 0.54], [0.53, 0.38]]) {
-      const px = side * (1.26 - offset);
-      const py = 1.05 + size / 2;
-      const parcel = createPiece('parcel', false, px, py, 0.24, size * 0.5, 0.92);
-      addPart(parcel, cube, offset ? snow : red, 0, 0, 0, size);
-      addPart(parcel, cube, gold, 0, 0, 0, 0.08, size + 0.01, size + 0.01);
-      addPart(parcel, cube, gold, 0, 0, 0, size + 0.01, 0.08, size + 0.01);
-      for (const s of [-1, 1]) {
-        addPart(parcel, ball, gold, s * 0.07, size / 2 + 0.04, 0, 0.09, 0.045, 0.05)
-          .rotation.z = s * 0.45;
-      }
+  function buildParcelPiece(
+    px: number,
+    py: number,
+    pz: number,
+    w: number,
+    h: number,
+    d: number,
+    boxMat: THREE.Material,
+    ribbonMat: THREE.Material,
+    rotYLocal = 0
+  ): void {
+    const parcel = createPiece('parcel', false, px, py, pz, h * 0.5, 0.92);
+    parcel.rotation.y = rotYLocal;
+    pieces[pieces.length - 1].restQuat.copy(parcel.quaternion);
+    addPart(parcel, cube, boxMat, 0, 0, 0, w, h, d);
+    addPart(parcel, cube, ribbonMat, 0, 0, 0, 0.075, h + 0.015, d + 0.015);
+    addPart(parcel, cube, ribbonMat, 0, 0, 0, w + 0.015, h + 0.015, 0.075);
+    for (const s of [-1, 1]) {
+      addPart(parcel, ball, ribbonMat, s * 0.075, h / 2 + 0.045, 0, 0.095, 0.048, 0.055)
+        .rotation.z = s * 0.45;
     }
   }
 
-  // Striped awning split into 3 smashable chunks (left, center + cord, right)
-  const awningLeft = createPiece('structure', true, -1.33, 2.9, 0.2, 0.18, 0.42);
-  const awningCenter = createPiece('structure', true, 0, 2.9, 0.2, 0.18, 0.42);
-  const awningRight = createPiece('structure', true, 1.33, 2.9, 0.2, 0.18, 0.42);
+  // Wider festive counter base with front pine garland, ornaments & hanging Christmas stockings
+  const counterBase = createPiece('structure', true, 0, 0.47, 0, 0.46, 0.3);
+  addPart(counterBase, cube, pine, 0, 0, 0, 5.2, 0.94, 1.28);
+  // Decorative wooden trim & hanging stockings along the front face (z = +0.66)
+  addPart(counterBase, cube, wood, 0, 0.36, 0.65, 5.26, 0.08, 0.06);
+  for (let i = -2; i <= 2; i++) {
+    const sx = i * 0.96;
+    // Little Christmas stocking (red boot + fluffy white cuff)
+    addPart(counterBase, cube, snow, sx, 0.25, 0.67, 0.22, 0.08, 0.06);
+    addPart(counterBase, cube, i % 2 === 0 ? brightRed : mintGreen, sx, 0.08, 0.665, 0.17, 0.26, 0.055);
+    addPart(counterBase, ball, i % 2 === 0 ? brightRed : mintGreen, sx + 0.07, -0.04, 0.67, 0.11, 0.075, 0.055);
+    // Tiny golden ornament between stockings
+    if (i < 2) {
+      addPart(counterBase, ball, gold, sx + 0.48, 0.28, 0.67, 0.065);
+    }
+  }
 
-  for (let i = -5; i <= 5; i++) {
+  // Wider wooden countertop
+  const counterTop = createPiece('structure', true, 0, 0.98, 0, 0.08, 0.28);
+  addPart(counterTop, cube, wood, 0, 0, 0, 5.48, 0.14, 1.48);
+
+  // Side wooden posts with festive gold collars & glowing mini lanterns
+  for (const side of [-1, 1]) {
+    const post = createPiece('structure', true, side * 2.44, 1.92, -0.34, 0.12, 0.44);
+    addPart(post, cube, wood, 0, 0, 0, 0.18, 2.12, 0.18);
+    addPart(post, cube, gold, 0, -0.06, 0, 0.22, 0.12, 0.22);
+    addPart(post, cube, red, 0, 0.38, 0, 0.21, 0.1, 0.21);
+    // Little hanging lantern on the front side of each post
+    addPart(post, cube, darkWood, 0, 0.52, 0.18, 0.05, 0.05, 0.28);
+    addPart(post, ball, starGold, 0, 0.38, 0.3, 0.11, 0.14, 0.11);
+    addPart(post, cone, red, 0, 0.5, 0.3, 0.13, 0.1, 0.13);
+  }
+
+  // Rich assortment of Christmas gift parcels stacked on the counter (6 parcels)
+  buildParcelPiece(-2.0, 1.32, 0.22, 0.56, 0.54, 0.54, red, gold, 0.08);
+  buildParcelPiece(-1.38, 1.24, 0.28, 0.4, 0.38, 0.4, snow, brightRed, -0.12);
+  buildParcelPiece(-1.95, 1.74, 0.2, 0.34, 0.3, 0.34, royalBlue, gold, 0.28);
+  buildParcelPiece(1.98, 1.32, 0.22, 0.56, 0.54, 0.54, mintGreen, gold, -0.1);
+  buildParcelPiece(1.36, 1.24, 0.28, 0.42, 0.38, 0.4, blushPink, snow, 0.15);
+  buildParcelPiece(1.92, 1.75, 0.22, 0.32, 0.32, 0.32, gold, brightRed, -0.24);
+
+  // Wider striped awning split into 3 smashable chunks (15 stripes, ~5.7 wide)
+  const awningLeft = createPiece('structure', true, -1.9, 2.9, 0.2, 0.18, 0.36);
+  const awningCenter = createPiece('structure', true, 0, 2.9, 0.2, 0.18, 0.36);
+  const awningRight = createPiece('structure', true, 1.9, 2.9, 0.2, 0.18, 0.36);
+
+  for (let i = -7; i <= 7; i++) {
     const mat = i % 2 ? red : snow;
     const px = i * 0.38;
-    const bucket = i <= -2 ? awningLeft : i >= 2 ? awningRight : awningCenter;
+    const bucket = i <= -3 ? awningLeft : i >= 3 ? awningRight : awningCenter;
     const ox = bucket.position.x;
     const oy = bucket.position.y;
     const oz = bucket.position.z;
-    addPart(bucket, cube, mat, px - ox, 2.96 - oy, 0 - oz, 0.38, 0.13, 2.1).rotation.x = 0.22;
-    addPart(bucket, ball, mat, px - ox, 2.72 - oy, 1 - oz, 0.19, 0.18, 0.08);
-    addPart(bucket, ball, gold, px - ox, 2.38 + 0.011 * i * i - oy, 0.93 - oz, 0.056);
+    addPart(bucket, cube, mat, px - ox, 2.96 - oy, 0 - oz, 0.38, 0.13, 2.2).rotation.x = 0.22;
+    addPart(bucket, ball, mat, px - ox, 2.72 - oy, 1.05 - oz, 0.19, 0.18, 0.08);
+    const bulbMat = i % 3 === 0 ? starGold : i % 3 === 1 ? brightRed : mintGreen;
+    addPart(bucket, ball, bulbMat, px - ox, 2.34 + 0.007 * i * i - oy, 0.98 - oz, 0.062);
   }
-  const cord = new THREE.CatmullRomCurve3(Array.from({ length: 11 }, (_, i) =>
-    new THREE.Vector3((i - 5) * 0.38, 2.42 + 0.011 * (i - 5) ** 2 - 2.9, 0.93 - 0.2)));
-  addPart(awningCenter, new THREE.TubeGeometry(cord, 20, 0.018, 6), pine, 0, 0, 0, 1);
+  const cord = new THREE.CatmullRomCurve3(Array.from({ length: 15 }, (_, i) =>
+    new THREE.Vector3((i - 7) * 0.38, 2.38 + 0.007 * (i - 7) ** 2 - 2.9, 0.98 - 0.2)));
+  addPart(awningCenter, new THREE.TubeGeometry(cord, 26, 0.018, 6), pine, 0, 0, 0, 1);
 
-  // Festive front wreath
-  const wreath = createPiece('structure', false, 0, 2.87, 1.12, 0.12, 0.88);
-  addPart(wreath, new THREE.TorusGeometry(0.32, 0.105, 10, 28), pine, 0, 0, -0.02, 1);
-  for (let i = 0; i < 8; i++) {
-    const angle = i * Math.PI / 4;
-    addPart(wreath, ball, i % 2 ? gold : red, Math.cos(angle) * 0.32, Math.sin(angle) * 0.32, 0.08, 0.06);
+  // Big festive front wreath with red bow
+  const wreath = createPiece('structure', false, 0, 2.86, 1.18, 0.14, 0.85);
+  addPart(wreath, new THREE.TorusGeometry(0.38, 0.115, 10, 28), pine, 0, 0, -0.02, 1);
+  for (let i = 0; i < 10; i++) {
+    const angle = (i * Math.PI * 2) / 10;
+    addPart(wreath, ball, i % 2 ? starGold : brightRed, Math.cos(angle) * 0.38, Math.sin(angle) * 0.38, 0.09, 0.065);
+  }
+  // Red bow at bottom of wreath
+  addPart(wreath, ball, brightRed, -0.12, -0.38, 0.1, 0.13, 0.07, 0.05).rotation.z = 0.35;
+  addPart(wreath, ball, brightRed, 0.12, -0.38, 0.1, 0.13, 0.07, 0.05).rotation.z = -0.35;
+  addPart(wreath, cube, brightRed, -0.06, -0.5, 0.09, 0.06, 0.18, 0.03).rotation.z = -0.22;
+  addPart(wreath, cube, brightRed, 0.06, -0.5, 0.09, 0.06, 0.18, 0.03).rotation.z = 0.22;
+
+  // --- Tall Decorated Christmas Tree beside the left flank of the stall ---
+  const tree = createPiece('structure', true, -3.65, 0, -0.15, 0.02, 0.32);
+  // Trunk & snowy base stand
+  addPart(tree, cyl, darkWood, 0, 0.35, 0, 0.26, 0.7, 0.26);
+  addPart(tree, cyl, red, 0, 0.12, 0, 0.48, 0.24, 0.48);
+  // 4 lush tiered pine cones
+  const tiers: Array<[number, number, number]> = [
+    [1.08, 1.25, 1.25],
+    [1.82, 1.0, 1.15],
+    [2.48, 0.76, 1.0],
+    [3.04, 0.5, 0.8],
+  ];
+  const ornMats = [brightRed, starGold, royalBlue, blushPink, pureSnow];
+  tiers.forEach(([ty, rad, h], ti) => {
+    addPart(tree, cone, ti % 2 === 0 ? pine : brightPine, 0, ty, 0, rad, h, rad);
+    const count = 7 - ti;
+    for (let k = 0; k < count; k++) {
+      const ang = (k / count) * Math.PI * 2 + ti * 0.7;
+      const r = rad * 0.86;
+      const oy = ty - h * 0.34;
+      addPart(tree, ball, ornMats[(k + ti) % ornMats.length], Math.cos(ang) * r, oy, Math.sin(ang) * r, 0.088);
+    }
+  });
+  // Glowing golden 3D star topper
+  addPart(tree, new THREE.OctahedronGeometry(0.24, 0), starGold, 0, 3.56, 0, 1, 1.18, 0.55);
+  addPart(tree, new THREE.OctahedronGeometry(0.18, 0), starGold, 0, 3.56, 0, 0.55, 1.18, 1);
+
+  // Extra Christmas gifts piled under the Christmas tree (3 parcels)
+  buildParcelPiece(-3.18, 0.28, 0.78, 0.56, 0.54, 0.52, brightRed, gold, 0.35);
+  buildParcelPiece(-3.98, 0.24, 0.86, 0.48, 0.46, 0.46, royalBlue, snow, -0.4);
+  buildParcelPiece(-3.55, 0.68, 0.82, 0.34, 0.32, 0.34, gold, brightRed, 0.18);
+
+  // --- Cute Mini Snowman beside the right flank of the stall ---
+  const snowman = createPiece('structure', true, 3.52, 0, 0.05, 0.02, 0.45);
+  addPart(snowman, ball, pureSnow, 0, 0.52, 0, 0.56, 0.52, 0.56);
+  addPart(snowman, ball, pureSnow, 0, 1.16, 0, 0.4, 0.38, 0.4);
+  addPart(snowman, ball, pureSnow, 0, 1.66, 0, 0.28, 0.27, 0.28);
+  // Coal eyes, buttons & carrot nose
+  addPart(snowman, ball, charcoal, -0.09, 1.72, 0.24, 0.036);
+  addPart(snowman, ball, charcoal, 0.09, 1.72, 0.24, 0.036);
+  addPart(snowman, cone, carrotOrange, 0, 1.66, 0.34, 0.045, 0.22, 0.045).rotation.x = Math.PI / 2;
+  for (const by of [1.02, 1.18, 1.32]) {
+    addPart(snowman, ball, charcoal, 0, by, 0.38, 0.038);
+  }
+  // Red scarf & dark top hat
+  addPart(snowman, new THREE.TorusGeometry(0.26, 0.06, 8, 18), brightRed, 0, 1.44, 0, 1).rotation.x = Math.PI / 2;
+  addPart(snowman, cube, brightRed, 0.18, 1.26, 0.26, 0.09, 0.34, 0.05).rotation.z = -0.18;
+  addPart(snowman, cyl, charcoal, 0, 1.9, 0, 0.32, 0.05, 0.32);
+  addPart(snowman, cyl, charcoal, 0, 2.08, 0, 0.2, 0.32, 0.2);
+  addPart(snowman, cyl, brightRed, 0, 1.96, 0, 0.21, 0.07, 0.21);
+  // Little twig arms
+  addPart(snowman, cyl, darkWood, -0.48, 1.24, 0, 0.028, 0.48, 0.028).rotation.z = 1.1;
+  addPart(snowman, cyl, darkWood, 0.48, 1.24, 0, 0.028, 0.48, 0.028).rotation.z = -1.1;
+
+  // Big gift box sitting right beside the snowman
+  buildParcelPiece(2.92, 0.25, 0.88, 0.5, 0.48, 0.48, blushPink, gold, -0.28);
+
+  // --- Two Giant Candy Canes flanking the front of the stall ---
+  for (const side of [-1, 1]) {
+    const cane = createPiece('structure', false, side * 2.82, 0, 0.52, 0.02, 0.62);
+    for (let s = 0; s < 6; s++) {
+      addPart(cane, cyl, s % 2 === 0 ? brightRed : pureSnow, 0, 0.12 + s * 0.22, 0, 0.07, 0.22, 0.07);
+    }
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.068, 8, 14, Math.PI), brightRed);
+    hook.position.set(side * -0.18, 1.44, 0);
+    hook.castShadow = hook.receiveShadow = true;
+    cane.add(hook);
+    addPart(cane, ball, pureSnow, side * -0.36, 1.44, 0, 0.068);
   }
 
   const stallColliders: CircleCollider[] = [];
   const cos = Math.cos(rotY);
   const sin = Math.sin(rotY);
-  for (const dx of [-1.3, -0.65, 0, 0.65, 1.3]) {
+  const addStallCollider = (lx: number, lz: number, radius: number, height: number): void => {
     const col: CircleCollider = {
-      x: x + dx * scale * cos,
-      z: z - dx * scale * sin,
-      radius: 0.68 * scale,
-      height: 3.2 * scale,
+      x: x + lx * cos + lz * sin,
+      z: z - lx * sin + lz * cos,
+      radius,
+      height,
     };
     colliders.push(col);
     stallColliders.push(col);
+  };
+  for (const dx of [-2.1, -1.4, -0.7, 0, 0.7, 1.4, 2.1]) {
+    addStallCollider(dx, 0, 0.7, 3.2);
   }
+  addStallCollider(-3.65, -0.15, 0.95, 3.8); // Christmas tree
+  addStallCollider(3.52, 0.05, 0.65, 2.4);   // Snowman
 
   const setCollidersDisabled = (disabled: boolean): void => {
     for (const c of stallColliders) c.disabled = disabled;
@@ -1706,9 +1846,9 @@ function buildChristmasStall(
         const dirZ = lx * sa + lz * ca;
         const massScale = p.heavy ? 0.62 + Math.random() * 0.25 : 0.95 + Math.random() * 0.45;
         p.vel.set(
-          (dirX * power * massScale + (Math.random() - 0.5) * 2.2) / scale,
-          ((p.heavy ? 3.8 : 5.4) + Math.random() * 2.8) / scale,
-          (dirZ * power * massScale + (Math.random() - 0.5) * 2.2) / scale
+          dirX * power * massScale + (Math.random() - 0.5) * 2.2,
+          (p.heavy ? 3.8 : 5.4) + Math.random() * 2.8,
+          dirZ * power * massScale + (Math.random() - 0.5) * 2.2
         );
         const spin = p.heavy ? 3.2 : 6.5;
         p.rotVel.set(
@@ -1746,7 +1886,7 @@ function buildChristmasStall(
       p.carrierId = carrierId;
       p.vel.set(0, 0, 0);
       p.rotVel.set(0, 0, 0);
-      p.group.scale.setScalar(p.carryScale / Math.sqrt(scale));
+      p.group.scale.setScalar(p.carryScale);
       return true;
     },
     releasePieceToScattered(id: number): void {
@@ -1766,7 +1906,7 @@ function buildChristmasStall(
       stall.worldToLocal(tmpLocal);
       p.group.position.copy(tmpLocal);
       p.group.quaternion.setFromAxisAngle(upAxis, yaw - rotY);
-      p.group.scale.setScalar(p.carryScale / Math.sqrt(scale));
+      p.group.scale.setScalar(p.carryScale);
     },
     restorePiece(id: number, withSparkle = true): void {
       const p = pieces[id];
@@ -1803,7 +1943,7 @@ function buildChristmasStall(
       p.bounces = 0;
       p.group.scale.setScalar(1);
       const [lx, lz] = worldDirToLocal(worldVx, worldVz);
-      p.vel.set(lx / scale, worldVy / scale, lz / scale);
+      p.vel.set(lx, worldVy, lz);
       const spin = p.heavy ? 3.5 : 7.0;
       p.rotVel.set(
         (Math.random() - 0.5) * spin * 2,
@@ -1834,17 +1974,16 @@ function buildChristmasStall(
       let restoredAny = false;
       for (const p of pieces) {
         if (p.state === 'flying') {
-          p.vel.y -= (18.5 / scale) * dt;
+          p.vel.y -= 18.5 * dt;
           p.group.position.addScaledVector(p.vel, dt);
           p.group.rotation.x += p.rotVel.x * dt;
           p.group.rotation.y += p.rotVel.y * dt;
           p.group.rotation.z += p.rotVel.z * dt;
 
           // Keep scattered debris within a reasonable playable radius around the stall
-          const maxHoriz = 13.5 / scale;
           const horiz = Math.hypot(p.group.position.x, p.group.position.z);
-          if (horiz > maxHoriz) {
-            const s = maxHoriz / horiz;
+          if (horiz > 14.5) {
+            const s = 14.5 / horiz;
             p.group.position.x *= s;
             p.group.position.z *= s;
             p.vel.x *= -0.35;
@@ -1852,7 +1991,7 @@ function buildChristmasStall(
           }
 
           tmpWorld.copy(p.group.position).applyMatrix4(stall.matrixWorld);
-          const groundLocalY = (getTerrainHeight(tmpWorld.x, tmpWorld.z) - baseY) / scale + p.groundOffset;
+          const groundLocalY = getTerrainHeight(tmpWorld.x, tmpWorld.z) - baseY + p.groundOffset;
           if (p.group.position.y <= groundLocalY) {
             p.group.position.y = groundLocalY;
             if (p.bounces < 2 && Math.abs(p.vel.y) > 1.4) {
@@ -2024,7 +2163,7 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
     if (Math.hypot(x - -30.5, z - -1.2) < 9.5) continue;
     if (Math.hypot(x - -21.5, z - -19.5) < 9.5) continue;
     if (Math.hypot(x - 30.5, z - 0.0) < 9.5) continue;
-    if (Math.hypot(x - CHRISTMAS_STALL.x, z - CHRISTMAS_STALL.z) < 4.2 * CHRISTMAS_STALL.scale) continue;
+    if (Math.hypot(x - CHRISTMAS_STALL.x, z - CHRISTMAS_STALL.z) < 6.5) continue;
     if (Math.hypot(x - 0, z - -39.5) < 20.0) continue;
     if (getRingRoadDistance(x, z) < RING_ROAD.width * 0.5 + 3.0) continue;
     if (

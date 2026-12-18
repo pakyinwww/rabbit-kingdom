@@ -4371,7 +4371,7 @@ function init(): void {
       const sinR = Math.sin(stall.rotY);
       const lx = rx * cosR - rz * sinR;
       const lz = rx * sinR + rz * cosR;
-      if (Math.abs(lx) <= 1.85 * CHRISTMAS_STALL.scale + vRadius && Math.abs(lz) <= 0.65 * CHRISTMAS_STALL.scale + vRadius) {
+      if (Math.abs(lx) <= CHRISTMAS_STALL.halfWidth + vRadius && Math.abs(lz) <= CHRISTMAS_STALL.halfDepth + vRadius) {
         const dirSign = vSpeed >= 0 ? 1 : -1;
         if (stall.smash(fwdX * dirSign, fwdZ * dirSign, absSpeed)) {
           onHit();

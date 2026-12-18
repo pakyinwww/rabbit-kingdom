@@ -484,9 +484,9 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
     const staysAtHome = config.id === 'noel';
     const [x, , z] = staysAtHome
       ? [
-          CHRISTMAS_STALL.x + Math.sin(CHRISTMAS_STALL.rotY) * 1.35 * CHRISTMAS_STALL.scale,
+          CHRISTMAS_STALL.x + Math.sin(CHRISTMAS_STALL.rotY) * 1.45,
           0,
-          CHRISTMAS_STALL.z + Math.cos(CHRISTMAS_STALL.rotY) * 1.35 * CHRISTMAS_STALL.scale,
+          CHRISTMAS_STALL.z + Math.cos(CHRISTMAS_STALL.rotY) * 1.45,
         ]
       : SPAWN_POINTS[idx] ?? [idx * 2, 0, 0];
     const y = getTerrainHeight(x, z);

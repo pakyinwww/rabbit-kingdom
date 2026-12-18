@@ -300,18 +300,18 @@ export class ChristmasStallEvent {
         actor.doll.setBandanaForced(true);
       } else if (role === 'velvet') {
         st.sub = 'walkToSpot';
-        st.targetPos.set(this.stall.x + 5.0, this.stall.y, this.stall.z - 2.8);
+        st.targetPos.set(this.stall.x + 5.6, this.stall.y, this.stall.z - 2.6);
         resolveCircleCollisions(st.targetPos, 0.45, this.colliders);
         st.targetPos.y = getTerrainHeight(st.targetPos.x, st.targetPos.z);
         st.lineTimer = 4.5 + Math.random() * 3.0;
       } else if (role === 'clover') {
         st.sub = 'watch';
-        st.targetPos.set(this.stall.x - 5.2, this.stall.y, this.stall.z - 3.4);
+        st.targetPos.set(this.stall.x - 5.8, this.stall.y, this.stall.z - 3.2);
         resolveCircleCollisions(st.targetPos, 0.45, this.colliders);
         st.targetPos.y = getTerrainHeight(st.targetPos.x, st.targetPos.z);
       } else if (role === 'maple') {
         st.sub = 'watch';
-        st.targetPos.set(this.stall.x - 3.6, this.stall.y, this.stall.z - 4.4);
+        st.targetPos.set(this.stall.x - 4.4, this.stall.y, this.stall.z - 4.6);
         resolveCircleCollisions(st.targetPos, 0.45, this.colliders);
         st.targetPos.y = getTerrainHeight(st.targetPos.x, st.targetPos.z);
       }
