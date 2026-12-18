@@ -2398,17 +2398,344 @@ export interface DialogueLookupResult {
 }
 
 /**
+ * Special night-time pair conversations (e.g. Jedi Giant B meeting Burglar Sleepy Bunny).
+ */
+export const NIGHT_PAIR_DIALOGUES: Record<Locale, Record<string, DialogueScript>> = {
+  'zh-TW': {
+    'barnaby:bluebell': {
+      opening: [
+        '（電筒光「叮」一聲照到巨B隻大腳掌）……咦？點解有嚿藍色發光嘅嘢喺頭頂？！💦',
+        { speaker: 'player', text: '嗡嗡——企喺度！絕地巨B已經鎖定你啦！你塊面做咩蒙住塊黑布？！' },
+        '咳咳！我唔係訓覺兔！我係路過幫大家檢查紅蘿蔔有冇過期嘅「神秘蒙面檢查員」！🔦',
+      ],
+      choices: [
+        {
+          label: '你條紅格仔巾已經出賣咗你啦！😂',
+          reply: [
+            '呀！！失策呀！下次要連條頸巾都換埋黑色！😫',
+            '好啦我自首……我其實淨係想偷兩粒棉花糖返去當宵夜咋嘛……🍡',
+          ],
+        },
+        {
+          label: '舉起雙耳！同我一齊去BBQ！🔥',
+          reply: [
+            '（即刻舉高電筒）遵命絕地大人！原來有正大光明嘅宵夜食！✨',
+            '咁我唔使躡手躡腳啦，用我支電筒幫你照住條路過去！🔦',
+          ],
+        },
+      ],
+      farewellCloud: '下、下次我會換條黑頸巾……💦',
+    },
+    'bluebell:barnaby': {
+      opening: [
+        '嗡嗡——原力話我知，前面有隻鬼鬼祟祟、拎住電筒嘅蒙面兔！⚡',
+        { speaker: 'player', text: '噓……細細聲呀巨B！我係夢遊緊，唔小心蒙咗面又拎咗支電筒咋！' },
+        '哈哈夢遊都會自己綁蝴蝶結喺後腦勺呀？訓覺兔，你係咪又想去BBQ爐邊搵宵夜？😂',
+      ],
+      choices: [
+        {
+          label: '分你一半「戰利品」，當睇唔到？',
+          reply: [
+            '絕地武士係唔會受賄嘅……除非係蜜糖燒紅蘿蔔加雙份棉花糖！🥕🍡',
+            '咳咳，為咗維護宇宙和平，我就陪你去「巡視」下個BBQ爐啦！',
+          ],
+        },
+        {
+          label: '（用電筒照一下巨B）我係光劍好朋友！',
+          reply: [
+            '嘩！你支黃色電筒配我把藍色光劍，我哋係咪可以開夜間迪士高？！✨🔦',
+            '嗡嗡——絕地巨B同怪盜訓覺，今夜限定聯乘！',
+          ],
+        },
+      ],
+      farewellCloud: '願原力同宵夜與你同在！⚡',
+    },
+  },
+  en: {
+    'barnaby:bluebell': {
+      opening: [
+        '*flashlight beam hits Giant B’s giant paw* ...Uh, why is there a glowing blue sword above my head?! 💦',
+        { speaker: 'player', text: 'Vwoom! Halt! Jedi Giant B has spotted you! Why are you wearing a bandit mask?!' },
+        'Ahem! I am NOT Sleepy! I am the mysterious Midnight Carrot Freshness Inspector! 🔦',
+      ],
+      choices: [
+        {
+          label: 'Your red gingham scarf gave you away! 😂',
+          reply: [
+            'Gah!! Foiled again! Next time I’m wearing a black scarf too! 😫',
+            'Okay fine, I confess... I just wanted two tiny marshmallows for a midnight snack... 🍡',
+          ],
+        },
+        {
+          label: 'Paws up! March to the BBQ with me! 🔥',
+          reply: [
+            '*drops the sneaky crouch* Yes, Master Jedi! Wait—free legal midnight snacks?! ✨',
+            "I'll light the way with my flashlight! Lead on! 🔦",
+          ],
+        },
+      ],
+      farewellCloud: 'N-next time I’ll hide the scarf... 💦',
+    },
+    'bluebell:barnaby': {
+      opening: [
+        'Vwoom! The Force tells me a very sneaky masked bunny with a flashlight is right here! ⚡',
+        { speaker: 'player', text: 'Shhh! Giant B! I’m just sleepwalking... and accidentally put on a mask!' },
+        'Haha sleepwalking with a neatly tied knot in the back? Sneaking off for midnight BBQ again, Sleepy? 😂',
+      ],
+      choices: [
+        {
+          label: 'Split the loot 50/50 and look away?',
+          reply: [
+            'A Jedi never accepts bribes... unless it is honey carrots and double marshmallows! 🥕🍡',
+            'Ahem, for galactic peace, I shall escort you to inspect the BBQ pit!',
+          ],
+        },
+        {
+          label: '*shines flashlight* My saber is yellow!',
+          reply: [
+            'Whoa! Yellow flashlight plus blue lightsaber—midnight disco party?! ✨🔦',
+            'Vwoom! Jedi Giant B and Phantom Thief Sleepy, limited-edition team-up!',
+          ],
+        },
+      ],
+      farewellCloud: 'May the Force and snacks be with you! ⚡',
+    },
+  },
+};
+
+/**
+ * Night-time individual conversations for rabbits with special midnight modes.
+ */
+export const NIGHT_RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> = {
+  'zh-TW': {
+    barnaby: [
+      {
+        opening: [
+          '嗡嗡——歡迎嚟到夜晚嘅兔兔王國！睇下我把新買嘅星球大戰光劍型唔型？✨',
+          '我頭先練咗半個鐘揮劍，而家正式宣布自己係「絕地巨B大師」！⚡',
+        ],
+        choices: [
+          {
+            label: '超型呀！願原力與你同在！',
+            reply: [
+              '哈哈多謝欣賞！嗡嗡——（霸氣揮咗兩下，差啲掃跌自己粒木鈕）',
+              '有我喺度守夜，全村兔兔都可以安心發甜夢！',
+            ],
+          },
+          {
+            label: '小心唔好照醒瞓緊覺嘅兔！',
+            reply: [
+              '放心啦，我已經較細咗少少亮度——不過訓覺兔今晚好似特別精神，仲周圍鬼鬼祟祟咁喎！',
+              '一陣我去巡下佢係咪又偷食宵夜！🔦',
+            ],
+          },
+        ],
+        farewellCloud: '絕地巨B繼續夜巡！⚡',
+      },
+      {
+        opening: [
+          '其實把光劍除咗打敗黑暗勢力，仲有一個超實用功能——',
+          '就係半夜去廚房搵嘢食嗰陣完全唔怕撞親隻大腳趾！😂',
+        ],
+        choices: [
+          {
+            label: '借我揮兩下試下好唔好？',
+            reply: [
+              '好呀！記住要配埋「嗡——咻——」嘅音效先有氣勢㗎！',
+              '如果見到訓覺兔蒙住面行過，記得大嗌「企喺度」！',
+            ],
+          },
+          {
+            label: '可唔可以用光劍燒棉花糖？🍡',
+            reply: [
+              '嘩！天才提議！！「0.1秒極速焦糖棉花糖」！',
+              '不過會唔會一嘢變咗炭……都係返BBQ爐穩陣啲哈哈！',
+            ],
+          },
+        ],
+        farewellCloud: '嗡嗡——願原力與你同在！✨',
+      },
+    ],
+    bluebell: [
+      {
+        opening: [
+          '噓……唔好咁大聲！你冇見到我！你淨係見到一團拎住電筒嘅空氣……🔦',
+          '（拉高少少塊黑面巾）朝早我瞓足十二個鐘，就係為咗今晚嘅「神秘宵夜行動」！😈',
+        ],
+        choices: [
+          {
+            label: '你今晚打算偷啲咩呀？',
+            reply: [
+              '唔係「偷」，係「借用」村長……呀唔係，BBQ爐邊剩低嘅蜜糖紅蘿蔔同棉花糖！🥕🍡',
+              '仲有順便借隻木咀兔嘅軟綿綿枕頭瞓下～',
+            ],
+          },
+          {
+            label: '前面有絕地巨B巡緊邏喎！',
+            reply: [
+              '吓？！巨B拎住把光劍行緊過嚟？！💦',
+              '好彩你提醒我！一陣撞到佢我就即刻閉眼扮夢遊！zZz……',
+            ],
+          },
+        ],
+        farewellCloud: '噓…躡手躡腳走先…🔦',
+      },
+      {
+        opening: [
+          '（電筒左右掃射）安全、安全……咦？！你企喺我後面幾耐呀？！嚇死隻兔啦！💦',
+          '好彩我蒙咗面，你應該唔知我係訓覺兔……係咪呀？',
+        ],
+        choices: [
+          {
+            label: '完全認唔出！請問閣下係？',
+            reply: [
+              '嘿嘿，我係風度翩翩嘅「怪盜訓覺」！專偷全村最香甜嘅零食……同埋最舒服嘅午睡時間！😈',
+              '見你咁醒目，陣間分返粒棉花糖俾你做掩口費！',
+            ],
+          },
+          {
+            label: '我其實一眼就認得你啦😂',
+            reply: [
+              '呀？！唔通係因為我條藍衫上面嗰三粒灰鈕，定係我個哈欠聲出賣咗我？！😫',
+              '唔理啦！反正你唔准話俾巨B聽呀！🔦',
+            ],
+          },
+        ],
+        farewellCloud: '記得保密呀……🔦😈',
+      },
+    ],
+  },
+  en: {
+    barnaby: [
+      {
+        opening: [
+          'Vwoom! Welcome to Rabbit Kingdom after dark! Check out my brand-new Star Wars lightsaber! ✨',
+          'I practiced for thirty whole minutes—I am officially Jedi Master Giant B! ⚡',
+        ],
+        choices: [
+          {
+            label: 'So cool! May the Force be with you!',
+            reply: [
+              'Haha thank you! Vwoom—*dramatically swings it and nearly pops a wooden button*',
+              'With me on night watch, every bunny can sleep soundly!',
+            ],
+          },
+          {
+            label: "Don't wake up the sleeping bunnies!",
+            reply: [
+              "Don't worry, I dimmed it slightly—though Sleepy looks unusually awake and sneaky tonight!",
+              "I'm going to patrol and see if they're raiding the snacks! 🔦",
+            ],
+          },
+        ],
+        farewellCloud: 'Jedi Giant B, back on patrol! ⚡',
+      },
+      {
+        opening: [
+          'Besides defeating the dark side, a lightsaber has one super practical perk—',
+          'Zero stubbed giant toes during midnight kitchen trips! 😂',
+        ],
+        choices: [
+          {
+            label: 'Can I swing it for a second?',
+            reply: [
+              'Sure! Just remember to make the "vwoom-bzz!" sound effects for full power!',
+              'And if you see a masked Sleepy bunny sneaking by, yell "Halt!"',
+            ],
+          },
+          {
+            label: 'Can it roast marshmallows? 🍡',
+            reply: [
+              'Ooh, genius! Instant 0.1-second caramelized marshmallows!',
+              '...Wait, or instant charcoal. Better stick to the campfire haha!',
+            ],
+          },
+        ],
+        farewellCloud: 'Vwoom! May the Force be with you! ✨',
+      },
+    ],
+    bluebell: [
+      {
+        opening: [
+          "Shhh! Keep it down! You didn't see me! I am merely a floating flashlight in the dark... 🔦",
+          '*pulls up black bandana* I napped for 12 hours just to prepare for Operation Midnight Snack! 😈',
+        ],
+        choices: [
+          {
+            label: 'What are you sneaking to steal?',
+            reply: [
+              'Not "stealing"—tactically borrowing leftover honey carrots and marshmallows from the BBQ! 🥕🍡',
+              'And maybe borrowing the fluffiest pillow in the village~',
+            ],
+          },
+          {
+            label: 'Jedi Giant B is patrolling nearby!',
+            reply: [
+              'What?! Giant B has a lightsaber out there?! 💦',
+              'Thanks for the heads-up! If we bump into each other, I am instantly pretending to sleepwalk! zZz...',
+            ],
+          },
+        ],
+        farewellCloud: 'Shh... tiptoeing away... 🔦',
+      },
+      {
+        opening: [
+          '*sweeps flashlight left and right* Clear, clear... YIKES! How long were you standing there?! 💦',
+          "Good thing I'm masked, so you have NO idea I'm Sleepy... right?",
+        ],
+        choices: [
+          {
+            label: 'Totally fooled! Who might you be?',
+            reply: [
+              'Hehe, I am Phantom Thief Sleepy! Stealer of tasty snacks... and the coziest naps! 😈',
+              "Since you're so cool, I'll slip you a marshmallow to keep it quiet!",
+            ],
+          },
+          {
+            label: 'I recognized you immediately 😂',
+            reply: [
+              'Gah?! Was it my three grey buttons or my huge yawn that gave me away?! 😫',
+              "Whatever! Just don't tell Giant B! 🔦",
+            ],
+          },
+        ],
+        farewellCloud: 'Keep it a secret... 🔦😈',
+      },
+    ],
+  },
+};
+
+/**
  * Picks a dialogue script for `playerId` talking to `npcId`.
- * Prefers a special pair dialogue on the first chat (index 0) if one exists,
+ * At night, prefers special night-time dialogues if defined for the pair or NPC.
+ * Otherwise prefers a special pair dialogue on the first chat (index 0) if one exists,
  * then cycles through the NPC's individual personality scripts.
  */
 export function getDialogueScript(
   locale: Locale,
   playerId: string,
   npcId: string,
-  chatCount: number
+  chatCount: number,
+  isNight = false
 ): DialogueLookupResult {
   const pairKey = `${playerId}:${npcId}`;
+
+  if (isNight) {
+    const nightPair = NIGHT_PAIR_DIALOGUES[locale]?.[pairKey];
+    const nightNpc = NIGHT_RABBIT_DIALOGUES[locale]?.[npcId] ?? [];
+    if (nightPair || nightNpc.length > 0) {
+      if (nightPair) {
+        const total = 1 + nightNpc.length;
+        const slot = chatCount % total;
+        if (slot === 0) {
+          return { script: nightPair, isPairSpecial: true };
+        }
+        return { script: nightNpc[(slot - 1) % nightNpc.length], isPairSpecial: false };
+      }
+      return { script: nightNpc[chatCount % nightNpc.length], isPairSpecial: false };
+    }
+  }
+
   const pairScript = PAIR_DIALOGUES[locale]?.[pairKey];
   const npcScripts = RABBIT_DIALOGUES[locale]?.[npcId] ?? [];
 

@@ -130,6 +130,23 @@ export class RabbitDoll {
   // Optional removable gingham neckerchief (for 訓覺兔's Thor-Shawl Easter egg!)
   private scarfMesh: THREE.Object3D | null = null;
 
+  // Night-time special gear:
+  // - 巨B (barnaby): glowing Star Wars lightsaber in right paw
+  // - 訓覺兔 (bluebell): thief face bandana + flashlight with beam in right paw
+  private nightMode = false;
+  private lightsaberGroup: THREE.Group | null = null;
+  private lightsaberBladeGroup: THREE.Group | null = null;
+  private lightsaberGlowMat: THREE.MeshBasicMaterial | null = null;
+  private lightsaberOuterGlowMat: THREE.MeshBasicMaterial | null = null;
+  private lightsaberLight: THREE.PointLight | null = null;
+  private lightsaberExtend = 0;
+
+  private bandanaGroup: THREE.Group | null = null;
+  private flashlightGroup: THREE.Group | null = null;
+  private flashlightBeamOuterMat: THREE.MeshBasicMaterial | null = null;
+  private flashlightBeamInnerMat: THREE.MeshBasicMaterial | null = null;
+  private flashlightLight: THREE.PointLight | null = null;
+
   private walkPhase = 0;
   private earBounce = 0;
   private earVelocity = 0;
@@ -775,6 +792,13 @@ export class RabbitDoll {
     this.laiseeMesh.visible = false;
     this.rightArmPivot.add(this.laiseeMesh);
 
+    // --- NIGHT-TIME SPECIAL GEAR ---
+    if (config.id === 'barnaby') {
+      this.initLightsaber();
+    } else if (config.id === 'bluebell') {
+      this.initFlashlight();
+    }
+
     // --- FLUFFY COTTON TAIL ---
     this.tailMesh = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 14), furMaterial);
     this.tailMesh.position.set(0, 0.06, -0.26);
@@ -881,6 +905,10 @@ export class RabbitDoll {
     mouthGroup.position.set(0, 0.148, 0.298);
     mouthGroup.rotation.x = 0.52;
     this.headGroup.add(mouthGroup);
+
+    if (config.id === 'bluebell') {
+      this.initBandanaMask(fabricBump);
+    }
 
     // Neutral / grumpy stitched dash
     this.mouthDash = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.012, 0.014), noseMaterial);
@@ -1032,6 +1060,288 @@ export class RabbitDoll {
     this.root.traverse((obj) => {
       obj.userData.rabbitId = config.id;
     });
+    // Ensure translucent glow cones / beams do not steal raycast clicks
+    if (this.lightsaberBladeGroup) {
+      this.lightsaberBladeGroup.traverse((obj) => {
+        obj.raycast = () => {};
+      });
+    }
+    if (this.flashlightGroup) {
+      this.flashlightGroup.traverse((obj) => {
+        if (obj.userData.ignoreRaycast) {
+          obj.raycast = () => {};
+        }
+      });
+    }
+  }
+
+  /** Builds a glowing Jedi-style lightsaber held in 巨B's right paw at night. */
+  private initLightsaber(): void {
+    const group = new THREE.Group();
+    // Held perpendicular to the forearm, pointing forward-up when arm is raised
+    group.position.set(0.1, -0.52, 0.05);
+    group.rotation.set(Math.PI * 0.5, 0, -0.18);
+
+    const silverMat = new THREE.MeshStandardMaterial({
+      color: '#cfd6de',
+      metalness: 0.85,
+      roughness: 0.24,
+    });
+    const darkMetalMat = new THREE.MeshStandardMaterial({
+      color: '#20242a',
+      metalness: 0.7,
+      roughness: 0.35,
+    });
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: '#e5484d',
+      metalness: 0.4,
+      roughness: 0.3,
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: '#e5b94c',
+      metalness: 0.8,
+      roughness: 0.28,
+    });
+
+    // Hilt body
+    const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.029, 0.029, 0.24, 14), silverMat);
+    hilt.position.y = 0.02;
+    hilt.castShadow = true;
+    group.add(hilt);
+
+    // Pommel cap
+    const pommel = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.028, 0.036, 12), darkMetalMat);
+    pommel.position.y = -0.11;
+    group.add(pommel);
+
+    // Ribbed black grip rings
+    for (let i = 0; i < 4; i++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 8, 16), darkMetalMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = -0.075 + i * 0.026;
+      group.add(ring);
+    }
+
+    // Emitter guard & flared crown
+    const emitterNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.035, 12), goldMat);
+    emitterNeck.position.y = 0.148;
+    group.add(emitterNeck);
+
+    const emitterCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.028, 0.032, 14), silverMat);
+    emitterCrown.position.y = 0.175;
+    group.add(emitterCrown);
+
+    // Activation box & red button
+    const switchBox = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.042, 0.016), darkMetalMat);
+    switchBox.position.set(0.032, 0.055, 0);
+    group.add(switchBox);
+
+    const button = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.012, 8), accentMat);
+    button.rotation.z = Math.PI / 2;
+    button.position.set(0.04, 0.058, 0);
+    group.add(button);
+
+    // Retractable glowing cyan-blue blade (scaled along Y from emitter)
+    const bladeGroup = new THREE.Group();
+    bladeGroup.position.y = 0.19;
+    bladeGroup.scale.set(1, 0.001, 1);
+
+    const core = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.017, 1.02, 6, 12),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })
+    );
+    core.position.y = 0.52;
+    bladeGroup.add(core);
+
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: '#2ecbff',
+      transparent: true,
+      opacity: 0.58,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const innerGlow = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 1.05, 6, 12), glowMat);
+    innerGlow.position.y = 0.525;
+    bladeGroup.add(innerGlow);
+
+    const outerGlowMat = new THREE.MeshBasicMaterial({
+      color: '#008cff',
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const outerGlow = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 1.1, 6, 12), outerGlowMat);
+    outerGlow.position.y = 0.53;
+    bladeGroup.add(outerGlow);
+
+    group.add(bladeGroup);
+
+    const light = new THREE.PointLight('#38d9ff', 0, 6.0, 1.6);
+    light.position.set(0, 0.7, 0);
+    group.add(light);
+
+    group.visible = false;
+    this.rightArmPivot.add(group);
+
+    this.lightsaberGroup = group;
+    this.lightsaberBladeGroup = bladeGroup;
+    this.lightsaberGlowMat = glowMat;
+    this.lightsaberOuterGlowMat = outerGlowMat;
+    this.lightsaberLight = light;
+  }
+
+  /** Builds a classic flashlight with a soft volumetric beam for 訓覺兔's night heist. */
+  private initFlashlight(): void {
+    const group = new THREE.Group();
+    // Aligned along the forearm (-Y) so raising the arm forward aims the beam ahead
+    group.position.set(0.095, -0.52, 0.04);
+    group.rotation.set(Math.PI * 0.94, 0, -0.14);
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: '#252a33',
+      metalness: 0.55,
+      roughness: 0.38,
+    });
+    const accentMat = new THREE.MeshStandardMaterial({
+      color: '#f2c94c',
+      roughness: 0.45,
+      metalness: 0.1,
+    });
+
+    // Handle barrel
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.034, 0.2, 14), bodyMat);
+    barrel.position.y = 0.02;
+    barrel.castShadow = true;
+    group.add(barrel);
+
+    // Tail cap & yellow stripe
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.036, 0.03, 14), accentMat);
+    tail.position.y = -0.088;
+    group.add(tail);
+
+    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.026, 14), accentMat);
+    stripe.position.y = 0.09;
+    group.add(stripe);
+
+    // Flared lamp head
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.038, 0.072, 16), bodyMat);
+    head.position.y = 0.148;
+    head.castShadow = true;
+    group.add(head);
+
+    // Glowing lens
+    const lens = new THREE.Mesh(
+      new THREE.CircleGeometry(0.056, 16),
+      new THREE.MeshBasicMaterial({ color: '#fff9dc', toneMapped: false })
+    );
+    lens.rotation.x = -Math.PI / 2;
+    lens.position.y = 0.185;
+    group.add(lens);
+
+    // Soft additive volumetric beam cones (outer + brighter inner core)
+    const outerBeamMat = new THREE.MeshBasicMaterial({
+      color: '#ffefad',
+      transparent: true,
+      opacity: 0.14,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const outerCone = new THREE.Mesh(new THREE.ConeGeometry(0.74, 3.3, 20, 1, true), outerBeamMat);
+    outerCone.rotation.x = Math.PI;
+    outerCone.position.y = 0.18 + 3.3 / 2;
+    outerCone.userData.ignoreRaycast = true;
+    group.add(outerCone);
+
+    const innerBeamMat = new THREE.MeshBasicMaterial({
+      color: '#fff6d1',
+      transparent: true,
+      opacity: 0.12,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const innerCone = new THREE.Mesh(new THREE.ConeGeometry(0.36, 2.35, 16, 1, true), innerBeamMat);
+    innerCone.rotation.x = Math.PI;
+    innerCone.position.y = 0.18 + 2.35 / 2;
+    innerCone.userData.ignoreRaycast = true;
+    group.add(innerCone);
+
+    const light = new THREE.PointLight('#ffe89e', 0, 4.8, 1.7);
+    light.position.set(0, 1.15, 0);
+    group.add(light);
+
+    group.visible = false;
+    this.rightArmPivot.add(group);
+
+    this.flashlightGroup = group;
+    this.flashlightBeamOuterMat = outerBeamMat;
+    this.flashlightBeamInnerMat = innerBeamMat;
+    this.flashlightLight = light;
+  }
+
+  /** Builds a dark bandit bandana mask covering 訓覺兔's lower face at night. */
+  private initBandanaMask(fabricBump: THREE.Texture): void {
+    const group = new THREE.Group();
+    const maskMat = createFabricMaterial({
+      color: '#1f232b',
+      bumpMap: fabricBump,
+      bumpScale: 0.01,
+      roughness: 0.92,
+      sheen: 0.25,
+      sheenColor: new THREE.Color('#3c4352'),
+      side: THREE.DoubleSide,
+    });
+
+    // Main cloth wrap hugging the lower half of the head (below eyes, over nose & mouth)
+    const wrap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.382, 24, 16, 0, Math.PI * 2, Math.PI * 0.48, Math.PI * 0.37),
+      maskMat
+    );
+    wrap.position.set(0, 0.34, 0.016);
+    wrap.scale.set(0.98, 1.07, 1.03);
+    wrap.castShadow = true;
+    group.add(wrap);
+
+    // Classic pointed triangular bandana flap hanging down at the front chin
+    const flap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.018, 0.22, 3), maskMat);
+    flap.rotation.y = Math.PI;
+    flap.rotation.x = 0.26;
+    flap.scale.set(1.05, 1.0, 0.22);
+    flap.position.set(0, 0.145, 0.335);
+    flap.castShadow = true;
+    group.add(flap);
+
+    // Subtle crisp folded top edge across the bridge of the nose
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.376, 0.014, 8, 28), maskMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.scale.set(0.98, 1.03, 1.0);
+    rim.position.set(0, 0.362, 0.016);
+    group.add(rim);
+
+    // Cute tied knot & fluttering tails at the back of the head
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 10), maskMat);
+    knot.position.set(0, 0.285, -0.375);
+    knot.castShadow = true;
+    group.add(knot);
+
+    const tailGeo = new THREE.BoxGeometry(0.048, 0.14, 0.016);
+    const leftTail = new THREE.Mesh(tailGeo, maskMat);
+    leftTail.position.set(-0.048, 0.225, -0.395);
+    leftTail.rotation.set(0.32, 0.18, -0.38);
+    const rightTail = new THREE.Mesh(tailGeo, maskMat);
+    rightTail.position.set(0.048, 0.225, -0.395);
+    rightTail.rotation.set(0.32, -0.18, 0.38);
+    group.add(leftTail, rightTail);
+
+    group.visible = false;
+    this.headGroup.add(group);
+    this.bandanaGroup = group;
   }
 
   private createSantaHat(velvet: THREE.Material, fleece: THREE.Material): THREE.Group {
@@ -1279,6 +1589,11 @@ export class RabbitDoll {
     this.selectionRing.visible = selected;
   }
 
+  /** Enables or disables night-time special props & poses (巨B lightsaber, 訓覺兔 burglar gear). */
+  public setNightMode(isNight: boolean): void {
+    this.nightMode = isNight;
+  }
+
   /** Shows or hides the gingham neckerchief (used when 訓覺兔 drops & recalls its Shawl!). */
   public setScarfVisible(visible: boolean): void {
     if (this.scarfMesh) {
@@ -1422,8 +1737,67 @@ export class RabbitDoll {
         : 0;
     let headRoll = breath * 0.03 + (isMoving ? -bodyRoll * 0.65 : 0);
     let headPitch = isGrounded ? breath * 0.02 - sprintBoost * 0.14 : -verticalVelocity * 0.02;
+    let headYaw = 0;
 
     this.laiseeMesh.visible = laisee;
+
+    // Night-time special gear visibility & idle/walk poses
+    const busyWithOtherProp =
+      thorStrike ||
+      knockedDown ||
+      laisee ||
+      sleeping ||
+      sliding ||
+      sitting ||
+      biking ||
+      driving ||
+      roasting;
+    const canHoldNightProp = this.nightMode && !busyWithOtherProp;
+    const canShowBandana = this.nightMode && !sleeping;
+    const isHoldingSaber = canHoldNightProp && this.lightsaberGroup !== null;
+    const isSneakingWithFlashlight = canHoldNightProp && this.flashlightGroup !== null;
+    const isDefaultPose =
+      !busyWithOtherProp &&
+      !pushing &&
+      kungfu === 'none' &&
+      !helicopter &&
+      interaction === 'none';
+
+    if (this.lightsaberGroup && this.lightsaberBladeGroup) {
+      const targetExtend = isHoldingSaber ? 1 : 0;
+      this.lightsaberExtend = THREE.MathUtils.lerp(
+        this.lightsaberExtend,
+        targetExtend,
+        1 - Math.exp(-10 * dt)
+      );
+      const showSaber = this.lightsaberExtend > 0.01 || isHoldingSaber;
+      this.lightsaberGroup.visible = showSaber;
+      if (showSaber) {
+        this.lightsaberBladeGroup.scale.set(1, Math.max(0.001, this.lightsaberExtend), 1);
+        const hum = 0.92 + Math.sin(elapsed * 42) * 0.05 + Math.sin(elapsed * 17) * 0.03;
+        if (this.lightsaberGlowMat) this.lightsaberGlowMat.opacity = 0.58 * hum * this.lightsaberExtend;
+        if (this.lightsaberOuterGlowMat) this.lightsaberOuterGlowMat.opacity = 0.24 * hum * this.lightsaberExtend;
+        if (this.lightsaberLight) this.lightsaberLight.intensity = 2.4 * hum * this.lightsaberExtend;
+      } else if (this.lightsaberLight) {
+        this.lightsaberLight.intensity = 0;
+      }
+    }
+
+    if (this.bandanaGroup) {
+      this.bandanaGroup.visible = canShowBandana;
+    }
+
+    if (this.flashlightGroup) {
+      this.flashlightGroup.visible = isSneakingWithFlashlight;
+      if (isSneakingWithFlashlight) {
+        const flicker = 0.95 + Math.sin(elapsed * 11.3) * 0.03;
+        if (this.flashlightBeamOuterMat) this.flashlightBeamOuterMat.opacity = 0.14 * flicker;
+        if (this.flashlightBeamInnerMat) this.flashlightBeamInnerMat.opacity = 0.12 * flicker;
+        if (this.flashlightLight) this.flashlightLight.intensity = 2.0 * flicker;
+      } else if (this.flashlightLight) {
+        this.flashlightLight.intensity = 0;
+      }
+    }
 
     if (thorStrike) {
       // Heroic Thor lightning power-up pose: arms raised high to the sky + electric tremble!
@@ -1588,6 +1962,31 @@ export class RabbitDoll {
       leftArmX = -0.35;
       this.skewerGroup.rotation.y = Math.sin(elapsed * 2.5) * 0.55;
       bodyPitch = 0.05;
+    } else if (isHoldingSaber && isDefaultPose) {
+      // Heroic Jedi guard pose for 巨B holding the glowing lightsaber!
+      const sway = Math.sin(elapsed * 2.4 + this.idleOffset);
+      rightArmX = -0.88 + sway * 0.07 - (isMoving ? stride * 0.14 : 0);
+      rightArmZ = 0.28;
+      if (!isMoving) {
+        leftArmX = -0.34 - sway * 0.04;
+        leftArmZ = -0.26;
+      }
+    } else if (isSneakingWithFlashlight && isDefaultPose) {
+      // Mischievous crouched cartoon burglar pose for 訓覺兔 sweeping a flashlight!
+      const sweep = Math.sin(elapsed * 2.1 + this.idleOffset);
+      const peek = Math.sin(elapsed * 1.45 + this.idleOffset);
+      bodyPitch += isMoving ? 0.3 : 0.24;
+      bodyRoll += isMoving ? Math.cos(this.walkPhase) * 0.06 : 0;
+      headPitch -= 0.18;
+      headYaw = peek * 0.34;
+      rightArmX = -1.18 + Math.sin(elapsed * 3.1) * 0.05;
+      rightArmZ = 0.16 + sweep * 0.26;
+      leftArmX = -0.68 - (isMoving ? stride * 0.22 : 0);
+      leftArmZ = -0.4;
+      if (isMoving) {
+        leftLegTarget *= 0.85;
+        rightLegTarget *= 0.85;
+      }
     }
 
     const limbLerp = 1 - Math.exp(-(16 + sprintBoost * 14) * dt);
@@ -1602,8 +2001,10 @@ export class RabbitDoll {
     this.rightArmPivot.rotation.z = THREE.MathUtils.lerp(this.rightArmPivot.rotation.z, rightArmZ, 1 - Math.exp(-14 * dt));
 
     // Body bob & forward lean (bigger joyful bounding strides when sprinting!)
+    const sneakCrouch = isSneakingWithFlashlight && isDefaultPose ? -0.075 : 0;
     const targetBodyY =
       0.66 +
+      sneakCrouch +
       bounce * (0.08 * Math.min(moveFactor, 1.2) + sprintBoost * 0.14) +
       breath * 0.012;
     this.bodyGroup.position.y = THREE.MathUtils.lerp(this.bodyGroup.position.y, targetBodyY, 1 - Math.exp(-(18 + sprintBoost * 10) * dt));
@@ -1613,6 +2014,7 @@ export class RabbitDoll {
     // Subtle head bob & ear springiness
     this.headGroup.rotation.z = THREE.MathUtils.lerp(this.headGroup.rotation.z, headRoll, 1 - Math.exp(-12 * dt));
     this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, headPitch, 1 - Math.exp(-12 * dt));
+    this.headGroup.rotation.y = THREE.MathUtils.lerp(this.headGroup.rotation.y, headYaw, 1 - Math.exp(-8 * dt));
 
     const earSway = Math.sin(elapsed * 1.9 + this.idleOffset) * 0.04;
     this.laiseeMesh.visible = laisee;
@@ -1782,6 +2184,8 @@ export class RabbitDoll {
       expr = 'happy';
     } else if (!isGrounded && verticalVelocity > 4.5) {
       expr = 'surprised';
+    } else if (isSneakingWithFlashlight) {
+      expr = 'angry';
     }
     this.applyExpression(expr, dt);
   }

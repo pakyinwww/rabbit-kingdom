@@ -122,6 +122,7 @@ export interface Translations {
   };
   rabbitNames: Record<string, string>;
   rabbitLines: Record<string, string[]>;
+  nightRabbitLines: Record<string, string[]>;
   defaultLines: string[];
   flyNpcLines: string[];
   parkNpcLines: Record<'trampoline' | 'swing' | 'seesaw' | 'slide' | 'spinner', string[]>;
@@ -743,6 +744,32 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '邊個又拉我條冷衫帽繩呀？😂',
         '胸口啲心心係送俾大家嘅❤️',
         '今日心情好，去開耳仔直升機！🚁',
+      ],
+    },
+    nightRabbitLines: {
+      barnaby: [
+        '嗡嗡——願原力與巨B同在！⚡',
+        '夜晚由絕地巨B守護兔兔王國！',
+        '呢把光劍好型，唔知斬唔斬到紅蘿蔔？',
+        'I am your... 巨型毛公仔！😂',
+        '邊個半夜唔瞓覺？舉起雙耳！',
+        '嗡——嘩，差啲揮到自己隻耳仔！',
+        '黑暗勢力同肚餓一齊退散！✨',
+        '咦？邊度有電筒光閃下閃下？',
+        '夜巡完去BBQ爐邊搵宵夜～',
+        '光劍開到最光，當埋電筒用！',
+      ],
+      bluebell: [
+        '噓……我唔係偷嘢，我係搵宵夜……🔦',
+        '蒙咗面應該冇兔認得我啦掛……',
+        '（躡手躡腳）紅蘿蔔倉喺邊邊呢……',
+        '咦？前面點解有把藍色光劍？！💦',
+        '偷一粒棉花糖應該唔會俾人發現……',
+        '朝早瞓覺，夜晚先係我嘅主場！😈',
+        '（照下左邊…照下右邊…）安全！🔦',
+        '如果俾巨B捉到，我就話我夢遊！',
+        '條紅格仔巾咁搶眼，收埋啲先……',
+        '神秘蒙面大盜「怪盜訓覺」出動！',
       ],
     },
     defaultLines: ['你好呀朋友！', '今日天氣真好～', '跳呀跳！'],
@@ -1409,6 +1436,32 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Original Big B! Accept no substitutes~',
         'One eye sees double the fun ✨',
         "Who's tugging my hoodie strings?! 😂",
+      ],
+    },
+    nightRabbitLines: {
+      barnaby: [
+        'Bzz-vwoom! May the Force be with Giant B! ⚡',
+        'Jedi Master Giant B on night patrol!',
+        'Can this lightsaber slice roasted carrots?',
+        'I am your... giant plushie! 😂',
+        'Who is sneaking around after bedtime?',
+        'Vwoom—whoa, almost clipped my own ear!',
+        'Banishing the dark side and hunger! ✨',
+        'Wait... is that a flashlight over there?',
+        'Midnight patrol, then BBQ snacks~',
+        'Best nightlight in the whole galaxy!',
+      ],
+      bluebell: [
+        "Shh... I'm not stealing, just snack hunting... 🔦",
+        'With this mask, nobody will recognize me...',
+        '*tiptoe* Where is the secret carrot stash?',
+        'Uh oh... is that a glowing blue lightsaber?! 💦',
+        'One tiny marshmallow won’t be missed...',
+        'Sleep all day, heist all night! 😈',
+        '*scans left... scans right...* Coast is clear! 🔦',
+        "If Giant B catches me, I'm sleepwalking!",
+        'Gotta hide my bright red scarf...',
+        'Phantom Thief Sleepy strikes again!',
       ],
     },
     defaultLines: ['Hello, friend!', 'What a lovely day~', 'Hop hop!'],

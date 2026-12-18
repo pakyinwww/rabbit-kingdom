@@ -110,6 +110,7 @@ export class DialogueCloud {
   private currentScale = 0;
   private greetedNearby = false;
   private inPhotoMode = false;
+  private isNight = false;
 
   constructor(rabbitId: string, accentHex: string, scale = 1, seed = 1) {
     this.rabbitId = rabbitId;
@@ -142,6 +143,12 @@ export class DialogueCloud {
     const tr = t();
     if (this.inPhotoMode) {
       return tr.photo.rabbitPoseLines[this.rabbitId] ?? tr.photo.poseLines;
+    }
+    if (this.isNight) {
+      const nightLines = tr.nightRabbitLines[this.rabbitId];
+      if (nightLines && nightLines.length > 0) {
+        return nightLines;
+      }
     }
     return tr.rabbitLines[this.rabbitId] ?? tr.defaultLines;
   }
@@ -190,9 +197,23 @@ export class DialogueCloud {
     elapsed: number,
     isPlayerControlled: boolean,
     distanceToPlayer: number,
-    photoMode = false
+    photoMode = false,
+    isNight = false
   ): void {
     this.inPhotoMode = photoMode;
+    if (isNight !== this.isNight) {
+      this.isNight = isNight;
+      const hasNightLines = (t().nightRabbitLines[this.rabbitId]?.length ?? 0) > 0;
+      if (hasNightLines && !photoMode) {
+        this.lineIndex = 0;
+        if (this.visiblePhase) {
+          this.setText(this.getLines()[0]);
+          this.phaseTimer = Math.max(this.phaseTimer, 4.0);
+        } else {
+          this.greetedNearby = false;
+        }
+      }
+    }
     if (isPlayerControlled) {
       this.greetedNearby = false;
       this.currentScale = THREE.MathUtils.lerp(this.currentScale, 0, 1 - Math.exp(-14 * dt));

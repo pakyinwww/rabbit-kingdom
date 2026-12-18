@@ -729,7 +729,7 @@ function init(): void {
     target.talkingToPlayer = true;
     player.velocity.set(0, 0, 0);
     playerController.clearQueuedActions();
-    dialogueBox.start(player, target);
+    dialogueBox.start(player, target, activeTimeOfDay === 'night');
   }
 
   talkActionBtn.addEventListener('click', startTalkingToNearest);
@@ -2618,12 +2618,14 @@ function init(): void {
     );
 
     const activeActor = rabbits[activeIndex];
+    const isNight = activeTimeOfDay === 'night';
 
-    // Advance post-dismount collision immunity timers for all bunnies
+    // Advance post-dismount collision immunity timers & sync night-time gear for all bunnies
     for (const r of rabbits) {
       if (r.vehicleSafeTimer > 0) {
         r.vehicleSafeTimer = Math.max(0, r.vehicleSafeTimer - dt);
       }
+      r.doll.setNightMode(isNight);
     }
 
     // Feed touch / virtual joystick inputs into player controller & vehicles
@@ -3592,7 +3594,14 @@ function init(): void {
         (isPlayer && !thorScarf.isActiveFor(actor) && !actor.photoPoseActive) ||
         actor.talkingToPlayer ||
         isPolaroidOpen();
-      actor.dialogueCloud.update(dt, elapsed, hideCloud, distToPlayer, actor.photoPoseActive);
+      actor.dialogueCloud.update(
+        dt,
+        elapsed,
+        hideCloud,
+        distToPlayer,
+        actor.photoPoseActive,
+        isNight
+      );
     }
 
     thorScarf.update(dt, elapsed);

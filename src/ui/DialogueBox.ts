@@ -29,6 +29,7 @@ export class DialogueBox {
   private npc: RabbitActor | null = null;
   private script: DialogueScript | null = null;
   private currentChatIndex = 0;
+  private isNight = false;
 
   private phase: DialoguePhase = 'opening';
   private lines: DialogueLine[] = [];
@@ -72,10 +73,11 @@ export class DialogueBox {
     return this.npc;
   }
 
-  public start(player: RabbitActor, npc: RabbitActor): void {
+  public start(player: RabbitActor, npc: RabbitActor, isNight = false): void {
     this.player = player;
     this.npc = npc;
-    const key = `${player.doll.config.id}:${npc.doll.config.id}`;
+    this.isNight = isNight;
+    const key = `${isNight ? 'night:' : ''}${player.doll.config.id}:${npc.doll.config.id}`;
     this.currentChatIndex = this.chatCounts.get(key) ?? 0;
     this.chatCounts.set(key, this.currentChatIndex + 1);
 
@@ -90,7 +92,8 @@ export class DialogueBox {
       getLocale(),
       this.player.doll.config.id,
       this.npc.doll.config.id,
-      chatIndex
+      chatIndex,
+      this.isNight
     );
     this.script = script;
     this.phase = 'opening';
@@ -195,7 +198,7 @@ export class DialogueBox {
 
   private startNextTopic(): void {
     if (!this.player || !this.npc) return;
-    const key = `${this.player.doll.config.id}:${this.npc.doll.config.id}`;
+    const key = `${this.isNight ? 'night:' : ''}${this.player.doll.config.id}:${this.npc.doll.config.id}`;
     this.currentChatIndex = this.chatCounts.get(key) ?? this.currentChatIndex + 1;
     this.chatCounts.set(key, this.currentChatIndex + 1);
     this.loadScript(this.currentChatIndex);
@@ -265,7 +268,8 @@ export class DialogueBox {
       getLocale(),
       this.player.doll.config.id,
       this.npc.doll.config.id,
-      this.currentChatIndex
+      this.currentChatIndex,
+      this.isNight
     );
     this.script = script;
     this.pairBadgeEl.textContent = t().talk.pairBadge;
