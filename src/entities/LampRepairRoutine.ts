@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { t } from '../i18n/translations';
 import { getTerrainHeight } from '../world/terrain';
 import { resolveCircleCollisions, type BreakableLampPost, type VillageWorld } from '../world/CottageVillage';
-import { cancelNpcBbq, cancelNpcPark, type RabbitActor } from './rabbitFamily';
+import { cancelNpcBbq, cancelNpcPark, cancelNpcPond, type RabbitActor } from './rabbitFamily';
 
 export type LampRepairPhase = 'idle' | 'walking' | 'repairing' | 'celebrating';
 
@@ -285,6 +285,7 @@ export class LampRepairRoutine {
 
     cancelNpcBbq(actor);
     cancelNpcPark(actor);
+    cancelNpcPond(actor);
     actor.doll.setRoastingFood(null);
     actor.isRepairingLamp = true;
     actor.doll.setWrenchVisible(true);

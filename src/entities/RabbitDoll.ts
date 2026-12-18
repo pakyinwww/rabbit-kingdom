@@ -86,6 +86,12 @@ export interface RabbitAnimationInput {
   thorStrike?: boolean;
   /** True when 大B is actively tightening/hammering a broken lamppost with a wrench. */
   repairing?: boolean;
+  /** True when holding a fishing rod by the pond. */
+  fishing?: boolean;
+  /** True when a fish is tugging on the fishing line! */
+  fishingBite?: boolean;
+  /** True during the brief bread-tossing animation when feeding ducks. */
+  feedingDuck?: boolean;
   /** 0..1 dizziness intensity (e.g. from spinning rapidly on the merry-go-round). */
   dizzy?: number;
 }
@@ -133,6 +139,12 @@ export class RabbitDoll {
 
   // Lazily created 3D repair wrench held in right paw (used by 大B when fixing lampposts)
   private wrenchGroup: THREE.Group | null = null;
+
+  // Lazily created 3D fishing rod + bobber + optional caught fish (held in right paw by the pond)
+  private fishingRodGroup: THREE.Group | null = null;
+  private fishingBobberGroup: THREE.Group | null = null;
+  private caughtFishGroup: THREE.Group | null = null;
+  private caughtFishMat: THREE.MeshStandardMaterial | null = null;
 
   // Orbiting golden dizzy stars shown above the head when spinning fast / knocked dizzy
   private readonly dizzyStarsGroup: THREE.Group;
@@ -1671,6 +1683,89 @@ export class RabbitDoll {
     this.wrenchGroup.visible = true;
   }
 
+  /** Shows or hides a cute 3D bamboo fishing rod with line & red-white bobber (lazily built). */
+  public setFishingRodVisible(visible: boolean): void {
+    if (!visible) {
+      if (this.fishingRodGroup) this.fishingRodGroup.visible = false;
+      if (this.caughtFishGroup) this.caughtFishGroup.visible = false;
+      return;
+    }
+    if (!this.fishingRodGroup) {
+      const group = new THREE.Group();
+      group.position.set(0.09, -0.5, 0.08);
+      group.rotation.set(Math.PI * 0.42, 0, -0.06);
+
+      const handleMat = new THREE.MeshStandardMaterial({ color: '#8d5b34', roughness: 0.85 });
+      const rodMat = new THREE.MeshStandardMaterial({ color: '#d4a36a', roughness: 0.72 });
+      const reelMat = new THREE.MeshStandardMaterial({ color: '#d8e0e8', metalness: 0.55, roughness: 0.35 });
+      const lineMat = new THREE.MeshBasicMaterial({ color: '#f0f7ff', transparent: true, opacity: 0.82 });
+
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.34, 8), handleMat);
+      grip.position.y = 0.12;
+      grip.castShadow = true;
+
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.024, 1.95, 8), rodMat);
+      pole.position.y = 1.24;
+      pole.castShadow = true;
+
+      const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.055, 10), reelMat);
+      reel.rotation.z = Math.PI / 2;
+      reel.position.set(0, 0.32, 0.05);
+
+      // Fishing line & bobber hanging straight down from the rod tip in world space (compensated for rod pitch)
+      const bobberGroup = new THREE.Group();
+      bobberGroup.position.set(0, 2.2, 0);
+      bobberGroup.rotation.x = -Math.PI * 0.08;
+
+      const line = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1.05, 4), lineMat);
+      line.position.y = -0.525;
+
+      const bobTop = new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: '#ff5247', roughness: 0.4 })
+      );
+      bobTop.position.y = -1.06;
+
+      const bobBot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.055, 10, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.45 })
+      );
+      bobBot.position.y = -1.06;
+
+      // Cute tiny plush fish hanging from the bobber when caught!
+      const fishGroup = new THREE.Group();
+      fishGroup.position.set(0, -0.78, 0);
+      const fishMat = new THREE.MeshStandardMaterial({ color: '#ff9e44', roughness: 0.45 });
+      const fishBody = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), fishMat);
+      fishBody.scale.set(0.75, 1.35, 0.95);
+      const fishTail = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.14, 6), fishMat);
+      fishTail.position.y = -0.17;
+      fishTail.scale.set(0.55, 1, 1);
+      fishGroup.add(fishBody, fishTail);
+      fishGroup.visible = false;
+
+      bobberGroup.add(line, bobTop, bobBot, fishGroup);
+      group.add(grip, pole, reel, bobberGroup);
+      this.rightArmPivot.add(group);
+      this.fishingRodGroup = group;
+      this.fishingBobberGroup = bobberGroup;
+      this.caughtFishGroup = fishGroup;
+      this.caughtFishMat = fishMat;
+    }
+    this.fishingRodGroup.visible = true;
+  }
+
+  /** Shows a cute dangling caught fish on the fishing line, or hides it when `color` is null. */
+  public setCaughtFishColor(color: string | null): void {
+    if (!this.caughtFishGroup || !this.caughtFishMat) return;
+    if (!color) {
+      this.caughtFishGroup.visible = false;
+      return;
+    }
+    this.caughtFishMat.color.set(color);
+    this.caughtFishGroup.visible = true;
+  }
+
   /** Shows or hides the 3D BBQ roasting skewer with the selected food on the tip. */
   public setRoastingFood(food: BbqFoodId | null): void {
     if (food === this.currentSkewerFood) return;
@@ -1745,6 +1840,9 @@ export class RabbitDoll {
       sitting = false,
       thorStrike = false,
       repairing = false,
+      fishing = false,
+      fishingBite = false,
+      feedingDuck = false,
       dizzy = 0,
     } = input;
     const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 3.5);
@@ -1823,7 +1921,9 @@ export class RabbitDoll {
       sitting ||
       biking ||
       driving ||
-      roasting;
+      roasting ||
+      fishing ||
+      feedingDuck;
     const canHoldNightProp = this.nightMode && !busyWithOtherProp;
     const canShowBandana = this.nightMode && !sleeping;
     const isHoldingSaber = canHoldNightProp && this.lightsaberGroup !== null;
@@ -2025,6 +2125,29 @@ export class RabbitDoll {
       rightArmZ = -0.14;
       bodyPitch = -0.05;
       bodyRoll = Math.sin(elapsed * 4.5) * 0.025 * Math.min(moveFactor, 1);
+    } else if (fishing) {
+      // Relaxed fishing pose holding the rod out toward the pond; energetic tug on bite!
+      const tug = fishingBite ? Math.sin(elapsed * 22) * 0.14 : Math.sin(elapsed * 2.1 + this.idleOffset) * 0.05;
+      rightArmX = (fishingBite ? -1.42 : -1.08) + tug;
+      rightArmZ = 0.08;
+      leftArmX = -0.32;
+      leftArmZ = -0.16;
+      bodyPitch = fishingBite ? -0.06 : 0.05;
+      if (this.fishingBobberGroup) {
+        this.fishingBobberGroup.position.y = 2.2 + (fishingBite ? Math.sin(elapsed * 26) * 0.09 : Math.sin(elapsed * 3.0) * 0.03);
+        this.fishingBobberGroup.rotation.z = fishingBite ? Math.sin(elapsed * 18) * 0.18 : 0;
+      }
+      if (this.caughtFishGroup && this.caughtFishGroup.visible) {
+        this.caughtFishGroup.rotation.z = Math.sin(elapsed * 16) * 0.35;
+      }
+    } else if (feedingDuck) {
+      // Joyful bread-tossing pose scattering crumbs toward the swimming ducks!
+      const toss = Math.sin(elapsed * 15);
+      rightArmX = -1.28 + toss * 0.48;
+      rightArmZ = 0.24 + Math.cos(elapsed * 15) * 0.18;
+      leftArmX = -0.42;
+      leftArmZ = -0.18;
+      bodyPitch = 0.08 + Math.max(0, toss) * 0.06;
     } else if (roasting) {
       // Seated cozy BBQ pose: bunny sits down on the stool with legs forward & roasts skewer over fire!
       leftLegTarget = -1.32;
@@ -2293,7 +2416,9 @@ export class RabbitDoll {
       expr = 'blush';
     } else if (interaction === 'fight') {
       expr = 'angry';
-    } else if (roasting || ((driving || biking) && moveFactor > 0.35)) {
+    } else if (fishingBite) {
+      expr = 'surprised';
+    } else if (roasting || fishing || feedingDuck || ((driving || biking) && moveFactor > 0.35)) {
       expr = 'happy';
     } else if (!isGrounded && verticalVelocity > 4.5) {
       expr = 'surprised';

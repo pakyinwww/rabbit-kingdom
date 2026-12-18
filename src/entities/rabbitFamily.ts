@@ -7,7 +7,7 @@ import {
 } from './RabbitDoll';
 import { DialogueCloud } from './DialogueCloud';
 import { t, type BbqFoodId } from '../i18n/translations';
-import { getTerrainHeight } from '../world/terrain';
+import { getTerrainHeight, POND_CENTER } from '../world/terrain';
 import {
   resolveCircleCollisions,
   CHRISTMAS_STALL,
@@ -357,6 +357,13 @@ export interface VehicleTransition {
 
 export type RingState = 'none' | 'walkingTo' | 'climbingIn' | 'fighting' | 'climbingOut';
 
+export type PondAiState = 'none' | 'walkingFish' | 'fishing' | 'walkingFeed' | 'feeding';
+
+export interface PondActivityCallbacks {
+  tossDuckFood: (fromPos: THREE.Vector3, targetPos?: THREE.Vector3) => void;
+  spawnPondRipple: (x: number, z: number, color?: number, maxScale?: number) => void;
+}
+
 export interface RabbitActor {
   doll: RabbitDoll;
   dialogueCloud: DialogueCloud;
@@ -387,6 +394,18 @@ export interface RabbitActor {
   parkSpotIndex: number;
   parkTimer: number;
   parkCooldown: number;
+  parkInvited: boolean;
+  // Autonomous pond fishing & duck feeding
+  pondState: PondAiState;
+  pondSpotTarget: THREE.Vector3;
+  pondSpotIndex: number;
+  pondTimer: number;
+  pondCooldown: number;
+  pondBiteTimer: number;
+  pondDidCatch: boolean;
+  pondFeedTossTimer: number;
+  seesawBounceY: number;
+  seesawBounceVy: number;
   slidePhase: 'none' | 'climbing' | 'sliding';
   slideProgress: number;
   flyTimer: number;
@@ -505,6 +524,17 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       parkSpotIndex: -1,
       parkTimer: 0,
       parkCooldown: idx % 3 === 1 ? 1.5 + idx * 0.6 : 6.0 + idx * 1.8,
+      parkInvited: false,
+      pondState: 'none',
+      pondSpotTarget: new THREE.Vector3(),
+      pondSpotIndex: -1,
+      pondTimer: 0,
+      pondCooldown: idx % 5 === 2 ? 3.5 + idx * 0.8 : 11 + idx * 2.4,
+      pondBiteTimer: 0,
+      pondDidCatch: false,
+      pondFeedTossTimer: 0,
+      seesawBounceY: 0,
+      seesawBounceVy: 0,
       slidePhase: 'none',
       slideProgress: 0,
       flyTimer: 0,
@@ -566,11 +596,14 @@ export function cancelNpcBbq(actor: RabbitActor): void {
 
 export function cancelNpcPark(actor: RabbitActor): void {
   if (actor.parkState !== 'none') {
-    if (actor.parkSpotKind === 'swing') {
+    if (actor.parkSpotKind === 'swing' || actor.parkSpotKind === 'seesaw') {
       const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(actor.doll.root.quaternion);
       const uprightYaw = Math.hypot(fwd.x, fwd.z) > 0.05 ? Math.atan2(fwd.x, fwd.z) : 0;
       actor.doll.root.rotation.set(0, uprightYaw, 0);
     }
+    actor.seesawBounceY = 0;
+    actor.seesawBounceVy = 0;
+    actor.parkInvited = false;
     actor.parkState = 'none';
     actor.parkSpotIndex = -1;
     actor.parkSeatObject = null;
@@ -581,6 +614,20 @@ export function cancelNpcPark(actor: RabbitActor): void {
   }
 }
 
+export function cancelNpcPond(actor: RabbitActor): void {
+  if (actor.pondState !== 'none') {
+    actor.pondState = 'none';
+    actor.pondSpotIndex = -1;
+    actor.pondTimer = 0;
+    actor.pondBiteTimer = 0;
+    actor.pondDidCatch = false;
+    actor.pondFeedTossTimer = 0;
+    actor.pondCooldown = 16 + Math.random() * 14;
+    actor.doll.setFishingRodVisible(false);
+    actor.doll.setCaughtFishColor(null);
+  }
+}
+
 export function prepareRabbitForPhoto(
   actor: RabbitActor,
   targetPos: THREE.Vector3,
@@ -588,6 +635,7 @@ export function prepareRabbitForPhoto(
 ): void {
   cancelNpcBbq(actor);
   cancelNpcPark(actor);
+  cancelNpcPond(actor);
   if (actor.interactionMode !== 'none' || actor.inRingMatch) {
     clearInteraction(actor, false);
   }
@@ -618,7 +666,7 @@ export function releaseRabbitFromPhoto(actor: RabbitActor): void {
 let ringMatchCooldown = 5.0;
 let ringMatchNextIsWedding = false;
 
-function clearInteraction(actor: RabbitActor, gracefulRingExit = true): void {
+export function clearInteraction(actor: RabbitActor, gracefulRingExit = true): void {
   const other = actor.partner;
   const wasRingFighting = actor.inRingMatch && (actor.ringState === 'fighting' || actor.ringState === 'climbingIn');
   actor.interactionMode = 'none';
@@ -669,6 +717,7 @@ export function setOnBluebellHit(cb: (actor: RabbitActor) => void): void {
 /** Triggers a playful shove from `pusher` knocking `victim` flat onto the grass! */
 export function triggerBunnyShove(pusher: RabbitActor, victim: RabbitActor): void {
   cancelNpcBbq(victim);
+  cancelNpcPond(victim);
   if (victim.interactionMode !== 'none') clearInteraction(victim);
 
   const dx = victim.doll.root.position.x - pusher.doll.root.position.x;
@@ -795,7 +844,10 @@ export function updateRabbitInteractions(
   boxingRingCenter?: THREE.Vector3,
   parkPlaySpots?: ParkPlaySpot[],
   playerSpinnerSeat: THREE.Object3D | null = null,
-  playerSwingSeat: THREE.Object3D | null = null
+  playerSwingSeat: THREE.Object3D | null = null,
+  playerSeesawSeat: THREE.Object3D | null = null,
+  pondSpots?: THREE.Vector3[],
+  playerPondSpotIndex = -1
 ): void {
   // Cancel interaction / BBQ / Park if participant became player-controlled
   const activeActor = rabbits[activeIndex];
@@ -809,6 +861,9 @@ export function updateRabbitInteractions(
     if (activeActor.parkState !== 'none') {
       cancelNpcPark(activeActor);
     }
+    if (activeActor.pondState !== 'none') {
+      cancelNpcPond(activeActor);
+    }
     activeActor.knockedDownTimer = 0;
     activeActor.pushTimer = 0;
   }
@@ -816,6 +871,7 @@ export function updateRabbitInteractions(
   // Advance cooldowns & active interaction timers
   let activeBbqCount = 0;
   let activeParkCount = 0;
+  let activePondCount = 0;
   for (let i = 0; i < rabbits.length; i++) {
     const r = rabbits[i];
     if (r.interactionCooldown > 0) {
@@ -827,6 +883,9 @@ export function updateRabbitInteractions(
     if (r.parkCooldown > 0) {
       r.parkCooldown = Math.max(0, r.parkCooldown - dt);
     }
+    if (r.pondCooldown > 0) {
+      r.pondCooldown = Math.max(0, r.pondCooldown - dt);
+    }
     if (r.chapelSpot && i !== activeIndex && !r.photoPoseActive) {
       r.chapelDutyTimer -= dt;
       if (r.chapelDutyTimer <= 0) {
@@ -835,6 +894,7 @@ export function updateRabbitInteractions(
         if (r.chapelDutyActive) {
           cancelNpcBbq(r);
           cancelNpcPark(r);
+          cancelNpcPond(r);
           r.laiseeTimer = 0;
           r.laiseeTargetPos = null;
           r.chapelPhotoCallTimer = 1.6 + Math.random() * 2.5;
@@ -846,6 +906,9 @@ export function updateRabbitInteractions(
     }
     if (r.parkState !== 'none') {
       activeParkCount++;
+    }
+    if (r.pondState !== 'none') {
+      activePondCount++;
     }
     if (r.interactionMode !== 'none' || (r.inRingMatch && r.ringState !== 'climbingOut')) {
       r.interactionTimer -= dt;
@@ -899,6 +962,8 @@ export function updateRabbitInteractions(
           cancelNpcBbq(b);
           cancelNpcPark(a);
           cancelNpcPark(b);
+          cancelNpcPond(a);
+          cancelNpcPond(b);
           if (a.interactionMode !== 'none') clearInteraction(a);
           if (b.interactionMode !== 'none') clearInteraction(b);
 
@@ -959,6 +1024,7 @@ export function updateRabbitInteractions(
         r.interactionMode !== 'none' ||
         r.bbqState !== 'none' ||
         r.parkState !== 'none' ||
+        r.pondState !== 'none' ||
         r.parkCooldown > 0
       ) {
         continue;
@@ -971,7 +1037,8 @@ export function updateRabbitInteractions(
         if (
           !usedParkSpots.has(sIdx) &&
           (!playerSpinnerSeat || parkPlaySpots[sIdx].seatObject !== playerSpinnerSeat) &&
-          (!playerSwingSeat || parkPlaySpots[sIdx].seatObject !== playerSwingSeat)
+          (!playerSwingSeat || parkPlaySpots[sIdx].seatObject !== playerSwingSeat) &&
+          (!playerSeesawSeat || parkPlaySpots[sIdx].seatObject !== playerSeesawSeat)
         ) {
           chosen = sIdx;
           break;
@@ -1017,6 +1084,7 @@ export function updateRabbitInteractions(
         r.interactionMode !== 'none' ||
         r.bbqState !== 'none' ||
         r.parkState !== 'none' ||
+        r.pondState !== 'none' ||
         r.bbqCooldown > 0
       ) {
         continue;
@@ -1038,6 +1106,62 @@ export function updateRabbitInteractions(
       r.bbqTimer = 7.5 + Math.random() * 4.0;
       activeBbqCount++;
       if (activeBbqCount >= 4) break;
+    }
+  }
+
+  // Let up to 2 non-controlled bunnies stroll over to the village pond to fish or feed the ducks!
+  if (pondSpots && pondSpots.length > 0 && activePondCount < 2) {
+    const usedPondSpots = new Set<number>();
+    if (playerPondSpotIndex >= 0) usedPondSpots.add(playerPondSpotIndex);
+    for (const r of rabbits) {
+      if (r.pondState !== 'none' && r.pondSpotIndex >= 0) {
+        usedPondSpots.add(r.pondSpotIndex);
+      }
+    }
+
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (
+        r.staysAtHome ||
+        r.photoPoseActive ||
+        r.chapelDutyActive ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.isRepairingLamp ||
+        r.vehicleTransition !== null ||
+        r.inRingMatch ||
+        r.interactionMode !== 'none' ||
+        r.bbqState !== 'none' ||
+        r.parkState !== 'none' ||
+        r.pondState !== 'none' ||
+        r.pondCooldown > 0
+      ) {
+        continue;
+      }
+      let openIdx = -1;
+      const startOffset = Math.floor(Math.random() * pondSpots.length);
+      for (let k = 0; k < pondSpots.length; k++) {
+        const sIdx = (startOffset + k) % pondSpots.length;
+        if (!usedPondSpots.has(sIdx)) {
+          openIdx = sIdx;
+          break;
+        }
+      }
+      if (openIdx === -1) break;
+
+      usedPondSpots.add(openIdx);
+      r.pondSpotIndex = openIdx;
+      r.pondSpotTarget.copy(pondSpots[openIdx]);
+      const willFish = Math.random() < 0.55;
+      r.pondState = willFish ? 'walkingFish' : 'walkingFeed';
+      r.pondTimer = willFish ? 9.5 + Math.random() * 5.5 : 4.8 + Math.random() * 2.5;
+      r.pondBiteTimer = 0;
+      r.pondDidCatch = false;
+      r.pondFeedTossTimer = 0;
+      activePondCount++;
+      if (activePondCount >= 2) break;
     }
   }
 
@@ -1123,6 +1247,7 @@ export function updateRabbitInteractions(
       a.vehicleTransition !== null ||
       a.inRingMatch ||
       a.bbqState !== 'none' ||
+      a.pondState !== 'none' ||
       a.laiseeTimer > 0 ||
       a.knockedDownTimer > 0 ||
       a.pushTimer > 0 ||
@@ -1146,6 +1271,7 @@ export function updateRabbitInteractions(
         b.vehicleTransition !== null ||
         b.inRingMatch ||
         b.bbqState !== 'none' ||
+        b.pondState !== 'none' ||
         b.laiseeTimer > 0 ||
         b.knockedDownTimer > 0 ||
         b.pushTimer > 0 ||
@@ -1322,7 +1448,8 @@ export function updateAutonomousRabbit(
   bbqSpot?: THREE.Vector3,
   slidePath?: SlidePathData,
   thorStrike = false,
-  playerPos?: THREE.Vector3
+  playerPos?: THREE.Vector3,
+  pondCallbacks?: PondActivityCallbacks
 ): void {
   const pos = actor.doll.root.position;
   if (actor.talkingToPlayer) {
@@ -1477,6 +1604,7 @@ export function updateAutonomousRabbit(
   if (
     isKungFuMaster &&
     actor.bbqState === 'none' &&
+    actor.pondState === 'none' &&
     actor.interactionMode === 'none' &&
     !actor.inRingMatch &&
     actor.flyTimer <= 0 &&
@@ -1679,19 +1807,24 @@ export function updateAutonomousRabbit(
     const dx = actor.parkSpotTarget.x - pos.x;
     const dz = actor.parkSpotTarget.z - pos.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < 0.75) {
+    const arriveDist = actor.parkInvited ? 1.0 : 0.75;
+    if (dist < arriveDist) {
+      actor.parkInvited = false;
       actor.parkState = 'playing';
       if (actor.parkSpotKind === 'slide') {
         actor.slidePhase = 'climbing';
         actor.slideProgress = 0;
       }
-      const lines = t().parkNpcLines[actor.parkSpotKind];
-      actor.dialogueCloud.showTemporaryLine(
-        lines[Math.floor(Math.random() * lines.length)],
-        4.6
-      );
+      if (actor.parkSpotKind !== 'swing' || actor.parkSeatObject !== null) {
+        const lines = t().parkNpcLines[actor.parkSpotKind];
+        actor.dialogueCloud.showTemporaryLine(
+          lines[Math.floor(Math.random() * lines.length)],
+          4.6
+        );
+      }
     } else {
-      const speed = 3.2;
+      const speed = actor.parkInvited ? 8.0 : 3.2;
+      const turnRate = actor.parkInvited ? 13 : 7;
       horizontalSpeed = speed;
       stepRabbitTowardTarget(
         actor,
@@ -1699,7 +1832,7 @@ export function updateAutonomousRabbit(
         actor.parkSpotTarget.z,
         speed,
         dt,
-        7,
+        turnRate,
         colliders
       );
     }
@@ -1728,6 +1861,11 @@ export function updateAutonomousRabbit(
         // Track spinning disk tightly so bunnies stay glued to the seat even at high speed
         pos.lerp(seatWorldPos, 1 - Math.exp(-36 * dt));
         actor.doll.root.rotation.y = targetYaw;
+      } else if (actor.parkSpotKind === 'seesaw') {
+        // Lock cleanly onto the seesaw seat plus any airborne bounce launched by Giant B
+        pos.copy(seatWorldPos);
+        pos.y += actor.seesawBounceY;
+        actor.doll.root.rotation.set(0, targetYaw, 0);
       } else {
         pos.lerp(seatWorldPos, 1 - Math.exp(-16 * dt));
         const diff = Math.atan2(
@@ -1762,6 +1900,8 @@ export function updateAutonomousRabbit(
           cancelNpcPark(actor);
         }
       }
+    } else if (actor.parkSpotKind === 'swing') {
+      // Standing outside behind a swing ready to push the rider (driven by main.ts)
     } else {
       // Playful joyful hopping around the swing / seesaw / slide!
       actor.hopCooldown -= dt;
@@ -1813,6 +1953,89 @@ export function updateAutonomousRabbit(
     actor.bbqTimer -= dt;
     if (actor.bbqTimer <= 0) {
       cancelNpcBbq(actor);
+    }
+  } else if (actor.pondState === 'walkingFish' || actor.pondState === 'walkingFeed') {
+    const dx = actor.pondSpotTarget.x - pos.x;
+    const dz = actor.pondSpotTarget.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.55) {
+      const tr = t();
+      if (actor.pondState === 'walkingFish') {
+        actor.pondState = 'fishing';
+        actor.doll.setFishingRodVisible(true);
+        actor.doll.setCaughtFishColor(null);
+        const line = tr.pond.npcFishLines[Math.floor(Math.random() * tr.pond.npcFishLines.length)];
+        actor.dialogueCloud.showTemporaryLine(line, 4.5);
+      } else {
+        actor.pondState = 'feeding';
+        actor.pondFeedTossTimer = 0.05;
+        const line = tr.pond.npcFeedLines[Math.floor(Math.random() * tr.pond.npcFeedLines.length)];
+        actor.dialogueCloud.showTemporaryLine(line, 4.5);
+      }
+    } else {
+      const speed = 2.6;
+      horizontalSpeed = speed;
+      stepRabbitTowardTarget(
+        actor,
+        actor.pondSpotTarget.x,
+        actor.pondSpotTarget.z,
+        speed,
+        dt,
+        7,
+        colliders
+      );
+    }
+  } else if (actor.pondState === 'fishing') {
+    pos.x = THREE.MathUtils.lerp(pos.x, actor.pondSpotTarget.x, 1 - Math.exp(-9 * dt));
+    pos.z = THREE.MathUtils.lerp(pos.z, actor.pondSpotTarget.z, 1 - Math.exp(-9 * dt));
+    const targetYaw = Math.atan2(POND_CENTER.x - pos.x, POND_CENTER.z - pos.z);
+    const diff = Math.atan2(
+      Math.sin(targetYaw - actor.doll.root.rotation.y),
+      Math.cos(targetYaw - actor.doll.root.rotation.y)
+    );
+    actor.doll.root.rotation.y += diff * (1 - Math.exp(-8 * dt));
+    actor.pondTimer -= dt;
+    // Trigger one exciting bite & catch about two-thirds through the fishing session
+    if (!actor.pondDidCatch && actor.pondBiteTimer <= 0 && actor.pondTimer < 4.2 && actor.pondTimer > 2.4) {
+      actor.pondBiteTimer = 1.25;
+      if (pondCallbacks) {
+        const fx = pos.x + Math.sin(targetYaw) * 1.9;
+        const fz = pos.z + Math.cos(targetYaw) * 1.9;
+        pondCallbacks.spawnPondRipple(fx, fz, 0xffffff, 2.2);
+      }
+    } else if (actor.pondBiteTimer > 0) {
+      actor.pondBiteTimer -= dt;
+      if (actor.pondBiteTimer <= 0 && !actor.pondDidCatch) {
+        actor.pondDidCatch = true;
+        const tr = t();
+        const fish = tr.pond.catches[Math.floor(Math.random() * tr.pond.catches.length)];
+        actor.doll.setCaughtFishColor(fish.color);
+        const catchLine = tr.pond.npcCatchLines[Math.floor(Math.random() * tr.pond.npcCatchLines.length)];
+        actor.dialogueCloud.showTemporaryLine(catchLine, 3.6);
+        actor.verticalVelocity = 3.6;
+        actor.isGrounded = false;
+      }
+    }
+    if (actor.pondTimer <= 0) {
+      cancelNpcPond(actor);
+    }
+  } else if (actor.pondState === 'feeding') {
+    pos.x = THREE.MathUtils.lerp(pos.x, actor.pondSpotTarget.x, 1 - Math.exp(-9 * dt));
+    pos.z = THREE.MathUtils.lerp(pos.z, actor.pondSpotTarget.z, 1 - Math.exp(-9 * dt));
+    const targetYaw = Math.atan2(POND_CENTER.x - pos.x, POND_CENTER.z - pos.z);
+    const diff = Math.atan2(
+      Math.sin(targetYaw - actor.doll.root.rotation.y),
+      Math.cos(targetYaw - actor.doll.root.rotation.y)
+    );
+    actor.doll.root.rotation.y += diff * (1 - Math.exp(-8 * dt));
+    actor.pondFeedTossTimer -= dt;
+    if (actor.pondFeedTossTimer <= 0) {
+      actor.pondFeedTossTimer = 1.35 + Math.random() * 0.45;
+      pondCallbacks?.tossDuckFood(pos);
+    }
+    actor.pondTimer -= dt;
+    if (actor.pondTimer <= 0) {
+      cancelNpcPond(actor);
     }
   } else if (actor.interactionMode !== 'none' && actor.partner) {
     // Face partner and keep cozy hug distance or playful spar distance
@@ -1949,15 +2172,18 @@ export function updateAutonomousRabbit(
       ? actor.ringCornerPos.y
       : actor.bbqState === 'roasting'
         ? actor.bbqSpotTarget.y
-        : actor.parkState === 'playing' && actor.parkSpotKind === 'trampoline'
-          ? actor.parkSpotTarget.y
-          : getTerrainHeight(pos.x, pos.z);
+        : actor.pondState === 'fishing' || actor.pondState === 'feeding'
+          ? actor.pondSpotTarget.y
+          : actor.parkState === 'playing' && actor.parkSpotKind === 'trampoline'
+            ? actor.parkSpotTarget.y
+            : getTerrainHeight(pos.x, pos.z);
   let justLanded = false;
 
   // Occasionally spin ears like a helicopter and hover-glide for a few seconds!
   const canFly =
     actor.bbqState === 'none' &&
     actor.parkState === 'none' &&
+    actor.pondState === 'none' &&
     actor.interactionMode === 'none' &&
     !actor.chapelDutyActive &&
     !actor.inRingMatch &&
@@ -1992,9 +2218,11 @@ export function updateAutonomousRabbit(
   }
 
   const isFlying = actor.flyTimer > 0;
+  const isSeesawAirborne =
+    onSeatRide && actor.parkSpotKind === 'seesaw' && actor.seesawBounceY > 0.08;
   if (onSlide || onSeatRide || climbingRing) {
-    actor.verticalVelocity = 0;
-    actor.isGrounded = !climbingRing;
+    actor.verticalVelocity = isSeesawAirborne ? actor.seesawBounceVy : 0;
+    actor.isGrounded = !climbingRing && !isSeesawAirborne;
   } else if (isFlying) {
     const desiredY = groundY + actor.flyAltitude + Math.sin(elapsed * 3.2) * 0.35;
     actor.verticalVelocity = (desiredY - pos.y) * 2.8;
@@ -2022,14 +2250,18 @@ export function updateAutonomousRabbit(
     isGrounded: actor.isGrounded,
     justLanded,
     interaction: actor.interactionMode,
+    expression: actor.parkState === 'walking' && actor.parkInvited ? 'happy' : undefined,
     roasting: actor.bbqState === 'roasting',
+    fishing: actor.pondState === 'fishing',
+    fishingBite: actor.pondState === 'fishing' && actor.pondBiteTimer > 0,
+    feedingDuck: actor.pondState === 'feeding',
     helicopter: isFlying,
     kungfu: actor.kungfuPose,
     laisee: actor.laiseeTimer > 0,
     pushing: actor.pushTimer > 0,
     knockedDown: actor.knockedDownTimer > 0,
     sliding: actor.slidePhase === 'sliding',
-    sitting: onSeatRide,
+    sitting: onSeatRide && !isSeesawAirborne,
     thorStrike,
     dizzy: actor.dizzy,
   });

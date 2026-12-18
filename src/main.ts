@@ -5,6 +5,8 @@ import { buildCottageInterior } from './world/CottageInterior';
 import {
   cancelNpcBbq,
   cancelNpcPark,
+  cancelNpcPond,
+  clearInteraction,
   createRabbitFamily,
   prepareRabbitForPhoto,
   releaseRabbitFromPhoto,
@@ -26,7 +28,7 @@ import { DialogueBox } from './ui/DialogueBox';
 import { CozyCar } from './entities/CozyCar';
 import { CozyBike } from './entities/CozyBike';
 import { CozyBus } from './entities/CozyBus';
-import { getTerrainHeight, sampleRingRoadPoint } from './world/terrain';
+import { getTerrainHeight, POND_CENTER, POND_RADIUS, sampleRingRoadPoint } from './world/terrain';
 import {
   getComputerTimeOfDay,
   SkyAtmosphere,
@@ -204,6 +206,7 @@ function init(): void {
       isBiking ||
       playerBusRole !== 'none' ||
       playerSwingSeatIndex >= 0 ||
+      playerSeesawSeatIndex >= 0 ||
       player.vehicleTransition
     )
       return;
@@ -222,7 +225,9 @@ function init(): void {
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        (r.parkState === 'playing' && r.parkSpotKind === 'swing') ||
+        (r.parkState === 'playing' &&
+          r.parkSeatObject !== null &&
+          (r.parkSpotKind === 'swing' || r.parkSpotKind === 'seesaw')) ||
         r.vehicleTransition ||
         r.knockedDownTimer > 0
       )
@@ -294,6 +299,8 @@ function init(): void {
   const ctrlKungfuEl = document.getElementById('ctrl-kungfu') as HTMLElement;
   const ctrlShoveEl = document.getElementById('ctrl-shove') as HTMLElement;
   const ctrlTalkEl = document.getElementById('ctrl-talk') as HTMLElement;
+  const ctrlFishEl = document.getElementById('ctrl-fish') as HTMLElement;
+  const ctrlFeedDuckEl = document.getElementById('ctrl-feed-duck') as HTMLElement;
   const ctrlOrbitEl = document.getElementById('ctrl-orbit') as HTMLElement;
   const ctrlZoomEl = document.getElementById('ctrl-zoom') as HTMLElement;
   const ctrlLockBackEl = document.getElementById('ctrl-lock-back') as HTMLElement;
@@ -321,14 +328,25 @@ function init(): void {
   const bbqToggleBtn = document.getElementById('bbq-toggle-btn') as HTMLButtonElement;
   const bbqSwapBtn = document.getElementById('bbq-swap-btn') as HTMLButtonElement;
   const bbqStatusEl = document.getElementById('bbq-status') as HTMLElement;
+  const pondPromptEl = document.getElementById('pond-prompt') as HTMLElement;
+  const pondFishBtn = document.getElementById('pond-fish-btn') as HTMLButtonElement;
+  const pondFeedBtn = document.getElementById('pond-feed-btn') as HTMLButtonElement;
+  const pondStatusEl = document.getElementById('pond-status') as HTMLElement;
   const spinnerPromptEl = document.getElementById('spinner-prompt') as HTMLElement;
   const spinnerToggleBtn = document.getElementById('spinner-toggle-btn') as HTMLButtonElement;
   const spinnerSpinBtn = document.getElementById('spinner-spin-btn') as HTMLButtonElement;
+  const spinnerInviteBtn = document.getElementById('spinner-invite-btn') as HTMLButtonElement;
   const spinnerStatusEl = document.getElementById('spinner-status') as HTMLElement;
   const swingPromptEl = document.getElementById('swing-prompt') as HTMLElement;
   const swingToggleBtn = document.getElementById('swing-toggle-btn') as HTMLButtonElement;
   const swingPushBtn = document.getElementById('swing-push-btn') as HTMLButtonElement;
+  const swingInviteBtn = document.getElementById('swing-invite-btn') as HTMLButtonElement;
   const swingStatusEl = document.getElementById('swing-status') as HTMLElement;
+  const seesawPromptEl = document.getElementById('seesaw-prompt') as HTMLElement;
+  const seesawToggleBtn = document.getElementById('seesaw-toggle-btn') as HTMLButtonElement;
+  const seesawPumpBtn = document.getElementById('seesaw-pump-btn') as HTMLButtonElement;
+  const seesawInviteBtn = document.getElementById('seesaw-invite-btn') as HTMLButtonElement;
+  const seesawStatusEl = document.getElementById('seesaw-status') as HTMLElement;
   const carPromptEl = document.getElementById('car-prompt') as HTMLElement;
   const carToggleBtn = document.getElementById('car-toggle-btn') as HTMLButtonElement;
   const carStatusEl = document.getElementById('car-status') as HTMLElement;
@@ -495,6 +513,7 @@ function init(): void {
       isBiking ||
       playerBusRole !== 'none' ||
       isRoasting ||
+      isFishing ||
       playerSlidePhase !== 'none' ||
       player.vehicleTransition
     ) {
@@ -738,6 +757,7 @@ function init(): void {
       isBiking ||
       playerBusRole !== 'none' ||
       isRoasting ||
+      isFishing ||
       playerSlidePhase !== 'none' ||
       player.vehicleTransition
     ) {
@@ -751,6 +771,7 @@ function init(): void {
     }
     cancelNpcBbq(target);
     cancelNpcPark(target);
+    cancelNpcPond(target);
     target.laiseeTimer = 0;
     target.laiseeTargetPos = null;
     target.talkingToPlayer = true;
@@ -802,6 +823,7 @@ function init(): void {
     exitBike(true);
     exitBus(true);
     stopRoasting();
+    stopFishing();
     isIndoors = true;
     isSleeping = false;
     returnDoorPos.copy(door.pos);
@@ -913,10 +935,26 @@ function init(): void {
   let swingHudRefreshTimer = 0;
   const swingLineCooldowns = [0, 0];
   const swingWasLooping = [false, false];
+  let playerSeesawSeatIndex = -1;
+  let nearSitSeesawIndex = -1;
+  let seesawHudRefreshTimer = 0;
+  const seesawLineCooldowns = [0, 0];
   let dizzyVignetteAngle = 0;
   let nearBbq = false;
   let roastElapsed = 0;
   let roastReadyShown = false;
+
+  // Village pond fishing & duck feeding state
+  let isFishing = false;
+  let nearPond = false;
+  let playerPondSpotIndex = -1;
+  let fishingPhase: 'waiting' | 'bite' | 'caught' = 'waiting';
+  let fishingPhaseTimer = 0;
+  let lastCaughtLabel = '';
+  let playerFeedTimer = 0;
+  let pondToastTimer = 0;
+  let pondToastText = '';
+  let playerPondCloudTimer = 0;
 
   let isDriving = false;
   let nearCar = false;
@@ -1320,6 +1358,7 @@ function init(): void {
   ): void {
     cancelNpcBbq(actor);
     cancelNpcPark(actor);
+    cancelNpcPond(actor);
     actor.doll.setRoastingFood(null);
     actor.knockedDownTimer = 0;
     actor.laiseeTimer = 0;
@@ -1731,6 +1770,7 @@ function init(): void {
       ejectNpcDriver();
     }
     stopRoasting();
+    stopFishing();
     startBoarding(driver, 'car', 'driver', -1, true, true);
     updateCarHudText();
   }
@@ -1793,6 +1833,7 @@ function init(): void {
     if (isBiking || !nearBike || rider.vehicleTransition) return;
     if (npcBiker) ejectNpcBiker();
     stopRoasting();
+    stopFishing();
     startBoarding(rider, 'bike', 'driver', -1, true, true);
     updateBikeHudText();
   }
@@ -1971,6 +2012,7 @@ function init(): void {
       startDismount(prevDrv, 'bus', 'driver', -1, false, false);
     }
     stopRoasting();
+    stopFishing();
     startBoarding(actor, 'bus', 'driver', -1, true, true);
     updateBusHudText();
   }
@@ -2010,6 +2052,7 @@ function init(): void {
     }
 
     stopRoasting();
+    stopFishing();
     startBoarding(actor, 'bus', 'passenger', openSeat, true, true);
     updateBusHudText();
   }
@@ -2068,8 +2111,10 @@ function init(): void {
     roastReadyShown = false;
     rabbits[activeIndex].doll.setRoastingFood(null);
     updateBbqHudText();
+    updatePondHudText();
     updateSpinnerHudText();
     updateSwingHudText();
+    updateSeesawHudText();
     updateCarHudText();
     updateBikeHudText();
     updateBusHudText();
@@ -2083,6 +2128,7 @@ function init(): void {
     if (!nearBbq) return;
     if (isRoasting) {
       stopRoasting();
+    stopFishing();
     } else {
       isRoasting = true;
       roastElapsed = 0;
@@ -2111,6 +2157,7 @@ function init(): void {
       actor.verticalVelocity = 0;
       actor.isGrounded = true;
       updateBbqHudText();
+    updatePondHudText();
     }
   }
 
@@ -2122,8 +2169,10 @@ function init(): void {
       rabbits[activeIndex].doll.setRoastingFood(BBQ_FOODS[bbqFoodIndex]);
     }
     updateBbqHudText();
+    updatePondHudText();
     updateSpinnerHudText();
     updateSwingHudText();
+    updateSeesawHudText();
     updateCarHudText();
     updateBikeHudText();
     updateBusHudText();
@@ -2151,6 +2200,165 @@ function init(): void {
   bbqToggleBtn.addEventListener('click', toggleRoasting);
   bbqSwapBtn.addEventListener('click', swapBbqFood);
 
+  function updatePondHudText(): void {
+    const tr = t();
+    if (!isFishing) {
+      pondFishBtn.textContent = tr.pond.promptFishStart;
+      pondFishBtn.classList.remove('bite');
+    } else if (fishingPhase === 'bite') {
+      pondFishBtn.textContent = tr.pond.promptFishReel;
+      pondFishBtn.classList.add('bite');
+    } else {
+      pondFishBtn.textContent = tr.pond.promptFishStop;
+      pondFishBtn.classList.remove('bite');
+    }
+    pondFeedBtn.textContent = tr.pond.promptFeedDuck;
+    if (pondToastTimer > 0 && pondToastText) {
+      pondStatusEl.textContent = pondToastText;
+    } else if (isFishing) {
+      if (fishingPhase === 'bite') {
+        pondStatusEl.textContent = tr.pond.statusBite;
+      } else if (fishingPhase === 'caught') {
+        pondStatusEl.textContent = `${tr.pond.statusCaughtPrefix}${lastCaughtLabel}`;
+      } else {
+        pondStatusEl.textContent = tr.pond.statusFishing;
+      }
+    } else {
+      pondStatusEl.textContent = '';
+    }
+  }
+
+  function stopFishing(): void {
+    if (!isFishing) return;
+    isFishing = false;
+    playerPondSpotIndex = -1;
+    fishingPhase = 'waiting';
+    fishingPhaseTimer = 0;
+    const actor = rabbits[activeIndex];
+    actor.doll.setFishingRodVisible(false);
+    actor.doll.setCaughtFishColor(null);
+    updatePondHudText();
+  }
+
+  function showPlayerPondBubble(text: string, duration = 2.6): void {
+    const actor = rabbits[activeIndex];
+    actor.dialogueCloud.showTemporaryLine(text, duration);
+    playerPondCloudTimer = Math.max(playerPondCloudTimer, duration);
+  }
+
+  function isPlayerFreeForPond(): boolean {
+    const actor = rabbits[activeIndex];
+    return (
+      !isIndoors &&
+      !isDriving &&
+      !isBiking &&
+      playerBusRole === 'none' &&
+      !actor.vehicleTransition &&
+      !isWeddingPhotoActive &&
+      !dialogueBox.isOpen() &&
+      playerSlidePhase === 'none' &&
+      playerSpinnerSeatIndex === -1 &&
+      playerSwingSeatIndex === -1 &&
+      playerSeesawSeatIndex === -1 &&
+      playerSpinnerKnockedTimer <= 0
+    );
+  }
+
+  function toggleFishing(): void {
+    if (!isPlayerFreeForPond()) return;
+    const tr = t();
+    const actor = rabbits[activeIndex];
+    if (isFishing) {
+      if (fishingPhase === 'bite') {
+        const fish = tr.pond.catches[Math.floor(Math.random() * tr.pond.catches.length)];
+        lastCaughtLabel = fish.label;
+        fishingPhase = 'caught';
+        fishingPhaseTimer = 2.2;
+        pondToastTimer = 0;
+        actor.doll.setCaughtFishColor(fish.color);
+        actor.verticalVelocity = 3.8;
+        actor.isGrounded = false;
+        const yaw = actor.doll.root.rotation.y;
+        village.spawnPondRipple(
+          actor.doll.root.position.x + Math.sin(yaw) * 1.9,
+          actor.doll.root.position.z + Math.cos(yaw) * 1.9,
+          0xfff3c4,
+          2.5
+        );
+        showPlayerPondBubble(`${tr.pond.statusCaughtPrefix}${fish.label} ✨`, 3.0);
+        updatePondHudText();
+      } else {
+        stopFishing();
+      }
+      return;
+    }
+
+    const distToPond = Math.hypot(
+      actor.doll.root.position.x - POND_CENTER.x,
+      actor.doll.root.position.z - POND_CENTER.z
+    );
+    if (distToPond > POND_RADIUS + 3.2) {
+      showPlayerPondBubble(tr.pond.statusTooFar, 2.2);
+      return;
+    }
+
+    if (isRoasting) stopRoasting();
+    if (isFishing) stopFishing();
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    village.pondSpots.forEach((spot, idx) => {
+      const d = Math.hypot(actor.doll.root.position.x - spot.x, actor.doll.root.position.z - spot.z);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = idx;
+      }
+    });
+    for (const r of rabbits) {
+      if (r !== actor && r.pondSpotIndex === bestIdx) {
+        cancelNpcPond(r);
+      }
+    }
+    playerPondSpotIndex = bestIdx;
+    isFishing = true;
+    fishingPhase = 'waiting';
+    fishingPhaseTimer = 2.8 + Math.random() * 3.8;
+    pondToastTimer = 0;
+    actor.doll.setFishingRodVisible(true);
+    actor.doll.setCaughtFishColor(null);
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    playerController.clearQueuedActions();
+    updatePondHudText();
+  }
+
+  function triggerFeedDuck(): void {
+    if (!isPlayerFreeForPond()) return;
+    const tr = t();
+    const actor = rabbits[activeIndex];
+    const distToPond = Math.hypot(
+      actor.doll.root.position.x - POND_CENTER.x,
+      actor.doll.root.position.z - POND_CENTER.z
+    );
+    if (distToPond > POND_RADIUS + 3.2) {
+      showPlayerPondBubble(tr.pond.statusTooFar, 2.2);
+      return;
+    }
+    if (isFishing) stopFishing();
+    if (isRoasting) stopRoasting();
+    if (isFishing) stopFishing();
+    const pos = actor.doll.root.position;
+    actor.doll.root.rotation.y = Math.atan2(POND_CENTER.x - pos.x, POND_CENTER.z - pos.z);
+    playerFeedTimer = 0.65;
+    village.tossDuckFood(pos);
+    pondToastText = tr.pond.statusFedDuck;
+    pondToastTimer = 2.4;
+    updatePondHudText();
+  }
+
+  pondFishBtn.addEventListener('click', toggleFishing);
+  pondFeedBtn.addEventListener('click', triggerFeedDuck);
+
   // --- Interactive Merry-Go-Round (氹氹轉): sit, accelerate (inside or outside), get dizzy & fling off! ---
   const SPINNER_DIZZY_START_SPEED = 4.2;
   const SPINNER_GRAVITY = 20.0;
@@ -2161,11 +2369,129 @@ function init(): void {
     return lines[Math.floor(Math.random() * lines.length)];
   }
 
+  type InviteParkRideKind = 'spinner' | 'swing' | 'seesaw';
+
+  function isParkSeatReservedByNpc(anchor: THREE.Object3D): boolean {
+    return rabbits.some(
+      (r, idx) => idx !== activeIndex && r.parkState !== 'none' && r.parkSeatObject === anchor
+    );
+  }
+
+  function countReservedParkSeats(
+    seatAnchors: THREE.Object3D[],
+    playerSeatIndex: number
+  ): number {
+    let count = playerSeatIndex >= 0 ? 1 : 0;
+    for (let i = 0; i < seatAnchors.length; i++) {
+      if (i !== playerSeatIndex && isParkSeatReservedByNpc(seatAnchors[i])) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  function findOpenParkSeatIndex(
+    seatAnchors: THREE.Object3D[],
+    playerSeatIndex: number
+  ): number {
+    for (let i = 0; i < seatAnchors.length; i++) {
+      if (i !== playerSeatIndex && !isParkSeatReservedByNpc(seatAnchors[i])) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  function updateParkInviteBtn(
+    btn: HTMLButtonElement,
+    inviteText: string,
+    fullText: string,
+    used: number,
+    total: number
+  ): void {
+    const isFull = used >= total;
+    btn.textContent = isFull
+      ? `${fullText} (${total}/${total})`
+      : `${inviteText} (${used}/${total})`;
+    btn.disabled = isFull;
+  }
+
+  function findInviteCandidateForParkRide(
+    kind: InviteParkRideKind,
+    targetPos: THREE.Vector3
+  ): RabbitActor | null {
+    const candidates = rabbits
+      .map((r, idx) => ({
+        r,
+        idx,
+        busy:
+          r.bbqState !== 'none' || r.parkState !== 'none' || r.interactionMode !== 'none' ? 1 : 0,
+        d: r.doll.root.position.distanceTo(targetPos),
+      }))
+      .filter(
+        ({ r, idx }) =>
+          idx !== activeIndex &&
+          !r.staysAtHome &&
+          !r.photoPoseActive &&
+          !r.chapelDutyActive &&
+          r !== npcBusDriver &&
+          !r.isNpcDriving &&
+          !r.isNpcBiking &&
+          !r.isOnBus &&
+          !r.isRepairingLamp &&
+          !r.vehicleTransition &&
+          !r.inRingMatch &&
+          !(r.parkState !== 'none' && r.parkSpotKind === kind)
+      )
+      .sort((a, b) => a.busy - b.busy || a.d - b.d);
+
+    return candidates[0]?.r ?? null;
+  }
+
+  function sendInvitedBunnyToParkSeat(
+    actor: RabbitActor,
+    kind: InviteParkRideKind,
+    seatAnchor: THREE.Object3D,
+    targetPos: THREE.Vector3,
+    inviteLines: string[]
+  ): void {
+    cancelNpcBbq(actor);
+    cancelNpcPark(actor);
+    cancelNpcPond(actor);
+    if (actor.interactionMode !== 'none') {
+      clearInteraction(actor, false);
+    }
+    actor.knockedDownTimer = 0;
+    actor.kungfuPose = 'none';
+    actor.laiseeTimer = 0;
+    actor.laiseeTargetPos = null;
+    actor.pauseTimer = 0;
+    actor.parkSpotIndex = village.parkPlaySpots.findIndex(
+      (s) => s.kind === kind && s.seatObject === seatAnchor
+    );
+    actor.parkSpotKind = kind;
+    actor.parkSeatObject = seatAnchor;
+    actor.parkSpotTarget.copy(targetPos);
+    actor.parkState = 'walking';
+    actor.parkInvited = true;
+    actor.parkTimer = 22 + Math.random() * 8;
+    actor.parkCooldown = 0;
+    actor.dialogueCloud.showTemporaryLine(pickSpinnerLine(inviteLines), 3.4);
+  }
+
   function updateSpinnerHudText(): void {
     const tr = t().spinner;
     const isOnSpinner = playerSpinnerSeatIndex >= 0;
     spinnerToggleBtn.textContent = isOnSpinner ? tr.exitPrompt : tr.enterPrompt;
     spinnerSpinBtn.textContent = tr.spinBtn;
+    const usedSeats = countReservedParkSeats(village.spinner.seats, playerSpinnerSeatIndex);
+    updateParkInviteBtn(
+      spinnerInviteBtn,
+      tr.inviteBtn,
+      tr.fullBtn,
+      usedSeats,
+      village.spinner.seats.length
+    );
 
     const speed = village.spinner.getSpeed();
     const activeActor = rabbits[activeIndex];
@@ -2200,6 +2526,8 @@ function init(): void {
   function enterSpinner(): void {
     if (
       playerSpinnerSeatIndex >= 0 ||
+      playerSwingSeatIndex >= 0 ||
+      playerSeesawSeatIndex >= 0 ||
       playerSpinnerKnockedTimer > 0 ||
       isIndoors ||
       isDriving ||
@@ -2211,6 +2539,7 @@ function init(): void {
       return;
     }
     if (isRoasting) stopRoasting();
+    if (isFishing) stopFishing();
     playerSlidePhase = 'none';
     const actor = rabbits[activeIndex];
     village.spinner.updateMatrixWorld();
@@ -2301,7 +2630,30 @@ function init(): void {
     updateSpinnerHudText();
   }
 
+  function inviteBunnyToSpinner(): void {
+    if (playerSpinnerSeatIndex < 0 && !nearSpinner) return;
+    const seatIdx = findOpenParkSeatIndex(village.spinner.seats, playerSpinnerSeatIndex);
+    if (seatIdx < 0) {
+      updateSpinnerHudText();
+      return;
+    }
+    const seatAnchor = village.spinner.seats[seatIdx];
+    village.spinner.updateMatrixWorld();
+    seatAnchor.getWorldPosition(spinnerTmpPos);
+    const candidate = findInviteCandidateForParkRide('spinner', village.spinner.center);
+    if (!candidate) return;
+    sendInvitedBunnyToParkSeat(
+      candidate,
+      'spinner',
+      seatAnchor,
+      spinnerTmpPos,
+      t().spinner.inviteLines
+    );
+    updateSpinnerHudText();
+  }
+
   spinnerToggleBtn.addEventListener('click', toggleSpinner);
+  spinnerInviteBtn.addEventListener('click', inviteBunnyToSpinner);
   spinnerSpinBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     boostSpinner(2.5);
@@ -2371,6 +2723,16 @@ function init(): void {
       swingPushBtn.textContent = `${sTr.pushBtnPrefix}${occName}${sTr.pushBtnSuffix}`;
     }
 
+    const swingAnchors = village.swingSet.seats.map((s) => s.seatAnchor);
+    const usedSwingSeats = countReservedParkSeats(swingAnchors, playerSwingSeatIndex);
+    updateParkInviteBtn(
+      swingInviteBtn,
+      sTr.inviteBtn,
+      sTr.fullBtn,
+      usedSwingSeats,
+      swingAnchors.length
+    );
+
     const activeSeatIdx = isOnSwing ? playerSwingSeatIndex : pushIdx;
     if (activeSeatIdx >= 0) {
       const energyRatio = village.swingSet.getEnergyRatio(activeSeatIdx);
@@ -2394,6 +2756,7 @@ function init(): void {
     if (
       !seat ||
       playerSwingSeatIndex >= 0 ||
+      playerSeesawSeatIndex >= 0 ||
       playerSpinnerSeatIndex >= 0 ||
       playerSpinnerKnockedTimer > 0 ||
       isDriving ||
@@ -2488,12 +2851,568 @@ function init(): void {
     updateSwingHudText();
   }
 
+  function inviteBunnyToSwing(): void {
+    if (playerSwingSeatIndex < 0 && nearSitSwingIndex < 0 && nearPushSwingIndex < 0) return;
+    const anchors = village.swingSet.seats.map((s) => s.seatAnchor);
+    const seatIdx = findOpenParkSeatIndex(anchors, playerSwingSeatIndex);
+    if (seatIdx < 0) {
+      updateSwingHudText();
+      return;
+    }
+    const seat = village.swingSet.seats[seatIdx];
+    const candidate = findInviteCandidateForParkRide('swing', seat.restPos);
+    if (!candidate) return;
+    sendInvitedBunnyToParkSeat(
+      candidate,
+      'swing',
+      seat.seatAnchor,
+      seat.restPos,
+      t().swing.inviteLines
+    );
+    updateSwingHudText();
+  }
+
   swingToggleBtn.addEventListener('click', toggleSwing);
+  swingInviteBtn.addEventListener('click', inviteBunnyToSwing);
   swingPushBtn.addEventListener('click', () => {
     if (nearPushSwingIndex >= 0) {
       pushSwing(nearPushSwingIndex);
     }
   });
+
+  const seesawTmpPos = new THREE.Vector3();
+  const seesawCamTarget = new THREE.Vector3();
+
+  function isGiantSeesawRider(actor: RabbitActor): boolean {
+    return actor.doll.config.id === 'barnaby';
+  }
+
+  function getSeesawNpcOccupant(seatIndex: number): RabbitActor | null {
+    const seat = village.seesaw.seats[seatIndex];
+    if (!seat) return null;
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (
+        r.parkState === 'playing' &&
+        r.parkSpotKind === 'seesaw' &&
+        r.parkSeatObject === seat.seatAnchor
+      ) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  function getSeesawRider(seatIndex: number): RabbitActor | null {
+    if (playerSeesawSeatIndex === seatIndex) {
+      return rabbits[activeIndex] ?? null;
+    }
+    return getSeesawNpcOccupant(seatIndex);
+  }
+
+  function findSeesawParkSpotIndex(seatIndex: number): number {
+    const seat = village.seesaw.seats[seatIndex];
+    if (!seat) return -1;
+    return village.parkPlaySpots.findIndex(
+      (s) => s.kind === 'seesaw' && s.seatObject === seat.seatAnchor
+    );
+  }
+
+  function syncActorToSeesawSeat(actor: RabbitActor, seatIndex: number): void {
+    const seat = village.seesaw.seats[seatIndex];
+    if (!seat) return;
+    seat.seatAnchor.getWorldPosition(seesawTmpPos);
+    const bounce = village.seesaw.getSeatBounce(seatIndex);
+    actor.seesawBounceY = bounce.y;
+    actor.seesawBounceVy = bounce.vy;
+    actor.doll.root.position.set(seesawTmpPos.x, seesawTmpPos.y + bounce.y, seesawTmpPos.z);
+    actor.doll.root.rotation.set(0, seat.yaw, 0);
+  }
+
+  function updateSeesawHudText(): void {
+    const sTr = t().seesaw;
+    const isOnSeesaw = playerSeesawSeatIndex >= 0;
+    const canSit = isOnSeesaw || nearSitSeesawIndex >= 0;
+    const player = rabbits[activeIndex];
+    const isGiant = Boolean(player && isGiantSeesawRider(player));
+
+    seesawToggleBtn.classList.toggle('hidden', !canSit);
+    if (canSit) {
+      seesawToggleBtn.textContent = isOnSeesaw ? sTr.exitPrompt : sTr.enterPrompt;
+    }
+
+    const seesawAnchors = village.seesaw.seats.map((s) => s.seatAnchor);
+    const usedSeesawSeats = countReservedParkSeats(seesawAnchors, playerSeesawSeatIndex);
+    updateParkInviteBtn(
+      seesawInviteBtn,
+      sTr.inviteBtn,
+      sTr.fullBtn,
+      usedSeesawSeats,
+      seesawAnchors.length
+    );
+
+    seesawPumpBtn.classList.toggle('hidden', !isOnSeesaw);
+    if (isOnSeesaw) {
+      seesawPumpBtn.textContent = isGiant ? sTr.giantPumpBtn : sTr.pumpBtn;
+      const otherIdx = playerSeesawSeatIndex === 0 ? 1 : 0;
+      const hasPartner = getSeesawNpcOccupant(otherIdx) !== null;
+      const powerRatio = village.seesaw.getPowerRatio();
+      const giantPower = village.seesaw.getGiantPower();
+      if (isGiant) {
+        if (!hasPartner) {
+          seesawStatusEl.textContent = sTr.giantWaitHint;
+        } else if (giantPower >= 1.25) {
+          seesawStatusEl.textContent = sTr.giantMegaStatus;
+        } else if (giantPower >= 0.25) {
+          seesawStatusEl.textContent = sTr.giantBounceStatus;
+        } else {
+          seesawStatusEl.textContent = sTr.giantReadyHint;
+        }
+      } else if (powerRatio >= 0.78) {
+        seesawStatusEl.textContent = sTr.maxRockStatus;
+      } else if (powerRatio >= 0.3) {
+        seesawStatusEl.textContent = sTr.fasterStatus;
+      } else {
+        seesawStatusEl.textContent = sTr.ridingHint;
+      }
+    } else {
+      seesawStatusEl.textContent = '';
+    }
+  }
+
+  function enterSeesaw(seatIndex: number): void {
+    const seat = village.seesaw.seats[seatIndex];
+    if (
+      !seat ||
+      playerSeesawSeatIndex >= 0 ||
+      playerSwingSeatIndex >= 0 ||
+      playerSpinnerSeatIndex >= 0 ||
+      playerSpinnerKnockedTimer > 0 ||
+      isDriving ||
+      isBiking ||
+      playerBusRole !== 'none' ||
+      isRoasting ||
+      isIndoors ||
+      isWeddingPhotoActive ||
+      getSeesawNpcOccupant(seatIndex) !== null
+    ) {
+      return;
+    }
+    const actor = rabbits[activeIndex];
+    if (actor.vehicleTransition) return;
+    cancelNpcPark(actor);
+    for (const r of rabbits) {
+      if (r !== actor && r.parkState === 'walking' && r.parkSeatObject === seat.seatAnchor) {
+        cancelNpcPark(r);
+      }
+    }
+    village.seesaw.updateMatrixWorld();
+    village.seesaw.clearSeatBounce(seatIndex);
+    playerSeesawSeatIndex = seatIndex;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.seesawBounceY = 0;
+    actor.seesawBounceVy = 0;
+    actor.doll.setSelected(false);
+    syncActorToSeesawSeat(actor, seatIndex);
+    updateSeesawHudText();
+  }
+
+  function exitSeesaw(placeOutside = true): void {
+    if (playerSeesawSeatIndex < 0) return;
+    const actor = rabbits[activeIndex];
+    const seat = village.seesaw.seats[playerSeesawSeatIndex];
+    village.seesaw.clearSeatBounce(playerSeesawSeatIndex);
+    playerSeesawSeatIndex = -1;
+    actor.seesawBounceY = 0;
+    actor.seesawBounceVy = 0;
+    actor.doll.setSelected(true);
+    actor.doll.root.rotation.set(0, seat.yaw, 0);
+    if (placeOutside) {
+      const ex = seat.restPos.x;
+      const ez = seat.restPos.z + 1.28;
+      actor.doll.root.position.set(ex, getTerrainHeight(ex, ez), ez);
+      resolveCircleCollisions(actor.doll.root.position, 0.5, village.colliders);
+      actor.doll.root.position.y = getTerrainHeight(
+        actor.doll.root.position.x,
+        actor.doll.root.position.z
+      );
+    }
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    updateSeesawHudText();
+  }
+
+  function toggleSeesaw(): void {
+    if (playerSeesawSeatIndex >= 0) {
+      exitSeesaw(true);
+    } else if (nearSitSeesawIndex >= 0) {
+      enterSeesaw(nearSitSeesawIndex);
+    }
+  }
+
+  function pumpSeesaw(): void {
+    if (playerSeesawSeatIndex < 0) return;
+    const actor = rabbits[activeIndex];
+    const otherIdx = playerSeesawSeatIndex === 0 ? 1 : 0;
+    const partner = getSeesawNpcOccupant(otherIdx);
+    if (partner) {
+      partner.parkTimer = Math.max(partner.parkTimer, 14.0);
+    }
+    village.seesaw.pump(playerSeesawSeatIndex, isGiantSeesawRider(actor), partner !== null);
+    updateSeesawHudText();
+  }
+
+  function inviteBunnyToSeesaw(): void {
+    if (playerSeesawSeatIndex < 0 && nearSitSeesawIndex < 0) return;
+    const anchors = village.seesaw.seats.map((s) => s.seatAnchor);
+    const seatIdx = findOpenParkSeatIndex(anchors, playerSeesawSeatIndex);
+    if (seatIdx < 0) {
+      updateSeesawHudText();
+      return;
+    }
+    const seat = village.seesaw.seats[seatIdx];
+    const candidate = findInviteCandidateForParkRide('seesaw', seat.restPos);
+    if (!candidate) return;
+    sendInvitedBunnyToParkSeat(
+      candidate,
+      'seesaw',
+      seat.seatAnchor,
+      seat.restPos,
+      t().seesaw.inviteLines
+    );
+    updateSeesawHudText();
+  }
+
+  seesawToggleBtn.addEventListener('click', toggleSeesaw);
+  seesawPumpBtn.addEventListener('click', pumpSeesaw);
+  seesawInviteBtn.addEventListener('click', inviteBunnyToSeesaw);
+
+  // --- Autonomous NPC Playground AI (seesaw pumping, outside swing pushing to 360°, spinner speeding) ---
+  const npcSeesawPumpCooldowns = [2.5 + Math.random() * 3.5, 2.5 + Math.random() * 3.5];
+  const npcSeesawBurstRemaining = [0, 0];
+  const npcSeesawBurstStepTimers = [0, 0];
+
+  interface NpcSwingPushState {
+    actor: RabbitActor;
+    seatIndex: number;
+    pushTimer: number;
+    pushesDone: number;
+    extraLoopPushes: number;
+    reachedLoop: boolean;
+    finishTimer: number;
+    walkElapsed: number;
+  }
+  let npcSwingPusher: NpcSwingPushState | null = null;
+  let npcSwingPushCooldown = 4.5 + Math.random() * 5.5;
+  const npcSwingStandPos = new THREE.Vector3();
+
+  let npcSpinnerBoostCooldown = 3.5 + Math.random() * 4.5;
+  let npcSpinnerBurstTimer = 0;
+  let npcSpinnerTargetSpeed = 0;
+
+  function getSwingRider(seatIndex: number): RabbitActor | null {
+    if (playerSwingSeatIndex === seatIndex) {
+      return rabbits[activeIndex] ?? null;
+    }
+    return getSwingOccupant(seatIndex);
+  }
+
+  function getSwingPushStandPos(seatIndex: number, out: THREE.Vector3): THREE.Vector3 {
+    const seat = village.swingSet.seats[seatIndex];
+    const dist = 1.55;
+    out.set(
+      seat.restPos.x - Math.sin(seat.yaw) * dist,
+      0,
+      seat.restPos.z - Math.cos(seat.yaw) * dist
+    );
+    out.y = getTerrainHeight(out.x, out.z);
+    return out;
+  }
+
+  function clearNpcSwingPusher(cancelPark = true): void {
+    if (!npcSwingPusher) return;
+    const { actor } = npcSwingPusher;
+    if (
+      cancelPark &&
+      actor.parkState !== 'none' &&
+      actor.parkSpotKind === 'swing' &&
+      actor.parkSeatObject === null
+    ) {
+      cancelNpcPark(actor);
+    }
+    npcSwingPusher = null;
+    npcSwingPushCooldown = 9.0 + Math.random() * 10.0;
+  }
+
+  function isEligibleSwingPusher(actor: RabbitActor, index: number): boolean {
+    return (
+      index !== activeIndex &&
+      !actor.staysAtHome &&
+      !actor.photoPoseActive &&
+      !actor.chapelDutyActive &&
+      actor !== npcBusDriver &&
+      !actor.isNpcDriving &&
+      !actor.isNpcBiking &&
+      !actor.isOnBus &&
+      !actor.isRepairingLamp &&
+      actor.vehicleTransition === null &&
+      !actor.inRingMatch &&
+      actor.knockedDownTimer <= 0 &&
+      actor.interactionMode === 'none' &&
+      actor.bbqState === 'none' &&
+      actor.parkState === 'none' &&
+      actor.kungfuPose === 'none' &&
+      actor.flyTimer <= 0
+    );
+  }
+
+  function updateNpcPlaygroundAi(dt: number): void {
+    // 1. Seesaw (搖搖板): seated NPCs occasionally pump in playful bursts
+    for (let sIdx = 0; sIdx < village.seesaw.seats.length; sIdx++) {
+      const npc = !isWeddingPhotoActive ? getSeesawNpcOccupant(sIdx) : null;
+      if (!npc) {
+        npcSeesawBurstRemaining[sIdx] = 0;
+        npcSeesawBurstStepTimers[sIdx] = 0;
+        if (npcSeesawPumpCooldowns[sIdx] < 1.8) {
+          npcSeesawPumpCooldowns[sIdx] = 1.8 + Math.random() * 2.4;
+        }
+        continue;
+      }
+      if (npcSeesawBurstRemaining[sIdx] > 0) {
+        npcSeesawBurstStepTimers[sIdx] -= dt;
+        if (npcSeesawBurstStepTimers[sIdx] <= 0) {
+          const otherIdx = sIdx === 0 ? 1 : 0;
+          const otherRider = getSeesawRider(otherIdx);
+          const otherNpc = getSeesawNpcOccupant(otherIdx);
+          if (otherNpc) {
+            otherNpc.parkTimer = Math.max(otherNpc.parkTimer, 10.0);
+          }
+          const isGiant = isGiantSeesawRider(npc);
+          village.seesaw.pump(sIdx, isGiant, otherRider !== null);
+          npcSeesawBurstRemaining[sIdx]--;
+          npcSeesawBurstStepTimers[sIdx] = isGiant
+            ? 0.55 + Math.random() * 0.3
+            : 0.36 + Math.random() * 0.28;
+        }
+      } else {
+        npcSeesawPumpCooldowns[sIdx] -= dt;
+        if (npcSeesawPumpCooldowns[sIdx] <= 0) {
+          const isGiant = isGiantSeesawRider(npc);
+          npcSeesawBurstRemaining[sIdx] = isGiant
+            ? 2 + Math.floor(Math.random() * 2)
+            : 2 + Math.floor(Math.random() * 3);
+          npcSeesawBurstStepTimers[sIdx] = 0;
+          npcSeesawPumpCooldowns[sIdx] = isGiant
+            ? 6.5 + Math.random() * 6.0
+            : 3.2 + Math.random() * 5.0;
+          if (seesawLineCooldowns[sIdx] <= 0 && Math.random() < 0.55) {
+            npc.dialogueCloud.showTemporaryLine(pickSpinnerLine(t().seesaw.npcPumpLines), 2.5);
+            seesawLineCooldowns[sIdx] = 2.4;
+          }
+        }
+      }
+    }
+
+    // 2. Swing (千秋): an idle NPC occasionally walks behind a rider and pushes them into a 360° loop
+    if (isWeddingPhotoActive || isIndoors) {
+      clearNpcSwingPusher(true);
+    } else if (npcSwingPusher) {
+      const state = npcSwingPusher;
+      const { actor, seatIndex } = state;
+      const stillValid =
+        actor !== rabbits[activeIndex] &&
+        !actor.staysAtHome &&
+        !actor.photoPoseActive &&
+        !actor.chapelDutyActive &&
+        actor !== npcBusDriver &&
+        !actor.isNpcDriving &&
+        !actor.isNpcBiking &&
+        !actor.isOnBus &&
+        !actor.isRepairingLamp &&
+        actor.vehicleTransition === null &&
+        !actor.inRingMatch &&
+        actor.knockedDownTimer <= 0 &&
+        actor.interactionMode === 'none' &&
+        actor.bbqState === 'none' &&
+        actor.parkState !== 'none' &&
+        actor.parkSpotKind === 'swing' &&
+        actor.parkSeatObject === null;
+      const rider = getSwingRider(seatIndex);
+      if (!stillValid) {
+        clearNpcSwingPusher(false);
+      } else if (!rider) {
+        clearNpcSwingPusher(true);
+      } else {
+        if (rider !== rabbits[activeIndex]) {
+          rider.parkTimer = Math.max(rider.parkTimer, 10.0);
+        }
+        const seat = village.swingSet.seats[seatIndex];
+        if (actor.parkState === 'walking') {
+          state.walkElapsed += dt;
+          if (state.walkElapsed > 18.0) {
+            clearNpcSwingPusher(true);
+          } else {
+            getSwingPushStandPos(seatIndex, actor.parkSpotTarget);
+          }
+        } else {
+          actor.parkTimer = Math.max(actor.parkTimer, 8.0);
+          const dx = seat.restPos.x - actor.doll.root.position.x;
+          const dz = seat.restPos.z - actor.doll.root.position.z;
+          if (Math.hypot(dx, dz) > 0.05) {
+            actor.doll.root.rotation.y = Math.atan2(dx, dz);
+          }
+          if (state.finishTimer > 0) {
+            state.finishTimer -= dt;
+            if (state.finishTimer <= 0) {
+              clearNpcSwingPusher(true);
+            }
+          } else {
+            state.pushTimer -= dt;
+            if (state.pushTimer <= 0) {
+              const dotFwd = dx * Math.sin(seat.yaw) + dz * Math.cos(seat.yaw);
+              const preferredDir = dotFwd >= 0 ? -1 : 1;
+              const res = village.swingSet.push(seatIndex, preferredDir);
+              actor.pushTimer = 0.32;
+              state.pushesDone++;
+              const sTr = t().swing;
+              if (state.pushesDone === 1) {
+                actor.dialogueCloud.showTemporaryLine(pickSpinnerLine(sTr.npcPusherLines), 2.8);
+              }
+              if (res.isLooping && !swingWasLooping[seatIndex]) {
+                swingWasLooping[seatIndex] = true;
+                rider.dialogueCloud.showTemporaryLine(pickSpinnerLine(sTr.loopLines), 3.0);
+                if (playerSwingSeatIndex === seatIndex) {
+                  playerSpinnerCloudTimer = Math.max(playerSpinnerCloudTimer, 3.0);
+                }
+                swingLineCooldowns[seatIndex] = 2.0;
+              } else if (swingLineCooldowns[seatIndex] <= 0) {
+                const lines = res.isLooping ? sTr.loopLines : sTr.pushLines;
+                rider.dialogueCloud.showTemporaryLine(pickSpinnerLine(lines), 2.5);
+                if (playerSwingSeatIndex === seatIndex) {
+                  playerSpinnerCloudTimer = Math.max(playerSpinnerCloudTimer, 2.5);
+                }
+                swingLineCooldowns[seatIndex] = 1.5;
+              }
+              if (res.isLooping && !state.reachedLoop) {
+                state.reachedLoop = true;
+                state.extraLoopPushes = 1 + Math.floor(Math.random() * 2);
+              }
+              if (state.reachedLoop) {
+                if (state.extraLoopPushes > 0) {
+                  state.extraLoopPushes--;
+                  state.pushTimer = 0.68 + Math.random() * 0.25;
+                } else {
+                  state.finishTimer = 1.4 + Math.random() * 0.8;
+                }
+              } else if (state.pushesDone >= 7) {
+                state.finishTimer = 1.0;
+              } else {
+                state.pushTimer = 0.52 + Math.random() * 0.22;
+              }
+              if (playerSwingSeatIndex === seatIndex || nearPushSwingIndex === seatIndex) {
+                updateSwingHudText();
+              }
+            }
+          }
+        }
+      }
+    } else {
+      npcSwingPushCooldown -= dt;
+      if (npcSwingPushCooldown <= 0) {
+        const occupiedSeats: number[] = [];
+        for (let sIdx = 0; sIdx < village.swingSet.seats.length; sIdx++) {
+          if (getSwingRider(sIdx) !== null && !village.swingSet.isLooping(sIdx)) {
+            occupiedSeats.push(sIdx);
+          }
+        }
+        if (occupiedSeats.length === 0) {
+          npcSwingPushCooldown = 3.0 + Math.random() * 3.0;
+        } else {
+          const seatIndex = occupiedSeats[Math.floor(Math.random() * occupiedSeats.length)];
+          const standPos = getSwingPushStandPos(seatIndex, npcSwingStandPos);
+          let bestActor: RabbitActor | null = null;
+          let bestDist = 32;
+          for (let i = 0; i < rabbits.length; i++) {
+            const candidate = rabbits[i];
+            if (!isEligibleSwingPusher(candidate, i)) continue;
+            const d = candidate.doll.root.position.distanceTo(standPos);
+            if (d < bestDist) {
+              bestDist = d;
+              bestActor = candidate;
+            }
+          }
+          if (bestActor) {
+            bestActor.pauseTimer = 0;
+            bestActor.parkSpotIndex = -1;
+            bestActor.parkSpotKind = 'swing';
+            bestActor.parkSeatObject = null;
+            bestActor.parkSpotTarget.copy(standPos);
+            bestActor.parkState = 'walking';
+            bestActor.parkInvited = false;
+            bestActor.parkTimer = 18.0;
+            bestActor.parkCooldown = 0;
+            npcSwingPusher = {
+              actor: bestActor,
+              seatIndex,
+              pushTimer: 0.25,
+              pushesDone: 0,
+              extraLoopPushes: 0,
+              reachedLoop: false,
+              finishTimer: 0,
+              walkElapsed: 0,
+            };
+          } else {
+            npcSwingPushCooldown = 3.5 + Math.random() * 3.5;
+          }
+        }
+      }
+    }
+
+    // 3. Spinner (氹氹轉): seated NPCs occasionally spin it faster (sometimes turbo!)
+    const spinnerNpcs: RabbitActor[] = [];
+    if (!isWeddingPhotoActive) {
+      for (let i = 0; i < rabbits.length; i++) {
+        if (i === activeIndex) continue;
+        const r = rabbits[i];
+        if (r.parkState === 'playing' && r.parkSpotKind === 'spinner') {
+          spinnerNpcs.push(r);
+        }
+      }
+    }
+    if (spinnerNpcs.length === 0) {
+      npcSpinnerBurstTimer = 0;
+      if (npcSpinnerBoostCooldown < 2.2) {
+        npcSpinnerBoostCooldown = 2.2 + Math.random() * 2.5;
+      }
+    } else if (npcSpinnerBurstTimer > 0) {
+      npcSpinnerBurstTimer -= dt;
+      if (village.spinner.getSpeed() < npcSpinnerTargetSpeed) {
+        village.spinner.boost(dt * 4.0);
+      }
+    } else {
+      npcSpinnerBoostCooldown -= dt;
+      if (npcSpinnerBoostCooldown <= 0) {
+        const booster = spinnerNpcs[Math.floor(Math.random() * spinnerNpcs.length)];
+        const isTurbo = Math.random() < 0.38;
+        npcSpinnerTargetSpeed = isTurbo
+          ? 11.5 + Math.random() * 4.5
+          : 5.5 + Math.random() * 3.8;
+        npcSpinnerBurstTimer = isTurbo
+          ? 2.4 + Math.random() * 1.4
+          : 1.3 + Math.random() * 1.2;
+        npcSpinnerBoostCooldown = isTurbo
+          ? 8.0 + Math.random() * 6.0
+          : 4.5 + Math.random() * 5.0;
+        if (booster.dizzy < 0.65) {
+          booster.dialogueCloud.showTemporaryLine(pickSpinnerLine(t().spinner.npcBoostLines), 2.5);
+        }
+      }
+    }
+  }
 
   function selectRabbit(index: number): void {
     if (index < 0 || index >= rabbits.length) return;
@@ -2511,6 +3430,7 @@ function init(): void {
     exitBike(true);
     exitBus(true);
     stopRoasting();
+    stopFishing();
     exitSpinner(true);
     // Keep the previous rabbit seated on the swing as an NPC when switching away so you can walk over and push them!
     if (playerSwingSeatIndex >= 0 && index !== activeIndex) {
@@ -2528,6 +3448,23 @@ function init(): void {
       prevActor.verticalVelocity = 0;
       prevActor.isGrounded = true;
       updateSwingHudText();
+    }
+    // Keep the previous rabbit seated on the seesaw as an NPC so you can switch to Giant B and launch them!
+    if (playerSeesawSeatIndex >= 0 && index !== activeIndex) {
+      const keptIdx = playerSeesawSeatIndex;
+      const keptSeat = village.seesaw.seats[keptIdx];
+      playerSeesawSeatIndex = -1;
+      prevActor.parkState = 'playing';
+      prevActor.parkSpotKind = 'seesaw';
+      prevActor.parkSeatObject = keptSeat.seatAnchor;
+      prevActor.parkSpotTarget.copy(keptSeat.restPos);
+      prevActor.parkSpotIndex = findSeesawParkSpotIndex(keptIdx);
+      prevActor.parkTimer = 28.0;
+      prevActor.parkCooldown = 0;
+      prevActor.velocity.set(0, 0, 0);
+      prevActor.verticalVelocity = 0;
+      prevActor.isGrounded = true;
+      updateSeesawHudText();
     }
     playerSpinnerKnockedTimer = 0;
     playerSpinnerCloudTimer = 0;
@@ -2599,9 +3536,30 @@ function init(): void {
         return;
       }
     }
+    if (
+      targetActor.parkState === 'playing' &&
+      targetActor.parkSpotKind === 'seesaw' &&
+      targetActor.parkSeatObject
+    ) {
+      const seesawIdx = village.seesaw.seats.findIndex(
+        (s) => s.seatAnchor === targetActor.parkSeatObject
+      );
+      if (seesawIdx >= 0) {
+        cancelNpcPark(targetActor);
+        playerSeesawSeatIndex = seesawIdx;
+        activeIndex = index;
+        rabbits.forEach((actor) => actor.doll.setSelected(false));
+        pillButtons.forEach((btn, idx) => btn.classList.toggle('active', idx === activeIndex));
+        syncActorToSeesawSeat(targetActor, seesawIdx);
+        updateSeesawHudText();
+        return;
+      }
+    }
     activeIndex = index;
     rabbits.forEach((actor, idx) => {
-      actor.doll.setSelected(idx === activeIndex && playerSwingSeatIndex < 0);
+      actor.doll.setSelected(
+        idx === activeIndex && playerSwingSeatIndex < 0 && playerSeesawSeatIndex < 0
+      );
     });
     pillButtons.forEach((btn, idx) => {
       btn.classList.toggle('active', idx === activeIndex);
@@ -2635,6 +3593,7 @@ function init(): void {
     if (isBiking) return bike.root.rotation.y;
     if (playerBusRole === 'driver') return bus.root.rotation.y;
     if (playerSwingSeatIndex >= 0) return village.swingSet.seats[playerSwingSeatIndex].yaw;
+    if (playerSeesawSeatIndex >= 0) return village.seesaw.seats[playerSeesawSeatIndex].yaw;
     return rabbits[activeIndex].doll.root.rotation.y;
   }
 
@@ -2825,6 +3784,8 @@ function init(): void {
     ctrlKungfuEl.textContent = tr.controls.kungfu;
     ctrlShoveEl.textContent = tr.controls.shove;
     ctrlTalkEl.textContent = tr.controls.talk;
+    ctrlFishEl.textContent = tr.controls.fish;
+    ctrlFeedDuckEl.textContent = tr.controls.feedDuck;
     ctrlOrbitEl.textContent = tr.controls.orbit;
     ctrlZoomEl.textContent = tr.controls.zoom;
     ctrlClickKeyEl.textContent = tr.controls.clickRabbitKey;
@@ -2843,8 +3804,10 @@ function init(): void {
       actor.dialogueCloud.refreshLocale();
     });
     updateBbqHudText();
+    updatePondHudText();
     updateSpinnerHudText();
     updateSwingHudText();
+    updateSeesawHudText();
     updateCarHudText();
     updateBikeHudText();
     updateBusHudText();
@@ -2872,9 +3835,11 @@ function init(): void {
       !isBiking &&
       playerBusRole === 'none' &&
       !isRoasting &&
+      !isFishing &&
       playerSlidePhase === 'none' &&
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
+      playerSeesawSeatIndex === -1 &&
       playerSpinnerKnockedTimer <= 0
   );
 
@@ -2961,13 +3926,23 @@ function init(): void {
         toggleSpinner();
       } else if (playerSwingSeatIndex >= 0 || nearSitSwingIndex >= 0 || nearPushSwingIndex >= 0) {
         toggleSwing();
+      } else if (playerSeesawSeatIndex >= 0 || nearSitSeesawIndex >= 0) {
+        toggleSeesaw();
       } else if (nearWeddingPhoto) {
         enterWeddingPhoto();
       } else if (nearTalkRabbit) {
         startTalkingToNearest();
       }
-    } else if (e.code === 'KeyG' && !e.repeat && playerBusRole !== 'none') {
-      boardNearbyBunniesOntoBus(4);
+    } else if (e.code === 'KeyG' && !e.repeat) {
+      if (playerBusRole !== 'none') {
+        boardNearbyBunniesOntoBus(4);
+      } else if (playerSpinnerSeatIndex >= 0 || nearSpinner) {
+        inviteBunnyToSpinner();
+      } else if (playerSwingSeatIndex >= 0 || nearSitSwingIndex >= 0 || nearPushSwingIndex >= 0) {
+        inviteBunnyToSwing();
+      } else if (playerSeesawSeatIndex >= 0 || nearSitSeesawIndex >= 0) {
+        inviteBunnyToSeesaw();
+      }
     } else if (e.code === 'KeyR' && !e.repeat) {
       if (playerBusRole !== 'none' || nearBus) {
         handleBusPassengerBtn();
@@ -2978,9 +3953,18 @@ function init(): void {
         isSpinKeyHeld = true;
       } else if (nearPushSwingIndex >= 0) {
         pushSwing(nearPushSwingIndex);
+      } else if (playerSeesawSeatIndex >= 0) {
+        pumpSeesaw();
       }
+    } else if (e.code === 'Space' && !e.repeat && playerSeesawSeatIndex >= 0) {
+      e.preventDefault();
+      pumpSeesaw();
     } else if (e.code === 'KeyP' && !e.repeat) {
       triggerPlayerShove();
+    } else if (e.code === 'KeyH' && !e.repeat) {
+      toggleFishing();
+    } else if (e.code === 'KeyB' && !e.repeat) {
+      triggerFeedDuck();
     } else if (e.code === 'KeyV' && !e.repeat) {
       setLockBackMode(!isLockBackMode);
     }
@@ -3123,8 +4107,10 @@ function init(): void {
     if (isIndoors) {
       // Cozy indoor bedroom loop
       bbqPromptEl.classList.add('hidden');
+      pondPromptEl.classList.add('hidden');
       spinnerPromptEl.classList.add('hidden');
       swingPromptEl.classList.add('hidden');
+      seesawPromptEl.classList.add('hidden');
       followCamera.dizzyAmount = 0;
       dizzyVignetteEl.style.opacity = '0';
       carPromptEl.classList.add('hidden');
@@ -3720,6 +4706,20 @@ function init(): void {
         justLanded: false,
         sitting: true,
       });
+    } else if (playerSeesawSeatIndex >= 0) {
+      // Seated on the seesaw (or briefly launched airborne by Giant B before landing back!)
+      syncActorToSeesawSeat(activeActor, playerSeesawSeatIndex);
+      const isSeesawAirborne = activeActor.seesawBounceY > 0.08;
+      activeActor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 0,
+        maxSpeed: 4.5,
+        verticalVelocity: isSeesawAirborne ? activeActor.seesawBounceVy : 0,
+        isGrounded: !isSeesawAirborne,
+        justLanded: false,
+        sitting: !isSeesawAirborne,
+      });
     } else if (playerSlidePhase !== 'none') {
       // Player bunny is climbing up the wooden stairs (梯級) and sliding down the pink chute!
       const sp = village.slidePath;
@@ -3808,6 +4808,76 @@ function init(): void {
         justLanded: false,
         biking: true,
       });
+    } else if (isFishing && playerPondSpotIndex >= 0) {
+      if (playerController.hasMovementInput()) {
+        stopFishing();
+      } else {
+        const spot = village.pondSpots[playerPondSpotIndex];
+        activeActor.doll.root.position.x = THREE.MathUtils.lerp(
+          activeActor.doll.root.position.x,
+          spot.x,
+          1 - Math.exp(-10 * dt)
+        );
+        activeActor.doll.root.position.z = THREE.MathUtils.lerp(
+          activeActor.doll.root.position.z,
+          spot.z,
+          1 - Math.exp(-10 * dt)
+        );
+        if (!activeActor.isGrounded || activeActor.verticalVelocity > 0 || activeActor.doll.root.position.y > spot.y + 0.005) {
+          activeActor.verticalVelocity -= 24 * dt;
+          activeActor.doll.root.position.y += activeActor.verticalVelocity * dt;
+          if (activeActor.doll.root.position.y <= spot.y) {
+            activeActor.doll.root.position.y = spot.y;
+            activeActor.verticalVelocity = 0;
+            activeActor.isGrounded = true;
+          }
+        } else {
+          activeActor.doll.root.position.y = THREE.MathUtils.lerp(
+            activeActor.doll.root.position.y,
+            spot.y,
+            1 - Math.exp(-12 * dt)
+          );
+        }
+        const pondYaw = Math.atan2(POND_CENTER.x - spot.x, POND_CENTER.z - spot.z);
+        const diff = Math.atan2(
+          Math.sin(pondYaw - activeActor.doll.root.rotation.y),
+          Math.cos(pondYaw - activeActor.doll.root.rotation.y)
+        );
+        activeActor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+        activeActor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: activeActor.verticalVelocity,
+          isGrounded: activeActor.isGrounded,
+          justLanded: false,
+          fishing: true,
+          fishingBite: fishingPhase === 'bite',
+        });
+
+        fishingPhaseTimer -= dt;
+        if (fishingPhase === 'waiting' && fishingPhaseTimer <= 0) {
+          fishingPhase = 'bite';
+          fishingPhaseTimer = 3.2;
+          village.spawnPondRipple(
+            spot.x + Math.sin(pondYaw) * 1.9,
+            spot.z + Math.cos(pondYaw) * 1.9,
+            0xffffff,
+            2.3
+          );
+          updatePondHudText();
+        } else if (fishingPhase === 'bite' && fishingPhaseTimer <= 0) {
+          fishingPhase = 'waiting';
+          fishingPhaseTimer = 2.5 + Math.random() * 3.5;
+          updatePondHudText();
+        } else if (fishingPhase === 'caught' && fishingPhaseTimer <= 0) {
+          activeActor.doll.setCaughtFishColor(null);
+          fishingPhase = 'waiting';
+          fishingPhaseTimer = 2.8 + Math.random() * 3.8;
+          updatePondHudText();
+        }
+      }
     } else if (isRoasting && playerBbqSeatIndex >= 0) {
       // Sit cozily on the wooden stool facing the campfire while roasting!
       const seat = village.bbqSeats[playerBbqSeatIndex];
@@ -3835,6 +4905,9 @@ function init(): void {
       if (playerSwingPushTimer > 0) {
         playerSwingPushTimer = Math.max(0, playerSwingPushTimer - dt);
       }
+      if (playerFeedTimer > 0) {
+        playerFeedTimer = Math.max(0, playerFeedTimer - dt);
+      }
       playerController.update(
         activeActor,
         followCamera.yaw,
@@ -3843,7 +4916,8 @@ function init(): void {
         village.colliders,
         false,
         undefined,
-        playerSwingPushTimer > 0
+        playerSwingPushTimer > 0,
+        playerFeedTimer > 0
       );
     }
 
@@ -3865,9 +4939,11 @@ function init(): void {
       !onBusAsPlayer &&
       !playerBusyTransition &&
       !isRoasting &&
+      !isFishing &&
       playerSlidePhase === 'none' &&
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
+      playerSeesawSeatIndex === -1 &&
       playerSpinnerKnockedTimer <= 0
     ) {
       const distToTramp = Math.hypot(
@@ -3958,11 +5034,41 @@ function init(): void {
       distToBbq < 4.4;
     bbqPromptEl.classList.toggle('hidden', !nearBbq);
 
+    // Village pond proximity & fishing / duck-feeding prompt
+    if (pondToastTimer > 0) {
+      pondToastTimer = Math.max(0, pondToastTimer - dt);
+      if (pondToastTimer === 0) {
+        pondToastText = '';
+        updatePondHudText();
+      }
+    }
+    if (playerPondCloudTimer > 0) {
+      playerPondCloudTimer = Math.max(0, playerPondCloudTimer - dt);
+    }
+    const distToPond = Math.hypot(
+      activePos.x - POND_CENTER.x,
+      activePos.z - POND_CENTER.z
+    );
+    nearPond =
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq &&
+      (isFishing || distToPond < POND_RADIUS + 3.2);
+    pondPromptEl.classList.toggle('hidden', !nearPond);
+
     // Merry-go-round (氹氹轉) proximity & riding prompt
     const distToSpinner = Math.hypot(
       activePos.x - village.spinner.center.x,
       activePos.z - village.spinner.center.z
     );
+    const prevNearSpinner = nearSpinner;
     nearSpinner =
       !isWeddingPhotoActive &&
       !isTalking &&
@@ -3971,7 +5077,10 @@ function init(): void {
       !onBusAsPlayer &&
       !playerBusyTransition &&
       !isRoasting &&
+      !isFishing &&
       playerSlidePhase === 'none' &&
+      playerSeesawSeatIndex === -1 &&
+      playerSwingSeatIndex === -1 &&
       playerSpinnerKnockedTimer <= 0 &&
       !nearCar &&
       !nearBike &&
@@ -3980,6 +5089,9 @@ function init(): void {
       distToSpinner < 4.0;
     const showSpinnerPrompt =
       !isWeddingPhotoActive && !isTalking && (playerSpinnerSeatIndex >= 0 || nearSpinner);
+    if (nearSpinner !== prevNearSpinner) {
+      updateSpinnerHudText();
+    }
     spinnerPromptEl.classList.toggle('hidden', !showSpinnerPrompt);
     if (!showSpinnerPrompt) {
       isSpinKeyHeld = false;
@@ -3998,9 +5110,11 @@ function init(): void {
       !onBusAsPlayer &&
       !playerBusyTransition &&
       !isRoasting &&
+      !isFishing &&
       playerSlidePhase === 'none' &&
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
+      playerSeesawSeatIndex === -1 &&
       playerSpinnerKnockedTimer <= 0 &&
       !nearCar &&
       !nearBike &&
@@ -4032,6 +5146,48 @@ function init(): void {
     }
     swingPromptEl.classList.toggle('hidden', !showSwingPrompt);
 
+    // Pastel seesaw (搖搖板) proximity — sit on an empty seat, press R / Space to pump!
+    const prevSitSeesawIdx = nearSitSeesawIndex;
+    nearSitSeesawIndex = -1;
+    if (
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !isRoasting &&
+      !isFishing &&
+      playerSlidePhase === 'none' &&
+      playerSpinnerSeatIndex === -1 &&
+      playerSwingSeatIndex === -1 &&
+      playerSeesawSeatIndex === -1 &&
+      playerSpinnerKnockedTimer <= 0 &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq &&
+      !nearSpinner &&
+      !nearSwing
+    ) {
+      let bestDist = 3.9;
+      for (const seat of village.seesaw.seats) {
+        if (getSeesawNpcOccupant(seat.index) !== null) continue;
+        const d = Math.hypot(activePos.x - seat.restPos.x, activePos.z - seat.restPos.z);
+        if (d < bestDist) {
+          bestDist = d;
+          nearSitSeesawIndex = seat.index;
+        }
+      }
+    }
+    const nearSeesaw = nearSitSeesawIndex >= 0;
+    const showSeesawPrompt =
+      !isWeddingPhotoActive && !isTalking && (playerSeesawSeatIndex >= 0 || nearSeesaw);
+    if (nearSitSeesawIndex !== prevSitSeesawIdx) {
+      updateSeesawHudText();
+    }
+    seesawPromptEl.classList.toggle('hidden', !showSeesawPrompt);
+
     // Cottage front-door proximity (hidden while riding or near vehicle/BBQ)
     let closestDoor: CottageDoorSpot | null = null;
     if (
@@ -4047,8 +5203,10 @@ function init(): void {
       !nearBbq &&
       !nearSpinner &&
       !nearSwing &&
+      !nearSeesaw &&
       playerSpinnerSeatIndex === -1 &&
-      playerSwingSeatIndex === -1
+      playerSwingSeatIndex === -1 &&
+      playerSeesawSeatIndex === -1
     ) {
       let bestD = 3.1;
       for (const door of village.cottageDoors) {
@@ -4074,9 +5232,11 @@ function init(): void {
       !isBiking &&
       !onBusAsPlayer &&
       !isRoasting &&
+      !isFishing &&
       playerSlidePhase === 'none' &&
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
+      playerSeesawSeatIndex === -1 &&
       playerSpinnerKnockedTimer <= 0 &&
       !playerBusyTransition &&
       !nearCar &&
@@ -4084,6 +5244,7 @@ function init(): void {
       !nearBus &&
       !nearBbq &&
       !nearSpinner &&
+      !nearSeesaw &&
       !nearDoor &&
       brideActor &&
       groomActor
@@ -4111,9 +5272,11 @@ function init(): void {
       !isBiking &&
       !onBusAsPlayer &&
       !isRoasting &&
+      !isFishing &&
       playerSlidePhase === 'none' &&
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
+      playerSeesawSeatIndex === -1 &&
       playerSpinnerKnockedTimer <= 0 &&
       !playerBusyTransition
     ) {
@@ -4147,8 +5310,10 @@ function init(): void {
       nearCar ||
       nearBike ||
       nearBbq ||
+      nearPond ||
       showSpinnerPrompt ||
       showSwingPrompt ||
+      showSeesawPrompt ||
       Boolean(nearDoor) ||
       nearWeddingPhoto;
     talkPromptEl.classList.toggle('hidden', !nearTalkRabbit || isWeddingPhotoActive);
@@ -4157,6 +5322,7 @@ function init(): void {
     if (isRoasting) {
       if (!nearBbq) {
         stopRoasting();
+    stopFishing();
       } else {
         // Gently face the campfire when standing still and roasting
         const speed = Math.hypot(activeActor.velocity.x, activeActor.velocity.z);
@@ -4176,10 +5342,12 @@ function init(): void {
         if (roastElapsed >= 2.6 && !roastReadyShown) {
           roastReadyShown = true;
           updateBbqHudText();
+    updatePondHudText();
         }
       }
     }
 
+    // Pond callbacks reused per frame to avoid allocations
     updateRabbitInteractions(
       rabbits,
       activeIndex,
@@ -4190,7 +5358,10 @@ function init(): void {
       village.boxingRingCenter,
       village.parkPlaySpots,
       playerSpinnerSeatIndex >= 0 ? village.spinner.seats[playerSpinnerSeatIndex] : null,
-      playerSwingSeatIndex >= 0 ? village.swingSet.seats[playerSwingSeatIndex].seatAnchor : null
+      playerSwingSeatIndex >= 0 ? village.swingSet.seats[playerSwingSeatIndex].seatAnchor : null,
+      playerSeesawSeatIndex >= 0 ? village.seesaw.seats[playerSeesawSeatIndex].seatAnchor : null,
+      village.pondSpots,
+      playerPondSpotIndex
     );
 
     for (let i = 0; i < rabbits.length; i++) {
@@ -4245,7 +5416,11 @@ function init(): void {
             village.bbqSpot,
             village.slidePath,
             thorScarf.isLightningFor(actor),
-            activePos
+            activePos,
+            {
+              tossDuckFood: village.tossDuckFood,
+              spawnPondRipple: village.spawnPondRipple,
+            }
           );
         }
       }
@@ -4262,7 +5437,8 @@ function init(): void {
         (isPlayer &&
           !thorScarf.isActiveFor(actor) &&
           !actor.photoPoseActive &&
-          playerSpinnerCloudTimer <= 0) ||
+          playerSpinnerCloudTimer <= 0 &&
+          playerPondCloudTimer <= 0) ||
         actor.talkingToPlayer ||
         isPolaroidOpen();
       actor.dialogueCloud.update(
@@ -4286,7 +5462,7 @@ function init(): void {
       rabbits,
       activeIndex,
       isDriving || isBiking || onBusAsPlayer,
-      isRoasting || playerSpinnerSeatIndex >= 0 || playerSwingSeatIndex >= 0
+      isRoasting || isFishing || playerSpinnerSeatIndex >= 0 || playerSwingSeatIndex >= 0 || playerSeesawSeatIndex >= 0
     );
 
     // --- Vehicle Physical Space & Launch-Into-The-Air Collisions ---
@@ -4416,8 +5592,10 @@ function init(): void {
             const launchSpeed = THREE.MathUtils.clamp(Math.abs(v.speed) * 1.15, 7.5, 16);
             if (isPlayer) {
               if (isRoasting) stopRoasting();
+    if (isFishing) stopFishing();
               if (playerSpinnerSeatIndex >= 0) exitSpinner(false);
               if (playerSwingSeatIndex >= 0) exitSwing(false);
+              if (playerSeesawSeatIndex >= 0) exitSeesaw(false);
               actor.velocity.set(0, 0, 0);
               actor.knockVelocity.set(hitDirX * launchSpeed, 0, hitDirZ * launchSpeed);
               actor.verticalVelocity = 12.5 + v.tier * 1.2;
@@ -4427,6 +5605,7 @@ function init(): void {
               }
             } else if (actor.knockedDownTimer <= 0.4) {
               cancelNpcBbq(actor);
+              cancelNpcPond(actor);
               actor.knockVelocity.set(hitDirX * launchSpeed, 0, hitDirZ * launchSpeed);
               actor.verticalVelocity = 12.0 + v.tier * 1.4;
               actor.isGrounded = false;
@@ -4453,6 +5632,8 @@ function init(): void {
     if (isSpinKeyHeld && showSpinnerPrompt) {
       village.spinner.boost(dt * 4.8);
     }
+
+    updateNpcPlaygroundAi(dt);
 
     village.update(dt, elapsed, focusPos);
 
@@ -4482,6 +5663,34 @@ function init(): void {
             occ.parkTimer = Math.max(occ.parkTimer, 1.8);
           }
         }
+      }
+    }
+
+    // Keep seesaw riders locked to their seats (plus any Giant B catapult arc) with zero frame lag
+    for (let sIdx = 0; sIdx < village.seesaw.seats.length; sIdx++) {
+      if (seesawLineCooldowns[sIdx] > 0) {
+        seesawLineCooldowns[sIdx] = Math.max(0, seesawLineCooldowns[sIdx] - dt);
+      }
+      const rider = getSeesawRider(sIdx);
+      if (!rider) {
+        village.seesaw.clearSeatBounce(sIdx);
+        continue;
+      }
+      syncActorToSeesawSeat(rider, sIdx);
+      if (playerSeesawSeatIndex !== sIdx) {
+        if (rider.seesawBounceY > 0.05 || village.seesaw.getPowerRatio() > 0.25) {
+          rider.parkTimer = Math.max(rider.parkTimer, 2.2);
+        }
+      }
+      const launchPower = village.seesaw.consumeLaunchPower(sIdx);
+      if (launchPower > 0 && seesawLineCooldowns[sIdx] <= 0) {
+        const sTr = t().seesaw;
+        const lines = launchPower >= 1.15 ? sTr.megaBounceLines : sTr.bounceLines;
+        rider.dialogueCloud.showTemporaryLine(pickSpinnerLine(lines), 2.8);
+        if (playerSeesawSeatIndex === sIdx) {
+          playerSpinnerCloudTimer = Math.max(playerSpinnerCloudTimer, 2.8);
+        }
+        seesawLineCooldowns[sIdx] = 1.6;
       }
     }
 
@@ -4592,6 +5801,15 @@ function init(): void {
       }
     }
 
+    // Refresh seesaw status HUD while visible
+    if (showSeesawPrompt) {
+      seesawHudRefreshTimer -= dt;
+      if (seesawHudRefreshTimer <= 0) {
+        seesawHudRefreshTimer = 0.12;
+        updateSeesawHudText();
+      }
+    }
+
     // Apply subtle camera wobble & dizzy vignette for the active player rabbit
     const playerDizzy = activeActor.dizzy;
     followCamera.dizzyAmount = playerDizzy;
@@ -4618,6 +5836,14 @@ function init(): void {
       const lift = THREE.MathUtils.clamp(village.swingSet.getEnergyRatio(playerSwingSeatIndex) * 1.4, 0, 1.8);
       swingCamTarget.set(seat.restPos.x, seat.restPos.y + lift, seat.restPos.z);
       cameraTargetPos = swingCamTarget;
+    } else if (playerSeesawSeatIndex >= 0) {
+      const maxBounce = Math.max(
+        village.seesaw.getSeatBounce(0).y,
+        village.seesaw.getSeatBounce(1).y
+      );
+      const lift = 0.65 + Math.min(maxBounce * 0.45, 4.2);
+      seesawCamTarget.set(village.seesaw.center.x, village.seesaw.center.y + lift, village.seesaw.center.z);
+      cameraTargetPos = seesawCamTarget;
     }
     followCamera.update(cameraTargetPos, dt);
 

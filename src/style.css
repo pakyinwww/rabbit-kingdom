@@ -486,6 +486,81 @@ body,
   padding-right: 4px;
 }
 
+.pond-prompt {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(240, 251, 255, 0.92);
+  border: 1.5px solid rgba(92, 192, 214, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 26px rgba(42, 128, 152, 0.22);
+  z-index: 12;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.pond-prompt.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(8px);
+}
+
+.pond-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.pond-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.pond-btn.primary {
+  background: linear-gradient(135deg, #3cb4d4, #2b8eb0);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(43, 142, 176, 0.35);
+}
+
+.pond-btn.primary.bite {
+  background: linear-gradient(135deg, #ff7c43, #e64c3c);
+  box-shadow: 0 3px 14px rgba(230, 76, 60, 0.5);
+  animation: pond-bite-pulse 0.55s ease-in-out infinite alternate;
+}
+
+@keyframes pond-bite-pulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.07);
+  }
+}
+
+.pond-btn.secondary {
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-main);
+  border: 1px solid rgba(92, 150, 168, 0.28);
+}
+
+.pond-status {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1f6f8b;
+  padding-right: 4px;
+}
+
 .spinner-prompt {
   position: fixed;
   bottom: 72px;
@@ -624,10 +699,92 @@ body,
   white-space: nowrap;
 }
 
-.swing-status:empty {
+.seesaw-prompt {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(240, 249, 255, 0.92);
+  border: 1.5px solid rgba(110, 184, 232, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 26px rgba(56, 122, 176, 0.22);
+  z-index: 12;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.seesaw-prompt.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(8px);
+}
+
+.seesaw-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.seesaw-btn.hidden {
   display: none;
 }
 
+.seesaw-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.seesaw-btn:active {
+  transform: scale(0.96);
+}
+
+.seesaw-btn.primary {
+  background: linear-gradient(135deg, #5eb2ea, #3b8ec9);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(59, 142, 201, 0.34);
+}
+
+.seesaw-btn.secondary {
+  background: rgba(255, 255, 255, 0.94);
+  color: #25689a;
+  border: 1px solid rgba(82, 160, 214, 0.42);
+}
+
+.seesaw-status {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #256c9e;
+  padding-right: 4px;
+  white-space: nowrap;
+}
+
+.spinner-btn.hidden {
+  display: none;
+}
+
+.spinner-btn:disabled,
+.swing-btn:disabled,
+.seesaw-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+  transform: none;
+  filter: none;
+}
+
+.seesaw-status:empty,
+.swing-status:empty,
 .spinner-status:empty {
   display: none;
 }
@@ -1577,8 +1734,10 @@ body,
   }
 
   .bbq-prompt,
+  .pond-prompt,
   .spinner-prompt,
   .swing-prompt,
+  .seesaw-prompt,
   .car-prompt,
   .bike-prompt,
   .bus-prompt,
@@ -1599,8 +1758,10 @@ body,
   }
 
   .bbq-btn,
+  .pond-btn,
   .spinner-btn,
   .swing-btn,
+  .seesaw-btn,
   .car-btn,
   .bike-btn,
   .bus-btn,
@@ -1633,6 +1794,7 @@ body,
   }
 
   .bbq-status,
+  .pond-status,
   .car-status,
   .bike-status,
   .bus-status,
@@ -1724,8 +1886,10 @@ body,
   }
 
   .bbq-prompt,
+  .pond-prompt,
   .spinner-prompt,
   .swing-prompt,
+  .seesaw-prompt,
   .car-prompt,
   .bike-prompt,
   .bus-prompt,

@@ -1,3 +1,7 @@
+import { BATCH1_LINES_EN, BATCH1_LINES_ZH } from './extraDialoguesBatch1';
+import { BATCH2_LINES_EN, BATCH2_LINES_ZH } from './extraDialoguesBatch2';
+import { BATCH3_LINES_EN, BATCH3_LINES_ZH } from './extraDialoguesBatch3';
+
 export type Locale = 'zh-TW' | 'en';
 
 export type BbqFoodId = 'marshmallow' | 'sausage' | 'corn' | 'carrot' | 'sweetPotato';
@@ -15,6 +19,8 @@ export interface Translations {
     kungfu: string;
     shove: string;
     talk: string;
+    fish: string;
+    feedDuck: string;
     orbit: string;
     zoom: string;
     clickRabbitKey: string;
@@ -60,16 +66,35 @@ export interface Translations {
     foods: Record<BbqFoodId, string>;
     npcLines: string[];
   };
+  pond: {
+    promptFishStart: string;
+    promptFishStop: string;
+    promptFishReel: string;
+    promptFeedDuck: string;
+    statusFishing: string;
+    statusBite: string;
+    statusCaughtPrefix: string;
+    statusFedDuck: string;
+    statusTooFar: string;
+    catches: Array<{ label: string; color: string }>;
+    npcFishLines: string[];
+    npcCatchLines: string[];
+    npcFeedLines: string[];
+  };
   spinner: {
     enterPrompt: string;
     exitPrompt: string;
     spinBtn: string;
+    inviteBtn: string;
+    fullBtn: string;
+    inviteLines: string[];
     speedFast: string;
     speedTurbo: string;
     dizzyLabel: string;
     dizzyLines1: string[];
     dizzyLines2: string[];
     flingLines: string[];
+    npcBoostLines: string[];
   };
   swing: {
     enterPrompt: string;
@@ -77,12 +102,35 @@ export interface Translations {
     pushBtnPrefix: string;
     pushBtnSuffix: string;
     pushBtnGeneric: string;
+    inviteBtn: string;
+    fullBtn: string;
+    inviteLines: string[];
     swingingHint: string;
     higherStatus: string;
     almostLoopStatus: string;
     loopStatus: string;
     pushLines: string[];
     loopLines: string[];
+    npcPusherLines: string[];
+  };
+  seesaw: {
+    enterPrompt: string;
+    exitPrompt: string;
+    pumpBtn: string;
+    giantPumpBtn: string;
+    inviteBtn: string;
+    fullBtn: string;
+    inviteLines: string[];
+    ridingHint: string;
+    fasterStatus: string;
+    maxRockStatus: string;
+    giantWaitHint: string;
+    giantReadyHint: string;
+    giantBounceStatus: string;
+    giantMegaStatus: string;
+    bounceLines: string[];
+    megaBounceLines: string[];
+    npcPumpLines: string[];
   };
   car: {
     enterPrompt: string;
@@ -183,6 +231,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       kungfu: '功夫 🥋',
       shove: '推推 👋',
       talk: '傾偈 💬',
+      fish: '釣魚 🎣',
+      feedDuck: '餵鴨 🦆',
       orbit: '旋轉視角',
       zoom: '縮放',
       clickRabbitKey: '點擊兔兔',
@@ -245,10 +295,55 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '我有帶胃口，冇帶食物😋',
       ],
     },
+    pond: {
+      promptFishStart: '按 H 釣魚 🎣',
+      promptFishStop: '按 H 收竿',
+      promptFishReel: '按 H 拉竿！🐟',
+      promptFeedDuck: '按 B 餵鴨 🦆',
+      statusFishing: '靜靜等魚上釣…',
+      statusBite: '有魚上釣啦！快按 H 拉竿！',
+      statusCaughtPrefix: '釣到啦！',
+      statusFedDuck: '鴨仔開開心心游緊過嚟食！🦆',
+      statusTooFar: '行近池塘邊先可以釣魚／餵鴨喔！',
+      catches: [
+        { label: '金色錦鯉 🐠', color: '#ff9a3c' },
+        { label: '肥美小丑魚 🐡', color: '#ff6b4a' },
+        { label: '迷你藍鯽魚 🐟', color: '#4da6ff' },
+        { label: '閃閃粉紅魚 🩷', color: '#ff85b3' },
+        { label: '蜜糖紅蘿蔔魚 🥕', color: '#f57c20' },
+        { label: '翡翠小草魚 🐟', color: '#52c47c' },
+      ],
+      npcFishLines: [
+        '今日一定釣到大魚！🎣',
+        '噓～唔好嚇親啲魚仔～',
+        '釣魚最考耐性㗎啦～',
+        '池塘水好清涼呀～🌊',
+        '希望釣到一條金魚返去！',
+      ],
+      npcCatchLines: [
+        '嘩！我釣到魚啦！🐟✨',
+        '好重手呀！大豐收！🎣',
+        '睇下我釣到咩！😆',
+        '影張相先！放返佢落水～',
+      ],
+      npcFeedLines: [
+        '鴨仔過嚟食麵包啦！🦆🍞',
+        '唔好爭，一人一啖！',
+        '嘩佢哋游得好快呀～💛',
+        '食飽飽先好繼續游水呀！',
+      ],
+    },
     spinner: {
       enterPrompt: '按 E 坐氹氹轉 🎠',
       exitPrompt: '按 E 落嚟',
       spinBtn: '按 R 加速 💨',
+      inviteBtn: '叫兔仔嚟玩 (G)',
+      fullBtn: '已滿坐',
+      inviteLines: [
+        '好呀！我嚟坐氹氹轉啦！🎠💨',
+        '等埋我！唔好轉住呀！✨',
+        '一齊轉圈圈囉～ 🏃💨',
+      ],
       speedFast: '越轉越快啦！',
       speedTurbo: '太快啦！！🌀',
       dizzyLabel: '頭暈暈',
@@ -267,6 +362,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '嗚哇！！跌落草地啦！！💫',
         '哎呀～暈到轉晒圈呀！！😵‍💫',
       ],
+      npcBoostLines: [
+        '嘻嘻！我轉快啲呀！💨',
+        '坐穩啦！加速中！！🌀',
+        '再快啲再快啲！好好玩呀！✨',
+      ],
     },
     swing: {
       enterPrompt: '按 E 坐上千秋 🌤️',
@@ -274,6 +374,13 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       pushBtnPrefix: '按 R / P 推',
       pushBtnSuffix: ' 💨',
       pushBtnGeneric: '按 R / P 推千秋 💨',
+      inviteBtn: '叫兔仔嚟玩 (G)',
+      fullBtn: '已滿坐',
+      inviteLines: [
+        '嚟緊啦！一齊盪千秋！🌤️💨',
+        '好呀！記住推高啲呀！✨',
+        '我最鍾意玩千秋㗎！🏃💨',
+      ],
       swingingHint: '盪千秋中～ 🌤️',
       higherStatus: '越盪越高啦！',
       almostLoopStatus: '就嚟360°反轉啦！！',
@@ -289,6 +396,48 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '救命呀我倒轉咗啦！！🤯',
         '世界上下反轉啦！！好好玩呀！！✨',
         '呼哇！！360度大迴環！！🌪️',
+      ],
+      npcPusherLines: [
+        '捉實呀！我推你上天啦！💨',
+        '一、二、三——推到360度轉！！🌀',
+        '坐穩呀！要加速推你啦！😆',
+      ],
+    },
+    seesaw: {
+      enterPrompt: '按 E 坐上搖搖板 ⚖️',
+      exitPrompt: '按 E 落搖搖板',
+      pumpBtn: '按 R / Space 加力 💨',
+      giantPumpBtn: '按 R / Space 巨B重壓彈飛 💥',
+      inviteBtn: '叫兔仔嚟玩 (G)',
+      fullBtn: '已滿坐',
+      inviteLines: [
+        '好呀！我嚟同你玩搖搖板！⚖️💨',
+        '嚟緊啦！唔好彈飛我呀！😆',
+        '一齊一上一下囉～ 🏃💨',
+      ],
+      ridingHint: '一上一下搖緊～ ⚖️',
+      fasterStatus: '越搖越快啦！💨',
+      maxRockStatus: '全速搖擺中！！✨',
+      giantWaitHint: '等隻兔仔坐對面，巨B就可以彈佢飛天！',
+      giantReadyHint: '連按加力可以彈起對面！💥',
+      giantBounceStatus: '巨B蓄力中！越按彈得越高！🚀',
+      giantMegaStatus: '超級巨B彈射！！直衝雲霄！！🌟',
+      bounceLines: [
+        '哇呀！！彈起咗呀！！😆',
+        '巨B你好大力呀！！💨',
+        '哎呀呀～飛上半空啦！！✨',
+        '呼哇！！差啲坐唔穩呀！😂',
+      ],
+      megaBounceLines: [
+        '救命呀——巨B彈到我上太空啦！！🚀',
+        '哇呀呀呀呀！！好高呀但好好玩！！🤯',
+        '我見到成個兔兔王國呀！！🌟',
+        '巨B收掣呀！！我要變成兔兔火箭啦！！💥',
+      ],
+      npcPumpLines: [
+        '嘿咻！我加力啦！💨',
+        '到我發力啦！一上一下！😆',
+        '加速搖搖板！！⚖️✨',
       ],
     },
     car: {
@@ -1196,6 +1345,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       kungfu: 'Kung Fu 🥋',
       shove: 'Shove 👋',
       talk: 'Talk 💬',
+      fish: 'Fish 🎣',
+      feedDuck: 'Feed Ducks 🦆',
       orbit: 'Orbit',
       zoom: 'Zoom',
       clickRabbitKey: 'Click Rabbit',
@@ -1252,10 +1403,55 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'BBQ time is the best time!',
       ],
     },
+    pond: {
+      promptFishStart: 'Press H to Fish 🎣',
+      promptFishStop: 'Press H to Reel In',
+      promptFishReel: 'Press H to Catch! 🐟',
+      promptFeedDuck: 'Press B to Feed Ducks 🦆',
+      statusFishing: 'Waiting for a bite…',
+      statusBite: 'Bite! Press H to reel it in!',
+      statusCaughtPrefix: 'Caught: ',
+      statusFedDuck: 'The ducks are swimming right over! 🦆',
+      statusTooFar: 'Walk closer to the pond first!',
+      catches: [
+        { label: 'Golden Koi 🐠', color: '#ff9a3c' },
+        { label: 'Chubby Clownfish 🐡', color: '#ff6b4a' },
+        { label: 'Mini Blue Minnow 🐟', color: '#4da6ff' },
+        { label: 'Sparkly Pink Fish 🩷', color: '#ff85b3' },
+        { label: 'Carrot Fish 🥕', color: '#f57c20' },
+        { label: 'Emerald Dace 🐟', color: '#52c47c' },
+      ],
+      npcFishLines: [
+        'Today I catch the big one! 🎣',
+        'Shh~ don’t spook the fishies~',
+        'So peaceful by the pond~ 🌊',
+        'Fishing is all about patience~',
+        'Maybe a golden koi will bite!',
+      ],
+      npcCatchLines: [
+        'Whoa! I caught a fish! 🐟✨',
+        'Nice catch! What a tug! 🎣',
+        'Look what I reeled in! 😆',
+        'Say cheese, then back you go~',
+      ],
+      npcFeedLines: [
+        'Here duckies, yummy crumbs! 🦆🍞',
+        'Plenty for everyone~',
+        'Aww look how fast they paddle! 💛',
+        'Eat up, little duckies!',
+      ],
+    },
     spinner: {
       enterPrompt: 'Press E to Ride 🎠',
       exitPrompt: 'Press E to Get Off',
       spinBtn: 'Press R to Spin Faster 💨',
+      inviteBtn: 'Invite Bunny (G)',
+      fullBtn: 'Full',
+      inviteLines: [
+        'Coming! Save me a spot on the spinner! 🎠💨',
+        'Wait for me! Don’t spin off yet! ✨',
+        'Yay, let’s spin together~ 🏃💨',
+      ],
       speedFast: 'Spinning fast!',
       speedTurbo: 'Way too fast!! 🌀',
       dizzyLabel: 'Dizzy',
@@ -1274,6 +1470,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Whoa!! *plop* onto the grass!! 💫',
         'Oof~ everything is still spinning!! 😵‍💫',
       ],
+      npcBoostLines: [
+        'Hehe! Spinning it faster!! 💨',
+        'Hold on tight! Speeding up!! 🌀',
+        'Faster, faster! So much fun! ✨',
+      ],
     },
     swing: {
       enterPrompt: 'Press E to Swing 🌤️',
@@ -1281,6 +1482,13 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       pushBtnPrefix: 'Press R / P to Push ',
       pushBtnSuffix: ' 💨',
       pushBtnGeneric: 'Press R / P to Push 💨',
+      inviteBtn: 'Invite Bunny (G)',
+      fullBtn: 'Full',
+      inviteLines: [
+        'On my way! Swing time! 🌤️💨',
+        'Yay! Push me nice and high! ✨',
+        'I love the swings! Coming! 🏃💨',
+      ],
       swingingHint: 'Swinging~ 🌤️',
       higherStatus: 'Higher & higher!',
       almostLoopStatus: 'Almost looping 360°!!',
@@ -1296,6 +1504,48 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         "Help I'm upside down!! 🤯",
         'The whole world is flipping!! ✨',
         'Whoooa!! 360° loop-the-loop!! 🌪️',
+      ],
+      npcPusherLines: [
+        'Hold tight! Pushing you to the sky! 💨',
+        'One, two, three—360° loop time!! 🌀',
+        'Hang on! Big push incoming! 😆',
+      ],
+    },
+    seesaw: {
+      enterPrompt: 'Press E to Ride Seesaw ⚖️',
+      exitPrompt: 'Press E to Get Off',
+      pumpBtn: 'Press R / Space to Pump 💨',
+      giantPumpBtn: 'Press R / Space Giant Slam 💥',
+      inviteBtn: 'Invite Bunny (G)',
+      fullBtn: 'Full',
+      inviteLines: [
+        'Coming! Let’s ride the seesaw! ⚖️💨',
+        'On my way! Go easy on me! 😆',
+        'Up and down we go~ 🏃💨',
+      ],
+      ridingHint: 'Rocking up and down~ ⚖️',
+      fasterStatus: 'Rocking faster! 💨',
+      maxRockStatus: 'Full-speed seesaw!! ✨',
+      giantWaitHint: 'Wait for a bunny across to launch them sky-high!',
+      giantReadyHint: 'Keep pressing to bounce your partner up! 💥',
+      giantBounceStatus: 'Giant B powering up! Higher & higher! 🚀',
+      giantMegaStatus: 'MEGA GIANT B LAUNCH!! 🚀🌟',
+      bounceLines: [
+        'Whoa!! I bounced off the seat!! 😆',
+        'Giant B, you’re so heavy!! 💨',
+        'Wheee~ floating in mid-air!! ✨',
+        'Oops!! Almost lost my seat! 😂',
+      ],
+      megaBounceLines: [
+        'HELP—Giant B launched me into orbit!! 🚀',
+        'WAAAAAH!! So high yet so fun!! 🤯',
+        'I can see the whole Rabbit Kingdom!! 🌟',
+        'Giant B stop!! I’m a bunny rocket!! 💥',
+      ],
+      npcPumpLines: [
+        'Hup! Pumping harder! 💨',
+        'My turn to push! Up and down! 😆',
+        'Turbo seesaw mode!! ⚖️✨',
       ],
     },
     car: {
@@ -2100,6 +2350,22 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     ],
   },
 };
+
+function applyExtraRabbitLines(locale: Locale, batch: Record<string, string[]>): void {
+  const target = TRANSLATIONS[locale].rabbitLines;
+  for (const [id, lines] of Object.entries(batch)) {
+    if (target[id]) {
+      target[id].push(...lines);
+    }
+  }
+}
+
+for (const batch of [BATCH1_LINES_ZH, BATCH2_LINES_ZH, BATCH3_LINES_ZH]) {
+  applyExtraRabbitLines('zh-TW', batch);
+}
+for (const batch of [BATCH1_LINES_EN, BATCH2_LINES_EN, BATCH3_LINES_EN]) {
+  applyExtraRabbitLines('en', batch);
+}
 
 const STORAGE_KEY = 'rabbit-kingdom-locale';
 

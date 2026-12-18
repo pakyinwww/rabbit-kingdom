@@ -100,6 +100,35 @@ interface PondDuck {
   radius: number;
   speed: number;
   phase: number;
+  x: number;
+  z: number;
+  yaw: number;
+  peckTimer: number;
+}
+
+interface PondCrumb {
+  mesh: THREE.Mesh;
+  active: boolean;
+  flying: boolean;
+  flightT: number;
+  flightDur: number;
+  startX: number;
+  startY: number;
+  startZ: number;
+  targetX: number;
+  targetZ: number;
+  arcHeight: number;
+  life: number;
+  phase: number;
+}
+
+interface PondRipple {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  active: boolean;
+  life: number;
+  maxLife: number;
+  maxScale: number;
 }
 
 export interface CottageDoorSpot {
@@ -152,6 +181,31 @@ export interface SwingSetData {
   getAngularVelocity: (index: number) => number;
   getEnergyRatio: (index: number) => number;
   isLooping: (index: number) => boolean;
+  updateMatrixWorld: () => void;
+}
+
+export interface SeesawSeatData {
+  index: number;
+  side: -1 | 1;
+  seatAnchor: THREE.Group;
+  restPos: THREE.Vector3;
+  yaw: number;
+}
+
+export interface SeesawData {
+  center: THREE.Vector3;
+  seats: SeesawSeatData[];
+  pump: (
+    seatIndex: number,
+    isGiant: boolean,
+    hasPartner: boolean
+  ) => { powerRatio: number; giantPower: number };
+  getAngle: () => number;
+  getPowerRatio: () => number;
+  getGiantPower: () => number;
+  getSeatBounce: (seatIndex: number) => { y: number; vy: number };
+  clearSeatBounce: (seatIndex: number) => void;
+  consumeLaunchPower: (seatIndex: number) => number;
   updateMatrixWorld: () => void;
 }
 
@@ -219,12 +273,16 @@ export interface VillageWorld {
   lampPosts: readonly BreakableLampPost[];
   bbqSpot: THREE.Vector3;
   bbqSeats: THREE.Vector3[];
+  pondSpots: THREE.Vector3[];
+  tossDuckFood: (fromPos: THREE.Vector3, targetPos?: THREE.Vector3) => void;
+  spawnPondRipple: (x: number, z: number, color?: number, maxScale?: number) => void;
   boxingRingCenter: THREE.Vector3;
   trampolineSpot: THREE.Vector3;
   parkPlaySpots: ParkPlaySpot[];
   slidePath: SlidePathData;
   spinner: SpinnerData;
   swingSet: SwingSetData;
+  seesaw: SeesawData;
   cottageDoors: CottageDoorSpot[];
   parkingSpots: VillageParkingSpots;
   breakLampPost: (id: number, hitDirX: number, hitDirZ: number, impactSpeed?: number) => boolean;
@@ -266,6 +324,139 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   const ducks: PondDuck[] = [];
   const lilyPads: THREE.Group[] = [];
   let pondWaterMesh: THREE.Mesh | null = null;
+  const pondSpots: THREE.Vector3[] = (() => {
+    const spots: THREE.Vector3[] = [];
+    const pierAngle = 3.95;
+    // Spot 0: tip of the wooden viewing pier jutting over the pond
+    spots.push(
+      new THREE.Vector3(
+        POND_CENTER.x + Math.cos(pierAngle) * (POND_RADIUS * 0.64),
+        0.16,
+        POND_CENTER.z + Math.sin(pierAngle) * (POND_RADIUS * 0.64)
+      )
+    );
+    // Additional cozy shoreline spots around the pond (outside river stones/reeds)
+    const bankAngles = [0.75, 2.05, 3.1, 5.25];
+    for (const ang of bankAngles) {
+      const r = POND_RADIUS + 0.78;
+      const sx = POND_CENTER.x + Math.cos(ang) * r;
+      const sz = POND_CENTER.z + Math.sin(ang) * r;
+      spots.push(new THREE.Vector3(sx, getTerrainHeight(sx, sz), sz));
+    }
+    return spots;
+  })();
+
+  // Pooled bread crumbs & water ripple rings for feeding ducks and fishing splashes
+  const pondCrumbs: PondCrumb[] = [];
+  const crumbGeo = new THREE.DodecahedronGeometry(0.068, 0);
+  const crumbMat = new THREE.MeshStandardMaterial({ color: '#f2c97d', roughness: 0.85 });
+  for (let i = 0; i < 24; i++) {
+    const mesh = new THREE.Mesh(crumbGeo, crumbMat);
+    mesh.visible = false;
+    root.add(mesh);
+    pondCrumbs.push({
+      mesh,
+      active: false,
+      flying: false,
+      flightT: 0,
+      flightDur: 0.65,
+      startX: 0,
+      startY: 0,
+      startZ: 0,
+      targetX: 0,
+      targetZ: 0,
+      arcHeight: 1.0,
+      life: 0,
+      phase: i * 1.1,
+    });
+  }
+
+  const pondRipples: PondRipple[] = [];
+  const rippleGeo = new THREE.RingGeometry(0.12, 0.19, 24);
+  rippleGeo.rotateX(-Math.PI / 2);
+  for (let i = 0; i < 16; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(rippleGeo, mat);
+    mesh.visible = false;
+    root.add(mesh);
+    pondRipples.push({
+      mesh,
+      mat,
+      active: false,
+      life: 0,
+      maxLife: 0.9,
+      maxScale: 1.8,
+    });
+  }
+
+  function spawnPondRipple(x: number, z: number, color = 0xffffff, maxScale = 1.8): void {
+    let slot = pondRipples.find((r) => !r.active);
+    if (!slot) {
+      slot = pondRipples[0];
+    }
+    slot.active = true;
+    slot.life = 0;
+    slot.maxLife = 0.85 + Math.random() * 0.25;
+    slot.maxScale = maxScale;
+    slot.mat.color.setHex(color);
+    slot.mat.opacity = 0.72;
+    slot.mesh.position.set(x, -0.02, z);
+    slot.mesh.scale.setScalar(0.35);
+    slot.mesh.visible = true;
+  }
+
+  function tossDuckFood(fromPos: THREE.Vector3, targetPos?: THREE.Vector3): void {
+    const baseDx = (targetPos ? targetPos.x : POND_CENTER.x) - fromPos.x;
+    const baseDz = (targetPos ? targetPos.z : POND_CENTER.z) - fromPos.z;
+    const baseLen = Math.max(0.01, Math.hypot(baseDx, baseDz));
+    const dirX = baseDx / baseLen;
+    const dirZ = baseDz / baseLen;
+    const count = 3;
+    for (let c = 0; c < count; c++) {
+      let slot = pondCrumbs.find((cr) => !cr.active);
+      if (!slot) {
+        // Recycle the oldest floating crumb
+        slot = pondCrumbs.reduce((best, cur) => (cur.life < best.life ? cur : best), pondCrumbs[0]);
+      }
+      const spreadAng = (c - 1) * 0.28 + (Math.random() - 0.5) * 0.16;
+      const cosA = Math.cos(spreadAng);
+      const sinA = Math.sin(spreadAng);
+      const rx = dirX * cosA - dirZ * sinA;
+      const rz = dirX * sinA + dirZ * cosA;
+      const tossDist = 1.45 + Math.random() * 1.15;
+      let tx = fromPos.x + rx * tossDist;
+      let tz = fromPos.z + rz * tossDist;
+      // Clamp landing inside the pond water surface
+      const pdx = tx - POND_CENTER.x;
+      const pdz = tz - POND_CENTER.z;
+      const pDist = Math.hypot(pdx, pdz);
+      const maxR = POND_RADIUS * 0.78;
+      if (pDist > maxR && pDist > 1e-4) {
+        tx = POND_CENTER.x + (pdx / pDist) * maxR;
+        tz = POND_CENTER.z + (pdz / pDist) * maxR;
+      }
+      slot.active = true;
+      slot.flying = true;
+      slot.flightT = 0;
+      slot.flightDur = 0.52 + Math.random() * 0.22;
+      slot.startX = fromPos.x;
+      slot.startY = fromPos.y + 0.62;
+      slot.startZ = fromPos.z;
+      slot.targetX = tx;
+      slot.targetZ = tz;
+      slot.arcHeight = 0.95 + Math.random() * 0.45;
+      slot.life = 11 + Math.random() * 4;
+      slot.mesh.position.set(slot.startX, slot.startY, slot.startZ);
+      slot.mesh.scale.setScalar(0.85 + Math.random() * 0.35);
+      slot.mesh.visible = true;
+    }
+  }
   const cottageDoors: CottageDoorSpot[] = [];
   let fireLight: THREE.PointLight | null = null;
   const lampGlowMats: THREE.MeshStandardMaterial[] = [];
@@ -544,12 +735,16 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     lampPosts,
     bbqSpot: bbqResult.center,
     bbqSeats: bbqResult.seats,
+    pondSpots,
+    tossDuckFood,
+    spawnPondRipple,
     boxingRingCenter: park.boxingRingCenter,
     trampolineSpot: park.trampolineSpot,
     parkPlaySpots: park.playSpots,
     slidePath: park.slidePath,
     spinner: park.spinner,
     swingSet: park.swingSet,
+    seesaw: park.seesaw,
     cottageDoors,
     parkingSpots,
     breakLampPost(id: number, hitDirX: number, hitDirZ: number, impactSpeed = 6): boolean {
@@ -714,17 +909,126 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         lilyPads[i].position.y = -0.12 + Math.sin(elapsed * 2.1 + i * 1.3) * 0.022;
         lilyPads[i].rotation.y += dt * (i % 2 === 0 ? 0.08 : -0.06);
       }
+      // Update flying/floating bread crumbs & expanding pond ripples
+      const waterSurfaceY = -0.045 + Math.sin(elapsed * 1.8) * 0.018;
+      for (const crumb of pondCrumbs) {
+        if (!crumb.active) continue;
+        if (crumb.flying) {
+          crumb.flightT += dt / crumb.flightDur;
+          if (crumb.flightT >= 1) {
+            crumb.flying = false;
+            crumb.mesh.position.set(crumb.targetX, waterSurfaceY, crumb.targetZ);
+            spawnPondRipple(crumb.targetX, crumb.targetZ, 0xffffff, 1.35);
+          } else {
+            const p = crumb.flightT;
+            const cx = THREE.MathUtils.lerp(crumb.startX, crumb.targetX, p);
+            const cz = THREE.MathUtils.lerp(crumb.startZ, crumb.targetZ, p);
+            const cy =
+              THREE.MathUtils.lerp(crumb.startY, waterSurfaceY, p) +
+              Math.sin(p * Math.PI) * crumb.arcHeight;
+            crumb.mesh.position.set(cx, cy, cz);
+            crumb.mesh.rotation.x += dt * 7;
+            crumb.mesh.rotation.y += dt * 5;
+          }
+        } else {
+          crumb.life -= dt;
+          if (crumb.life <= 0) {
+            crumb.active = false;
+            crumb.mesh.visible = false;
+            continue;
+          }
+          crumb.mesh.position.y = waterSurfaceY + Math.sin(elapsed * 4.2 + crumb.phase) * 0.014;
+          if (crumb.life < 1.2) {
+            crumb.mesh.scale.setScalar(Math.max(0.01, crumb.life / 1.2));
+          }
+        }
+      }
+
+      for (const ripple of pondRipples) {
+        if (!ripple.active) continue;
+        ripple.life += dt;
+        const p = ripple.life / ripple.maxLife;
+        if (p >= 1) {
+          ripple.active = false;
+          ripple.mesh.visible = false;
+          continue;
+        }
+        ripple.mesh.position.y = waterSurfaceY + 0.01;
+        ripple.mesh.scale.setScalar(0.35 + p * ripple.maxScale);
+        ripple.mat.opacity = (1 - p) * 0.68;
+      }
+
       for (const duck of ducks) {
-        const ang = elapsed * duck.speed + duck.phase;
-        const dx = Math.cos(ang) * duck.radius;
-        const dz = Math.sin(ang) * duck.radius;
+        // Look for the nearest floating bread crumb; otherwise glide in lazy circles
+        let nearestCrumb: PondCrumb | null = null;
+        let nearestDistSq = Infinity;
+        for (const crumb of pondCrumbs) {
+          if (!crumb.active || crumb.flying) continue;
+          const cdx = crumb.targetX - duck.x;
+          const cdz = crumb.targetZ - duck.z;
+          const dSq = cdx * cdx + cdz * cdz;
+          if (dSq < nearestDistSq) {
+            nearestDistSq = dSq;
+            nearestCrumb = crumb;
+          }
+        }
+
+        let targetX: number;
+        let targetZ: number;
+        let swimSpeed: number;
+        let targetYaw: number;
+        if (nearestCrumb) {
+          targetX = nearestCrumb.targetX;
+          targetZ = nearestCrumb.targetZ;
+          swimSpeed = 1.95;
+          const dx = targetX - duck.x;
+          const dz = targetZ - duck.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.34) {
+            nearestCrumb.active = false;
+            nearestCrumb.mesh.visible = false;
+            duck.peckTimer = 0.45;
+            spawnPondRipple(duck.x, duck.z, 0xfff3c4, 1.5);
+          } else {
+            const step = Math.min(dist, swimSpeed * dt);
+            duck.x += (dx / dist) * step;
+            duck.z += (dz / dist) * step;
+          }
+          targetYaw = dist > 0.02 ? Math.atan2(dx, dz) : duck.yaw;
+        } else {
+          const ang = elapsed * duck.speed + duck.phase;
+          targetX = POND_CENTER.x + Math.cos(ang) * duck.radius;
+          targetZ = POND_CENTER.z + Math.sin(ang) * duck.radius;
+          const dx = targetX - duck.x;
+          const dz = targetZ - duck.z;
+          const dist = Math.hypot(dx, dz);
+          swimSpeed = 1.15;
+          if (dist > 0.08) {
+            const step = Math.min(dist, swimSpeed * dt);
+            duck.x += (dx / dist) * step;
+            duck.z += (dz / dist) * step;
+            targetYaw = Math.atan2(dx, dz);
+          } else {
+            duck.x = targetX;
+            duck.z = targetZ;
+            targetYaw = duck.speed >= 0 ? -ang : -ang + Math.PI;
+          }
+        }
+
+        if (duck.peckTimer > 0) {
+          duck.peckTimer = Math.max(0, duck.peckTimer - dt);
+        }
+        const peckDip = duck.peckTimer > 0 ? Math.sin((duck.peckTimer / 0.45) * Math.PI) : 0;
+        const yawDiff = Math.atan2(Math.sin(targetYaw - duck.yaw), Math.cos(targetYaw - duck.yaw));
+        duck.yaw += yawDiff * (1 - Math.exp(-7 * dt));
+
         duck.group.position.set(
-          POND_CENTER.x + dx,
-          -0.1 + Math.sin(elapsed * 4.5 + duck.phase) * 0.025,
-          POND_CENTER.z + dz
+          duck.x,
+          -0.1 + Math.sin(elapsed * (nearestCrumb ? 8.5 : 4.5) + duck.phase) * 0.025 + peckDip * 0.06,
+          duck.z
         );
-        // Face tangent direction of swim circle
-        duck.group.rotation.y = -ang;
+        duck.group.rotation.y = duck.yaw;
+        duck.group.rotation.x = peckDip * 0.48;
       }
       // Flickering campfire flames & sparks
       for (const f of flames) {
@@ -1908,7 +2212,16 @@ function buildVillagePond(
     }
     d.add(body, head, beak);
     parent.add(d);
-    ducks.push({ group: d, radius: spec.radius, speed: spec.speed, phase: spec.phase });
+    ducks.push({
+      group: d,
+      radius: spec.radius,
+      speed: spec.speed,
+      phase: spec.phase,
+      x: px + Math.cos(spec.phase) * spec.radius,
+      z: pz + Math.sin(spec.phase) * spec.radius,
+      yaw: -spec.phase,
+      peckTimer: 0,
+    });
   }
 
   return water;
@@ -2199,6 +2512,7 @@ function buildPlaygroundPark(
   slidePath: SlidePathData;
   spinner: SpinnerData;
   swingSet: SwingSetData;
+  seesaw: SeesawData;
   update: (dt: number, elapsed: number) => void;
 } {
   const px = 0.0;
@@ -2667,6 +2981,144 @@ function buildPlaygroundPark(
     },
   };
 
+  // Interactive seesaw simulation with player pumping & Giant B (巨B) escalating catapult bounces!
+  const SEESAW_MAX_ANGLE = 0.38;
+  const SEESAW_IDLE_AMP = 0.24;
+  const SEESAW_IDLE_FREQ = 1.6;
+  const SEESAW_K = 7.5;
+  const SEESAW_DAMPING = 0.55;
+  const SEESAW_RESTITUTION = 0.9;
+  const SEESAW_NORMAL_MAX_OMEGA = 4.2;
+  const SEESAW_GIANT_MAX_OMEGA = 6.8;
+  const SEESAW_BOUNCE_GRAVITY = 18.0;
+
+  let seesawAngle = 0;
+  let seesawOmega = SEESAW_IDLE_AMP * SEESAW_IDLE_FREQ;
+  let seesawExcited = false;
+  let seesawPower = 0;
+  let seesawGiantPower = 0;
+  let seesawGiantDecayDelay = 0;
+  let seesawPendingSlamSeat = -1;
+  let seesawPendingSlamPower = 0;
+  const seesawSeatBounce = [0, 1].map(() => ({
+    y: 0,
+    vy: 0,
+    queued: false,
+    queuedPower: 0,
+    launchedPower: 0,
+  }));
+
+  const seesawSeats: SeesawSeatData[] = seesawSeatAnchors.map((seatAnchor, index) => {
+    const fwd = new THREE.Vector3();
+    seatAnchor.getWorldDirection(fwd);
+    return {
+      index,
+      side: index === 0 ? -1 : 1,
+      seatAnchor,
+      restPos: worldPosOf(seatAnchor),
+      yaw: Math.atan2(fwd.x, fwd.z),
+    };
+  });
+
+  const launchSeesawSeat = (targetIdx: number, power: number): void => {
+    const b = seesawSeatBounce[targetIdx];
+    if (!b) return;
+    const clamped = THREE.MathUtils.clamp(power, 0.25, 2.0);
+    b.y = Math.max(b.y, 0.02);
+    b.vy = 4.6 + clamped * 8.2;
+    b.queued = false;
+    b.queuedPower = 0;
+    b.launchedPower = Math.max(b.launchedPower, clamped);
+  };
+
+  const seesaw: SeesawData = {
+    center: worldPosOf(seesawGroup),
+    seats: seesawSeats,
+    pump(seatIndex: number, isGiant: boolean, hasPartner: boolean) {
+      const seat = seesawSeats[seatIndex];
+      if (!seat) return { powerRatio: 0, giantPower: 0 };
+      const otherIdx = seatIndex === 0 ? 1 : 0;
+      const downSign = -seat.side;
+      seesawExcited = true;
+
+      if (isGiant) {
+        seesawGiantPower = Math.min(2.0, seesawGiantPower + 0.34);
+        seesawGiantDecayDelay = 1.8;
+        seesawPower = Math.min(1.0, Math.max(seesawPower + 0.28, seesawGiantPower * 0.55));
+        const targetSpeed = Math.min(
+          SEESAW_GIANT_MAX_OMEGA,
+          Math.max(Math.abs(seesawOmega) + 1.4, 3.8 + seesawGiantPower * 1.45)
+        );
+        if (downSign * seesawAngle >= SEESAW_MAX_ANGLE * 0.78) {
+          seesawAngle = downSign * SEESAW_MAX_ANGLE;
+          seesawOmega = -downSign * Math.min(2.8, 1.4 + seesawGiantPower * 0.55);
+          if (hasPartner) {
+            const ob = seesawSeatBounce[otherIdx];
+            if (ob.y <= 0.16) {
+              launchSeesawSeat(otherIdx, seesawGiantPower);
+            } else {
+              ob.queued = true;
+              ob.queuedPower = Math.max(ob.queuedPower, seesawGiantPower);
+            }
+          }
+        } else {
+          seesawOmega = downSign * targetSpeed;
+          if (hasPartner) {
+            const ob = seesawSeatBounce[otherIdx];
+            if (ob.y <= 0.16) {
+              seesawPendingSlamSeat = otherIdx;
+              seesawPendingSlamPower = seesawGiantPower;
+            } else {
+              ob.queued = true;
+              ob.queuedPower = Math.max(ob.queuedPower, seesawGiantPower);
+            }
+          }
+        }
+      } else {
+        seesawPower = Math.min(1.0, seesawPower + 0.24);
+        let dir = downSign;
+        if (Math.abs(seesawOmega) > 0.35) {
+          dir = Math.sign(seesawOmega);
+        } else if (Math.abs(seesawAngle) > 0.08) {
+          dir = -Math.sign(seesawAngle);
+        }
+        const nextSpeed = Math.min(SEESAW_NORMAL_MAX_OMEGA, Math.abs(seesawOmega) + 1.05);
+        seesawOmega = dir * nextSpeed;
+      }
+
+      return { powerRatio: seesawPower, giantPower: seesawGiantPower };
+    },
+    getAngle: () => seesawAngle,
+    getPowerRatio: () => seesawPower,
+    getGiantPower: () => seesawGiantPower,
+    getSeatBounce: (seatIndex: number) => {
+      const b = seesawSeatBounce[seatIndex];
+      return b ? { y: b.y, vy: b.vy } : { y: 0, vy: 0 };
+    },
+    clearSeatBounce: (seatIndex: number) => {
+      const b = seesawSeatBounce[seatIndex];
+      if (!b) return;
+      b.y = 0;
+      b.vy = 0;
+      b.queued = false;
+      b.queuedPower = 0;
+      b.launchedPower = 0;
+      if (seesawPendingSlamSeat === seatIndex) {
+        seesawPendingSlamSeat = -1;
+      }
+    },
+    consumeLaunchPower: (seatIndex: number) => {
+      const b = seesawSeatBounce[seatIndex];
+      if (!b || b.launchedPower <= 0) return 0;
+      const p = b.launchedPower;
+      b.launchedPower = 0;
+      return p;
+    },
+    updateMatrixWorld: () => {
+      seesawGroup.updateMatrixWorld(true);
+    },
+  };
+
   return {
     boxingRingCenter,
     trampolineSpot,
@@ -2674,6 +3126,7 @@ function buildPlaygroundPark(
     slidePath,
     spinner,
     swingSet,
+    seesaw,
     update(dt: number, elapsed: number) {
       // Pendulum physics for both swings (smooth 360° loops decay back into gentle idle sway)
       const substeps = dt > 0.02 ? 2 : 1;
@@ -2705,8 +3158,85 @@ function buildPlaygroundPark(
         swingPivots[i].rotation.x = st.angle;
       }
       swingGroup.updateMatrixWorld(true);
-      // Gentle rocking seesaw
-      seesawPlankPivot.rotation.z = Math.sin(elapsed * 1.6) * 0.24;
+      // Interactive seesaw physics & airborne catapult bounce back to seat
+      if (seesawGiantDecayDelay > 0) {
+        seesawGiantDecayDelay = Math.max(0, seesawGiantDecayDelay - dt);
+      } else if (seesawGiantPower > 0) {
+        seesawGiantPower = Math.max(0, seesawGiantPower - dt * 0.45);
+      }
+      if (seesawPower > 0) {
+        seesawPower = Math.max(0, seesawPower - dt * 0.18);
+      }
+      if (!seesawExcited) {
+        const targetAngle = Math.sin(elapsed * SEESAW_IDLE_FREQ) * SEESAW_IDLE_AMP;
+        seesawAngle += (targetAngle - seesawAngle) * (1 - Math.exp(-8 * dt));
+        seesawOmega = Math.cos(elapsed * SEESAW_IDLE_FREQ) * SEESAW_IDLE_AMP * SEESAW_IDLE_FREQ;
+      } else {
+        for (let s = 0; s < substeps; s++) {
+          const alpha = -SEESAW_K * seesawAngle - SEESAW_DAMPING * seesawOmega;
+          seesawOmega += alpha * subDt;
+          seesawAngle += seesawOmega * subDt;
+          if (Math.abs(seesawAngle) >= SEESAW_MAX_ANGLE) {
+            const hitSign = Math.sign(seesawAngle);
+            seesawAngle = hitSign * SEESAW_MAX_ANGLE;
+            if (hitSign * seesawOmega > 0) {
+              seesawOmega = -seesawOmega * SEESAW_RESTITUTION;
+            }
+            if (seesawPendingSlamSeat >= 0) {
+              const slamTarget = seesawSeats[seesawPendingSlamSeat];
+              if (slamTarget && hitSign === slamTarget.side) {
+                const ob = seesawSeatBounce[seesawPendingSlamSeat];
+                if (ob.y <= 0.16) {
+                  launchSeesawSeat(seesawPendingSlamSeat, seesawPendingSlamPower);
+                } else {
+                  ob.queued = true;
+                  ob.queuedPower = Math.max(ob.queuedPower, seesawPendingSlamPower);
+                }
+                seesawPendingSlamSeat = -1;
+              }
+            }
+          }
+        }
+        const eSeesaw = 0.5 * SEESAW_K * seesawAngle * seesawAngle + 0.5 * seesawOmega * seesawOmega;
+        const eIdle = 0.5 * SEESAW_K * SEESAW_IDLE_AMP * SEESAW_IDLE_AMP;
+        const anyBounce = seesawSeatBounce[0].y > 0 || seesawSeatBounce[1].y > 0;
+        if (
+          eSeesaw <= eIdle * 1.08 &&
+          seesawPower <= 0.05 &&
+          seesawGiantPower <= 0.01 &&
+          !anyBounce &&
+          seesawPendingSlamSeat < 0
+        ) {
+          seesawExcited = false;
+        }
+      }
+      for (let i = 0; i < 2; i++) {
+        const b = seesawSeatBounce[i];
+        if (b.y > 0 || b.vy > 0) {
+          b.vy -= SEESAW_BOUNCE_GRAVITY * dt;
+          b.y += b.vy * dt;
+          if (b.y <= 0) {
+            b.y = 0;
+            b.vy = 0;
+            const landDownSign = -seesawSeats[i].side;
+            seesawExcited = true;
+            if (b.queued) {
+              const qp = b.queuedPower;
+              seesawAngle = -landDownSign * SEESAW_MAX_ANGLE * 0.9;
+              seesawOmega = landDownSign * 1.4;
+              launchSeesawSeat(i, qp);
+            } else {
+              seesawOmega = THREE.MathUtils.clamp(
+                seesawOmega + landDownSign * 1.35,
+                -SEESAW_GIANT_MAX_OMEGA,
+                SEESAW_GIANT_MAX_OMEGA
+              );
+            }
+          }
+        }
+      }
+      seesawPlankPivot.rotation.z = seesawAngle;
+      seesawGroup.updateMatrixWorld(true);
       // Smoothly spinning merry-go-round with gentle friction decay back to idle speed
       spinnerGroup.rotation.y += dt * spinnerSpeed;
       if (spinnerSpeed > SPINNER_BASE_SPEED) {
@@ -3106,8 +3636,9 @@ function buildParkingLot(
   signGroup.position.set(signX, 0, signZ);
   signGroup.rotation.y = Math.PI; // Face north toward visitors arriving from the village plaza
 
-  const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, 2.5, 10), woodMat);
-  signPost.position.y = 1.25;
+  // Stop flush under the sign board (bottom y = 2.38 - 0.92 / 2 = 1.92) so the post does not clip through the faces
+  const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, 1.92, 10), woodMat);
+  signPost.position.y = 0.96;
   signPost.castShadow = true;
   signGroup.add(signPost);
 

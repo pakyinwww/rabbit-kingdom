@@ -8,6 +8,18 @@ import {
   BASE_OPENING_VARIANTS_EN,
   EXTRA_RABBIT_DIALOGUES_EN,
 } from './dialogueExpansionsEn';
+import {
+  BATCH1_DIALOGUES_EN,
+  BATCH1_DIALOGUES_ZH,
+} from './extraDialoguesBatch1';
+import {
+  BATCH2_DIALOGUES_EN,
+  BATCH2_DIALOGUES_ZH,
+} from './extraDialoguesBatch2';
+import {
+  BATCH3_DIALOGUES_EN,
+  BATCH3_DIALOGUES_ZH,
+} from './extraDialoguesBatch3';
 
 export type DialogueSpeaker = 'npc' | 'player';
 
@@ -3267,6 +3279,12 @@ function applyDialogueExpansions(
 
 applyDialogueExpansions('zh-TW', BASE_OPENING_VARIANTS_ZH, EXTRA_RABBIT_DIALOGUES_ZH);
 applyDialogueExpansions('en', BASE_OPENING_VARIANTS_EN, EXTRA_RABBIT_DIALOGUES_EN);
+for (const batch of [BATCH1_DIALOGUES_ZH, BATCH2_DIALOGUES_ZH, BATCH3_DIALOGUES_ZH]) {
+  applyDialogueExpansions('zh-TW', {}, batch);
+}
+for (const batch of [BATCH1_DIALOGUES_EN, BATCH2_DIALOGUES_EN, BATCH3_DIALOGUES_EN]) {
+  applyDialogueExpansions('en', {}, batch);
+}
 
 /**
  * Special night-time pair conversations (e.g. Jedi Giant B meeting Burglar Sleepy Bunny).
