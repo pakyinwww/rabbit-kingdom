@@ -26,7 +26,7 @@ export class PlayerController {
   private kungfuTimer = 0;
   private readonly moveDir = new THREE.Vector3();
   private inputGate: () => boolean = () => true;
-  private lockBackMode = true;
+  private lockBackMode = false;
 
   public setLockBackMode(enabled: boolean): void {
     this.lockBackMode = enabled;
@@ -72,15 +72,17 @@ export class PlayerController {
   }
 
   public hasMovementInput(): boolean {
+    const useArrowsForMove = this.lockBackMode;
     return (
       this.keys.has('KeyW') ||
       this.keys.has('KeyS') ||
       this.keys.has('KeyA') ||
       this.keys.has('KeyD') ||
-      this.keys.has('ArrowUp') ||
-      this.keys.has('ArrowDown') ||
-      this.keys.has('ArrowLeft') ||
-      this.keys.has('ArrowRight') ||
+      (useArrowsForMove &&
+        (this.keys.has('ArrowUp') ||
+          this.keys.has('ArrowDown') ||
+          this.keys.has('ArrowLeft') ||
+          this.keys.has('ArrowRight'))) ||
       this.hopQueued ||
       Math.abs(this.touchMoveX) > 0.12 ||
       Math.abs(this.touchMoveY) > 0.12
@@ -145,12 +147,13 @@ export class PlayerController {
     feedingDuck = false,
     drinkingMulledWine = false
   ): void {
+    const useArrowsForMove = this.lockBackMode;
     const kbForward =
-      (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
-      (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
+      (this.keys.has('KeyW') || (useArrowsForMove && this.keys.has('ArrowUp')) ? 1 : 0) -
+      (this.keys.has('KeyS') || (useArrowsForMove && this.keys.has('ArrowDown')) ? 1 : 0);
     const kbRight =
-      (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) -
-      (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0);
+      (this.keys.has('KeyD') || (useArrowsForMove && this.keys.has('ArrowRight')) ? 1 : 0) -
+      (this.keys.has('KeyA') || (useArrowsForMove && this.keys.has('ArrowLeft')) ? 1 : 0);
     const sprinting =
       this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchSprint;
     const sprintTopSpeed = indoorBounds ? INDOOR_SPRINT_SPEED : SPRINT_SPEED;

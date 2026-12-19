@@ -242,14 +242,15 @@ export class CozyBike {
     isRidden: boolean,
     colliders: CircleCollider[],
     onBell?: () => void,
-    touchInput?: { throttle: number; steer: number; boost: boolean; honk: boolean }
+    touchInput?: { throttle: number; steer: number; boost: boolean; honk: boolean },
+    allowArrowKeys = true
   ): void {
     const kbThrottle =
-      (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
-      (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
+      (this.keys.has('KeyW') || (allowArrowKeys && this.keys.has('ArrowUp')) ? 1 : 0) -
+      (this.keys.has('KeyS') || (allowArrowKeys && this.keys.has('ArrowDown')) ? 1 : 0);
     const kbSteer =
-      (this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? 1 : 0) -
-      (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0);
+      (this.keys.has('KeyA') || (allowArrowKeys && this.keys.has('ArrowLeft')) ? 1 : 0) -
+      (this.keys.has('KeyD') || (allowArrowKeys && this.keys.has('ArrowRight')) ? 1 : 0);
     const throttle = isRidden
       ? THREE.MathUtils.clamp(kbThrottle + (touchInput?.throttle ?? 0), -1, 1)
       : 0;

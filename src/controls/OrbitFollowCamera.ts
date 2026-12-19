@@ -3,7 +3,7 @@ import { getTerrainHeight } from '../world/terrain';
 
 /**
  * Smooth third-person orbit camera that follows the active rabbit doll.
- * Dragging orbits yaw/pitch; mouse wheel adjusts zoom distance.
+ * Dragging (or arrow keys when not in lock-back mode) orbits yaw/pitch; mouse wheel adjusts zoom distance.
  */
 export class OrbitFollowCamera {
   public yaw = 0.25;
@@ -20,6 +20,11 @@ export class OrbitFollowCamera {
   private readonly eyeLevelPitch = 0.14;
   private readonly minDistance = 3.2;
   private readonly maxDistance = 16.5;
+  private readonly keyYawSpeed = 2.2;
+  private readonly keyPitchSpeed = 1.4;
+
+  private readonly orbitKeys = new Set<string>();
+  private keyboardOrbitGate: () => boolean = () => true;
 
   private readonly activePointers = new Map<number, { x: number; y: number }>();
   private dragDistance = 0;
@@ -42,7 +47,36 @@ export class OrbitFollowCamera {
     window.addEventListener('pointercancel', this.onPointerUp);
     this.domElement.addEventListener('wheel', this.onWheel, { passive: false });
     this.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onBlur);
   }
+
+  public setKeyboardOrbitGate(gate: () => boolean): void {
+    this.keyboardOrbitGate = gate;
+  }
+
+  private readonly onKeyDown = (e: KeyboardEvent): void => {
+    if (
+      e.code === 'ArrowUp' ||
+      e.code === 'ArrowDown' ||
+      e.code === 'ArrowLeft' ||
+      e.code === 'ArrowRight'
+    ) {
+      this.orbitKeys.add(e.code);
+      if (this.keyboardOrbitGate()) {
+        e.preventDefault();
+      }
+    }
+  };
+
+  private readonly onKeyUp = (e: KeyboardEvent): void => {
+    this.orbitKeys.delete(e.code);
+  };
+
+  private readonly onBlur = (): void => {
+    this.orbitKeys.clear();
+  };
 
   /** Returns true if the last pointer interaction was a clean click/tap (not a camera drag or pinch). */
   public wasClick(): boolean {
@@ -157,6 +191,25 @@ export class OrbitFollowCamera {
   }
 
   public update(targetWorldPos: THREE.Vector3, dt: number, indoorMode = false): void {
+    if (this.keyboardOrbitGate()) {
+      const yawInput =
+        (this.orbitKeys.has('ArrowLeft') ? 1 : 0) -
+        (this.orbitKeys.has('ArrowRight') ? 1 : 0);
+      const pitchInput =
+        (this.orbitKeys.has('ArrowDown') ? 1 : 0) -
+        (this.orbitKeys.has('ArrowUp') ? 1 : 0);
+      if (yawInput !== 0) {
+        this.yaw += yawInput * this.keyYawSpeed * dt;
+      }
+      if (pitchInput !== 0) {
+        this.pitch = THREE.MathUtils.clamp(
+          this.pitch + pitchInput * this.keyPitchSpeed * dt,
+          this.minPitch,
+          this.maxPitch
+        );
+      }
+    }
+
     this.desiredTarget.set(
       targetWorldPos.x,
       targetWorldPos.y + 1.25,

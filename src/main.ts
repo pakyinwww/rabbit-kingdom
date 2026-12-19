@@ -319,6 +319,7 @@ function init(): void {
   const ctrlTalkEl = document.getElementById('ctrl-talk') as HTMLElement;
   const ctrlFishEl = document.getElementById('ctrl-fish') as HTMLElement;
   const ctrlFeedDuckEl = document.getElementById('ctrl-feed-duck') as HTMLElement;
+  const ctrlOrbitKeyEl = document.getElementById('ctrl-orbit-key') as HTMLElement;
   const ctrlOrbitEl = document.getElementById('ctrl-orbit') as HTMLElement;
   const ctrlZoomEl = document.getElementById('ctrl-zoom') as HTMLElement;
   const ctrlLockBackEl = document.getElementById('ctrl-lock-back') as HTMLElement;
@@ -3924,7 +3925,7 @@ function init(): void {
     pillNameEls.push(btn.querySelector('.rabbit-name') as HTMLSpanElement);
   });
 
-  let isLockBackMode = true;
+  let isLockBackMode = false;
   playerController.setLockBackMode(isLockBackMode);
 
   function getActiveFacingYaw(): number {
@@ -3939,6 +3940,7 @@ function init(): void {
   function updateLockBackHud(): void {
     const tr = t();
     ctrlMoveEl.textContent = isLockBackMode ? tr.controls.moveBackLock : tr.controls.move;
+    ctrlOrbitKeyEl.textContent = isLockBackMode ? 'Drag' : 'Drag / ↑↓←→';
     ctrlLockBackEl.textContent = tr.controls.lockBack;
     backLockBtn.textContent = isLockBackMode ? tr.controls.lockBackBtnOn : tr.controls.lockBackBtnOff;
     backLockBtn.classList.toggle('active', isLockBackMode);
@@ -4182,6 +4184,15 @@ function init(): void {
       playerSwingSeatIndex === -1 &&
       playerSeesawSeatIndex === -1 &&
       playerSpinnerKnockedTimer <= 0
+  );
+
+  followCamera.setKeyboardOrbitGate(
+    () =>
+      !isLockBackMode &&
+      !dialogueBox.isOpen() &&
+      !isPolaroidOpen() &&
+      !isSettingsOpen() &&
+      !isWeddingPhotoActive
   );
 
   // Number keys 1-9 and 0 (for #10) to quick-switch rabbit dolls; E to BBQ/Photo; R to swap food; T to talk; Q to switch to nearby rabbit
@@ -4712,7 +4723,8 @@ function init(): void {
           honkBannerTimer = 1.4;
           updateCarHudText();
         },
-        vehicleTouchInput
+        vehicleTouchInput,
+        isLockBackMode
       );
     }
 
@@ -4820,7 +4832,8 @@ function init(): void {
           bellBannerTimer = 1.4;
           updateBikeHudText();
         },
-        vehicleTouchInput
+        vehicleTouchInput,
+        isLockBackMode
       );
     }
 
@@ -4960,7 +4973,8 @@ function init(): void {
           busHonkTimer = 1.4;
           updateBusHudText();
         },
-        vehicleTouchInput
+        vehicleTouchInput,
+        isLockBackMode
       );
     }
 
