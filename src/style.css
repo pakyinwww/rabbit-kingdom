@@ -1842,6 +1842,30 @@ body,
   display: none;
 }
 
+.dialogue-log-more {
+  border: none;
+  border-radius: 999px;
+  padding: 4px 10px;
+  margin-bottom: 2px;
+  align-self: center;
+  background: rgba(132, 111, 100, 0.11);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.dialogue-log-more:hover {
+  background: rgba(229, 131, 153, 0.22);
+  color: var(--text-main);
+}
+
+.dialogue-log-more.hidden {
+  display: none;
+}
+
 .dialogue-log-item {
   display: flex;
   flex-direction: column;

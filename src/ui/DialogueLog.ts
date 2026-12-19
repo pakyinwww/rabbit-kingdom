@@ -11,7 +11,9 @@ export interface DialogueLogEntry {
   kind: DialogueLogKind;
 }
 
-const MAX_LOG_ENTRIES = 120;
+const MAX_HISTORY_ENTRIES = 2000;
+const WINDOW_DOM_SIZE = 40;
+const LAZY_LOAD_BATCH = 30;
 
 export class DialogueLog {
   private readonly rootEl: HTMLElement | null;
@@ -20,9 +22,12 @@ export class DialogueLog {
   private readonly clearBtn: HTMLButtonElement | null;
   private readonly listEl: HTMLElement | null;
   private readonly emptyEl: HTMLElement | null;
+  private readonly loadMoreBtn: HTMLButtonElement | null;
 
+  private readonly history: DialogueLogEntry[] = [];
+  private renderedStartIndex = 0;
   private collapsed = false;
-  private entryCount = 0;
+  private isAdjustingScroll = false;
   private lastEntryKey = '';
   private lastEntryTime = 0;
 
@@ -33,6 +38,19 @@ export class DialogueLog {
     this.clearBtn = document.getElementById('dialogue-log-clear') as HTMLButtonElement | null;
     this.listEl = document.getElementById('dialogue-log-list');
     this.emptyEl = document.getElementById('dialogue-log-empty');
+
+    if (this.listEl) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dialogue-log-more hidden';
+      btn.addEventListener('click', () => this.loadOlderBatch());
+      this.listEl.prepend(btn);
+      this.loadMoreBtn = btn;
+
+      this.listEl.addEventListener('scroll', () => this.onListScroll(), { passive: true });
+    } else {
+      this.loadMoreBtn = null;
+    }
 
     this.toggleBtn?.addEventListener('click', () => {
       this.setCollapsed(!this.collapsed);
@@ -45,41 +63,7 @@ export class DialogueLog {
     this.refreshLocale();
   }
 
-  public setCollapsed(next: boolean): void {
-    this.collapsed = next;
-    this.rootEl?.classList.toggle('collapsed', next);
-    if (this.toggleBtn) {
-      const tr = t().dialogueLog;
-      this.toggleBtn.textContent = next ? '▴' : '▾';
-      this.toggleBtn.setAttribute('aria-expanded', String(!next));
-      this.toggleBtn.title = next ? tr.expand : tr.collapse;
-      this.toggleBtn.setAttribute('aria-label', next ? tr.expand : tr.collapse);
-    }
-    if (!next && this.listEl) {
-      this.listEl.scrollTop = this.listEl.scrollHeight;
-    }
-  }
-
-  public addEntry(entry: DialogueLogEntry): void {
-    if (!this.listEl) return;
-    const text = entry.text.trim();
-    if (!text) return;
-
-    const now = performance.now();
-    const key = `${entry.kind}:${entry.rabbitId}:${text}`;
-    if (key === this.lastEntryKey && now - this.lastEntryTime < 1500) {
-      return;
-    }
-    this.lastEntryKey = key;
-    this.lastEntryTime = now;
-
-    const wasNearBottom =
-      this.listEl.scrollHeight - this.listEl.scrollTop - this.listEl.clientHeight < 28;
-
-    if (this.emptyEl) {
-      this.emptyEl.classList.add('hidden');
-    }
-
+  private createItemElement(entry: DialogueLogEntry): HTMLDivElement {
     const tr = t();
     const speakerName = tr.rabbitNames[entry.rabbitId] ?? entry.fallbackName;
 
@@ -110,29 +94,160 @@ export class DialogueLog {
 
     const textEl = document.createElement('span');
     textEl.className = 'dialogue-log-text';
-    textEl.textContent = text;
+    textEl.textContent = entry.text;
 
     itemEl.append(metaEl, textEl);
-    this.listEl.appendChild(itemEl);
-    this.entryCount++;
+    return itemEl;
+  }
 
-    while (this.entryCount > MAX_LOG_ENTRIES) {
+  private updateLoadMoreIndicator(): void {
+    if (!this.loadMoreBtn) return;
+    const remaining = this.renderedStartIndex;
+    if (remaining <= 0) {
+      this.loadMoreBtn.classList.add('hidden');
+      return;
+    }
+    this.loadMoreBtn.textContent = `${t().dialogueLog.loadMore} (${remaining})`;
+    this.loadMoreBtn.classList.remove('hidden');
+  }
+
+  private unloadTopToWindow(): void {
+    if (!this.listEl) return;
+    while (this.history.length - this.renderedStartIndex > WINDOW_DOM_SIZE) {
       const firstItem = this.listEl.querySelector('.dialogue-log-item');
       if (!firstItem) break;
       firstItem.remove();
-      this.entryCount--;
+      this.renderedStartIndex++;
+    }
+    this.updateLoadMoreIndicator();
+  }
+
+  private loadOlderBatch(): void {
+    if (!this.listEl || this.renderedStartIndex <= 0) return;
+
+    const nextStart = Math.max(0, this.renderedStartIndex - LAZY_LOAD_BATCH);
+    const fragment = document.createDocumentFragment();
+    for (let i = nextStart; i < this.renderedStartIndex; i++) {
+      fragment.appendChild(this.createItemElement(this.history[i]));
     }
 
-    if (wasNearBottom && !this.collapsed) {
+    const prevScrollHeight = this.listEl.scrollHeight;
+    const prevScrollTop = this.listEl.scrollTop;
+
+    const anchor = this.listEl.querySelector('.dialogue-log-item');
+    if (anchor) {
+      this.listEl.insertBefore(fragment, anchor);
+    } else {
+      this.listEl.appendChild(fragment);
+    }
+
+    this.renderedStartIndex = nextStart;
+    this.updateLoadMoreIndicator();
+
+    const newScrollHeight = this.listEl.scrollHeight;
+    this.isAdjustingScroll = true;
+    this.listEl.scrollTop = prevScrollTop + (newScrollHeight - prevScrollHeight);
+    this.isAdjustingScroll = false;
+  }
+
+  private onListScroll(): void {
+    if (!this.listEl || this.isAdjustingScroll || this.collapsed) return;
+
+    if (this.listEl.scrollTop <= 24 && this.renderedStartIndex > 0) {
+      this.loadOlderBatch();
+      return;
+    }
+
+    const distFromBottom =
+      this.listEl.scrollHeight - this.listEl.scrollTop - this.listEl.clientHeight;
+    if (distFromBottom < 12 && this.history.length - this.renderedStartIndex > WINDOW_DOM_SIZE) {
+      this.isAdjustingScroll = true;
+      this.unloadTopToWindow();
       this.listEl.scrollTop = this.listEl.scrollHeight;
+      this.isAdjustingScroll = false;
+    }
+  }
+
+  public setCollapsed(next: boolean): void {
+    this.collapsed = next;
+    this.rootEl?.classList.toggle('collapsed', next);
+    if (this.toggleBtn) {
+      const tr = t().dialogueLog;
+      this.toggleBtn.textContent = next ? '▴' : '▾';
+      this.toggleBtn.setAttribute('aria-expanded', String(!next));
+      this.toggleBtn.title = next ? tr.expand : tr.collapse;
+      this.toggleBtn.setAttribute('aria-label', next ? tr.expand : tr.collapse);
+    }
+    if (!next && this.listEl) {
+      this.isAdjustingScroll = true;
+      this.unloadTopToWindow();
+      this.listEl.scrollTop = this.listEl.scrollHeight;
+      this.isAdjustingScroll = false;
+    }
+  }
+
+  public addEntry(entry: DialogueLogEntry): void {
+    if (!this.listEl) return;
+    const text = entry.text.trim();
+    if (!text) return;
+
+    const now = performance.now();
+    const key = `${entry.kind}:${entry.rabbitId}:${text}`;
+    if (key === this.lastEntryKey && now - this.lastEntryTime < 1500) {
+      return;
+    }
+    this.lastEntryKey = key;
+    this.lastEntryTime = now;
+
+    const wasNearBottom =
+      this.collapsed ||
+      this.listEl.scrollHeight - this.listEl.scrollTop - this.listEl.clientHeight < 28;
+
+    const normalized: DialogueLogEntry = { ...entry, text };
+    this.history.push(normalized);
+
+    if (this.history.length > MAX_HISTORY_ENTRIES) {
+      const overflow = this.history.length - MAX_HISTORY_ENTRIES;
+      this.history.splice(0, overflow);
+      if (this.renderedStartIndex >= overflow) {
+        this.renderedStartIndex -= overflow;
+      } else {
+        let toRemove = overflow - this.renderedStartIndex;
+        this.renderedStartIndex = 0;
+        while (toRemove > 0) {
+          const firstItem = this.listEl.querySelector('.dialogue-log-item');
+          if (!firstItem) break;
+          firstItem.remove();
+          toRemove--;
+        }
+      }
+    }
+
+    if (this.emptyEl) {
+      this.emptyEl.classList.add('hidden');
+    }
+
+    this.listEl.appendChild(this.createItemElement(normalized));
+
+    if (wasNearBottom) {
+      this.isAdjustingScroll = true;
+      this.unloadTopToWindow();
+      if (!this.collapsed) {
+        this.listEl.scrollTop = this.listEl.scrollHeight;
+      }
+      this.isAdjustingScroll = false;
+    } else {
+      this.updateLoadMoreIndicator();
     }
   }
 
   public clear(): void {
     if (!this.listEl) return;
     this.listEl.querySelectorAll('.dialogue-log-item').forEach((el) => el.remove());
-    this.entryCount = 0;
+    this.history.length = 0;
+    this.renderedStartIndex = 0;
     this.lastEntryKey = '';
+    this.updateLoadMoreIndicator();
     this.emptyEl?.classList.remove('hidden');
   }
 
@@ -154,6 +269,7 @@ export class DialogueLog {
       this.toggleBtn.setAttribute('aria-label', label);
       this.toggleBtn.textContent = this.collapsed ? '▴' : '▾';
     }
+    this.updateLoadMoreIndicator();
     if (this.listEl) {
       this.listEl.querySelectorAll<HTMLElement>('.dialogue-log-speaker').forEach((el) => {
         const id = el.dataset.rabbitId;
