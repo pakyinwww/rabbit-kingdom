@@ -206,6 +206,15 @@ export interface Translations {
     pairBadge: string;
     escHint: string;
   };
+  dialogueLog: {
+    title: string;
+    empty: string;
+    clear: string;
+    collapse: string;
+    expand: string;
+    cloudTag: string;
+    dialogueTag: string;
+  };
   photo: {
     enterPrompt: string;
     exitPrompt: string;
@@ -836,6 +845,15 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       goodbye: '拜拜 👋',
       pairBadge: '✨ 特別對話',
       escHint: 'Esc 結束',
+    },
+    dialogueLog: {
+      title: '💬 對話紀錄',
+      empty: '行近啲睇下兔兔講緊咩～',
+      clear: '清除紀錄',
+      collapse: '收起',
+      expand: '展開',
+      cloudTag: '說話雲',
+      dialogueTag: '對話',
     },
     photo: {
       enterPrompt: '按 E 同結B婚B合照 📸',
@@ -2160,6 +2178,15 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       goodbye: 'Goodbye 👋',
       pairBadge: '✨ Special Chat',
       escHint: 'Esc to close',
+    },
+    dialogueLog: {
+      title: '💬 Dialogue Log',
+      empty: 'Walk around to see what bunnies say~',
+      clear: 'Clear log',
+      collapse: 'Collapse',
+      expand: 'Expand',
+      cloudTag: 'Speech Cloud',
+      dialogueTag: 'Dialogue',
     },
     photo: {
       enterPrompt: 'Press E: Wedding Photo 📸',

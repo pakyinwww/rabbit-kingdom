@@ -222,6 +222,32 @@
         <button type="button" class="zoom-step-btn" id="zoom-out-btn" aria-label="縮小" title="縮小">−</button>
       </div>
 
+      <aside class="dialogue-log" id="dialogue-log" aria-label="Dialogue log">
+        <div class="dialogue-log-header">
+          <span class="dialogue-log-title" id="dialogue-log-title">💬 對話紀錄</span>
+          <div class="dialogue-log-actions">
+            <button
+              type="button"
+              class="dialogue-log-btn"
+              id="dialogue-log-clear"
+              aria-label="清除紀錄"
+              title="清除紀錄"
+            >✕</button>
+            <button
+              type="button"
+              class="dialogue-log-btn"
+              id="dialogue-log-toggle"
+              aria-expanded="true"
+              aria-label="收起"
+              title="收起"
+            >▾</button>
+          </div>
+        </div>
+        <div class="dialogue-log-list" id="dialogue-log-list" role="log" aria-live="polite">
+          <p class="dialogue-log-empty" id="dialogue-log-empty">行近啲睇下兔兔講緊咩～</p>
+        </div>
+      </aside>
+
       <aside class="hud-controls" id="hud-controls">
         <div class="controls-row">
           <kbd>W A S D</kbd><span id="ctrl-move">移動</span>

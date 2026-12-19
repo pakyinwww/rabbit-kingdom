@@ -21,6 +21,8 @@ type DialoguePhase = 'opening' | 'choices' | 'reply' | 'done';
 
 export interface DialogueBoxCallbacks {
   onNpcReact?: (npc: RabbitActor) => void;
+  onLineShown?: (speaker: RabbitActor, text: string) => void;
+  onChoicePicked?: (player: RabbitActor, text: string) => void;
   onClose?: (npc: RabbitActor, farewellCloud?: string) => void;
 }
 
@@ -201,6 +203,8 @@ export class DialogueBox {
     this.choicesEl.classList.add('hidden');
     this.hintEl.textContent = tr.talk.nextHint;
     this.hintEl.classList.remove('hidden');
+
+    this.callbacks.onLineShown?.(speakerActor, line.text);
   }
 
   private showChoices(): void {
@@ -261,6 +265,9 @@ export class DialogueBox {
     this.phase = 'reply';
     this.lines = choice.reply.map(normalizeLine);
     this.lineIndex = 0;
+    if (this.player) {
+      this.callbacks.onChoicePicked?.(this.player, choice.label);
+    }
     this.callbacks.onNpcReact?.(this.npc);
     this.showCurrentLine();
   }

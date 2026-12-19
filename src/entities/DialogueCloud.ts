@@ -94,6 +94,9 @@ function renderCloudTexture(text: string, accentHex: string): THREE.CanvasTextur
   return texture;
 }
 
+const CLOUD_SHOW_DISTANCE = 18;
+const CLOUD_HIDE_DISTANCE = 20;
+
 /**
  * Floating dialogue cloud sprite attached above a non-controlled rabbit doll.
  */
@@ -107,10 +110,14 @@ export class DialogueCloud {
   private lineIndex = 0;
   private lineQueue: number[] = [];
   private lastPoolKey = '';
+  private currentText = '';
+  private displaySeq = 1;
+  private lastLoggedSeq = 0;
   private visiblePhase = true;
   private phaseTimer: number;
   private currentScale = 0;
   private greetedNearby = false;
+  private inHearingRange = true;
   private inPhotoMode = false;
   private isNight = false;
 
@@ -125,7 +132,8 @@ export class DialogueCloud {
     this.visiblePhase = seed % 2 === 0;
     this.phaseTimer = this.visiblePhase ? 3.5 + (seed % 3) * 1.4 : 1.5 + (seed % 3) * 1.2;
 
-    const initialTex = renderCloudTexture(lines[this.lineIndex], this.accentHex);
+    this.currentText = lines[this.lineIndex] ?? '';
+    const initialTex = renderCloudTexture(this.currentText, this.accentHex);
     this.material = new THREE.SpriteMaterial({
       map: initialTex,
       transparent: true,
@@ -155,11 +163,39 @@ export class DialogueCloud {
     return tr.rabbitLines[this.rabbitId] ?? tr.defaultLines;
   }
 
-  private setText(text: string): void {
+  private setText(text: string, bumpSeq = true): void {
+    this.currentText = text;
+    if (bumpSeq) {
+      this.displaySeq++;
+    }
     const oldMap = this.material.map;
     this.material.map = renderCloudTexture(text, this.accentHex);
     this.material.needsUpdate = true;
     oldMap?.dispose();
+  }
+
+  /** True when the cloud is actively visible on the rabbit (not faded/hidden). */
+  public isVisiblyShowing(): boolean {
+    return (
+      this.inHearingRange &&
+      this.sprite.visible &&
+      this.visiblePhase &&
+      this.currentScale > 0.25 &&
+      this.material.opacity > 0.25 &&
+      this.currentText.length > 0
+    );
+  }
+
+  /**
+   * Returns the current line text once per displayed cloud instance, or null if
+   * this cloud appearance has already been recorded.
+   */
+  public consumeUnloggedLine(): string | null {
+    if (this.lastLoggedSeq === this.displaySeq || this.currentText.length === 0) {
+      return null;
+    }
+    this.lastLoggedSeq = this.displaySeq;
+    return this.currentText;
   }
 
   private setNextLine(): void {
@@ -185,7 +221,7 @@ export class DialogueCloud {
   /** Re-renders the dialogue cloud immediately when the UI language changes. */
   public refreshLocale(): void {
     const lines = this.getLines();
-    this.setText(lines[this.lineIndex % lines.length]);
+    this.setText(lines[this.lineIndex % lines.length], false);
   }
 
   /** Immediately pops up a custom line (e.g. during a hug or playful plushie fight). */
@@ -235,6 +271,32 @@ export class DialogueCloud {
     if (isPlayerControlled) {
       this.greetedNearby = false;
       this.currentScale = THREE.MathUtils.lerp(this.currentScale, 0, 1 - Math.exp(-14 * dt));
+      if (this.currentScale < 0.02) {
+        this.sprite.visible = false;
+        this.material.opacity = 0;
+      } else {
+        this.applyTransform(elapsed);
+      }
+      return;
+    }
+
+    // Distance gate with hysteresis so distant rabbits stay uncluttered and skip off-range redraws
+    if (photoMode) {
+      this.inHearingRange = true;
+    } else if (this.inHearingRange && distanceToPlayer > CLOUD_HIDE_DISTANCE) {
+      this.inHearingRange = false;
+    } else if (!this.inHearingRange && distanceToPlayer <= CLOUD_SHOW_DISTANCE) {
+      this.inHearingRange = true;
+    }
+
+    if (!this.inHearingRange) {
+      this.greetedNearby = false;
+      this.phaseTimer -= dt;
+      if (this.phaseTimer <= 0) {
+        this.visiblePhase = false;
+        this.phaseTimer = 0.8;
+      }
+      this.currentScale = THREE.MathUtils.lerp(this.currentScale, 0, 1 - Math.exp(-10 * dt));
       if (this.currentScale < 0.02) {
         this.sprite.visible = false;
         this.material.opacity = 0;

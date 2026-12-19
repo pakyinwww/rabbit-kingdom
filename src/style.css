@@ -1715,6 +1715,212 @@ body,
   cursor: grabbing;
 }
 
+/* --- Desktop Bottom-Left Dialogue Log --- */
+.dialogue-log {
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  width: clamp(250px, 24vw, 320px);
+  max-height: clamp(140px, calc(50vh - 140px), 240px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: rgba(255, 251, 245, 0.56);
+  border: 1.5px solid rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 26px rgba(84, 62, 46, 0.12);
+  z-index: 10;
+  pointer-events: auto;
+  overflow: hidden;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.dialogue-log:hover {
+  background: rgba(255, 251, 245, 0.76);
+  box-shadow: 0 10px 28px rgba(84, 62, 46, 0.16);
+}
+
+.dialogue-log.collapsed {
+  width: auto;
+  min-width: 152px;
+  max-height: none;
+}
+
+.dialogue-log.collapsed .dialogue-log-list {
+  display: none;
+}
+
+.dialogue-log-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px 6px 12px;
+  border-bottom: 1px solid rgba(132, 111, 100, 0.12);
+  flex-shrink: 0;
+}
+
+.dialogue-log.collapsed .dialogue-log-header {
+  border-bottom: none;
+  padding-bottom: 7px;
+}
+
+.dialogue-log-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.dialogue-log-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dialogue-log-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(132, 111, 100, 0.11);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.dialogue-log-btn:hover {
+  background: rgba(229, 131, 153, 0.24);
+  color: var(--text-main);
+  transform: scale(1.06);
+}
+
+.dialogue-log-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 7px 9px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(132, 111, 100, 0.28) transparent;
+}
+
+.dialogue-log-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.dialogue-log-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.dialogue-log-list::-webkit-scrollbar-thumb {
+  background: rgba(132, 111, 100, 0.28);
+  border-radius: 999px;
+}
+
+.dialogue-log-empty {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  opacity: 0.85;
+  text-align: center;
+  padding: 12px 6px;
+}
+
+.dialogue-log-empty.hidden {
+  display: none;
+}
+
+.dialogue-log-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.38;
+  color: var(--text-main);
+  word-break: break-word;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.dialogue-log-item.is-cloud {
+  background: rgba(255, 255, 255, 0.42);
+  border-left: 2.5px solid rgba(180, 158, 144, 0.55);
+}
+
+.dialogue-log-item.is-dialogue {
+  background: rgba(255, 241, 245, 0.62);
+  border-left: 2.5px solid var(--accent-pink);
+}
+
+.dialogue-log-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.2;
+}
+
+.dialogue-log-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  position: relative;
+  flex-shrink: 0;
+}
+
+.dialogue-log-swatch::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--shirt-color, #e58399);
+  border: 1px solid #ffffff;
+}
+
+.dialogue-log-kind {
+  font-size: 10.5px;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+.dialogue-log-speaker {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.dialogue-log-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  padding-left: 2px;
+}
+
+@media (max-width: 1460px) {
+  .dialogue-log {
+    bottom: 68px;
+    max-height: clamp(120px, calc(50vh - 185px), 205px);
+  }
+}
+
 /* --- Mobile Virtual Controls (hidden on desktop mouse screens) --- */
 .mobile-controls {
   display: none;
@@ -1905,7 +2111,8 @@ body,
 
 @media (pointer: coarse), (max-width: 900px) {
   .hud-controls,
-  .desktop-zoom-bar {
+  .desktop-zoom-bar,
+  .dialogue-log {
     display: none;
   }
 

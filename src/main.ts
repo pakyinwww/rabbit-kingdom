@@ -34,6 +34,7 @@ import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
 import { MobileControls } from './controls/MobileControls';
 import { DialogueBox } from './ui/DialogueBox';
+import { DialogueLog, type DialogueLogKind } from './ui/DialogueLog';
 import { CozyCar } from './entities/CozyCar';
 import { CozyBike } from './entities/CozyBike';
 import { CozyBus } from './entities/CozyBus';
@@ -817,12 +818,34 @@ function init(): void {
     document.body.removeChild(a);
   });
 
+  const dialogueLog = new DialogueLog();
+  const cloudWorldPos = new THREE.Vector3();
+  const cloudNdc = new THREE.Vector3();
+
+  function logRabbitSpeech(actor: RabbitActor, text: string, kind: DialogueLogKind): void {
+    const cfg = actor.doll.config;
+    dialogueLog.addEntry({
+      rabbitId: cfg.id,
+      fallbackName: cfg.name,
+      furColor: cfg.furColor,
+      shirtColor: cfg.shirtColor,
+      text,
+      kind,
+    });
+  }
+
   const dialogueBox = new DialogueBox({
     onNpcReact: (npc) => {
       if (npc.isGrounded) {
         npc.verticalVelocity = 3.8;
         npc.isGrounded = false;
       }
+    },
+    onLineShown: (speaker, text) => {
+      logRabbitSpeech(speaker, text, 'dialogue');
+    },
+    onChoicePicked: (player, text) => {
+      logRabbitSpeech(player, text, 'dialogue');
     },
     onClose: (npc, farewellCloud) => {
       npc.talkingToPlayer = false;
@@ -4207,6 +4230,7 @@ function init(): void {
     updatePhotoHudText();
     updateSettingsHud();
     dialogueBox.refreshLocale();
+    dialogueLog.refreshLocale();
   }
 
   langZhBtn.addEventListener('click', () => applyLocale('zh-TW'));
@@ -6487,6 +6511,28 @@ function init(): void {
     followCamera.update(cameraTargetPos, dt);
 
     renderer.render(scene, camera);
+
+    // Record any rabbit speech clouds that are visibly on-screen in this frame
+    for (let i = 0; i < rabbits.length; i++) {
+      const actor = rabbits[i];
+      if (!actor.dialogueCloud.isVisiblyShowing()) continue;
+      actor.dialogueCloud.sprite.getWorldPosition(cloudWorldPos);
+      if (cloudWorldPos.distanceToSquared(camera.position) > 45 * 45) continue;
+      cloudNdc.copy(cloudWorldPos).project(camera);
+      if (
+        cloudNdc.x >= -1.02 &&
+        cloudNdc.x <= 1.02 &&
+        cloudNdc.y >= -1.02 &&
+        cloudNdc.y <= 1.02 &&
+        cloudNdc.z >= -1 &&
+        cloudNdc.z <= 1
+      ) {
+        const line = actor.dialogueCloud.consumeUnloggedLine();
+        if (line) {
+          logRabbitSpeech(actor, line, 'cloud');
+        }
+      }
+    }
   }
 
   animate();
