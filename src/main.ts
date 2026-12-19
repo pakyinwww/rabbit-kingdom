@@ -315,17 +315,16 @@ function init(): void {
   const ctrlHopEl = document.getElementById('ctrl-hop') as HTMLElement;
   const ctrlFlyEl = document.getElementById('ctrl-fly') as HTMLElement;
   const ctrlKungfuEl = document.getElementById('ctrl-kungfu') as HTMLElement;
-  const ctrlShoveEl = document.getElementById('ctrl-shove') as HTMLElement;
-  const ctrlTalkEl = document.getElementById('ctrl-talk') as HTMLElement;
-  const ctrlFishEl = document.getElementById('ctrl-fish') as HTMLElement;
-  const ctrlFeedDuckEl = document.getElementById('ctrl-feed-duck') as HTMLElement;
   const ctrlOrbitKeyEl = document.getElementById('ctrl-orbit-key') as HTMLElement;
   const ctrlOrbitEl = document.getElementById('ctrl-orbit') as HTMLElement;
   const ctrlZoomEl = document.getElementById('ctrl-zoom') as HTMLElement;
   const ctrlLockBackEl = document.getElementById('ctrl-lock-back') as HTMLElement;
-  const ctrlClickKeyEl = document.getElementById('ctrl-click-key') as HTMLElement;
-  const ctrlClickTalkEl = document.getElementById('ctrl-click-talk') as HTMLElement;
-  const ctrlSwitchEl = document.getElementById('ctrl-switch') as HTMLElement;
+  const desktopZoomBarEl = document.getElementById('desktop-zoom-bar') as HTMLElement | null;
+  const zoomInBtn = document.getElementById('zoom-in-btn') as HTMLButtonElement | null;
+  const zoomOutBtn = document.getElementById('zoom-out-btn') as HTMLButtonElement | null;
+  const zoomTrackEl = document.getElementById('zoom-track') as HTMLElement | null;
+  const zoomFillEl = document.getElementById('zoom-fill') as HTMLElement | null;
+  const zoomThumbEl = document.getElementById('zoom-thumb') as HTMLElement | null;
   const langZhBtn = document.getElementById('lang-zh') as HTMLButtonElement;
   const langEnBtn = document.getElementById('lang-en') as HTMLButtonElement;
   const backLockBtn = document.getElementById('back-lock-btn') as HTMLButtonElement;
@@ -354,6 +353,7 @@ function init(): void {
   const mulledWineStatusEl = document.getElementById('mulled-wine-status') as HTMLElement;
   const pondPromptEl = document.getElementById('pond-prompt') as HTMLElement;
   const pondFishBtn = document.getElementById('pond-fish-btn') as HTMLButtonElement;
+  const pondLeaveBtn = document.getElementById('pond-leave-btn') as HTMLButtonElement;
   const pondFeedBtn = document.getElementById('pond-feed-btn') as HTMLButtonElement;
   const pondStatusEl = document.getElementById('pond-status') as HTMLElement;
   const spinnerPromptEl = document.getElementById('spinner-prompt') as HTMLElement;
@@ -1091,7 +1091,7 @@ function init(): void {
   let isFishing = false;
   let nearPond = false;
   let playerPondSpotIndex = -1;
-  let fishingPhase: 'waiting' | 'bite' | 'caught' = 'waiting';
+  let fishingPhase: 'waiting' | 'bite' | 'caught' | 'empty' = 'waiting';
   let fishingPhaseTimer = 0;
   let lastCaughtLabel = '';
   let playerFeedTimer = 0;
@@ -2545,6 +2545,8 @@ function init(): void {
       pondFishBtn.textContent = tr.pond.promptFishStop;
       pondFishBtn.classList.remove('bite');
     }
+    pondLeaveBtn.textContent = tr.pond.promptFishLeave;
+    pondLeaveBtn.classList.toggle('hidden', !isFishing);
     pondFeedBtn.textContent = tr.pond.promptFeedDuck;
     if (pondToastTimer > 0 && pondToastText) {
       pondStatusEl.textContent = pondToastText;
@@ -2553,6 +2555,8 @@ function init(): void {
         pondStatusEl.textContent = tr.pond.statusBite;
       } else if (fishingPhase === 'caught') {
         pondStatusEl.textContent = `${tr.pond.statusCaughtPrefix}${lastCaughtLabel}`;
+      } else if (fishingPhase === 'empty') {
+        pondStatusEl.textContent = tr.pond.statusNoFish;
       } else {
         pondStatusEl.textContent = tr.pond.statusFishing;
       }
@@ -2597,31 +2601,59 @@ function init(): void {
     );
   }
 
+  function catchPondFish(actor: (typeof rabbits)[number]): void {
+    const tr = t();
+    const fish = tr.pond.catches[Math.floor(Math.random() * tr.pond.catches.length)];
+    lastCaughtLabel = fish.label;
+    fishingPhase = 'caught';
+    fishingPhaseTimer = 2.2;
+    pondToastTimer = 0;
+    actor.doll.setCaughtFishColor(fish.color);
+    actor.verticalVelocity = 3.8;
+    actor.isGrounded = false;
+    const yaw = actor.doll.root.rotation.y;
+    village.spawnPondRipple(
+      actor.doll.root.position.x + Math.sin(yaw) * 1.9,
+      actor.doll.root.position.z + Math.cos(yaw) * 1.9,
+      0xfff3c4,
+      2.5
+    );
+    showPlayerPondBubble(`${tr.pond.statusCaughtPrefix}${fish.label} ✨`, 3.0);
+    updatePondHudText();
+  }
+
   function toggleFishing(): void {
     if (!isPlayerFreeForPond()) return;
     const tr = t();
     const actor = rabbits[activeIndex];
     if (isFishing) {
       if (fishingPhase === 'bite') {
-        const fish = tr.pond.catches[Math.floor(Math.random() * tr.pond.catches.length)];
-        lastCaughtLabel = fish.label;
-        fishingPhase = 'caught';
-        fishingPhaseTimer = 2.2;
-        pondToastTimer = 0;
-        actor.doll.setCaughtFishColor(fish.color);
-        actor.verticalVelocity = 3.8;
-        actor.isGrounded = false;
-        const yaw = actor.doll.root.rotation.y;
-        village.spawnPondRipple(
-          actor.doll.root.position.x + Math.sin(yaw) * 1.9,
-          actor.doll.root.position.z + Math.cos(yaw) * 1.9,
-          0xfff3c4,
-          2.5
-        );
-        showPlayerPondBubble(`${tr.pond.statusCaughtPrefix}${fish.label} ✨`, 3.0);
-        updatePondHudText();
+        catchPondFish(actor);
+      } else if (fishingPhase === 'waiting') {
+        // Reel in to check if a fish is hooked — may or may not have caught one!
+        if (Math.random() < 0.45) {
+          catchPondFish(actor);
+        } else {
+          fishingPhase = 'empty';
+          fishingPhaseTimer = 1.6;
+          pondToastTimer = 0;
+          actor.doll.setCaughtFishColor(null);
+          const yaw = actor.doll.root.rotation.y;
+          village.spawnPondRipple(
+            actor.doll.root.position.x + Math.sin(yaw) * 1.9,
+            actor.doll.root.position.z + Math.cos(yaw) * 1.9,
+            0xdff6ff,
+            1.6
+          );
+          showPlayerPondBubble(tr.pond.statusNoFish, 2.2);
+          updatePondHudText();
+        }
       } else {
-        stopFishing();
+        // Recast immediately if currently showing caught fish or empty-hook check
+        actor.doll.setCaughtFishColor(null);
+        fishingPhase = 'waiting';
+        fishingPhaseTimer = 2.8 + Math.random() * 3.8;
+        updatePondHudText();
       }
       return;
     }
@@ -2683,13 +2715,22 @@ function init(): void {
     const pos = actor.doll.root.position;
     actor.doll.root.rotation.y = Math.atan2(POND_CENTER.x - pos.x, POND_CENTER.z - pos.z);
     playerFeedTimer = 0.65;
-    village.tossDuckFood(pos);
+    village.tossDuckFood(pos, undefined, () => {
+      const curTr = t();
+      pondToastText = curTr.pond.statusBirdSnatched;
+      pondToastTimer = 3.2;
+      updatePondHudText();
+      const lines = curTr.pond.playerBirdSnatchLines;
+      const line = lines[Math.floor(Math.random() * lines.length)];
+      showPlayerPondBubble(line, 2.8);
+    });
     pondToastText = tr.pond.statusFedDuck;
     pondToastTimer = 2.4;
     updatePondHudText();
   }
 
   pondFishBtn.addEventListener('click', toggleFishing);
+  pondLeaveBtn.addEventListener('click', stopFishing);
   pondFeedBtn.addEventListener('click', triggerFeedDuck);
 
   // --- Interactive Merry-Go-Round (氹氹轉): sit, accelerate (inside or outside), get dizzy & fling off! ---
@@ -4123,15 +4164,22 @@ function init(): void {
     ctrlHopEl.textContent = tr.controls.hop;
     ctrlFlyEl.textContent = tr.controls.fly;
     ctrlKungfuEl.textContent = tr.controls.kungfu;
-    ctrlShoveEl.textContent = tr.controls.shove;
-    ctrlTalkEl.textContent = tr.controls.talk;
-    ctrlFishEl.textContent = tr.controls.fish;
-    ctrlFeedDuckEl.textContent = tr.controls.feedDuck;
     ctrlOrbitEl.textContent = tr.controls.orbit;
     ctrlZoomEl.textContent = tr.controls.zoom;
-    ctrlClickKeyEl.textContent = tr.controls.clickRabbitKey;
-    ctrlClickTalkEl.textContent = tr.controls.talk;
-    ctrlSwitchEl.textContent = tr.controls.switchRabbit;
+    if (desktopZoomBarEl) {
+      desktopZoomBarEl.setAttribute('aria-label', tr.controls.zoom);
+    }
+    if (zoomTrackEl) {
+      zoomTrackEl.setAttribute('aria-label', tr.controls.zoom);
+    }
+    if (zoomInBtn) {
+      zoomInBtn.setAttribute('aria-label', tr.controls.zoomIn);
+      zoomInBtn.title = tr.controls.zoomIn;
+    }
+    if (zoomOutBtn) {
+      zoomOutBtn.setAttribute('aria-label', tr.controls.zoomOut);
+      zoomOutBtn.title = tr.controls.zoomOut;
+    }
     updateLockBackHud();
     mobileControls.setLabels(tr.mobile);
 
@@ -4194,6 +4242,91 @@ function init(): void {
       !isSettingsOpen() &&
       !isWeddingPhotoActive
   );
+
+  // Desktop vertical zoom bar (left side) synced two-way with OrbitFollowCamera
+  if (desktopZoomBarEl && zoomTrackEl && zoomFillEl && zoomThumbEl) {
+    const updateZoomBarUi = (normalized: number): void => {
+      const pct = Math.round(normalized * 100);
+      const pctStr = `${(normalized * 100).toFixed(2)}%`;
+      zoomFillEl.style.height = pctStr;
+      zoomThumbEl.style.bottom = pctStr;
+      zoomTrackEl.setAttribute('aria-valuenow', String(pct));
+    };
+
+    followCamera.setOnZoomChange(updateZoomBarUi);
+
+    const setZoomFromClientY = (clientY: number): void => {
+      const rect = zoomTrackEl.getBoundingClientRect();
+      if (rect.height <= 0) return;
+      const normalized = 1 - (clientY - rect.top) / rect.height;
+      followCamera.setZoomNormalized(normalized);
+    };
+
+    let activeZoomPointerId: number | null = null;
+
+    zoomTrackEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      activeZoomPointerId = e.pointerId;
+      zoomTrackEl.classList.add('dragging');
+      zoomTrackEl.setPointerCapture(e.pointerId);
+      setZoomFromClientY(e.clientY);
+    });
+
+    zoomTrackEl.addEventListener('pointermove', (e) => {
+      if (activeZoomPointerId !== e.pointerId) return;
+      e.stopPropagation();
+      setZoomFromClientY(e.clientY);
+    });
+
+    const endZoomDrag = (e: PointerEvent): void => {
+      if (activeZoomPointerId !== e.pointerId) return;
+      activeZoomPointerId = null;
+      zoomTrackEl.classList.remove('dragging');
+      if (zoomTrackEl.hasPointerCapture(e.pointerId)) {
+        zoomTrackEl.releasePointerCapture(e.pointerId);
+      }
+    };
+
+    zoomTrackEl.addEventListener('pointerup', endZoomDrag);
+    zoomTrackEl.addEventListener('pointercancel', endZoomDrag);
+
+    zoomTrackEl.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowUp' || e.code === 'ArrowRight') {
+        e.preventDefault();
+        e.stopPropagation();
+        followCamera.adjustZoom(0.08);
+      } else if (e.code === 'ArrowDown' || e.code === 'ArrowLeft') {
+        e.preventDefault();
+        e.stopPropagation();
+        followCamera.adjustZoom(-0.08);
+      }
+    });
+
+    desktopZoomBarEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+
+    desktopZoomBarEl.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        followCamera.adjustZoom(-Math.sign(e.deltaY) * 0.08);
+      },
+      { passive: false }
+    );
+
+    zoomInBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      followCamera.adjustZoom(0.14);
+    });
+
+    zoomOutBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      followCamera.adjustZoom(-0.14);
+    });
+  }
 
   // Number keys 1-9 and 0 (for #10) to quick-switch rabbit dolls; E to BBQ/Photo; R to swap food; T to talk; Q to switch to nearby rabbit
   window.addEventListener('keydown', (e) => {
@@ -4319,6 +4452,8 @@ function init(): void {
       pumpSeesaw();
     } else if (e.code === 'KeyP' && !e.repeat) {
       triggerPlayerShove();
+    } else if (e.code === 'Escape' && !e.repeat && isFishing) {
+      stopFishing();
     } else if (e.code === 'KeyH' && !e.repeat) {
       toggleFishing();
     } else if (e.code === 'KeyB' && !e.repeat) {
@@ -5291,6 +5426,7 @@ function init(): void {
           justLanded: false,
           fishing: true,
           fishingBite: fishingPhase === 'bite',
+          fishingReeling: fishingPhase === 'empty' || fishingPhase === 'caught',
         });
 
         fishingPhaseTimer -= dt;
@@ -5308,7 +5444,7 @@ function init(): void {
           fishingPhase = 'waiting';
           fishingPhaseTimer = 2.5 + Math.random() * 3.5;
           updatePondHudText();
-        } else if (fishingPhase === 'caught' && fishingPhaseTimer <= 0) {
+        } else if ((fishingPhase === 'caught' || fishingPhase === 'empty') && fishingPhaseTimer <= 0) {
           activeActor.doll.setCaughtFishColor(null);
           fishingPhase = 'waiting';
           fishingPhaseTimer = 2.8 + Math.random() * 3.8;

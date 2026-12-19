@@ -77,6 +77,7 @@
 
         <div class="pond-prompt hidden" id="pond-prompt">
           <button type="button" class="pond-btn primary" id="pond-fish-btn">按 H 釣魚 🎣</button>
+          <button type="button" class="pond-btn secondary hidden" id="pond-leave-btn">離開</button>
           <button type="button" class="pond-btn secondary" id="pond-feed-btn">按 B 餵鴨 🦆</button>
           <span class="pond-status" id="pond-status"></span>
         </div>
@@ -200,6 +201,27 @@
         </div>
       </section>
 
+      <div class="desktop-zoom-bar" id="desktop-zoom-bar" role="group" aria-label="縮放">
+        <button type="button" class="zoom-step-btn" id="zoom-in-btn" aria-label="放大" title="放大">+</button>
+        <div
+          class="zoom-track"
+          id="zoom-track"
+          role="slider"
+          aria-label="縮放"
+          aria-orientation="vertical"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="68"
+          tabindex="0"
+        >
+          <div class="zoom-rail">
+            <div class="zoom-fill" id="zoom-fill"></div>
+          </div>
+          <div class="zoom-thumb" id="zoom-thumb"></div>
+        </div>
+        <button type="button" class="zoom-step-btn" id="zoom-out-btn" aria-label="縮小" title="縮小">−</button>
+      </div>
+
       <aside class="hud-controls" id="hud-controls">
         <div class="controls-row">
           <kbd>W A S D</kbd><span id="ctrl-move">移動</span>
@@ -207,15 +229,9 @@
           <kbd>Space</kbd><span id="ctrl-hop">跳躍</span>
           <kbd>F</kbd><span id="ctrl-fly">耳仔直升機 🚁</span>
           <kbd>K</kbd><span id="ctrl-kungfu">功夫 🥋</span>
-          <kbd>P</kbd><span id="ctrl-shove">推推 👋</span>
-          <kbd>T</kbd><span id="ctrl-talk">傾偈 💬</span>
-          <kbd>Q</kbd><span id="ctrl-switch">換成兔兔 🐰</span>
-          <kbd>H</kbd><span id="ctrl-fish">釣魚 🎣</span>
-          <kbd>B</kbd><span id="ctrl-feed-duck">餵鴨 🦆</span>
           <kbd id="ctrl-orbit-key">Drag / ↑↓←→</kbd><span id="ctrl-orbit">旋轉視角</span>
           <kbd>Scroll</kbd><span id="ctrl-zoom">縮放</span>
           <kbd>V</kbd><span id="ctrl-lock-back">鎖定背脊</span>
-          <kbd id="ctrl-click-key">點擊兔兔</kbd><span id="ctrl-click-talk">傾偈 💬</span>
         </div>
       </aside>
 

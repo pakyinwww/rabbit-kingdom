@@ -90,6 +90,8 @@ export interface RabbitAnimationInput {
   fishing?: boolean;
   /** True when a fish is tugging on the fishing line! */
   fishingBite?: boolean;
+  /** True when lifting the rod to check if a fish is hooked. */
+  fishingReeling?: boolean;
   /** True during the brief bread-tossing animation when feeding ducks. */
   feedingDuck?: boolean;
   /** 0..1 dizziness intensity (e.g. from spinning rapidly on the merry-go-round). */
@@ -2088,6 +2090,7 @@ export class RabbitDoll {
       repairing = false,
       fishing = false,
       fishingBite = false,
+      fishingReeling = false,
       feedingDuck = false,
       dizzy = 0,
       carrying = false,
@@ -2386,15 +2389,20 @@ export class RabbitDoll {
       bodyPitch = -0.05;
       bodyRoll = Math.sin(elapsed * 4.5) * 0.025 * Math.min(moveFactor, 1);
     } else if (fishing) {
-      // Relaxed fishing pose holding the rod out toward the pond; energetic tug on bite!
-      const tug = fishingBite ? Math.sin(elapsed * 22) * 0.14 : Math.sin(elapsed * 2.1 + this.idleOffset) * 0.05;
-      rightArmX = (fishingBite ? -1.42 : -1.08) + tug;
+      // Relaxed fishing pose holding the rod out toward the pond; energetic tug on bite, lift on reel check!
+      const tug = fishingBite
+        ? Math.sin(elapsed * 22) * 0.14
+        : fishingReeling
+          ? Math.sin(elapsed * 5.0) * 0.04
+          : Math.sin(elapsed * 2.1 + this.idleOffset) * 0.05;
+      rightArmX = (fishingBite ? -1.42 : fishingReeling ? -1.48 : -1.08) + tug;
       rightArmZ = 0.08;
       leftArmX = -0.32;
       leftArmZ = -0.16;
-      bodyPitch = fishingBite ? -0.06 : 0.05;
+      bodyPitch = fishingBite ? -0.06 : fishingReeling ? -0.05 : 0.05;
       if (this.fishingBobberGroup) {
-        this.fishingBobberGroup.position.y = 2.2 + (fishingBite ? Math.sin(elapsed * 26) * 0.09 : Math.sin(elapsed * 3.0) * 0.03);
+        this.fishingBobberGroup.position.y =
+          2.2 + (fishingBite ? Math.sin(elapsed * 26) * 0.09 : Math.sin(elapsed * 3.0) * 0.03);
         this.fishingBobberGroup.rotation.z = fishingBite ? Math.sin(elapsed * 18) * 0.18 : 0;
       }
       if (this.caughtFishGroup && this.caughtFishGroup.visible) {

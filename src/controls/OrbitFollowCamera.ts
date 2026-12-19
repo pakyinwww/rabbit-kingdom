@@ -25,6 +25,7 @@ export class OrbitFollowCamera {
 
   private readonly orbitKeys = new Set<string>();
   private keyboardOrbitGate: () => boolean = () => true;
+  private onZoomChangeCallback: ((normalized: number) => void) | null = null;
 
   private readonly activePointers = new Map<number, { x: number; y: number }>();
   private dragDistance = 0;
@@ -54,6 +55,39 @@ export class OrbitFollowCamera {
 
   public setKeyboardOrbitGate(gate: () => boolean): void {
     this.keyboardOrbitGate = gate;
+  }
+
+  /** Normalized zoom in [0, 1], where 0 is zoomed out (maxDistance) and 1 is zoomed in (minDistance). */
+  public getZoomNormalized(): number {
+    return THREE.MathUtils.clamp(
+      (this.maxDistance - this.distance) / (this.maxDistance - this.minDistance),
+      0,
+      1
+    );
+  }
+
+  public setZoomNormalized(normalized: number): void {
+    const clamped = THREE.MathUtils.clamp(normalized, 0, 1);
+    const nextDist = THREE.MathUtils.lerp(this.maxDistance, this.minDistance, clamped);
+    if (Math.abs(nextDist - this.distance) > 1e-4) {
+      this.distance = nextDist;
+      this.notifyZoomChange();
+    }
+  }
+
+  public adjustZoom(deltaNormalized: number): void {
+    this.setZoomNormalized(this.getZoomNormalized() + deltaNormalized);
+  }
+
+  public setOnZoomChange(cb: (normalized: number) => void): void {
+    this.onZoomChangeCallback = cb;
+    cb(this.getZoomNormalized());
+  }
+
+  private notifyZoomChange(): void {
+    if (this.onZoomChangeCallback) {
+      this.onZoomChangeCallback(this.getZoomNormalized());
+    }
   }
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
@@ -126,6 +160,7 @@ export class OrbitFollowCamera {
           this.minDistance,
           this.maxDistance
         );
+        this.notifyZoomChange();
       }
       this.lastPinchDistance = pinchDist;
       return;
@@ -162,6 +197,7 @@ export class OrbitFollowCamera {
       this.minDistance,
       this.maxDistance
     );
+    this.notifyZoomChange();
   };
 
   /** Returns true while a mouse button or touch pointer is actively dragging on the canvas. */

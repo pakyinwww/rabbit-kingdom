@@ -360,7 +360,7 @@ export type RingState = 'none' | 'walkingTo' | 'climbingIn' | 'fighting' | 'clim
 export type PondAiState = 'none' | 'walkingFish' | 'fishing' | 'walkingFeed' | 'feeding';
 
 export interface PondActivityCallbacks {
-  tossDuckFood: (fromPos: THREE.Vector3, targetPos?: THREE.Vector3) => void;
+  tossDuckFood: (fromPos: THREE.Vector3, targetPos?: THREE.Vector3, onBirdSnatch?: () => void) => boolean;
   spawnPondRipple: (x: number, z: number, color?: number, maxScale?: number) => void;
 }
 
@@ -2407,7 +2407,13 @@ export function updateAutonomousRabbit(
     actor.pondFeedTossTimer -= dt;
     if (actor.pondFeedTossTimer <= 0) {
       actor.pondFeedTossTimer = 1.35 + Math.random() * 0.45;
-      pondCallbacks?.tossDuckFood(pos);
+      pondCallbacks?.tossDuckFood(pos, undefined, () => {
+        if (actor.pondState === 'feeding') {
+          const lines = t().pond.npcBirdSnatchLines;
+          const line = lines[Math.floor(Math.random() * lines.length)];
+          actor.dialogueCloud.showTemporaryLine(line, 2.6);
+        }
+      });
     }
     actor.pondTimer -= dt;
     if (actor.pondTimer <= 0) {

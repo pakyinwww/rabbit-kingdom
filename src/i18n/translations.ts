@@ -29,6 +29,8 @@ export interface Translations {
     feedDuck: string;
     orbit: string;
     zoom: string;
+    zoomIn: string;
+    zoomOut: string;
     clickRabbitKey: string;
     switchRabbit: string;
     lockBack: string;
@@ -90,16 +92,21 @@ export interface Translations {
     promptFishStart: string;
     promptFishStop: string;
     promptFishReel: string;
+    promptFishLeave: string;
     promptFeedDuck: string;
     statusFishing: string;
     statusBite: string;
     statusCaughtPrefix: string;
+    statusNoFish: string;
     statusFedDuck: string;
+    statusBirdSnatched: string;
     statusTooFar: string;
     catches: Array<{ label: string; color: string }>;
     npcFishLines: string[];
     npcCatchLines: string[];
     npcFeedLines: string[];
+    playerBirdSnatchLines: string[];
+    npcBirdSnatchLines: string[];
   };
   spinner: {
     enterPrompt: string;
@@ -293,6 +300,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       feedDuck: '餵鴨 🦆',
       orbit: '旋轉視角',
       zoom: '縮放',
+      zoomIn: '放大',
+      zoomOut: '縮小',
       clickRabbitKey: '點擊兔兔',
       switchRabbit: '換成兔兔 🐰',
       lockBack: '鎖定背脊',
@@ -403,11 +412,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       promptFishStart: '按 H 釣魚 🎣',
       promptFishStop: '按 H 收竿',
       promptFishReel: '按 H 拉竿！🐟',
+      promptFishLeave: '離開',
       promptFeedDuck: '按 B 餵鴨 🦆',
       statusFishing: '靜靜等魚上釣…',
       statusBite: '有魚上釣啦！快按 H 拉竿！',
       statusCaughtPrefix: '釣到啦！',
+      statusNoFish: '收竿睇吓… 未有魚上釣呀，再放線等下！🎣',
       statusFedDuck: '鴨仔開開心心游緊過嚟食！🦆',
+      statusBirdSnatched: '哎呀！啲麵包畀雀仔叼走晒，鴨仔冇得食呀！🐦💨',
       statusTooFar: '行近池塘邊先可以釣魚／餵鴨喔！',
       catches: [
         { label: '金色錦鯉 🐠', color: '#ff9a3c' },
@@ -435,6 +447,17 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '唔好爭，一人一啖！',
         '嘩佢哋游得好快呀～💛',
         '食飽飽先好繼續游水呀！',
+      ],
+      playerBirdSnatchLines: [
+        '喂！隻雀仔叼走晒啲麵包呀！🐦💨',
+        '哎呀！鴨仔冇得食添！🦆💦',
+        '唔好搶呀雀仔，啲餌係俾鴨仔食㗎！',
+        '嘩！半路殺出班雀仔搶食！🐦',
+      ],
+      npcBirdSnatchLines: [
+        '喂！雀仔搶咗鴨仔啲麵包呀！🐦',
+        '哎呀！啲餌畀雀叼走晒，鴨仔冇得食添～',
+        '啲雀仔快手過鴨仔好多呀！💨',
       ],
     },
     spinner: {
@@ -1619,6 +1642,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       feedDuck: 'Feed Ducks 🦆',
       orbit: 'Orbit',
       zoom: 'Zoom',
+      zoomIn: 'Zoom In',
+      zoomOut: 'Zoom Out',
       clickRabbitKey: 'Click Rabbit',
       switchRabbit: 'Switch Rabbit 🐰',
       lockBack: 'Lock Back',
@@ -1722,11 +1747,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       promptFishStart: 'Press H to Fish 🎣',
       promptFishStop: 'Press H to Reel In',
       promptFishReel: 'Press H to Catch! 🐟',
+      promptFishLeave: 'Leave',
       promptFeedDuck: 'Press B to Feed Ducks 🦆',
       statusFishing: 'Waiting for a bite…',
       statusBite: 'Bite! Press H to reel it in!',
       statusCaughtPrefix: 'Caught: ',
+      statusNoFish: 'Reeled in to check… no fish yet! Casting again~ 🎣',
       statusFedDuck: 'The ducks are swimming right over! 🦆',
+      statusBirdSnatched: 'Oh no! Cheeky birds snatched the crumbs — none left for the ducks! 🐦💨',
       statusTooFar: 'Walk closer to the pond first!',
       catches: [
         { label: 'Golden Koi 🐠', color: '#ff9a3c' },
@@ -1754,6 +1782,17 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Plenty for everyone~',
         'Aww look how fast they paddle! 💛',
         'Eat up, little duckies!',
+      ],
+      playerBirdSnatchLines: [
+        'Hey! Those birds stole all the crumbs! 🐦💨',
+        'Aww, the poor ducks got nothing to eat! 🦆💦',
+        'Shoo, cheeky birds—that bread is for the ducks!',
+        'Whoa, mid-air snack heist by the sparrows! 🐦',
+      ],
+      npcBirdSnatchLines: [
+        'Hey! A bird just snatched the ducks’ bread! 🐦',
+        'Oh no, the ducks didn’t get a single bite~',
+        'Those sparrows are way too fast! 💨',
       ],
     },
     spinner: {
