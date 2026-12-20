@@ -215,6 +215,7 @@ export interface Translations {
     cloudTag: string;
     dialogueTag: string;
     loadMore: string;
+    mobileBtn: string;
   };
   photo: {
     enterPrompt: string;
@@ -856,6 +857,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       cloudTag: '說話雲',
       dialogueTag: '對話',
       loadMore: '↑ 向上捲載入較早紀錄',
+      mobileBtn: '紀錄',
     },
     photo: {
       enterPrompt: '按 E 同結B婚B合照 📸',
@@ -2190,6 +2192,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       cloudTag: 'Speech Cloud',
       dialogueTag: 'Dialogue',
       loadMore: '↑ Scroll up for earlier',
+      mobileBtn: 'Log',
     },
     photo: {
       enterPrompt: 'Press E: Wedding Photo 📸',

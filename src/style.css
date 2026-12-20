@@ -181,6 +181,55 @@ body,
   box-shadow: 0 4px 14px rgba(229, 131, 153, 0.42);
 }
 
+.dialogue-log-mobile-btn {
+  display: none;
+  position: relative;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--glass-bg);
+  border: 1.5px solid var(--glass-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-soft);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.14s ease;
+}
+
+.dialogue-log-mobile-btn.active {
+  background: var(--accent-pink);
+  border-color: rgba(255, 255, 255, 0.9);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(229, 131, 153, 0.42);
+}
+
+.dialogue-log-unread-dot {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-pink);
+  border: 1.5px solid #ffffff;
+  pointer-events: none;
+}
+
+.dialogue-log-unread-dot.hidden {
+  display: none;
+}
+
 .settings-modal {
   position: fixed;
   inset: 0;
@@ -2135,9 +2184,30 @@ body,
 
 @media (pointer: coarse), (max-width: 900px) {
   .hud-controls,
-  .desktop-zoom-bar,
+  .desktop-zoom-bar {
+    display: none;
+  }
+
+  .dialogue-log-mobile-btn {
+    display: inline-flex;
+  }
+
   .dialogue-log {
     display: none;
+    top: calc(var(--hud-top-bottom, 110px) + 8px);
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: auto;
+    width: auto;
+    max-width: 440px;
+    margin: 0 auto;
+    max-height: max(150px, min(48dvh, calc(100dvh - var(--hud-top-bottom, 110px) - var(--mobile-controls-h, 154px) - 24px)));
+    background: rgba(255, 251, 245, 0.78);
+    z-index: 22;
+  }
+
+  .dialogue-log.mobile-open {
+    display: flex;
   }
 
   .mobile-controls {

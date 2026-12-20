@@ -23,10 +23,14 @@ export class DialogueLog {
   private readonly listEl: HTMLElement | null;
   private readonly emptyEl: HTMLElement | null;
   private readonly loadMoreBtn: HTMLButtonElement | null;
+  private readonly mobileBtn: HTMLButtonElement | null;
+  private readonly mobileBtnLabelEl: HTMLElement | null;
+  private readonly unreadDotEl: HTMLElement | null;
 
   private readonly history: DialogueLogEntry[] = [];
   private renderedStartIndex = 0;
   private collapsed = false;
+  private mobileOpen = false;
   private isAdjustingScroll = false;
   private lastEntryKey = '';
   private lastEntryTime = 0;
@@ -38,6 +42,9 @@ export class DialogueLog {
     this.clearBtn = document.getElementById('dialogue-log-clear') as HTMLButtonElement | null;
     this.listEl = document.getElementById('dialogue-log-list');
     this.emptyEl = document.getElementById('dialogue-log-empty');
+    this.mobileBtn = document.getElementById('dialogue-log-mobile-btn') as HTMLButtonElement | null;
+    this.mobileBtnLabelEl = document.getElementById('dialogue-log-mobile-label');
+    this.unreadDotEl = document.getElementById('dialogue-log-unread-dot');
 
     if (this.listEl) {
       const btn = document.createElement('button');
@@ -53,7 +60,15 @@ export class DialogueLog {
     }
 
     this.toggleBtn?.addEventListener('click', () => {
+      if (this.isMobileLayout()) {
+        this.setMobileOpen(false);
+        return;
+      }
       this.setCollapsed(!this.collapsed);
+    });
+
+    this.mobileBtn?.addEventListener('click', () => {
+      this.setMobileOpen(!this.mobileOpen);
     });
 
     this.clearBtn?.addEventListener('click', () => {
@@ -61,6 +76,28 @@ export class DialogueLog {
     });
 
     this.refreshLocale();
+  }
+
+  private isMobileLayout(): boolean {
+    return window.matchMedia('(pointer: coarse), (max-width: 900px)').matches;
+  }
+
+  public setMobileOpen(open: boolean): void {
+    this.mobileOpen = open;
+    this.rootEl?.classList.toggle('mobile-open', open);
+    this.mobileBtn?.classList.toggle('active', open);
+    this.mobileBtn?.setAttribute('aria-expanded', String(open));
+    if (open) {
+      this.unreadDotEl?.classList.add('hidden');
+      if (this.collapsed) {
+        this.setCollapsed(false);
+      } else if (this.listEl) {
+        this.isAdjustingScroll = true;
+        this.unloadTopToWindow();
+        this.listEl.scrollTop = this.listEl.scrollHeight;
+        this.isAdjustingScroll = false;
+      }
+    }
   }
 
   private createItemElement(entry: DialogueLogEntry): HTMLDivElement {
@@ -239,6 +276,10 @@ export class DialogueLog {
     } else {
       this.updateLoadMoreIndicator();
     }
+
+    if (this.isMobileLayout() && !this.mobileOpen) {
+      this.unreadDotEl?.classList.remove('hidden');
+    }
   }
 
   public clear(): void {
@@ -248,6 +289,7 @@ export class DialogueLog {
     this.renderedStartIndex = 0;
     this.lastEntryKey = '';
     this.updateLoadMoreIndicator();
+    this.unreadDotEl?.classList.add('hidden');
     this.emptyEl?.classList.remove('hidden');
   }
 
@@ -262,6 +304,13 @@ export class DialogueLog {
     if (this.clearBtn) {
       this.clearBtn.title = tr.dialogueLog.clear;
       this.clearBtn.setAttribute('aria-label', tr.dialogueLog.clear);
+    }
+    if (this.mobileBtn) {
+      this.mobileBtn.title = tr.dialogueLog.title;
+      this.mobileBtn.setAttribute('aria-label', tr.dialogueLog.title);
+    }
+    if (this.mobileBtnLabelEl) {
+      this.mobileBtnLabelEl.textContent = tr.dialogueLog.mobileBtn;
     }
     if (this.toggleBtn) {
       const label = this.collapsed ? tr.dialogueLog.expand : tr.dialogueLog.collapse;
