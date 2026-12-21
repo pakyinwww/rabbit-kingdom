@@ -6,12 +6,13 @@ export interface ChapelInterior {
   root: THREE.Group;
   spawnPos: THREE.Vector3;
   doorPos: THREE.Vector3;
+  isOnExitMat: (pos: THREE.Vector3) => boolean;
   statueSpot: THREE.Vector3;
   roomHalfW: number;
   roomHalfD: number;
   colliders: CircleCollider[];
   triggerBlessing: () => void;
-  update: (dt: number, elapsed: number) => void;
+  update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
 }
 
 function createMarbleFloorTexture(): THREE.CanvasTexture {
@@ -530,53 +531,59 @@ export function buildChapelInterior(): ChapelInterior {
     roughness: 0.18,
   });
 
-  // --- Floor & Sanctuary Walls (open south side for smooth camera view) ---
+  // --- Floor & Sanctuary Walls (open south side + camera-aware cutaway for smooth camera view) ---
   const floor = new THREE.Mesh(new THREE.BoxGeometry(roomW, 0.24, roomD), floorMat);
   floor.position.y = -0.12;
   floor.receiveShadow = true;
   root.add(floor);
 
+  const backWallGroup = new THREE.Group();
+  const leftWallGroup = new THREE.Group();
+  const rightWallGroup = new THREE.Group();
+  root.add(backWallGroup, leftWallGroup, rightWallGroup);
+
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.28), wallMat);
   backWall.position.set(0, roomH / 2, -roomD / 2);
   backWall.receiveShadow = true;
-  root.add(backWall);
+  backWallGroup.add(backWall);
 
   const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, roomH, roomD), wallMat);
   leftWall.position.set(-roomW / 2, roomH / 2, 0);
   leftWall.receiveShadow = true;
-  root.add(leftWall);
+  leftWallGroup.add(leftWall);
 
   const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, roomH, roomD), wallMat);
   rightWall.position.set(roomW / 2, roomH / 2, 0);
   rightWall.receiveShadow = true;
-  root.add(rightWall);
+  rightWallGroup.add(rightWall);
 
   // Decorative cream pilasters & baseboard trim
   const backTrim = new THREE.Mesh(new THREE.BoxGeometry(roomW, 0.36, 0.34), trimMat);
   backTrim.position.set(0, 0.18, -roomD / 2 + 0.03);
-  root.add(backTrim);
+  backWallGroup.add(backTrim);
 
   for (const side of [-1, 1]) {
+    const sideGroup = side < 0 ? leftWallGroup : rightWallGroup;
     const sideTrim = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, roomD), trimMat);
     sideTrim.position.set(side * (roomW / 2 - 0.03), 0.18, 0);
-    root.add(sideTrim);
+    sideGroup.add(sideTrim);
 
     for (const pz of [-4.6, -1.5, 1.6, 4.7]) {
       const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.38, roomH, 0.42), trimMat);
       pilaster.position.set(side * (roomW / 2 - 0.16), roomH / 2, pz);
       pilaster.receiveShadow = true;
-      root.add(pilaster);
+      sideGroup.add(pilaster);
     }
 
     // 3 glowing arched stained-glass windows along each side wall
     for (const wz of [-3.05, 0.05, 3.15]) {
       const wFrame = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.45, 1.38), goldMat);
       wFrame.position.set(side * (roomW / 2 - 0.14), 3.1, wz);
-      root.add(wFrame);
+      sideGroup.add(wFrame);
 
       const wGlass = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.25, 1.18), sideGlassMat);
       wGlass.position.set(side * (roomW / 2 - 0.15), 3.1, wz);
-      root.add(wGlass);
+      sideGroup.add(wGlass);
 
       const archTop = new THREE.Mesh(
         new THREE.CylinderGeometry(0.59, 0.59, 0.18, 16, 1, false, 0, Math.PI),
@@ -585,7 +592,7 @@ export function buildChapelInterior(): ChapelInterior {
       archTop.rotation.z = Math.PI / 2;
       archTop.rotation.y = side === -1 ? 0 : Math.PI;
       archTop.position.set(side * (roomW / 2 - 0.15), 4.22, wz);
-      root.add(archTop);
+      sideGroup.add(archTop);
     }
   }
 
@@ -600,11 +607,11 @@ export function buildChapelInterior(): ChapelInterior {
   });
   const roseWindow = new THREE.Mesh(new THREE.CircleGeometry(1.65, 32), roseMat);
   roseWindow.position.set(0, 4.15, -roomD / 2 + 0.18);
-  root.add(roseWindow);
+  backWallGroup.add(roseWindow);
 
   const roseFrame = new THREE.Mesh(new THREE.TorusGeometry(1.72, 0.11, 12, 36), goldMat);
   roseFrame.position.set(0, 4.15, -roomD / 2 + 0.2);
-  root.add(roseFrame);
+  backWallGroup.add(roseFrame);
 
   // --- Central Red Wedding Carpet Runner with Gold Trim ---
   const carpetLen = 9.0;
@@ -786,12 +793,14 @@ export function buildChapelInterior(): ChapelInterior {
   let blessingGlow = 0;
 
   // --- South Entrance / Exit Doormat ---
-  const doorPos = new THREE.Vector3(0, 0, roomD / 2 - 0.7);
+  const doorMatW = 1.9;
+  const doorMatD = 0.9;
+  const doorPos = new THREE.Vector3(0, 0, roomD / 2 - 0.85);
   const doormat = new THREE.Mesh(
-    new THREE.BoxGeometry(1.9, 0.04, 0.85),
+    new THREE.BoxGeometry(doorMatW, 0.05, doorMatD),
     new THREE.MeshStandardMaterial({ color: '#d4a36a', roughness: 0.92 })
   );
-  doormat.position.set(doorPos.x, 0.02, doorPos.z);
+  doormat.position.set(doorPos.x, 0.026, doorPos.z);
   doormat.receiveShadow = true;
   root.add(doormat);
 
@@ -801,6 +810,12 @@ export function buildChapelInterior(): ChapelInterior {
     root,
     spawnPos: new THREE.Vector3(0, 0, 4.3),
     doorPos,
+    isOnExitMat(pos: THREE.Vector3) {
+      return (
+        Math.abs(pos.x - doorPos.x) <= doorMatW / 2 + 0.15 &&
+        Math.abs(pos.z - doorPos.z) <= doorMatD / 2 + 0.15
+      );
+    },
     statueSpot,
     roomHalfW: roomW / 2 - 0.75,
     roomHalfD: roomD / 2 - 0.75,
@@ -826,7 +841,18 @@ export function buildChapelInterior(): ChapelInterior {
         bp.maxLife = 1.45 + Math.random() * 0.65;
       }
     },
-    update(dt: number, elapsed: number) {
+    update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
+      // Automatic camera-aware cutaway walls so orbiting behind any wall never blocks the view
+      if (cameraPos) {
+        leftWallGroup.visible = cameraPos.x >= -roomW / 2 + 1.05;
+        rightWallGroup.visible = cameraPos.x <= roomW / 2 - 1.05;
+        backWallGroup.visible = cameraPos.z >= -roomD / 2 + 1.05;
+      } else {
+        leftWallGroup.visible = true;
+        rightWallGroup.visible = true;
+        backWallGroup.visible = true;
+      }
+
       if (blessingGlow > 0) {
         blessingGlow = Math.max(0, blessingGlow - dt * 0.55);
       }

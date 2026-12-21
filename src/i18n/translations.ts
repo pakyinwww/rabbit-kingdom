@@ -139,6 +139,15 @@ export interface Translations {
     npcDrinkLines: string[];
     inviteLines: string[];
   };
+  clothingStall: {
+    chloeOpenLines: string[];
+    chloeSellLines: string[];
+    mapleOpenLines: string[];
+    mapleSellLines: string[];
+    velvetOpenLines: string[];
+    velvetSellLines: string[];
+    customerBrowseLines: string[];
+  };
   pond: {
     promptFishStart: string;
     promptFishStop: string;
@@ -176,6 +185,45 @@ export interface Translations {
     dizzyLines2: string[];
     flingLines: string[];
     npcBoostLines: string[];
+  };
+  ferris: {
+    enterPrompt: string;
+    exitPrompt: string;
+    speedNormalBtn: string;
+    speedFastBtn: string;
+    speedTurboBtn: string;
+    speedPausedBtn: string;
+    boardAllBtn: string;
+    boardingBtn: string;
+    allAboardBtn: string;
+    unloadAllBtn: string;
+    heightLabel: string;
+    dizzyLabel: string;
+    queueStatus: string;
+    callLines: string[];
+    selfRideLines: string[];
+    boardLines: string[];
+    rideLines: string[];
+    dizzyLines1: string[];
+    dizzyLines2: string[];
+    exitLines: string[];
+    proposeBtn: string;
+    proposeWaitingBtn: string;
+    proposeRisingBtn: string;
+    proposeSuccessBtn: string;
+    proposeStatusWaiting: string;
+    proposeStatusRising: string;
+    proposeStatusAccepted: string;
+    proposeCallBigBLine: string;
+    proposeChunChunComeLine: string;
+    proposeChunChunHopInLine: string;
+    proposeTopAskLine: string;
+    proposeTopYesLine: string;
+    proposeTopBigBHappyLine: string;
+    proposeTopPromiseLine: string;
+    proposeBottomForgetLines: string[];
+    proposeBottomBigBShockLine: string;
+    proposeBottomChunChunLeaveLine: string;
   };
   swing: {
     enterPrompt: string;
@@ -248,10 +296,55 @@ export interface Translations {
     sleepPrompt: string;
     wakePrompt: string;
     sleepingStatus: string;
+    runTreadmillPrompt: string;
+    stopTreadmillPrompt: string;
+    treadmillRunningStatus: string;
     enterChapelPrompt: string;
     exitChapelPrompt: string;
     prayAngelPrompt: string;
     angelBlessings: string[];
+    enterGymPrompt: string;
+    exitGymPrompt: string;
+    trainDummyPrompt: string;
+    stopTrainDummyPrompt: string;
+    trainingDummyStatus: string;
+    gymPlayerLines: string[];
+    gymNpcLines: string[];
+    sitSofaPrompt: string;
+    standSofaPrompt: string;
+    sofaWatchingStatus: string;
+    sofaRelaxStatus: string;
+    tvTurnOnPrompt: string;
+    tvTurnOffPrompt: string;
+    giantBTvLines: string[];
+    sitDiningPrompt: string;
+    standDiningPrompt: string;
+    diningStatus: string;
+    kitchenDinerLines: Record<string, string[]>;
+    kitchenCookLines: string[];
+    enterBathroomPrompt: string;
+    exitBathroomPrompt: string;
+    sitToiletPrompt: string;
+    standToiletPrompt: string;
+    toiletStatus: string;
+    enterBathPrompt: string;
+    exitBathPrompt: string;
+    bathStatus: string;
+    enterOfficePrompt: string;
+    exitOfficePrompt: string;
+    greetChiefPrompt: string;
+    sitChiefChairPrompt: string;
+    standChiefChairPrompt: string;
+    chiefChairStatus: string;
+    chiefIdleLines: string[];
+    chiefReportLines: string[];
+    enterLobby256Prompt: string;
+    exitLobby256Prompt: string;
+    ringConciergePrompt: string;
+    sitLobbySofaPrompt: string;
+    standLobbySofaPrompt: string;
+    lobbySofaStatus: string;
+    lobbyConciergeLines: string[];
   };
   talk: {
     promptPrefix: string;
@@ -316,6 +409,11 @@ export interface Translations {
       }
     >;
   };
+  bbqReplace: {
+    dispatchLines: string[];
+    replacingLines: string[];
+    doneLines: string[];
+  };
   christmasStall: {
     noelShockLines: string[];
     noelTidyLines: string[];
@@ -351,6 +449,10 @@ export interface Translations {
     photographerApproachLines: string[];
     photographerSnapLines: string[];
     photographerDoneLines: string[];
+    weddingPhotoApproachLines: string[];
+    weddingPhotoSnapLines: string[];
+    weddingPhotoDoneLines: string[];
+    weddingCouplePoseLines: string[];
   };
   pushLines: Array<[string, string]>;
   ringKungfuLines: Array<[string, string]>;
@@ -540,6 +642,52 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '叫我飲熱紅酒點可以唔嚟！✨🍷',
       ],
     },
+    clothingStall: {
+      chloeOpenLines: [
+        'Say my name 潮流服飾檔開張啦～快啲嚟揀新衫！👗✨',
+        '今日輪到我開檔賣衫！叫得出我個名就俾折頭你～😉🛍️',
+        '毛領冷衫同碎花裙新貨到咗呀，過嚟睇下啦！✨🎀',
+      ],
+      chloeSellLines: [
+        '喂～呢件毛領配碎花裙超襯你呀，試唔試下？👗✨',
+        '潮流達人精選！著上身即刻變全村焦點～🛍️💖',
+        '仲唔過嚟買返件新衫？限量款賣晒就冇㗎啦！😆👗',
+        'Say my name 嚴選靚衫～平靚正包你滿意！✨🎀',
+        '呢條裙配對面聖誕兔杯熱紅酒，影相一流呀！📸👗',
+      ],
+      mapleOpenLines: [
+        '花裙兔嘅復古花裙小檔開門啦～歡迎慢慢揀！🌸👗',
+        '今日帶咗好多靚靚碎花裙出嚟賣呀，過嚟望下啦～🌷✨',
+        '柔柔嫩嫩嘅田園風新裝上架囉！💐🛍️',
+      ],
+      mapleSellLines: [
+        '呢條秋日碎花裙好溫柔㗎，著起上嚟飄飄下～🌸👗',
+        '每件衫我都燙到滑捋捋，摸上手好舒服㗎！🌷✨',
+        '唔使急，慢慢照下鏡揀條最啱心水嘅花裙啦～🪞💐',
+        '配條絲帶或者披肩就更加有田園氣息呀！🎀🌸',
+        '今日特價優惠～買花裙送靚靚蝴蝶結一隻！👗🎁',
+      ],
+      velvetOpenLines: [
+        '黑裙兔暗黑系時裝檔營業中…有品味嘅自己過嚟睇。🖤👗',
+        '今日由我睇檔。想著得型啲嘅，呢邊請。🖤✨',
+        '極簡黑裙同修身外套新到，唔買都可以欣賞下。🛍️🖤',
+      ],
+      velvetSellLines: [
+        '黑色先係永遠唔會過時嘅經典，試件睇下？🖤👗',
+        '呢件剪裁好修身，著上身成個人型晒。✨🖤',
+        '唔使講咁多，去隔離塊鏡前面照一照你就明。🪞🖤',
+        '粉紅屋頂隔離賣黑裙，反差感先至夠有型嘛。😏👗',
+        '今日心情好，熟客仔可以俾個九折你。🛍️🖤',
+      ],
+      customerBrowseLines: [
+        '哇～呢條裙好靚呀！著起上嚟一定好睇！👗✨',
+        '衣架上面嗰件外套質地好軟熟呀～🛍️💖',
+        '照下塊全身鏡先，好似幾襯我喎！🪞😆',
+        '粉紅屋頂側邊開咗個賣衫檔，行街方便晒！🎀✨',
+        '呢件又靚、嗰件又想買，好難揀呀～👗💭',
+        '老闆！呢件有冇我個碼呀？🛍️✨',
+      ],
+    },
     pond: {
       promptFishStart: '按 H 釣魚 🎣',
       promptFishStop: '按 H 收竿',
@@ -638,6 +786,80 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '坐穩啦！加速中！！🌀',
         '再快啲再快啲！好好玩呀！✨',
       ],
+    },
+    ferris: {
+      enterPrompt: '按 E 坐摩天輪 🎡',
+      exitPrompt: '按 E 落摩天輪',
+      speedNormalBtn: '速度：悠閒 (R)',
+      speedFastBtn: '速度：快速 💨 (R)',
+      speedTurboBtn: '速度：高速極旋 🌀 (R)',
+      speedPausedBtn: '速度：暫停觀景 (R)',
+      boardAllBtn: '叫全部兔仔順序上 (G)',
+      boardingBtn: '順序排隊上車中',
+      allAboardBtn: '全員已上摩天輪 ✨',
+      unloadAllBtn: '叫兔仔全部落嚟',
+      heightLabel: '高度',
+      dizzyLabel: '頭暈暈',
+      queueStatus: '排隊中',
+      callLines: [
+        '好呀！排隊坐摩天輪啦！🎡',
+        '等埋我！我跟喺後面排隊！✨',
+        '兔兔之眼！順序上車囉～ 🐾',
+        '排好隊一個跟一個上！🎡💨',
+      ],
+      selfRideLines: [
+        '自己行過嚟坐轉摩天輪先～ 🎡✨',
+        '想上去兔兔之眼睇下風景呀！🌟',
+        '唔知上面涼唔涼爽呢～去坐一轉！🐾',
+      ],
+      boardLines: [
+        '到我上車啦！開放車廂好靚呀！✨',
+        '入到嚟啦！要升空囉～ 🎡',
+        '好期待睇成個兔兔王國嘅風景！🌟',
+        '坐穩啦！出發升空！🚀🎡',
+      ],
+      rideLines: [
+        '嘩！上面睇到成個兔兔王國呀！🌟',
+        '停車場啲車變到好細架呀！🚗✨',
+        '門牌256大屋就喺隔離咋！🏢',
+        '好似真係去咗倫敦坐 London Eye 咁！🎡',
+        '微風吹過，喺高空睇風景好治癒呀～ ☁️',
+      ],
+      dizzyLines1: [
+        '嘩！！摩天輪點解轉得咁快㗎？！😵‍💫',
+        '喂喂喂～唔係觀光摩天輪嚟嘅咩？！🌀',
+        '開始頭暈啦～轉慢啲呀！！💫',
+      ],
+      dizzyLines2: [
+        '救命呀！！變咗風火輪啦！！🌀😵‍💫',
+        '天同地掉轉晒啦～我隻耳仔飛緊！！💫',
+        '暈到睇見好多粒星星呀！！⭐⭐⭐',
+      ],
+      exitLines: [
+        '坐完摩天輪好開心呀！下次再坐！🎡',
+        '落地啦～上面啲風景真係無得頂！✨',
+      ],
+      proposeBtn: '求婚 💍 (M)',
+      proposeWaitingBtn: '等蠢蠢趕緊上嚟… 💍',
+      proposeRisingBtn: '準備上頂求婚… 💍✨',
+      proposeSuccessBtn: '蠢蠢答應咗！💖💍',
+      proposeStatusWaiting: '蠢蠢跑緊過嚟同大B坐摩天輪 💍',
+      proposeStatusRising: '等上到最高點就拎戒指出嚟… 💍✨',
+      proposeStatusAccepted: '求婚成功！蠢蠢答應咗大B！💖💍',
+      proposeCallBigBLine: '蠢蠢！快啲過嚟同我坐摩天輪呀！我有好重要嘅嘢想同你講… 💍',
+      proposeChunChunComeLine: '大B叫我呀？嚟緊嚟緊～我即刻跑過嚟！🐾✨',
+      proposeChunChunHopInLine: '跳上嚟啦！好險好險～同大B一齊坐摩天輪！🎡💖',
+      proposeTopAskLine: '蠢蠢… 上到最高點啦！你願意嫁俾我嗎？💍💖',
+      proposeTopYesLine: '願意呀！！大B我願意！！好感動呀嗚嗚～ 💖💍✨',
+      proposeTopBigBHappyLine: '太好啦！！蠢蠢答應咗我求婚啦！！🥰💍',
+      proposeTopPromiseLine: '隻戒指好閃呀～我一世都唔會唔記得今日！💍✨',
+      proposeBottomForgetLines: [
+        '咦？落地啦？……等等，頭先喺上面發生咗咩事？我好似唔記得咗？🤔❓',
+        '到咗底啦！……咦，我哋頭先喺上面講過咩嚟㗎？完全唔記得咗添～ 🐰❓',
+        '落地啦～點解大B塊面咁紅嘅？頭先上面發生過咩事呀？🤔💭',
+      ],
+      proposeBottomBigBShockLine: '吓？！唔係呀嘛蠢蠢！！你頭先先喺上面答應咗我求婚㗎喎！！😱💍💦',
+      proposeBottomChunChunLeaveLine: '哈哈唔緊要啦～有啲肚餓，我去行下搵嘢食先！🐾',
     },
     swing: {
       enterPrompt: '按 E 坐上千秋 🌤️',
@@ -801,6 +1023,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           ],
         },
       },
+    },
+    bbqReplace: {
+      dispatchLines: [
+        'BBQ爐啲火燒到咁大，上面啲嘢燶晒啦…等木咀兔拎過批新嘅去換！🔥😐',
+        '聞到陣燶味！木咀兔拎盤新鮮粟米同腸仔過去換先～🌽🌭',
+        '又燒燶咗？細細隻木咀兔出動換過啲新鮮BBQ食材！😐✨',
+        '黑麻麻點食呀…等木咀兔行過去幫大家換過批新嘅！🔥🥕',
+      ],
+      replacingLines: [
+        '夾走啲燶晒嘅腸仔同粟米…換返新鮮嘅上去！（專心木咀樣）🥢😐',
+        '呼～唔好燙親手仔…擺返啲靚粟米同紅蘿蔔上去先！🌽🥕',
+        '燶嘢清走，新鮮腸仔就位！木咀兔好快手㗎～🌭✨',
+      ],
+      doneLines: [
+        '搞掂！換晒新鮮食材啦，大家今次睇實啲火呀！😐✨',
+        '木咀兔完美換貨！香噴噴又可以繼續BBQ啦～🌽🌭',
+        '新鮮粟米、腸仔、紅蘿蔔就位！唔好再燒到咁大火呀！🔥👍',
+      ],
     },
     christmasStall: {
       noelShockLines: [
@@ -984,6 +1224,26 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '收機！大B 2 號影咗好多靚相～📸🎀',
         '今日 Catwalk 影得好過癮，返去執相先！📷✨',
       ],
+      weddingPhotoApproachLines: [
+        '結B婚B喺花拱門呀！大B 2 號即刻過嚟幫你哋影結婚相！📸💍',
+        '一對新人喺拱門好襯呀，等大B 2 號拎相機幫你哋影靚相！📷💐',
+        '大B 2 號婚禮攝影師報到！結B婚B準備擺 Pose～📸✨',
+      ],
+      weddingPhotoSnapLines: [
+        '結B婚B笑甜啲！一、二、三——咔嚓！📸💍',
+        '花拱門配一對新人，呢張相靚到爆燈呀！📷💐',
+        '婚B望呢邊～結B再企埋啲！咔嚓！✨📸',
+        '大B 2 號專業婚攝！呢張實可以掛喺廳呀！📸🎀',
+      ],
+      weddingPhotoDoneLines: [
+        '搞掂！大B 2 號幫結B婚B影咗輯超甜婚紗相～📸💍',
+        '張張都勁溫馨！遲啲晒出嚟送畀結B婚B！📷💐',
+      ],
+      weddingCouplePoseLines: [
+        '多謝大B 2 號幫我哋影相呀～💍✨',
+        '影靚啲呀大B 2 號，今日最幸福！👰🤵💕',
+        '耶～花拱門下面影相真係好浪漫！💐📸',
+      ],
     },
     bike: {
       enterPrompt: '按 E 踩單車 🚲',
@@ -1026,6 +1286,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sleepPrompt: '按 E 上床訓覺 💤',
       wakePrompt: '按 E 起身 ☀️',
       sleepingStatus: '訓得好香呀… zZz 💤',
+      runTreadmillPrompt: '按 E 上跑步機跑步 🏃',
+      stopTreadmillPrompt: '按 E 落跑步機 🛑',
+      treadmillRunningStatus: '落力跑緊步呀！加油！🏃💨',
       enterChapelPrompt: '按 E 進入教堂 ⛪',
       exitChapelPrompt: '按 E 離開教堂 🌿',
       prayAngelPrompt: '按 E 向守護天使兔祈願 👼✨',
@@ -1036,6 +1299,109 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '無論幾時，守護天使兔都會靜靜守護住大家 💕✨',
         '願今日嘅每一隻小兔都食飽訓甜、笑口常開 🥕💫',
         '金色光環閃一閃～你嘅溫柔心願已經收到啦 👼💖',
+      ],
+      enterGymPrompt: '按 E 進入拳館 🥊',
+      exitGymPrompt: '按 E 離開拳館 🌿',
+      trainDummyPrompt: '按 E 喺木樁練拳腳 🥋🥊',
+      stopTrainDummyPrompt: '按 E 停止練功 🥋',
+      trainingDummyStatus: '木樁練拳腳中！連擊：',
+      gymPlayerLines: [
+        '喝！哈！左拳右拳打木樁！🥊',
+        '睇我呢招粗腳門連環踢！🦵🔥',
+        '啪啪啪！木樁打得好爽呀！🥋✨',
+        '紮穩馬步，拳腳生風！💪🐰',
+        '無影腳連環出擊！哈呀！⚡',
+      ],
+      gymNpcLines: [
+        '喝！哈！粗腳門每日必練三百下木樁！🥋🔥',
+        '左直拳、右勾拳、再加一記側踢！🥊',
+        '個木樁好實淨，踢極都唔會爛！🦵💪',
+        '紮穩馬步先！下盤穩先至出腳夠快！🐰🥋',
+        '你也過嚟隔離個木樁一齊練拳腳啦！😆🥊',
+        '啪！啪！聽下啲木樁聲幾清脆！✨',
+      ],
+      sitSofaPrompt: '按 E 坐梳化 🛋️',
+      standSofaPrompt: '按 E 起身 🛋️',
+      sofaWatchingStatus: '坐喺梳化睇緊兔化粧教學 💄📺',
+      sofaRelaxStatus: '坐喺梳化 hea 緊～ 🛋️',
+      tvTurnOnPrompt: '按 E 開電視睇兔化粧教學 📺',
+      tvTurnOffPrompt: '按 E 關電視 📺',
+      giantBTvLines: [
+        'Say my name! 原來掃胭脂要輕輕打圈先夠自然！💄✨',
+        '呢個兔化粧教學好啱我行 Catwalk 前跟住化～🐰💅',
+        '哇～呢隻粉紅唇膏搽完即刻全場焦點！💋😎',
+        '學識畫閃閃眼線，下次行紅地毯實贏晒！✨',
+        '坐喺梳化一邊睇化粧教學一邊 hea 最寫意～🛋️📺',
+        '拍粉底要輕手啲，唔好整亂我靚靚嘅毛毛呀！🐾',
+      ],
+      sitDiningPrompt: '按 E 坐低一齊食嘢 🍽️',
+      standDiningPrompt: '按 E 食飽起身 🍽️',
+      diningStatus: '坐喺餐桌開心食緊嘢～ 🥕🍲',
+      kitchenDinerLines: {
+        heartie: [
+          '大B 開餐啦！呢煲紅蘿蔔粟米湯好香甜呀～🍲🥕',
+          '呢個開放式廚房整出嚟嘅嘢特別好味！😋✨',
+          '唔好急～仲有好多牛角包，大家一齊食啦！🥐💛',
+          '食飽飽先有力氣去池塘邊散步～🐰🍽️',
+        ],
+        willow: [
+          '唔…呢啖飯好似跌咗少少落枱添，快啲執返先！😅🍚',
+          '蠢蠢最鍾意食飯啦～唔小心咬到隻匙羹添！🥄😆',
+          '哇！沙律入面嘅紅蘿蔔好脆好好食呀！🥗🥕',
+          '咦？個鐘原來九點幾啦？食多一碗先算～⏰😋',
+        ],
+        bluebell: [
+          '呼啊～食完呢碗熱辣辣嘅飯好似又有啲眼訓…😪🍚',
+          '訓覺兔要食飽先訓得香甜㗎～🍲💤',
+          '呢個湯暖笠笠，飲完好舒服呀… 💛✨',
+          '慢動作細嚼慢嚥… 唔～好好味呀 🐰🥢',
+        ],
+      },
+      kitchenCookLines: [
+        '大B 2號大廚上線！呢煲紅蘿蔔燉菜就嚟滾起啦～🍲🔥',
+        '兜勻啲先～加多啲紅蘿蔔同粟米一定超甜！🥕✨',
+        '香噴噴呀！餐桌嗰邊嘅各位仲要唔要添飯呀？🍚😋',
+        '試下味先… 唔！啱啱好，簡直係米芝蓮兔仔廚神！👩‍🍳💛',
+        '小心啲睇火～陣間仲有牛角包出爐添！🥐🔥',
+      ],
+      enterBathroomPrompt: '按 E 開鐘門入廁所 🛁🚽',
+      exitBathroomPrompt: '按 E 返出廚房 🍳',
+      sitToiletPrompt: '按 E 坐馬桶 🚽',
+      standToiletPrompt: '按 E 沖廁起身 🚽✨',
+      toiletStatus: '去緊廁所中… 唔好偷睇呀 🚽😳',
+      enterBathPrompt: '按 E 浸泡泡浴 🛁🫧',
+      exitBathPrompt: '按 E 抹乾起身 🛁',
+      bathStatus: '暖笠笠泡泡浴好舒服呀～ 🛁🫧✨',
+      enterOfficePrompt: '按 E 進入村長辦公室 🏛️',
+      exitOfficePrompt: '按 E 離開村長辦公室 🌿',
+      enterLobby256Prompt: '按 E 進入 256 Residence 大堂 🏢',
+      exitLobby256Prompt: '按 E 離開 256 Residence 大堂 🌿',
+      ringConciergePrompt: '按 E 撳禮賓台服務鐘 🔔',
+      sitLobbySofaPrompt: '按 E 坐喺大堂梳化休息 🛋️',
+      standLobbySofaPrompt: '按 E 起身 🛋️',
+      lobbySofaStatus: '喺 256 Residence 大堂梳化歎冷氣休息中～ ✨🛋️',
+      lobbyConciergeLines: [
+        '叮噹！歡迎光臨 256 Residence 大堂，兔仔禮賓部隨時為你服務！🔔🏢',
+        '大堂大理石牆同圓環吊燈好靚呀，行入嚟即刻覺得好高級～ ✨🐰',
+        '叮噹！今日 256 Residence 有冇快遞包裹呀？📦😄',
+        '坐喺大堂梳化飲杯茶、望住幅抽象畫，真係好寫意！🛋️🎨',
+      ],
+      greetChiefPrompt: '按 E 向吊頸兔村長匯報 📋🐰',
+      sitChiefChairPrompt: '按 E 坐上村長寶座 🪑👑',
+      standChiefChairPrompt: '按 E 離開村長寶座 🪑',
+      chiefChairStatus: '村長辦公中… 蓋緊兔仔王國大印！💮🐰',
+      chiefIdleLines: [
+        '歡迎光臨村長辦公室！雖然我細細粒，墊高兩個坐墊就批到公文啦！🐰💮',
+        '你睇我身後幅牆，掛住創村夫婦張靚相，係全村最神聖嘅鎮村之寶！💍✨',
+        '今日村務報告：公園滑梯好順滑、紅蘿蔔庫存充足、大家都要開心！🥕📋',
+        '身為吊頸兔村長，每日都要確保每隻兔兔食飽訓甜～👑💛',
+        '創村夫婦創立咗兔仔王國，我一定要幫佢哋守好呢片幸福草地！🏡💕',
+      ],
+      chiefReportLines: [
+        '收到你嘅匯報！吊頸兔村長即刻幫你蓋個「兔仔王國特優大印」！💮✨',
+        '做得好呀村民！記住得閒望下牆上創村夫婦嘅相，沾下幸福喜氣～💍🐰',
+        '批准！今日全村免費加餐脆卜卜紅蘿蔔同棉花糖！🥕🎉',
+        '有咩村務隨時嚟綠色小屋搵我，吊頸兔村長二十四小時為大家服務！🏛️💪',
       ],
     },
     talk: {
@@ -2021,6 +2387,52 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Did someone say mulled wine?! Count me in! ✨🍷',
       ],
     },
+    clothingStall: {
+      chloeOpenLines: [
+        'Say my name’s boutique stall is open! Come pick a fresh outfit~ 👗✨',
+        'My shift at the clothing stall! Say my name for a special discount~ 😉🛍️',
+        'Fluffy collars and floral skirts just arrived—come take a look! ✨🎀',
+      ],
+      chloeSellLines: [
+        'Ooh, this floral skirt would look amazing on you—wanna try it? 👗✨',
+        'Trendsetter picks! Put this on and you’ll steal the spotlight~ 🛍️💖',
+        'Limited-edition pieces today—once they’re gone, they’re gone! 😆👗',
+        'Handpicked by Say my name—cozy, cute, and totally stylish! ✨🎀',
+        'Grab a new outfit here, then sip mulled wine across the lane! 📸👗',
+      ],
+      mapleOpenLines: [
+        'Maple’s vintage floral dress stall is open~ Come browse gently! 🌸👗',
+        'Brought out my prettiest floral dresses today—come have a peek~ 🌷✨',
+        'Soft cottagecore outfits freshly hung on the rack! 💐🛍️',
+      ],
+      mapleSellLines: [
+        'This autumn floral dress twirls so gracefully~ 🌸👗',
+        'Every piece is freshly pressed and super soft to the touch! 🌷✨',
+        'Take your time and check the mirror for your favorite floral dress~ 🪞💐',
+        'Add a little ribbon or scarf for the sweetest cottage look! 🎀🌸',
+        'Today’s special—every dress comes with a matching bow! 👗🎁',
+      ],
+      velvetOpenLines: [
+        'Velvet’s noir boutique is open… bunnies with taste, step right up. 🖤👗',
+        'Running the stall today. Want something effortlessly chic? Right here. 🖤✨',
+        'Minimalist black dresses and tailored coats just landed. 🛍️🖤',
+      ],
+      velvetSellLines: [
+        'Black never goes out of style. Care to try one on? 🖤👗',
+        'Sharp silhouette, clean lines—instant elegance. ✨🖤',
+        'No need for a sales pitch—just check the mirror beside you. 🪞🖤',
+        'Selling black dresses beside a pink-roof cottage? Iconic contrast. 😏👗',
+        'Feeling generous today—ten percent off for regulars. 🛍️🖤',
+      ],
+      customerBrowseLines: [
+        'Ooh~ This dress is gorgeous! I bet it looks so cute on! 👗✨',
+        'The sweaters on this rack feel so soft and cozy~ 🛍️💖',
+        'Let me check the full-length mirror—hey, this really suits me! 🪞😆',
+        'A clothing stall right beside the pink-roof cottage—love shopping here! 🎀✨',
+        'I love this one AND that one… how do I even choose?! 👗💭',
+        'Excuse me! Do you have this outfit in my size? 🛍️✨',
+      ],
+    },
     pond: {
       promptFishStart: 'Press H to Fish 🎣',
       promptFishStop: 'Press H to Reel In',
@@ -2119,6 +2531,80 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Hold on tight! Speeding up!! 🌀',
         'Faster, faster! So much fun! ✨',
       ],
+    },
+    ferris: {
+      enterPrompt: 'Press E to Ride Wheel 🎡',
+      exitPrompt: 'Press E to Exit Wheel',
+      speedNormalBtn: 'Speed: Cozy (R)',
+      speedFastBtn: 'Speed: Fast 💨 (R)',
+      speedTurboBtn: 'Speed: TURBO 🌀 (R)',
+      speedPausedBtn: 'Speed: Paused (R)',
+      boardAllBtn: 'Board All Bunnies in Order (G)',
+      boardingBtn: 'Boarding in Order',
+      allAboardBtn: 'All Bunnies Aboard ✨',
+      unloadAllBtn: 'Unload All Bunnies',
+      heightLabel: 'Height',
+      dizzyLabel: 'Dizzy',
+      queueStatus: 'In Queue',
+      callLines: [
+        'Yay! Lining up for the Ferris wheel! 🎡',
+        'Wait for me! Joining the queue! ✨',
+        'Rabbit Eye! Boarding in order~ 🐾',
+        'Single file, one by one! 🎡💨',
+      ],
+      selfRideLines: [
+        'Gonna hop on the Rabbit Eye for a spin~ 🎡✨',
+        'Feeling like a sky-high view right now! 🌟',
+        'Time for a cozy Ferris wheel ride! 🐾',
+      ],
+      boardLines: [
+        'My turn! This open pod is gorgeous! ✨',
+        'All aboard! Going up into the sky~ 🎡',
+        'Can’t wait to see the whole village from up top! 🌟',
+        'Buckled in! Lift-off! 🚀🎡',
+      ],
+      rideLines: [
+        'Whoa! I can see the whole Rabbit Kingdom! 🌟',
+        'The cars in the parking lot look so tiny! 🚗✨',
+        'Building 256 is right next door! 🏢',
+        'Just like the real London Eye! 🎡',
+        'Such a cozy sky-high view up here~ ☁️',
+      ],
+      dizzyLines1: [
+        'Whoa!! Why is the Ferris wheel spinning so fast?! 😵‍💫',
+        'Hey!! Isn’t this supposed to be a relaxing ride?! 🌀',
+        'Getting dizzy up here~ slow down!! 💫',
+      ],
+      dizzyLines2: [
+        'HEEELP!! It’s a giant turbo hamster wheel!! 🌀😵‍💫',
+        'Sky and ground are swapping places!! 💫',
+        'I’m seeing stars everywhere!! ⭐⭐⭐',
+      ],
+      exitLines: [
+        'That Ferris wheel ride was amazing! 🎡',
+        'Back on the ground! What a view! ✨',
+      ],
+      proposeBtn: 'Propose 💍 (M)',
+      proposeWaitingBtn: 'Waiting for ChunChun… 💍',
+      proposeRisingBtn: 'Rising to the top… 💍✨',
+      proposeSuccessBtn: 'She said YES! 💖💍',
+      proposeStatusWaiting: 'ChunChun is hurrying to join Big B 💍',
+      proposeStatusRising: 'Holding the ring until the very top… 💍✨',
+      proposeStatusAccepted: 'ChunChun said YES to Big B! 💖💍',
+      proposeCallBigBLine: 'ChunChun! Come ride the Ferris wheel with me! I have something important to ask… 💍',
+      proposeChunChunComeLine: 'Big B is calling me?! Coming right over! 🐾✨',
+      proposeChunChunHopInLine: 'Made it! Riding the Ferris wheel with Big B~ 🎡💖',
+      proposeTopAskLine: 'ChunChun… we’re at the very top! Will you marry me? 💍💖',
+      proposeTopYesLine: 'YES!! Big B, I DO!! I’m so happy~ 💖💍✨',
+      proposeTopBigBHappyLine: 'Woohoo!! ChunChun said YES!! 🥰💍',
+      proposeTopPromiseLine: 'The ring is so sparkly~ I’ll NEVER forget today! 💍✨',
+      proposeBottomForgetLines: [
+        'Huh? We’re at the bottom? …Wait, what happened up there? I totally forgot! 🤔❓',
+        'Back on the ground! …Wait, did we talk about something at the top? My mind is blank~ 🐰❓',
+        'We’re down! Why is Big B blushing so hard? Did something happen up there? 🤔💭',
+      ],
+      proposeBottomBigBShockLine: 'WHAT?! No way ChunChun!! You JUST said yes to my proposal at the top!! 😱💍💦',
+      proposeBottomChunChunLeaveLine: 'Haha never mind~ I’m kinda hungry, gonna go wander around! 🐾',
     },
     swing: {
       enterPrompt: 'Press E to Swing 🌤️',
@@ -2275,6 +2761,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           ],
         },
       },
+    },
+    bbqReplace: {
+      dispatchLines: [
+        'The BBQ fire flared up huge and burnt everything… Muzui is bringing fresh food! 🔥😐',
+        'Smells crispy—too crispy! Bringing a fresh tray of corn and sausages~ 🌽🌭',
+        'Burnt again? Tiny Muzui to the rescue with fresh grill ingredients! 😐✨',
+        'Nobody can eat charcoal… let me trot over and swap those out! 🔥🥕',
+      ],
+      replacingLines: [
+        'Clearing the burnt sausages and corn… placing fresh ones on! (deadpan focus) 🥢😐',
+        'Careful not to singe my paws… laying out fresh corn and carrot~ 🌽🥕',
+        'Out with the charred bits, in with the fresh! Muzui works fast~ 🌭✨',
+      ],
+      doneLines: [
+        'All swapped! Fresh BBQ food is ready—watch the flames this time! 😐✨',
+        'Deadpan-grade grill refresh complete! Smells delicious again~ 🌽🌭',
+        'Fresh corn, sausages, and carrot on the grate! Easy on the fire! 🔥👍',
+      ],
     },
     christmasStall: {
       noelShockLines: [
@@ -2458,6 +2962,26 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'That is a wrap! Big B #2 got so many great shots~ 📸🎀',
         'Super fun catwalk shoot—off to develop the photos! 📷✨',
       ],
+      weddingPhotoApproachLines: [
+        'Groom B & Bride B are at the arch! Big B #2 is coming to snap wedding portraits! 📸💍',
+        'You two look adorable under the floral arch—let Big B #2 take your photo! 📷💐',
+        'Wedding photographer Big B #2 on duty! Strike a sweet pose! 📸✨',
+      ],
+      weddingPhotoSnapLines: [
+        'Big smiles, Groom B & Bride B! One, two, three—click! 📸💍',
+        'Floral arch + happy couple = picture-perfect wedding shot! 📷💐',
+        'Look right here, Bride B! Scoot closer, Groom B! Snap! ✨📸',
+        'Big B #2 pro wedding photography—this one is frame-worthy! 📸🎀',
+      ],
+      weddingPhotoDoneLines: [
+        'All done! Big B #2 captured the sweetest wedding portraits~ 📸💍',
+        'Every shot is pure magic! I will print copies for you two! 📷💐',
+      ],
+      weddingCouplePoseLines: [
+        'Thank you for taking our wedding photos, Big B #2~ 💍✨',
+        'Make sure to get our best side, Big B #2! 👰🤵💕',
+        'Yay~ Photos under the floral arch are so romantic! 💐📸',
+      ],
     },
     bike: {
       enterPrompt: 'Press E to Ride Bike 🚲',
@@ -2496,6 +3020,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sleepPrompt: 'Press E to Sleep in Bed 💤',
       wakePrompt: 'Press E to Wake Up ☀️',
       sleepingStatus: 'Sleeping soundly... zZz 💤',
+      runTreadmillPrompt: 'Press E to Run on Treadmill 🏃',
+      stopTreadmillPrompt: 'Press E to Step Off Treadmill 🛑',
+      treadmillRunningStatus: 'Running hard on the treadmill! 🏃💨',
       enterChapelPrompt: 'Press E to Enter Chapel ⛪',
       exitChapelPrompt: 'Press E to Leave Chapel 🌿',
       prayAngelPrompt: 'Press E to Make a Wish at the Angel Bunny 👼✨',
@@ -2506,6 +3033,109 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'The Guardian Angel Bunny watches gently over every bunny 💕✨',
         'Wishing cozy naps, sweet carrots, and bright smiles today 🥕💫',
         'The golden halo shimmers—your gentle wish has been heard 👼💖',
+      ],
+      enterGymPrompt: 'Press E to Enter Boxing Gym 🥊',
+      exitGymPrompt: 'Press E to Leave Boxing Gym 🌿',
+      trainDummyPrompt: 'Press E to Train on Wooden Dummy 🥋🥊',
+      stopTrainDummyPrompt: 'Press E to Stop Training 🥋',
+      trainingDummyStatus: 'Training on Wooden Dummy! Combo: ',
+      gymPlayerLines: [
+        'Hiya! Left jab, right cross on the dummy! 🥊',
+        'Feel the Strong-Foot combo kick! 🦵🔥',
+        'Thwack! Thwack! This wooden dummy feels great! 🥋✨',
+        'Solid horse stance—fists and kicks like the wind! 💪🐰',
+        'Shadowless flying kick! Hiyah! ⚡',
+      ],
+      gymNpcLines: [
+        'Hiyah! Three hundred strikes on the wooden dummy every day! 🥋🔥',
+        'Jab, cross, and a snappy side kick! 🥊',
+        'This hardwood dummy is sturdy—still standing strong! 🦵💪',
+        'Steady stance first—fast feet come from a strong base! 🐰🥋',
+        'Come grab the wooden dummy next to me and train together! 😆🥊',
+        'Clack! Clack! Listen to that crisp wooden dummy rhythm! ✨',
+      ],
+      sitSofaPrompt: 'Press E to Sit on Sofa 🛋️',
+      standSofaPrompt: 'Press E to Stand Up 🛋️',
+      sofaWatchingStatus: 'Watching Bunny Makeup Tutorial on the sofa 💄📺',
+      sofaRelaxStatus: 'Chilling on the cozy sofa~ 🛋️',
+      tvTurnOnPrompt: 'Press E to Watch Bunny Makeup Tutorial 📺',
+      tvTurnOffPrompt: 'Press E to Turn Off TV 📺',
+      giantBTvLines: [
+        'Say my name! Swirling the blush brush makes it so natural! 💄✨',
+        'Taking notes on this Bunny Makeup Tutorial before my next catwalk~ 🐰💅',
+        'Whoa, that berry-pink lipstick shade screams center of attention! 💋😎',
+        'Once I master sparkly eyeliner, the red carpet is all mine! ✨',
+        'Lounging on the sofa watching makeup tutorials is pure bliss~ 🛋️📺',
+        'Gentle taps with the puff—keep my fabulous fur flawless! 🐾',
+      ],
+      sitDiningPrompt: 'Press E to Sit & Eat 🍽️',
+      standDiningPrompt: 'Press E to Stand Up 🍽️',
+      diningStatus: 'Happily eating at the dining table~ 🥕🍲',
+      kitchenDinerLines: {
+        heartie: [
+          'Dinner time! This carrot & corn soup smells amazing~ 🍲🥕',
+          'Everything tastes extra cozy in this open kitchen! 😋✨',
+          'There are plenty of warm croissants—dig in together! 🥐💛',
+          'Gotta fill up before strolling by the pond~ 🐰🍽️',
+        ],
+        willow: [
+          'Oops… dropped a grain of rice on the table, quick scoop it up! 😅🍚',
+          'Nom nom~ I accidentally bit my spoon again! 🥄😆',
+          'Whoa! The carrots in this salad are super crunchy! 🥗🥕',
+          'Wait, what time does the door clock say? One more bowl first~ ⏰😋',
+        ],
+        bluebell: [
+          'Yawn~ this warm rice bowl is making me cozy and sleepy… 😪🍚',
+          'A full tummy makes the sweetest naps~ 🍲💤',
+          'Mmm, this soup is so warm and comforting… 💛✨',
+          'Slow cozy bites… mmm, delicious~ 🐰🥢',
+        ],
+      },
+      kitchenCookLines: [
+        'Chef Big B #2 reporting in! This carrot stew is almost bubbling~ 🍲🔥',
+        'Stir, stir~ extra carrots and sweet corn make it extra yummy! 🥕✨',
+        'Smells amazing! Anyone at the table want another bowl of rice? 🍚😋',
+        'Quick taste test… mmm! Michelin-star bunny chef level! 👩‍🍳💛',
+        'Keeping an eye on the stove—warm croissants coming up next! 🥐🔥',
+      ],
+      enterBathroomPrompt: 'Press E to Open Clock Door to Bathroom 🛁🚽',
+      exitBathroomPrompt: 'Press E to Return to Kitchen 🍳',
+      sitToiletPrompt: 'Press E to Sit on Toilet 🚽',
+      standToiletPrompt: 'Press E to Flush & Stand Up 🚽✨',
+      toiletStatus: 'Using the toilet… no peeking! 🚽😳',
+      enterBathPrompt: 'Press E to Take a Bubble Bath 🛁🫧',
+      exitBathPrompt: 'Press E to Step Out of Tub 🛁',
+      bathStatus: 'Soaking in a warm bubbly bath~ 🛁🫧✨',
+      enterOfficePrompt: "Press E to Enter Chief's Office 🏛️",
+      exitOfficePrompt: "Press E to Leave Chief's Office 🌿",
+      enterLobby256Prompt: 'Press E to Enter 256 Residence Lobby 🏢',
+      exitLobby256Prompt: 'Press E to Leave 256 Residence Lobby 🌿',
+      ringConciergePrompt: 'Press E to Ring Concierge Bell 🔔',
+      sitLobbySofaPrompt: 'Press E to Relax on Lobby Sofa 🛋️',
+      standLobbySofaPrompt: 'Press E to Stand Up 🛋️',
+      lobbySofaStatus: 'Lounging in the 256 Residence Lobby~ ✨🛋️',
+      lobbyConciergeLines: [
+        'Ding! Welcome to 256 Residence Lobby—concierge at your service! 🔔🏢',
+        'The backlit marble wall and ring chandelier look so sleek in here~ ✨🐰',
+        'Ding! Any bunny parcels waiting at the 256 Residence front desk today? 📦😄',
+        'Nothing beats relaxing on the velvet lounge sofa by the orchids! 🛋️🌸',
+      ],
+      greetChiefPrompt: 'Press E to Report to Chief Bean 📋🐰',
+      sitChiefChairPrompt: "Press E to Sit in Chief's Chair 🪑👑",
+      standChiefChairPrompt: 'Press E to Stand Up 🪑',
+      chiefChairStatus: 'Presiding as Village Chief... stamping decrees! 💮🐰',
+      chiefIdleLines: [
+        "Welcome to the Chief's Office! Two booster cushions and I can reach every decree! 🐰💮",
+        'Look behind me—the portrait of our Founding Couple, the pride of Rabbit Kingdom! 💍✨',
+        'Daily report: playground slide is smooth, carrot reserves are full, vibes are immaculate! 🥕📋',
+        'As Village Chief Bean, I make sure every bunny has cozy naps and sweet carrots~ 👑💛',
+        'Our Founding Couple built this happy meadow, and I am honored to watch over it! 🏡💕',
+      ],
+      chiefReportLines: [
+        'Report received! Chief Bean hereby grants you the Royal Carrot Stamp of Approval! 💮✨',
+        'Splendid work, citizen! Take a moment to admire our Founding Couple on the wall~ 💍🐰',
+        'Approved! Extra crunchy carrots and marshmallows for the entire village today! 🥕🎉',
+        'Any village business, just pop into the green cottage—Chief Bean is always on duty! 🏛️💪',
       ],
     },
     talk: {

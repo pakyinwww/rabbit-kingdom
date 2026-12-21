@@ -8,9 +8,11 @@ import {
 import { DialogueCloud } from './DialogueCloud';
 import { t, type BbqFoodId } from '../i18n/translations';
 import { getTerrainHeight, POND_CENTER } from '../world/terrain';
+import { getLondonEyeFloorHeight } from '../world/LondonEyeWheel';
 import {
   resolveCircleCollisions,
   CHRISTMAS_STALL,
+  CLOTHING_STALL,
   type CircleCollider,
   type DuckFoodCallbacks,
   type DuckFoodOutcome,
@@ -421,6 +423,13 @@ export interface RabbitActor {
   mulledWineInvited: boolean;
   noelPourTimer: number;
   noelPourTargetPos: THREE.Vector3 | null;
+  // Autonomous clothing stall selling (Say my name / 花裙兔 / 黑裙兔) & browsing
+  clothingStallState: 'none' | 'walkingToSell' | 'selling' | 'walkingToBrowse' | 'browsing';
+  clothingStallSpotTarget: THREE.Vector3;
+  clothingStallSpotIndex: number;
+  clothingStallTimer: number;
+  clothingStallLineTimer: number;
+  clothingStallCooldown: number;
   seesawBounceY: number;
   seesawBounceVy: number;
   slidePhase: 'none' | 'climbing' | 'sliding';
@@ -454,7 +463,9 @@ export interface RabbitActor {
   isNpcDriving: boolean;
   isNpcBiking: boolean;
   isOnBus: boolean;
+  isOnFerrisWheel: boolean;
   isRepairingLamp: boolean;
+  isReplacingBbqFood: boolean;
   isInStallEvent: boolean;
   isInCatwalkEvent: boolean;
   talkingToPlayer: boolean;
@@ -562,6 +573,12 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       mulledWineInvited: false,
       noelPourTimer: 0,
       noelPourTargetPos: null,
+      clothingStallState: 'none',
+      clothingStallSpotTarget: new THREE.Vector3(),
+      clothingStallSpotIndex: -1,
+      clothingStallTimer: 0,
+      clothingStallLineTimer: 0,
+      clothingStallCooldown: 6 + idx * 1.6,
       seesawBounceY: 0,
       seesawBounceVy: 0,
       slidePhase: 'none',
@@ -597,7 +614,9 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isNpcDriving: false,
       isNpcBiking: false,
       isOnBus: false,
+      isOnFerrisWheel: false,
       isRepairingLamp: false,
+      isReplacingBbqFood: false,
       isInStallEvent: false,
       isInCatwalkEvent: false,
       talkingToPlayer: false,
@@ -671,6 +690,20 @@ export function cancelNpcMulledWine(actor: RabbitActor): void {
   }
 }
 
+export function cancelNpcClothingStall(actor: RabbitActor): void {
+  if (actor.clothingStallState !== 'none') {
+    actor.clothingStallState = 'none';
+    actor.clothingStallSpotIndex = -1;
+    actor.clothingStallTimer = 0;
+    actor.clothingStallLineTimer = 0;
+    actor.clothingStallCooldown = 14 + Math.random() * 14;
+  }
+}
+
+const CLOTHING_STALL_SELLER_IDS = new Set(['chloe', 'maple', 'velvet']);
+let clothingStallNextShiftTimer = 3.0;
+let lastClothingSellerId: string | null = null;
+
 export function prepareRabbitForPhoto(
   actor: RabbitActor,
   targetPos: THREE.Vector3,
@@ -680,6 +713,7 @@ export function prepareRabbitForPhoto(
   cancelNpcPark(actor);
   cancelNpcPond(actor);
   cancelNpcMulledWine(actor);
+  cancelNpcClothingStall(actor);
   if (actor.interactionMode !== 'none' || actor.inRingMatch) {
     clearInteraction(actor, false);
   }
@@ -763,6 +797,7 @@ export function triggerBunnyShove(pusher: RabbitActor, victim: RabbitActor): voi
   cancelNpcBbq(victim);
   cancelNpcPond(victim);
   cancelNpcMulledWine(victim);
+  cancelNpcClothingStall(victim);
   if (victim.interactionMode !== 'none') clearInteraction(victim);
 
   const dx = victim.doll.root.position.x - pusher.doll.root.position.x;
@@ -808,6 +843,7 @@ export function resolveRabbitCollisions(
       a.isNpcDriving ||
       a.isNpcBiking ||
       a.isOnBus ||
+      a.isOnFerrisWheel ||
       a.vehicleTransition?.phase === 'boarding' ||
       a.vehicleTransition?.phase === 'dismounting' ||
       (i === activeIndex && playerInVehicle);
@@ -816,6 +852,7 @@ export function resolveRabbitCollisions(
       (a.staysAtHome && i !== activeIndex) ||
       a.photoPoseActive ||
       a.bbqState === 'roasting' ||
+      a.clothingStallState === 'selling' ||
       (a.parkState === 'playing' && a.parkSeatObject !== null) ||
       (i === activeIndex && playerRoasting);
 
@@ -825,6 +862,7 @@ export function resolveRabbitCollisions(
         b.isNpcDriving ||
         b.isNpcBiking ||
         b.isOnBus ||
+        b.isOnFerrisWheel ||
         b.vehicleTransition?.phase === 'boarding' ||
         b.vehicleTransition?.phase === 'dismounting' ||
         (j === activeIndex && playerInVehicle);
@@ -844,6 +882,7 @@ export function resolveRabbitCollisions(
         (b.staysAtHome && j !== activeIndex) ||
         b.photoPoseActive ||
         b.bbqState === 'roasting' ||
+        b.clothingStallState === 'selling' ||
         (b.parkState === 'playing' && b.parkSeatObject !== null) ||
         (j === activeIndex && playerRoasting);
       const rA = 0.4 * (a.doll.config.scale ?? 1);
@@ -894,7 +933,9 @@ export function updateRabbitInteractions(
   pondSpots?: THREE.Vector3[],
   playerPondSpotIndex = -1,
   mulledWineSpots?: THREE.Vector3[],
-  stallIntact = true
+  stallIntact = true,
+  clothingStallSellerSpot?: THREE.Vector3,
+  clothingStallBrowseSpots?: THREE.Vector3[]
 ): void {
   // Cancel interaction / BBQ / Park if participant became player-controlled
   const activeActor = rabbits[activeIndex];
@@ -914,6 +955,9 @@ export function updateRabbitInteractions(
     if (activeActor.mulledWineState !== 'none') {
       cancelNpcMulledWine(activeActor);
     }
+    if (activeActor.clothingStallState !== 'none') {
+      cancelNpcClothingStall(activeActor);
+    }
     if (activeActor.noelPourTimer > 0) {
       activeActor.noelPourTimer = 0;
       activeActor.noelPourTargetPos = null;
@@ -928,6 +972,8 @@ export function updateRabbitInteractions(
   let activeParkCount = 0;
   let activePondCount = 0;
   let activeMulledWineCount = 0;
+  let activeClothingSeller: RabbitActor | null = null;
+  let activeClothingBrowserCount = 0;
   let noelActor: RabbitActor | null = null;
   let waitingMulledWineNpc: RabbitActor | null = null;
   for (let i = 0; i < rabbits.length; i++) {
@@ -948,6 +994,9 @@ export function updateRabbitInteractions(
     if (r.mulledWineCooldown > 0) {
       r.mulledWineCooldown = Math.max(0, r.mulledWineCooldown - dt);
     }
+    if (r.clothingStallCooldown > 0) {
+      r.clothingStallCooldown = Math.max(0, r.clothingStallCooldown - dt);
+    }
     if (!stallIntact) {
       if (r.mulledWineState !== 'none') cancelNpcMulledWine(r);
       if (r.noelPourTimer > 0) {
@@ -966,6 +1015,7 @@ export function updateRabbitInteractions(
           cancelNpcPark(r);
           cancelNpcPond(r);
           cancelNpcMulledWine(r);
+          cancelNpcClothingStall(r);
           r.laiseeTimer = 0;
           r.laiseeTargetPos = null;
           r.chapelPhotoCallTimer = 1.6 + Math.random() * 2.5;
@@ -987,6 +1037,29 @@ export function updateRabbitInteractions(
         waitingMulledWineNpc = r;
       }
     }
+    if (r.clothingStallState === 'walkingToSell' || r.clothingStallState === 'selling') {
+      if (
+        r.talkingToPlayer ||
+        r.photoPoseActive ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.isOnFerrisWheel ||
+        r.isRepairingLamp ||
+        r.isReplacingBbqFood ||
+        r.isInStallEvent ||
+        r.isInCatwalkEvent ||
+        r.vehicleTransition !== null ||
+        r.inRingMatch ||
+        r.knockedDownTimer > 0
+      ) {
+        cancelNpcClothingStall(r);
+      } else {
+        activeClothingSeller = r;
+      }
+    } else if (r.clothingStallState === 'walkingToBrowse' || r.clothingStallState === 'browsing') {
+      activeClothingBrowserCount++;
+    }
     if (r.interactionMode !== 'none' || (r.inRingMatch && r.ringState !== 'climbingOut')) {
       r.interactionTimer -= dt;
       if (
@@ -995,7 +1068,9 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.isOnFerrisWheel ||
         r.isRepairingLamp ||
+        r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.vehicleTransition !== null
@@ -1031,10 +1106,12 @@ export function updateRabbitInteractions(
           !a.isNpcDriving &&
           !a.isNpcBiking &&
           !a.isOnBus &&
+          !a.isOnFerrisWheel &&
           !a.vehicleTransition &&
           !b.isNpcDriving &&
           !b.isNpcBiking &&
           !b.isOnBus &&
+          !b.isOnFerrisWheel &&
           !b.vehicleTransition
         ) {
           cancelNpcBbq(a);
@@ -1045,6 +1122,8 @@ export function updateRabbitInteractions(
           cancelNpcPond(b);
           cancelNpcMulledWine(a);
           cancelNpcMulledWine(b);
+          cancelNpcClothingStall(a);
+          cancelNpcClothingStall(b);
           if (a.interactionMode !== 'none') clearInteraction(a);
           if (b.interactionMode !== 'none') clearInteraction(b);
 
@@ -1099,7 +1178,9 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.isOnFerrisWheel ||
         r.isRepairingLamp ||
+        r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.vehicleTransition !== null ||
@@ -1109,6 +1190,7 @@ export function updateRabbitInteractions(
         r.parkState !== 'none' ||
         r.pondState !== 'none' ||
         r.mulledWineState !== 'none' ||
+        r.clothingStallState !== 'none' ||
         r.parkCooldown > 0
       ) {
         continue;
@@ -1162,7 +1244,9 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.isOnFerrisWheel ||
         r.isRepairingLamp ||
+        r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.vehicleTransition !== null ||
@@ -1172,6 +1256,7 @@ export function updateRabbitInteractions(
         r.parkState !== 'none' ||
         r.pondState !== 'none' ||
         r.mulledWineState !== 'none' ||
+        r.clothingStallState !== 'none' ||
         r.bbqCooldown > 0
       ) {
         continue;
@@ -1216,7 +1301,9 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.isOnFerrisWheel ||
         r.isRepairingLamp ||
+        r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.vehicleTransition !== null ||
@@ -1226,6 +1313,7 @@ export function updateRabbitInteractions(
         r.parkState !== 'none' ||
         r.pondState !== 'none' ||
         r.mulledWineState !== 'none' ||
+        r.clothingStallState !== 'none' ||
         r.pondCooldown > 0
       ) {
         continue;
@@ -1276,7 +1364,9 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.isOnFerrisWheel ||
         r.isRepairingLamp ||
+        r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.vehicleTransition !== null ||
@@ -1286,6 +1376,7 @@ export function updateRabbitInteractions(
         r.parkState !== 'none' ||
         r.pondState !== 'none' ||
         r.mulledWineState !== 'none' ||
+        r.clothingStallState !== 'none' ||
         r.mulledWineCooldown > 0
       ) {
         continue;
@@ -1325,6 +1416,7 @@ export function updateRabbitInteractions(
     !noelActor.isNpcDriving &&
     !noelActor.isNpcBiking &&
     !noelActor.isOnBus &&
+    !noelActor.isOnFerrisWheel &&
     noelActor.knockedDownTimer <= 0
   ) {
     noelActor.noelPourTimer = Math.max(1.35, waitingMulledWineNpc.mulledWineTimer);
@@ -1336,6 +1428,135 @@ export function updateRabbitInteractions(
         pourLines[Math.floor(Math.random() * pourLines.length)],
         3.2
       );
+    }
+  }
+
+  // Sometimes let Say my name (chloe), 花裙兔 (maple), or 黑裙兔 (velvet) open the boutique clothing stall!
+  if (clothingStallSellerSpot) {
+    if (!activeClothingSeller) {
+      clothingStallNextShiftTimer -= dt;
+      if (clothingStallNextShiftTimer <= 0) {
+        const candidates: RabbitActor[] = [];
+        for (let i = 0; i < rabbits.length; i++) {
+          if (i === activeIndex) continue;
+          const r = rabbits[i];
+          if (!CLOTHING_STALL_SELLER_IDS.has(r.doll.config.id)) continue;
+          if (
+            r.staysAtHome ||
+            r.talkingToPlayer ||
+            r.photoPoseActive ||
+            r.chapelDutyActive ||
+            r.isNpcDriving ||
+            r.isNpcBiking ||
+            r.isOnBus ||
+            r.isOnFerrisWheel ||
+            r.isRepairingLamp ||
+            r.isReplacingBbqFood ||
+            r.isInStallEvent ||
+            r.isInCatwalkEvent ||
+            r.vehicleTransition !== null ||
+            r.inRingMatch ||
+            r.knockedDownTimer > 0 ||
+            r.interactionMode !== 'none' ||
+            r.bbqState !== 'none' ||
+            r.parkState !== 'none' ||
+            r.pondState !== 'none' ||
+            r.mulledWineState !== 'none' ||
+            r.clothingStallState !== 'none'
+          ) {
+            continue;
+          }
+          candidates.push(r);
+        }
+        if (candidates.length > 0) {
+          const nonRepeat = candidates.filter((c) => c.doll.config.id !== lastClothingSellerId);
+          const pool = nonRepeat.length > 0 ? nonRepeat : candidates;
+          const chosen = pool[Math.floor(Math.random() * pool.length)];
+          chosen.clothingStallState = 'walkingToSell';
+          chosen.clothingStallSpotTarget.copy(clothingStallSellerSpot);
+          chosen.clothingStallSpotIndex = -1;
+          chosen.clothingStallTimer = 42 + Math.random() * 20;
+          chosen.clothingStallLineTimer = 0;
+          lastClothingSellerId = chosen.doll.config.id;
+          activeClothingSeller = chosen;
+          clothingStallNextShiftTimer = 15 + Math.random() * 13;
+        } else {
+          clothingStallNextShiftTimer = 5.0;
+        }
+      }
+    }
+
+    // While a fashionista bunny is actively selling clothes, let up to 2 idle bunnies browse the stall!
+    if (
+      activeClothingSeller &&
+      activeClothingSeller.clothingStallState === 'selling' &&
+      clothingStallBrowseSpots &&
+      clothingStallBrowseSpots.length > 0 &&
+      activeClothingBrowserCount < 2
+    ) {
+      const usedBrowseSpots = new Set<number>();
+      for (const r of rabbits) {
+        if (
+          (r.clothingStallState === 'walkingToBrowse' || r.clothingStallState === 'browsing') &&
+          r.clothingStallSpotIndex >= 0
+        ) {
+          usedBrowseSpots.add(r.clothingStallSpotIndex);
+        }
+      }
+      const startIdx = Math.floor(Math.random() * rabbits.length);
+      for (let k = 0; k < rabbits.length; k++) {
+        const i = (startIdx + k) % rabbits.length;
+        if (i === activeIndex) continue;
+        const r = rabbits[i];
+        if (
+          r.staysAtHome ||
+          r.talkingToPlayer ||
+          r.photoPoseActive ||
+          r.chapelDutyActive ||
+          r.isNpcDriving ||
+          r.isNpcBiking ||
+          r.isOnBus ||
+          r.isOnFerrisWheel ||
+          r.isRepairingLamp ||
+          r.isReplacingBbqFood ||
+          r.isInStallEvent ||
+          r.isInCatwalkEvent ||
+          r.vehicleTransition !== null ||
+          r.inRingMatch ||
+          r.interactionMode !== 'none' ||
+          r.bbqState !== 'none' ||
+          r.parkState !== 'none' ||
+          r.pondState !== 'none' ||
+          r.mulledWineState !== 'none' ||
+          r.clothingStallState !== 'none' ||
+          r.clothingStallCooldown > 0
+        ) {
+          continue;
+        }
+        let openIdx = -1;
+        const spotOffset = Math.floor(Math.random() * clothingStallBrowseSpots.length);
+        for (let m = 0; m < clothingStallBrowseSpots.length; m++) {
+          const sIdx = (spotOffset + m) % clothingStallBrowseSpots.length;
+          if (!usedBrowseSpots.has(sIdx)) {
+            openIdx = sIdx;
+            break;
+          }
+        }
+        if (openIdx === -1) break;
+        usedBrowseSpots.add(openIdx);
+        r.clothingStallSpotIndex = openIdx;
+        r.clothingStallSpotTarget.copy(clothingStallBrowseSpots[openIdx]);
+        r.clothingStallState = 'walkingToBrowse';
+        r.clothingStallTimer = 0;
+        activeClothingBrowserCount++;
+        if (activeClothingBrowserCount >= 2) break;
+      }
+    } else if (!activeClothingSeller && activeClothingBrowserCount > 0) {
+      for (const r of rabbits) {
+        if (r.clothingStallState === 'walkingToBrowse' || r.clothingStallState === 'browsing') {
+          cancelNpcClothingStall(r);
+        }
+      }
     }
   }
 
@@ -1386,6 +1607,7 @@ export function updateRabbitInteractions(
       !a.isNpcDriving &&
       !a.isNpcBiking &&
       !a.isOnBus &&
+      !a.isOnFerrisWheel &&
       !a.vehicleTransition &&
       !a.inRingMatch &&
       a.ringState === 'none' &&
@@ -1405,6 +1627,7 @@ export function updateRabbitInteractions(
           other.isNpcDriving ||
           other.isNpcBiking ||
           other.isOnBus ||
+          other.isOnFerrisWheel ||
           other.inRingMatch
         )
           continue;
@@ -1439,7 +1662,9 @@ export function updateRabbitInteractions(
       a.isNpcDriving ||
       a.isNpcBiking ||
       a.isOnBus ||
+      a.isOnFerrisWheel ||
       a.isRepairingLamp ||
+      a.isReplacingBbqFood ||
       a.isInStallEvent ||
       a.isInCatwalkEvent ||
       a.vehicleTransition !== null ||
@@ -1447,6 +1672,7 @@ export function updateRabbitInteractions(
       a.bbqState !== 'none' ||
       a.pondState !== 'none' ||
       a.mulledWineState !== 'none' ||
+      a.clothingStallState !== 'none' ||
       a.laiseeTimer > 0 ||
       a.knockedDownTimer > 0 ||
       a.pushTimer > 0 ||
@@ -1466,7 +1692,9 @@ export function updateRabbitInteractions(
         b.isNpcDriving ||
         b.isNpcBiking ||
         b.isOnBus ||
+        b.isOnFerrisWheel ||
         b.isRepairingLamp ||
+        b.isReplacingBbqFood ||
         b.isInStallEvent ||
         b.isInCatwalkEvent ||
         b.vehicleTransition !== null ||
@@ -1474,6 +1702,7 @@ export function updateRabbitInteractions(
         b.bbqState !== 'none' ||
         b.pondState !== 'none' ||
         b.mulledWineState !== 'none' ||
+        b.clothingStallState !== 'none' ||
         b.laiseeTimer > 0 ||
         b.knockedDownTimer > 0 ||
         b.pushTimer > 0 ||
@@ -2009,6 +2238,7 @@ export function updateAutonomousRabbit(
     actor.bbqState === 'none' &&
     actor.pondState === 'none' &&
     actor.mulledWineState === 'none' &&
+    actor.clothingStallState === 'none' &&
     actor.interactionMode === 'none' &&
     !actor.inRingMatch &&
     actor.flyTimer <= 0 &&
@@ -2020,6 +2250,20 @@ export function updateAutonomousRabbit(
     pos.x += actor.knockVelocity.x * dt;
     pos.z += actor.knockVelocity.z * dt;
     actor.knockVelocity.multiplyScalar(Math.exp((actor.isGrounded ? -5.5 : -1.0) * dt));
+  } else if (!actor.isGrounded && actor.knockVelocity.lengthSq() > 0.04) {
+    // Mid-air leap trajectory (e.g. jumping out of a high Ferris wheel capsule!)
+    pos.x += actor.knockVelocity.x * dt;
+    pos.z += actor.knockVelocity.z * dt;
+    actor.knockVelocity.multiplyScalar(Math.exp(-0.75 * dt));
+    horizontalSpeed = Math.hypot(actor.knockVelocity.x, actor.knockVelocity.z);
+    if (horizontalSpeed > 0.15) {
+      const targetYaw = Math.atan2(actor.knockVelocity.x, actor.knockVelocity.z);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-8 * dt));
+    }
   } else if (actor.pushTimer > 0) {
     actor.pushTimer = Math.max(0, actor.pushTimer - dt);
   } else if (actor.laiseeTimer > 0 && actor.laiseeTargetPos) {
@@ -2092,6 +2336,20 @@ export function updateAutonomousRabbit(
     pos.x += actor.knockVelocity.x * dt;
     pos.z += actor.knockVelocity.z * dt;
     actor.knockVelocity.multiplyScalar(Math.exp((actor.isGrounded ? -5.5 : -1.0) * dt));
+  } else if (!actor.isGrounded && actor.knockVelocity.lengthSq() > 0.04) {
+    // Mid-air leap trajectory (e.g. jumping out of a high Ferris wheel capsule!)
+    pos.x += actor.knockVelocity.x * dt;
+    pos.z += actor.knockVelocity.z * dt;
+    actor.knockVelocity.multiplyScalar(Math.exp(-0.75 * dt));
+    horizontalSpeed = Math.hypot(actor.knockVelocity.x, actor.knockVelocity.z);
+    if (horizontalSpeed > 0.15) {
+      const targetYaw = Math.atan2(actor.knockVelocity.x, actor.knockVelocity.z);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-8 * dt));
+    }
   } else if (actor.pushTimer > 0) {
     actor.pushTimer = Math.max(0, actor.pushTimer - dt);
   } else if (actor.laiseeTimer > 0 && actor.laiseeTargetPos) {
@@ -2415,8 +2673,9 @@ export function updateAutonomousRabbit(
     if (!actor.pondDidCatch && actor.pondBiteTimer <= 0 && actor.pondTimer < 4.2 && actor.pondTimer > 2.4) {
       actor.pondBiteTimer = 1.25;
       if (pondCallbacks) {
-        const fx = pos.x + Math.sin(targetYaw) * 1.9;
-        const fz = pos.z + Math.cos(targetYaw) * 1.9;
+        const bobberPos = actor.doll.getFishingBobberWorldPosition();
+        const fx = bobberPos ? bobberPos.x : pos.x + Math.sin(targetYaw) * 1.9;
+        const fz = bobberPos ? bobberPos.z : pos.z + Math.cos(targetYaw) * 1.9;
         pondCallbacks.spawnPondRipple(fx, fz, 0xffffff, 2.2);
       }
     } else if (actor.pondBiteTimer > 0) {
@@ -2542,6 +2801,103 @@ export function updateAutonomousRabbit(
     actor.mulledWineTimer -= dt;
     if (actor.mulledWineTimer <= 0) {
       cancelNpcMulledWine(actor);
+    }
+  } else if (actor.clothingStallState === 'walkingToSell') {
+    const dx = actor.clothingStallSpotTarget.x - pos.x;
+    const dz = actor.clothingStallSpotTarget.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.55) {
+      actor.clothingStallState = 'selling';
+      actor.clothingStallLineTimer = 8.5 + Math.random() * 4.5;
+      const cs = t().clothingStall;
+      const openLines =
+        actor.doll.config.id === 'chloe'
+          ? cs.chloeOpenLines
+          : actor.doll.config.id === 'maple'
+            ? cs.mapleOpenLines
+            : cs.velvetOpenLines;
+      actor.dialogueCloud.showTemporaryLine(
+        openLines[Math.floor(Math.random() * openLines.length)],
+        4.4
+      );
+    } else {
+      const speed = 2.85;
+      horizontalSpeed = speed;
+      stepRabbitTowardTarget(
+        actor,
+        actor.clothingStallSpotTarget.x,
+        actor.clothingStallSpotTarget.z,
+        speed,
+        dt,
+        8,
+        colliders
+      );
+    }
+  } else if (actor.clothingStallState === 'selling') {
+    pos.x = THREE.MathUtils.lerp(pos.x, actor.clothingStallSpotTarget.x, 1 - Math.exp(-8 * dt));
+    pos.z = THREE.MathUtils.lerp(pos.z, actor.clothingStallSpotTarget.z, 1 - Math.exp(-8 * dt));
+    const targetYaw = CLOTHING_STALL.rotY;
+    const diff = Math.atan2(
+      Math.sin(targetYaw - actor.doll.root.rotation.y),
+      Math.cos(targetYaw - actor.doll.root.rotation.y)
+    );
+    actor.doll.root.rotation.y += diff * (1 - Math.exp(-8 * dt));
+    actor.clothingStallLineTimer -= dt;
+    if (actor.clothingStallLineTimer <= 0) {
+      actor.clothingStallLineTimer = 9.0 + Math.random() * 5.0;
+      const cs = t().clothingStall;
+      const sellLines =
+        actor.doll.config.id === 'chloe'
+          ? cs.chloeSellLines
+          : actor.doll.config.id === 'maple'
+            ? cs.mapleSellLines
+            : cs.velvetSellLines;
+      actor.dialogueCloud.showTemporaryLine(
+        sellLines[Math.floor(Math.random() * sellLines.length)],
+        4.5
+      );
+    }
+    actor.clothingStallTimer -= dt;
+    if (actor.clothingStallTimer <= 0) {
+      cancelNpcClothingStall(actor);
+    }
+  } else if (actor.clothingStallState === 'walkingToBrowse') {
+    const dx = actor.clothingStallSpotTarget.x - pos.x;
+    const dz = actor.clothingStallSpotTarget.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.6) {
+      actor.clothingStallState = 'browsing';
+      actor.clothingStallTimer = 10.0 + Math.random() * 6.0;
+      const browseLines = t().clothingStall.customerBrowseLines;
+      actor.dialogueCloud.showTemporaryLine(
+        browseLines[Math.floor(Math.random() * browseLines.length)],
+        4.2
+      );
+    } else {
+      const speed = 2.6;
+      horizontalSpeed = speed;
+      stepRabbitTowardTarget(
+        actor,
+        actor.clothingStallSpotTarget.x,
+        actor.clothingStallSpotTarget.z,
+        speed,
+        dt,
+        7,
+        colliders
+      );
+    }
+  } else if (actor.clothingStallState === 'browsing') {
+    pos.x = THREE.MathUtils.lerp(pos.x, actor.clothingStallSpotTarget.x, 1 - Math.exp(-8 * dt));
+    pos.z = THREE.MathUtils.lerp(pos.z, actor.clothingStallSpotTarget.z, 1 - Math.exp(-8 * dt));
+    const targetYaw = Math.atan2(CLOTHING_STALL.x - pos.x, CLOTHING_STALL.z - pos.z);
+    const diff = Math.atan2(
+      Math.sin(targetYaw - actor.doll.root.rotation.y),
+      Math.cos(targetYaw - actor.doll.root.rotation.y)
+    );
+    actor.doll.root.rotation.y += diff * (1 - Math.exp(-7 * dt));
+    actor.clothingStallTimer -= dt;
+    if (actor.clothingStallTimer <= 0) {
+      cancelNpcClothingStall(actor);
     }
   } else if (actor.interactionMode !== 'none' && actor.partner) {
     // Face partner and keep cozy hug distance or playful spar distance
@@ -2685,7 +3041,7 @@ export function updateAutonomousRabbit(
           ? actor.pondSpotTarget.y
           : actor.parkState === 'playing' && actor.parkSpotKind === 'trampoline'
             ? actor.parkSpotTarget.y
-            : getTerrainHeight(pos.x, pos.z);
+            : Math.max(getTerrainHeight(pos.x, pos.z), getLondonEyeFloorHeight(pos.x, pos.z));
   let justLanded = false;
 
   // Occasionally spin ears like a helicopter and hover-glide for a few seconds!
@@ -2694,6 +3050,7 @@ export function updateAutonomousRabbit(
     actor.parkState === 'none' &&
     actor.pondState === 'none' &&
     actor.mulledWineState === 'none' &&
+    actor.clothingStallState === 'none' &&
     actor.interactionMode === 'none' &&
     !actor.chapelDutyActive &&
     !actor.inRingMatch &&
@@ -2702,6 +3059,7 @@ export function updateAutonomousRabbit(
     actor.laiseeTimer <= 0 &&
     actor.knockedDownTimer <= 0 &&
     actor.pushTimer <= 0 &&
+    actor.knockVelocity.lengthSq() < 0.04 &&
     !actor.isNpcDriving &&
     !actor.isNpcBiking;
 
@@ -2745,6 +3103,9 @@ export function updateAutonomousRabbit(
       pos.y = groundY;
       actor.verticalVelocity = 0;
       actor.isGrounded = true;
+      if (actor.knockedDownTimer <= 0) {
+        actor.knockVelocity.set(0, 0, 0);
+      }
       justLanded = true;
     }
   } else {
@@ -2767,12 +3128,15 @@ export function updateAutonomousRabbit(
     expression:
       (actor.parkState === 'walking' && actor.parkInvited) ||
       (actor.mulledWineState === 'walking' && actor.mulledWineInvited) ||
-      actor.mulledWineState === 'waiting'
+      actor.mulledWineState === 'waiting' ||
+      (actor.clothingStallState === 'selling' && actor.doll.config.id !== 'velvet') ||
+      actor.clothingStallState === 'browsing'
         ? 'happy'
         : undefined,
     roasting: actor.bbqState === 'roasting',
     fishing: actor.pondState === 'fishing',
     fishingBite: actor.pondState === 'fishing' && actor.pondBiteTimer > 0,
+    fishingReeling: actor.pondState === 'fishing' && actor.pondDidCatch,
     feedingDuck: actor.pondState === 'feeding',
     birdPecked: actor.birdPeckedTimer > 0,
     drinkingMulledWine: actor.mulledWineState === 'drinking',

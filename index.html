@@ -166,6 +166,15 @@
           <span class="bus-status" id="bus-status"></span>
         </div>
 
+        <div class="ferris-prompt hidden" id="ferris-prompt">
+          <button type="button" class="ferris-btn primary" id="ferris-toggle-btn">按 E 坐摩天輪 🎡</button>
+          <button type="button" class="ferris-btn proposal hidden" id="ferris-propose-btn">求婚 💍 (M)</button>
+          <button type="button" class="ferris-btn secondary" id="ferris-speed-btn">按 R 切換速度 💨</button>
+          <button type="button" class="ferris-btn secondary" id="ferris-board-all-btn">叫全部兔仔順序上 (G)</button>
+          <button type="button" class="ferris-btn secondary hidden" id="ferris-unload-btn">叫兔仔全部落嚟</button>
+          <span class="ferris-status" id="ferris-status"></span>
+        </div>
+
         <div class="cottage-prompt hidden" id="cottage-prompt">
           <button type="button" class="cottage-btn" id="cottage-action-btn">按 E 入屋休息 🏠</button>
           <span class="cottage-status" id="cottage-status"></span>
@@ -368,7 +377,23 @@
         </div>
 
         <div class="paw-action-pad" id="paw-action-pad" role="group" aria-label="Bunny paw action buttons">
-          <div class="paw-halo" aria-hidden="true"></div>
+          <svg class="paw-fur-svg" viewBox="0 0 220 190" aria-hidden="true" focusable="false">
+            <!-- Hard-edge cel drop shadow -->
+            <path
+              class="paw-fur-drop"
+              d="M 38 78 C 14 78, 8 112, 22 138 C 34 166, 66 184, 110 184 C 154 184, 186 166, 198 138 C 212 112, 206 78, 182 78 C 176 42, 152 24, 134 32 C 126 12, 94 12, 86 32 C 68 24, 44 42, 38 78 Z"
+            />
+            <!-- Main fluffy bunny paw silhouette (solid flat cream + cel ink outline) -->
+            <path
+              class="paw-fur-body"
+              d="M 38 72 C 14 72, 8 106, 22 132 C 34 160, 66 178, 110 178 C 154 178, 186 160, 198 132 C 212 106, 206 72, 182 72 C 176 36, 152 18, 134 26 C 126 6, 94 6, 86 26 C 68 18, 44 36, 38 72 Z"
+            />
+            <!-- Flat cel bottom-rim shading inside the paw -->
+            <path
+              class="paw-fur-shade"
+              d="M 24 122 C 38 152, 68 168, 110 168 C 152 168, 182 152, 196 122 C 194 132, 188 144, 178 153 C 160 169, 136 176, 110 176 C 84 176, 60 169, 42 153 C 32 144, 26 132, 24 122 Z"
+            />
+          </svg>
           <div class="paw-toes">
             <button type="button" class="paw-btn paw-btn-toe paw-btn-toe-left" id="paw-btn-toe1" data-slot="toe1" data-action="sprint">
               <span class="paw-btn-inner">

@@ -8,8 +8,13 @@ import {
   type DialogueLine,
   type DialogueScript,
 } from '../i18n/dialogues';
+import {
+  CHIEF_OFFICE_DIALOGUES,
+  type ChiefOfficeChoice,
+  type ChiefOfficeDialoguePack,
+} from '../i18n/chiefOfficeDialogues';
 
-function shuffleInPlace(arr: number[]): number[] {
+function shuffleArrayInPlace<T>(arr: T[]): T[] {
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
@@ -17,7 +22,8 @@ function shuffleInPlace(arr: number[]): number[] {
   return arr;
 }
 
-type DialoguePhase = 'opening' | 'choices' | 'reply' | 'done';
+type DialogueMode = 'standard' | 'chiefOffice';
+type DialoguePhase = 'opening' | 'choices' | 'reply' | 'followUpChoices' | 'followUpReply' | 'done';
 
 export interface DialogueBoxCallbacks {
   onNpcReact?: (npc: RabbitActor) => void;
@@ -37,6 +43,7 @@ export class DialogueBox {
   private readonly hintEl: HTMLElement;
   private readonly choicesEl: HTMLElement;
 
+  private mode: DialogueMode = 'standard';
   private player: RabbitActor | null = null;
   private npc: RabbitActor | null = null;
   private script: DialogueScript | null = null;
@@ -48,6 +55,14 @@ export class DialogueBox {
   private lines: DialogueLine[] = [];
   private lineIndex = 0;
   private selectedChoiceIndex = -1;
+
+  // Chief Office multi-branch report state
+  private officeOpeningIndex = 0;
+  private officeVisibleChoiceIds: string[] = [];
+  private officeTopicQueue: string[] = [];
+  private officeActiveChoiceId: string | null = null;
+  private officeActiveFollowUpId: string | null = null;
+  private officeFarewellIndex = 0;
 
   private fullText = '';
   private revealedChars = 0;
@@ -104,11 +119,11 @@ export class DialogueBox {
       const isFirstTime = !this.lastChatIndex.has(key);
       if (isFirstTime && hasPairSpecial) {
         const rest = Array.from({ length: total - 1 }, (_, i) => i + 1);
-        shuffleInPlace(rest);
+        shuffleArrayInPlace(rest);
         queue = [0, ...rest];
       } else {
         queue = Array.from({ length: total }, (_, i) => i);
-        shuffleInPlace(queue);
+        shuffleArrayInPlace(queue);
         const prev = this.lastChatIndex.get(key);
         if (prev !== undefined && queue[0] === prev) {
           const swapIdx = 1 + Math.floor(Math.random() * (total - 1));
@@ -128,7 +143,7 @@ export class DialogueBox {
     let queue = this.openingQueues.get(scriptKey);
     if (!queue || queue.length === 0) {
       queue = Array.from({ length: count }, (_, i) => i);
-      shuffleInPlace(queue);
+      shuffleArrayInPlace(queue);
       const prev = this.lastOpeningIndex.get(scriptKey);
       if (prev !== undefined && queue[0] === prev) {
         const swapIdx = 1 + Math.floor(Math.random() * (count - 1));
@@ -142,6 +157,7 @@ export class DialogueBox {
   }
 
   public start(player: RabbitActor, npc: RabbitActor, isNight = false): void {
+    this.mode = 'standard';
     this.player = player;
     this.npc = npc;
     this.isNight = isNight;
@@ -151,6 +167,57 @@ export class DialogueBox {
     this.loadScript(this.currentChatIndex);
     this.rootEl.classList.remove('hidden');
     this.callbacks.onNpcReact?.(npc);
+  }
+
+  private getOfficePack(): ChiefOfficeDialoguePack {
+    return CHIEF_OFFICE_DIALOGUES[getLocale()];
+  }
+
+  private dealOfficeChoicesBatch(batchSize = 5): void {
+    const pack = this.getOfficePack();
+    const pinnedIds = pack.choices.filter((c) => c.pinned).map((c) => c.id);
+    const nonPinnedIds = pack.choices.filter((c) => !c.pinned).map((c) => c.id);
+
+    const picked: string[] = [...pinnedIds];
+    while (picked.length < pinnedIds.length + batchSize && nonPinnedIds.length > 0) {
+      if (this.officeTopicQueue.length === 0) {
+        this.officeTopicQueue = shuffleArrayInPlace([...nonPinnedIds]);
+      }
+      const nextId = this.officeTopicQueue.shift()!;
+      if (!picked.includes(nextId)) {
+        picked.push(nextId);
+      }
+      if (picked.length >= pinnedIds.length + nonPinnedIds.length) {
+        break;
+      }
+    }
+    this.officeVisibleChoiceIds = picked;
+  }
+
+  public startChiefOfficeReport(player: RabbitActor, chief: RabbitActor): void {
+    this.mode = 'chiefOffice';
+    this.player = player;
+    this.npc = chief;
+    this.script = null;
+    this.isNight = false;
+    this.officeActiveChoiceId = null;
+    this.officeActiveFollowUpId = null;
+
+    const pack = this.getOfficePack();
+    this.officeOpeningIndex = this.pickNextOpeningIndex('chief_office_openings', pack.openings.length);
+    this.dealOfficeChoicesBatch(5);
+
+    this.phase = 'opening';
+    this.lines = pack.openings[this.officeOpeningIndex].map(normalizeLine);
+    this.lineIndex = 0;
+
+    this.pairBadgeEl.textContent = pack.badge;
+    this.pairBadgeEl.classList.remove('hidden');
+    this.closeBtn.title = t().talk.escHint;
+
+    this.showCurrentLine();
+    this.rootEl.classList.remove('hidden');
+    this.callbacks.onNpcReact?.(chief);
   }
 
   private loadScript(chatIndex: number): void {
@@ -208,6 +275,10 @@ export class DialogueBox {
   }
 
   private showChoices(): void {
+    if (this.mode === 'chiefOffice') {
+      this.showOfficeMainChoices();
+      return;
+    }
     if (!this.script) return;
     this.phase = 'choices';
     this.hintEl.classList.add('hidden');
@@ -225,6 +296,151 @@ export class DialogueBox {
       });
       this.choicesEl.appendChild(btn);
     });
+  }
+
+  private showOfficeMainChoices(): void {
+    const pack = this.getOfficePack();
+    this.phase = 'choices';
+    this.hintEl.classList.add('hidden');
+    this.choicesEl.innerHTML = '';
+    this.choicesEl.classList.remove('hidden');
+
+    for (const choiceId of this.officeVisibleChoiceIds) {
+      const choice = pack.choices.find((c) => c.id === choiceId);
+      if (!choice) continue;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dialogue-choice-btn';
+      btn.textContent = choice.label;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.pickOfficeChoice(choice);
+      });
+      this.choicesEl.appendChild(btn);
+    }
+
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'dialogue-choice-btn secondary';
+    moreBtn.textContent = pack.moreTopicsLabel;
+    moreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.dealOfficeChoicesBatch(5);
+      this.showOfficeMainChoices();
+    });
+    this.choicesEl.appendChild(moreBtn);
+
+    const byeBtn = document.createElement('button');
+    byeBtn.type = 'button';
+    byeBtn.className = 'dialogue-choice-btn primary';
+    byeBtn.textContent = pack.goodbyeLabel;
+    byeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.close();
+    });
+    this.choicesEl.appendChild(byeBtn);
+  }
+
+  private pickOfficeChoice(choice: ChiefOfficeChoice): void {
+    if (!this.npc) return;
+    this.officeActiveChoiceId = choice.id;
+    this.officeActiveFollowUpId = null;
+    this.phase = 'reply';
+    this.lines = choice.reply.map(normalizeLine);
+    this.lineIndex = 0;
+    if (this.player) {
+      this.callbacks.onChoicePicked?.(this.player, choice.label);
+    }
+    this.callbacks.onNpcReact?.(this.npc);
+    this.showCurrentLine();
+  }
+
+  private showOfficeFollowUpChoices(parentChoice: ChiefOfficeChoice): void {
+    const pack = this.getOfficePack();
+    this.phase = 'followUpChoices';
+    this.hintEl.classList.add('hidden');
+    this.choicesEl.innerHTML = '';
+    this.choicesEl.classList.remove('hidden');
+
+    for (const fu of parentChoice.followUpChoices ?? []) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dialogue-choice-btn';
+      btn.textContent = fu.label;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.pickOfficeFollowUp(fu);
+      });
+      this.choicesEl.appendChild(btn);
+    }
+
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'dialogue-choice-btn secondary';
+    backBtn.textContent = pack.backToMenuLabel;
+    backBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.officeActiveChoiceId = null;
+      this.officeActiveFollowUpId = null;
+      this.dealOfficeChoicesBatch(5);
+      this.showOfficeMainChoices();
+    });
+    this.choicesEl.appendChild(backBtn);
+
+    const byeBtn = document.createElement('button');
+    byeBtn.type = 'button';
+    byeBtn.className = 'dialogue-choice-btn primary';
+    byeBtn.textContent = pack.goodbyeLabel;
+    byeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.close();
+    });
+    this.choicesEl.appendChild(byeBtn);
+  }
+
+  private pickOfficeFollowUp(followUp: ChiefOfficeChoice): void {
+    if (!this.npc) return;
+    this.officeActiveFollowUpId = followUp.id;
+    this.phase = 'followUpReply';
+    this.lines = followUp.reply.map(normalizeLine);
+    this.lineIndex = 0;
+    if (this.player) {
+      this.callbacks.onChoicePicked?.(this.player, followUp.label);
+    }
+    this.callbacks.onNpcReact?.(this.npc);
+    this.showCurrentLine();
+  }
+
+  private showOfficeEndOptions(): void {
+    const pack = this.getOfficePack();
+    this.phase = 'done';
+    this.hintEl.classList.add('hidden');
+    this.choicesEl.innerHTML = '';
+    this.choicesEl.classList.remove('hidden');
+
+    const continueBtn = document.createElement('button');
+    continueBtn.type = 'button';
+    continueBtn.className = 'dialogue-choice-btn secondary';
+    continueBtn.textContent = pack.continueReportLabel;
+    continueBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.officeActiveChoiceId = null;
+      this.officeActiveFollowUpId = null;
+      this.dealOfficeChoicesBatch(5);
+      this.showOfficeMainChoices();
+    });
+
+    const byeBtn = document.createElement('button');
+    byeBtn.type = 'button';
+    byeBtn.className = 'dialogue-choice-btn primary';
+    byeBtn.textContent = pack.goodbyeLabel;
+    byeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.close();
+    });
+
+    this.choicesEl.appendChild(continueBtn);
+    this.choicesEl.appendChild(byeBtn);
   }
 
   private showEndOptions(): void {
@@ -282,7 +498,7 @@ export class DialogueBox {
 
   public advance(): void {
     if (!this.isOpen()) return;
-    if (this.phase === 'choices' || this.phase === 'done') return;
+    if (this.phase === 'choices' || this.phase === 'followUpChoices' || this.phase === 'done') return;
 
     // If still typing out characters, reveal the whole line immediately
     if (this.revealedChars < this.fullText.length) {
@@ -299,6 +515,11 @@ export class DialogueBox {
       return;
     }
 
+    if (this.mode === 'chiefOffice') {
+      this.advanceOfficePhase();
+      return;
+    }
+
     if (this.phase === 'opening') {
       if (this.script && this.script.choices.length > 0) {
         this.showChoices();
@@ -310,8 +531,28 @@ export class DialogueBox {
     }
   }
 
+  private advanceOfficePhase(): void {
+    const pack = this.getOfficePack();
+    if (this.phase === 'opening') {
+      this.showOfficeMainChoices();
+    } else if (this.phase === 'reply') {
+      const parentChoice = pack.choices.find((c) => c.id === this.officeActiveChoiceId);
+      if (parentChoice?.followUpChoices && parentChoice.followUpChoices.length > 0) {
+        this.showOfficeFollowUpChoices(parentChoice);
+      } else {
+        this.showOfficeEndOptions();
+      }
+    } else if (this.phase === 'followUpReply') {
+      this.showOfficeEndOptions();
+    }
+  }
+
   private onLineFinishedTyping(): void {
     if (this.lineIndex + 1 >= this.lines.length) {
+      if (this.mode === 'chiefOffice') {
+        this.advanceOfficePhase();
+        return;
+      }
       if (this.phase === 'opening' && this.script && this.script.choices.length > 0) {
         this.showChoices();
       } else if (this.phase === 'reply') {
@@ -322,7 +563,7 @@ export class DialogueBox {
 
   public update(dt: number): void {
     if (!this.isOpen()) return;
-    if (this.phase !== 'opening' && this.phase !== 'reply') return;
+    if (this.phase !== 'opening' && this.phase !== 'reply' && this.phase !== 'followUpReply') return;
     if (this.revealedChars >= this.fullText.length) return;
 
     // Snappy cozy typewriter speed (~42 chars/sec)
@@ -339,6 +580,10 @@ export class DialogueBox {
 
   public refreshLocale(): void {
     if (!this.isOpen() || !this.player || !this.npc) return;
+    if (this.mode === 'chiefOffice') {
+      this.refreshOfficeLocale();
+      return;
+    }
     const { script, isPairSpecial } = getDialogueScript(
       getLocale(),
       this.player.doll.config.id,
@@ -393,14 +638,79 @@ export class DialogueBox {
     }
   }
 
+  private refreshOfficeLocale(): void {
+    if (!this.player || !this.npc) return;
+    const pack = this.getOfficePack();
+    this.pairBadgeEl.textContent = pack.badge;
+    this.pairBadgeEl.classList.remove('hidden');
+    this.closeBtn.title = t().talk.escHint;
+
+    const applyLines = (rawLines: Array<string | DialogueLine>) => {
+      this.lines = rawLines.map(normalizeLine);
+      this.lineIndex = Math.min(this.lineIndex, Math.max(0, this.lines.length - 1));
+      const cur = this.lines[this.lineIndex];
+      if (cur && this.player && this.npc) {
+        this.fullText = cur.text;
+        this.revealedChars = this.fullText.length;
+        this.textEl.textContent = this.fullText;
+        const speakerActor = cur.speaker === 'player' ? this.player : this.npc;
+        this.speakerNameEl.textContent =
+          t().rabbitNames[speakerActor.doll.config.id] ?? speakerActor.doll.config.name;
+      }
+    };
+
+    const parentChoice = pack.choices.find((c) => c.id === this.officeActiveChoiceId);
+
+    if (this.phase === 'opening' || this.phase === 'choices') {
+      const openingLines = pack.openings[this.officeOpeningIndex % pack.openings.length] ?? pack.openings[0];
+      applyLines(openingLines);
+      if (this.phase === 'choices') {
+        this.showOfficeMainChoices();
+      } else {
+        this.hintEl.textContent = t().talk.nextHint;
+      }
+    } else if (this.phase === 'reply' || this.phase === 'followUpChoices') {
+      if (parentChoice) {
+        applyLines(parentChoice.reply);
+      }
+      if (this.phase === 'followUpChoices' && parentChoice) {
+        this.showOfficeFollowUpChoices(parentChoice);
+      } else {
+        this.hintEl.textContent = t().talk.nextHint;
+      }
+    } else {
+      const fu = parentChoice?.followUpChoices?.find((f) => f.id === this.officeActiveFollowUpId);
+      if (fu) {
+        applyLines(fu.reply);
+      } else if (parentChoice) {
+        applyLines(parentChoice.reply);
+      }
+      if (this.phase === 'done') {
+        this.showOfficeEndOptions();
+      } else {
+        this.hintEl.textContent = t().talk.nextHint;
+      }
+    }
+  }
+
   public close(): void {
     if (!this.isOpen()) return;
     const finishedNpc = this.npc!;
-    const farewell = this.script?.farewellCloud;
+    let farewell = this.script?.farewellCloud;
+    if (this.mode === 'chiefOffice') {
+      const clouds = this.getOfficePack().farewellClouds;
+      if (clouds.length > 0) {
+        farewell = clouds[this.officeFarewellIndex % clouds.length];
+        this.officeFarewellIndex = (this.officeFarewellIndex + 1) % clouds.length;
+      }
+    }
 
+    this.mode = 'standard';
     this.player = null;
     this.npc = null;
     this.script = null;
+    this.officeActiveChoiceId = null;
+    this.officeActiveFollowUpId = null;
     this.lines = [];
     this.rootEl.classList.add('hidden');
     this.choicesEl.innerHTML = '';

@@ -1015,7 +1015,8 @@ body,
 
 .spinner-btn:disabled,
 .swing-btn:disabled,
-.seesaw-btn:disabled {
+.seesaw-btn:disabled,
+.ferris-btn:disabled {
   opacity: 0.65;
   cursor: default;
   transform: none;
@@ -1370,6 +1371,88 @@ body,
   font-size: 12.5px;
   font-weight: 800;
   color: #9e6c14;
+}
+
+.ferris-prompt {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 10px;
+  border-radius: 999px;
+  background: rgba(242, 248, 255, 0.94);
+  border: 1.5px solid rgba(90, 146, 224, 0.34);
+  box-shadow: 0 8px 24px rgba(34, 66, 122, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 25;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.ferris-prompt.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(8px);
+}
+
+.ferris-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.ferris-btn.hidden {
+  display: none;
+}
+
+.ferris-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.ferris-btn:active {
+  transform: scale(0.96);
+}
+
+.ferris-btn.primary {
+  background: linear-gradient(135deg, #4b8bf5, #2b62c9);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(43, 98, 201, 0.36);
+}
+
+.ferris-btn.proposal {
+  background: linear-gradient(135deg, #ff6b9d, #e03e76);
+  color: #ffffff;
+  box-shadow: 0 3px 12px rgba(224, 62, 118, 0.42);
+}
+
+.ferris-btn.secondary {
+  background: rgba(255, 255, 255, 0.94);
+  color: #264d94;
+  border: 1px solid rgba(75, 139, 245, 0.32);
+}
+
+.ferris-status {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #2b5bb3;
+  padding-right: 4px;
+}
+
+.ferris-status:empty {
+  display: none;
 }
 
 .cottage-prompt {
@@ -2197,14 +2280,14 @@ body,
   pointer-events: none;
 }
 
-/* === Bunny Paw 4-Button Game Action Pad === */
+/* === Bunny Paw 4-Button Soft Pastel Action Pad === */
 .paw-action-pad {
   position: relative;
   margin-left: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 6px 6px 4px;
+  padding: 20px 18px 16px;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -2214,18 +2297,31 @@ body,
   display: none !important;
 }
 
-.paw-halo {
+.paw-fur-svg {
   position: absolute;
-  inset: 14px 4px -2px;
-  border-radius: 54% 54% 46% 46% / 58% 58% 42% 42%;
-  background: radial-gradient(
-    ellipse at 50% 56%,
-    rgba(255, 246, 248, 0.52) 0%,
-    rgba(255, 236, 242, 0.28) 58%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  filter: blur(2px);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
   pointer-events: none;
+  z-index: 0;
+  filter: drop-shadow(0 8px 20px rgba(84, 62, 46, 0.12));
+}
+
+.paw-fur-drop {
+  fill: rgba(84, 62, 46, 0.08);
+}
+
+.paw-fur-body {
+  fill: rgba(255, 251, 245, 0.72);
+  stroke: rgba(255, 255, 255, 0.88);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.paw-fur-shade {
+  fill: rgba(240, 224, 212, 0.36);
 }
 
 .paw-toes {
@@ -2235,19 +2331,24 @@ body,
   align-items: flex-end;
   justify-content: center;
   gap: 8px;
-  margin-bottom: 2px;
+  margin-bottom: 4px;
   pointer-events: none;
 }
 
 .paw-btn {
   --paw-y: 0px;
   --paw-rot: 0deg;
-  --paw-lip: rgba(195, 134, 149, 0.52);
+  --paw-border: rgba(235, 190, 204, 0.72);
+  --paw-fill: rgba(255, 236, 242, 0.86);
+  --paw-shade: rgba(244, 206, 218, 0.72);
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 2.5px solid rgba(255, 255, 255, 0.95);
+  border: 2px solid var(--paw-border);
+  background: var(--paw-fill);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   font-family: inherit;
   color: var(--text-main);
   cursor: pointer;
@@ -2255,23 +2356,44 @@ body,
   touch-action: none;
   overflow: hidden;
   transform: translateY(var(--paw-y)) rotate(var(--paw-rot));
+  box-shadow:
+    inset 0 -4px 0 var(--paw-shade),
+    inset 0 2px 6px rgba(255, 255, 255, 0.75),
+    0 4px 12px rgba(84, 62, 46, 0.12);
   transition:
-    transform 0.11s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.13s ease,
-    filter 0.15s ease,
-    opacity 0.18s ease;
+    transform 0.09s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.09s ease,
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    opacity 0.16s ease;
 }
 
-/* Soft jelly gloss highlight on top of every paw bean */
+/* Soft pastel specular highlight pill */
 .paw-btn::before {
   content: '';
   position: absolute;
-  top: 7%;
-  left: 18%;
-  width: 64%;
-  height: 32%;
+  top: 7px;
+  left: 16%;
+  width: 16px;
+  height: 7px;
+  border-radius: 999px;
+  background: #ffffff;
+  opacity: 0.68;
+  transform: rotate(-18deg);
+  pointer-events: none;
+}
+
+/* Tiny secondary highlight dot */
+.paw-btn::after {
+  content: '';
+  position: absolute;
+  top: 15px;
+  left: 13%;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0));
+  background: #ffffff;
+  opacity: 0.68;
   pointer-events: none;
 }
 
@@ -2287,116 +2409,128 @@ body,
   pointer-events: none;
 }
 
-/* 3 Toe Pads (arcing above the palm) */
+/* 3 Toe Beans (egg-shaped plush paw toes arcing above the palm) */
 .paw-btn-toe {
-  width: 58px;
-  height: 66px;
-  border-radius: 52% 52% 46% 46% / 58% 58% 42% 42%;
-  background: linear-gradient(160deg, rgba(255, 253, 250, 0.94), rgba(252, 232, 238, 0.92));
-  box-shadow:
-    0 5px 0 var(--paw-lip),
-    0 9px 20px rgba(84, 62, 46, 0.2),
-    inset 0 -3px 6px rgba(229, 131, 153, 0.16);
+  width: 54px;
+  height: 64px;
+  border-radius: 50% 50% 48% 48% / 60% 60% 40% 40%;
 }
 
 .paw-btn-toe-left {
   --paw-y: 16px;
-  --paw-rot: -18deg;
+  --paw-rot: -20deg;
 }
 
 .paw-btn-toe-mid {
-  --paw-y: -2px;
+  --paw-y: -4px;
   --paw-rot: 0deg;
 }
 
 .paw-btn-toe-right {
   --paw-y: 16px;
-  --paw-rot: 18deg;
+  --paw-rot: 20deg;
 }
 
-/* Big Palm Main Pad */
+/* Big Plump Bunny Palm Bean */
 .paw-btn-palm {
   z-index: 3;
-  width: 100px;
-  height: 82px;
+  width: 104px;
+  height: 78px;
   margin-top: 6px;
-  border-radius: 48% 48% 42% 42% / 56% 56% 44% 44%;
-  --paw-lip: rgba(196, 86, 114, 0.85);
-  background: linear-gradient(150deg, #ffafc4 0%, #f185a1 56%, #e06a89 100%);
-  color: #ffffff;
+  border-radius: 50% 50% 44% 44% / 62% 62% 38% 38%;
+  --paw-border: rgba(229, 152, 174, 0.65);
+  --paw-fill: rgba(255, 224, 234, 0.9);
+  --paw-shade: rgba(242, 186, 204, 0.78);
+  color: var(--text-main);
   box-shadow:
-    0 6px 0 var(--paw-lip),
-    0 12px 26px rgba(217, 102, 132, 0.42),
-    inset 0 -4px 8px rgba(176, 66, 94, 0.24);
+    inset 0 -5px 0 var(--paw-shade),
+    inset 0 2px 8px rgba(255, 255, 255, 0.76),
+    0 5px 14px rgba(84, 62, 46, 0.14);
 }
 
-/* Subtle action color accents on toe pads */
+.paw-btn-palm::before {
+  top: 9px;
+  left: 20%;
+  width: 24px;
+  height: 9px;
+}
+
+.paw-btn-palm::after {
+  top: 20px;
+  left: 16%;
+  width: 6px;
+  height: 6px;
+}
+
+/* Soft cozy pastel palettes matching game HUD color level (toe pads) */
 .paw-btn-toe[data-action='hop'] {
-  background: linear-gradient(160deg, #fff5f8, #ffdbe5);
-  --paw-lip: rgba(214, 126, 149, 0.65);
+  --paw-fill: rgba(255, 236, 242, 0.86);
+  --paw-shade: rgba(244, 206, 218, 0.72);
+  --paw-border: rgba(235, 186, 202, 0.72);
 }
 
 .paw-btn-toe[data-action='sprint'] {
-  background: linear-gradient(160deg, #fffbf0, #ffe7ba);
-  --paw-lip: rgba(212, 158, 86, 0.62);
+  --paw-fill: rgba(255, 247, 222, 0.86);
+  --paw-shade: rgba(244, 225, 174, 0.72);
+  --paw-border: rgba(232, 206, 142, 0.72);
 }
 
 .paw-btn-toe[data-action='fly'] {
-  background: linear-gradient(160deg, #f3fbff, #cfeefc);
-  --paw-lip: rgba(108, 174, 206, 0.62);
+  --paw-fill: rgba(230, 246, 254, 0.86);
+  --paw-shade: rgba(196, 229, 246, 0.72);
+  --paw-border: rgba(166, 212, 236, 0.72);
 }
 
 .paw-btn-toe[data-action='kungfu'] {
-  background: linear-gradient(160deg, #fff7f2, #ffd9c7);
-  --paw-lip: rgba(214, 132, 102, 0.62);
+  --paw-fill: rgba(255, 240, 228, 0.86);
+  --paw-shade: rgba(244, 212, 190, 0.72);
+  --paw-border: rgba(234, 190, 162, 0.72);
 }
 
 .paw-btn-toe[data-action='shove'] {
-  background: linear-gradient(160deg, #faf4ff, #e7d7fc);
-  --paw-lip: rgba(162, 132, 204, 0.62);
+  --paw-fill: rgba(243, 236, 254, 0.86);
+  --paw-shade: rgba(220, 206, 246, 0.72);
+  --paw-border: rgba(198, 180, 236, 0.72);
 }
 
-/* Distinct vibrant palm gradients if user puts another action on main palm */
+/* Soft cozy pastel palettes matching game HUD color level (main palm pad) */
+.paw-btn-palm[data-action='hop'] {
+  --paw-fill: rgba(255, 224, 234, 0.9);
+  --paw-shade: rgba(242, 186, 204, 0.78);
+  --paw-border: rgba(229, 152, 174, 0.68);
+}
+
 .paw-btn-palm[data-action='sprint'] {
-  background: linear-gradient(150deg, #ffd17a 0%, #f2a744 58%, #de8c2c 100%);
-  --paw-lip: rgba(186, 110, 24, 0.86);
-  box-shadow:
-    0 6px 0 var(--paw-lip),
-    0 12px 26px rgba(224, 148, 48, 0.4);
+  --paw-fill: rgba(255, 239, 196, 0.9);
+  --paw-shade: rgba(242, 212, 140, 0.78);
+  --paw-border: rgba(224, 184, 104, 0.68);
 }
 
 .paw-btn-palm[data-action='fly'] {
-  background: linear-gradient(150deg, #8edcf6 0%, #58bae2 58%, #3c9ec9 100%);
-  --paw-lip: rgba(44, 126, 166, 0.86);
-  box-shadow:
-    0 6px 0 var(--paw-lip),
-    0 12px 26px rgba(72, 166, 208, 0.42);
+  --paw-fill: rgba(214, 240, 252, 0.9);
+  --paw-shade: rgba(174, 218, 242, 0.78);
+  --paw-border: rgba(138, 196, 228, 0.68);
 }
 
 .paw-btn-palm[data-action='kungfu'] {
-  background: linear-gradient(150deg, #ffb48a 0%, #eb7d52 58%, #d66238 100%);
-  --paw-lip: rgba(176, 72, 36, 0.86);
-  box-shadow:
-    0 6px 0 var(--paw-lip),
-    0 12px 26px rgba(214, 98, 56, 0.4);
+  --paw-fill: rgba(255, 229, 212, 0.9);
+  --paw-shade: rgba(242, 194, 164, 0.78);
+  --paw-border: rgba(226, 164, 128, 0.68);
 }
 
 .paw-btn-palm[data-action='shove'] {
-  background: linear-gradient(150deg, #c9a6f8 0%, #a577e8 58%, #8b5ad6 100%);
-  --paw-lip: rgba(110, 68, 178, 0.86);
-  box-shadow:
-    0 6px 0 var(--paw-lip),
-    0 12px 26px rgba(139, 90, 214, 0.4);
+  --paw-fill: rgba(234, 222, 252, 0.9);
+  --paw-shade: rgba(206, 186, 242, 0.78);
+  --paw-border: rgba(180, 156, 228, 0.68);
 }
 
 .paw-btn-icon {
-  font-size: 20px;
+  font-size: 19px;
   line-height: 1;
-  filter: drop-shadow(0 1px 1px rgba(60, 36, 44, 0.14));
 }
 
 .paw-btn-palm .paw-btn-icon {
-  font-size: 25px;
+  font-size: 24px;
 }
 
 .paw-btn-label {
@@ -2404,73 +2538,78 @@ body,
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: 0.01em;
+  color: var(--text-main);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72);
   white-space: nowrap;
 }
 
 .paw-btn-palm .paw-btn-label {
   font-size: 12px;
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(138, 44, 70, 0.32);
+  color: var(--text-main);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.76);
 }
 
 .paw-btn-key {
   margin-top: 1px;
   padding: 0 5px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.65);
-  color: rgba(94, 71, 62, 0.85);
+  background: rgba(255, 251, 245, 0.88);
+  border: 1px solid rgba(132, 111, 100, 0.24);
+  color: var(--text-muted);
   font-size: 8.5px;
   font-weight: 800;
-  line-height: 1.35;
+  line-height: 1.3;
   letter-spacing: 0.02em;
 }
 
 .paw-btn-palm .paw-btn-key {
-  background: rgba(255, 255, 255, 0.28);
-  color: #ffffff;
+  background: rgba(255, 251, 245, 0.9);
+  border-color: rgba(132, 111, 100, 0.26);
+  color: var(--text-main);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .paw-btn:hover:not(:disabled) {
     transform: translateY(calc(var(--paw-y) - 2px)) rotate(var(--paw-rot)) scale(1.04);
-    filter: brightness(1.03);
   }
 }
 
 .paw-btn.pressed {
-  transform: translateY(calc(var(--paw-y) + 4px)) rotate(var(--paw-rot)) scale(0.95);
+  transform: translateY(calc(var(--paw-y) + 3px)) rotate(var(--paw-rot)) scale(0.96);
   box-shadow:
-    0 1px 0 var(--paw-lip),
-    0 4px 10px rgba(84, 62, 46, 0.2);
+    inset 0 -2px 0 var(--paw-shade),
+    inset 0 1px 4px rgba(255, 255, 255, 0.65),
+    0 2px 6px rgba(84, 62, 46, 0.12);
 }
 
 .paw-btn.active {
-  background: linear-gradient(145deg, #8fd3e8, #4eaad0);
-  border-color: #ffffff;
+  --paw-fill: rgba(235, 152, 174, 0.92);
+  --paw-shade: rgba(214, 122, 146, 0.84);
+  --paw-border: rgba(255, 255, 255, 0.92);
   color: #ffffff;
-  --paw-lip: rgba(46, 128, 164, 0.88);
   box-shadow:
-    0 5px 0 var(--paw-lip),
-    0 0 0 4px rgba(143, 211, 232, 0.44),
-    0 8px 22px rgba(74, 150, 180, 0.42);
+    inset 0 -4px 0 var(--paw-shade),
+    0 4px 14px rgba(229, 131, 153, 0.36),
+    0 0 0 2.5px rgba(255, 255, 255, 0.82);
 }
 
 .paw-btn.active .paw-btn-label {
   color: #ffffff;
+  text-shadow: 0 1px 2px rgba(132, 62, 82, 0.32);
 }
 
 .paw-btn.active .paw-btn-key {
-  background: rgba(255, 255, 255, 0.28);
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(255, 255, 255, 0.95);
+  color: #b85872;
 }
 
 .paw-btn.is-disabled {
-  opacity: 0.4;
-  filter: grayscale(0.35);
+  opacity: 0.42;
   cursor: default;
   box-shadow:
-    0 3px 0 rgba(132, 111, 100, 0.25),
-    0 4px 10px rgba(84, 62, 46, 0.1);
+    inset 0 -2px 0 var(--paw-shade),
+    0 2px 6px rgba(84, 62, 46, 0.08);
 }
 
 @media (pointer: coarse), (max-width: 900px) {
@@ -2643,6 +2782,7 @@ body,
   .car-btn,
   .bike-btn,
   .bus-btn,
+  .ferris-btn,
   .cottage-btn,
   .talk-btn,
   .photo-btn {
@@ -2702,13 +2842,17 @@ body,
     height: 46px;
   }
 
+  .paw-action-pad {
+    padding: 16px 14px 14px;
+  }
+
   .paw-toes {
     gap: 6px;
   }
 
   .paw-btn-toe {
-    width: 50px;
-    height: 58px;
+    width: 48px;
+    height: 56px;
   }
 
   .paw-btn-toe-left,
@@ -2717,8 +2861,8 @@ body,
   }
 
   .paw-btn-palm {
-    width: 88px;
-    height: 72px;
+    width: 90px;
+    height: 68px;
   }
 
   .paw-btn-icon {
@@ -2768,13 +2912,17 @@ body,
     height: 44px;
   }
 
+  .paw-action-pad {
+    padding: 14px 12px 12px;
+  }
+
   .paw-toes {
     gap: 5px;
   }
 
   .paw-btn-toe {
-    width: 46px;
-    height: 52px;
+    width: 44px;
+    height: 50px;
   }
 
   .paw-btn-toe-left,
@@ -2783,8 +2931,8 @@ body,
   }
 
   .paw-btn-palm {
-    width: 80px;
-    height: 64px;
+    width: 82px;
+    height: 60px;
     margin-top: 4px;
   }
 

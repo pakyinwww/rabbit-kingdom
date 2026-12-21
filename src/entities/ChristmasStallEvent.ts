@@ -8,6 +8,7 @@ import {
 } from '../world/CottageVillage';
 import {
   cancelNpcBbq,
+  cancelNpcClothingStall,
   cancelNpcMulledWine,
   cancelNpcPark,
   cancelNpcPond,
@@ -169,6 +170,7 @@ export class ChristmasStallEvent {
         a.isNpcDriving ||
         a.isNpcBiking ||
         a.isOnBus ||
+        a.isOnFerrisWheel ||
         a.vehicleTransition !== null ||
         st.done
       ) {
@@ -243,24 +245,27 @@ export class ChristmasStallEvent {
         actor.isNpcDriving ||
         actor.isNpcBiking ||
         actor.isOnBus ||
+        actor.isOnFerrisWheel ||
         actor.vehicleTransition !== null
       ) {
         continue;
       }
 
-      if (actor.isRepairingLamp) {
+      if (actor.isRepairingLamp || actor.isReplacingBbqFood) {
         cancelLampRepair(actor);
       }
       cancelNpcBbq(actor);
       cancelNpcPark(actor);
       cancelNpcPond(actor);
       cancelNpcMulledWine(actor);
+      cancelNpcClothingStall(actor);
       actor.noelPourTimer = 0;
       actor.noelPourTargetPos = null;
       actor.doll.setMulledWinePitcherVisible(false);
       if (actor.interactionMode !== 'none') clearInteraction(actor, false);
       actor.doll.setRoastingFood(null);
       actor.doll.setWrenchVisible(false);
+      actor.doll.setBbqTrayVisible(false);
       actor.velocity.set(0, 0, 0);
       actor.isInStallEvent = true;
 

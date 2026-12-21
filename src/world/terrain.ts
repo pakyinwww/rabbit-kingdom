@@ -34,6 +34,16 @@ export const BUILDING_256_CENTER = {
 };
 
 /**
+ * Iconic London Eye-style Ferris Wheel ("Rabbit Eye") placed directly beside the east edge of the parking lot.
+ */
+export const LONDON_EYE_CENTER = {
+  x: 20.5,
+  z: 51.8,
+  halfWidth: 10.2,
+  halfDepth: 7.4,
+};
+
+/**
  * Approximate Euclidean distance from (x, z) to the outer ring road centerline.
  */
 export function getRingRoadDistance(x: number, z: number): number {
@@ -106,7 +116,11 @@ export function getTerrainHeight(x: number, z: number): number {
   const b256Dz = Math.max(0, Math.abs(z - BUILDING_256_CENTER.z) - (BUILDING_256_CENTER.halfDepth + 2.8));
   const b256Dist = Math.hypot(b256Dx, b256Dz);
   const b256Flat = 1 - THREE.MathUtils.smoothstep(b256Dist, 0.5, 6.5);
-  const flatBlend = Math.max(roadFlat, parkFlat, b256Flat);
+  const eyeDx = Math.max(0, Math.abs(x - LONDON_EYE_CENTER.x) - (LONDON_EYE_CENTER.halfWidth + 2.4));
+  const eyeDz = Math.max(0, Math.abs(z - LONDON_EYE_CENTER.z) - (LONDON_EYE_CENTER.halfDepth + 2.4));
+  const eyeDist = Math.hypot(eyeDx, eyeDz);
+  const eyeFlat = 1 - THREE.MathUtils.smoothstep(eyeDist, 0.5, 6.5);
+  const flatBlend = Math.max(roadFlat, parkFlat, b256Flat, eyeFlat);
   h *= 1 - flatBlend;
 
   // Smoothly dip terrain to form the village pond basin

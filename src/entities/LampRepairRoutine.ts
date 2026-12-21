@@ -142,6 +142,7 @@ export class LampRepairRoutine {
       actor.isNpcDriving ||
       actor.isNpcBiking ||
       actor.isOnBus ||
+      actor.isOnFerrisWheel ||
       actor.vehicleTransition !== null
     ) {
       this.cancelWorker(worker);

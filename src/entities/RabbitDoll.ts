@@ -61,7 +61,7 @@ export interface RabbitDollConfig {
 
 export type RabbitInteractionMode = 'none' | 'hug' | 'fight';
 export type RabbitExpression = 'neutral' | 'happy' | 'surprised' | 'angry' | 'sleepy' | 'blush';
-export type KungFuPose = 'none' | 'stance' | 'flyingKick';
+export type KungFuPose = 'none' | 'stance' | 'flyingKick' | 'punch' | 'kick';
 
 export interface RabbitAnimationInput {
   dt: number;
@@ -117,6 +117,12 @@ export interface RabbitAnimationInput {
   catwalk?: 'none' | 'strut' | 'pose';
   /** True when raising a handheld camera with both paws to photograph the catwalk! */
   takingPhoto?: boolean;
+  /** True when seated at the dining table happily eating food! */
+  eating?: boolean;
+  /** True when standing at the kitchen stove stirring & cooking! */
+  cooking?: boolean;
+  /** True when 大B is presenting a diamond ring box to propose on the Ferris wheel! */
+  proposing?: boolean;
 }
 
 /**
@@ -163,11 +169,23 @@ export class RabbitDoll {
   // Lazily created 3D repair wrench held in right paw (used by 大B when fixing lampposts)
   private wrenchGroup: THREE.Group | null = null;
 
-  // Lazily created 3D fishing rod + bobber + optional caught fish (held in right paw by the pond)
+  // Lazily created 3D fresh BBQ food tray held in right paw (used by 木咀兔 when replacing burnt grill food)
+  private bbqTrayGroup: THREE.Group | null = null;
+
+  // Lazily created 3D fishing rod + bobber + underwater bait + optional caught fish (held in right paw by the pond)
   private fishingRodGroup: THREE.Group | null = null;
   private fishingBobberGroup: THREE.Group | null = null;
+  private fishingLineMesh: THREE.Mesh | null = null;
+  private fishingFloatGroup: THREE.Group | null = null;
+  private fishingSubmergedLineMesh: THREE.Mesh | null = null;
+  private fishingBaitGroup: THREE.Group | null = null;
   private caughtFishGroup: THREE.Group | null = null;
   private caughtFishMat: THREE.MeshStandardMaterial | null = null;
+  private fishingLineLength = 0;
+  private readonly _fishingTipWorld = new THREE.Vector3();
+  private readonly _fishingParentQuat = new THREE.Quaternion();
+  private readonly _fishingSwayQuat = new THREE.Quaternion();
+  private readonly _fishingZAxis = new THREE.Vector3(0, 0, 1);
 
   // Orbiting golden dizzy stars shown above the head when spinning fast / knocked dizzy
   private readonly dizzyStarsGroup: THREE.Group;
@@ -190,6 +208,19 @@ export class RabbitDoll {
   private bandanaForced = false;
 
   // Lazily created props for the Christmas stall crash event
+  private sleepTimer = 0;
+  private footRubFlakesGroup: THREE.Group | null = null;
+  private footRubFlakes: Array<{
+    mesh: THREE.Mesh;
+    mat: THREE.MeshBasicMaterial;
+    phase: number;
+    dirX: number;
+    dirY: number;
+    liftZ: number;
+    spinX: number;
+    spinY: number;
+    baseScale: number;
+  }> = [];
   private sweatGroup: THREE.Group | null = null;
   private sweatDrops: Array<{ mesh: THREE.Mesh; baseX: number; baseY: number; baseZ: number; phase: number; scale: number }> = [];
   private sweating = false;
@@ -201,6 +232,7 @@ export class RabbitDoll {
   // Lazily created 3D festive mulled wine mug (with rising steam) & Noel's copper pouring pitcher
   private mulledWineMugGroup: THREE.Group | null = null;
   private mulledWineSteamPuffs: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number }> = [];
+  private cookingSpatulaGroup: THREE.Group | null = null;
   private mulledWineProp = false;
   private mulledWinePitcherGroup: THREE.Group | null = null;
   private mulledWineStreamMesh: THREE.Mesh | null = null;
@@ -215,6 +247,11 @@ export class RabbitDoll {
   private flashlightBeamOuterMat: THREE.MeshBasicMaterial | null = null;
   private flashlightBeamInnerMat: THREE.MeshBasicMaterial | null = null;
   private flashlightLight: THREE.PointLight | null = null;
+  // Lazily created romantic velvet ring box + sparkling diamond ring for 大B's Ferris wheel proposal
+  private proposalRingGroup: THREE.Group | null = null;
+  private proposalRingDiamondMat: THREE.MeshStandardMaterial | null = null;
+  private proposalRingSparkle: THREE.Mesh | null = null;
+  private proposalRingProp = false;
 
   // Externalized equipment slot containers & default accessory references
   private readonly equippedHeadSlot = new THREE.Group();
@@ -1093,6 +1130,42 @@ export class RabbitDoll {
     }
 
     return pivot;
+  }
+
+  /** Lazily creates cute dead-skin & dust flakes that fly off when rubbing feet in bed. */
+  private ensureFootRubFlakes(): void {
+    if (this.footRubFlakesGroup) return;
+    const group = new THREE.Group();
+    group.visible = false;
+    const flakeGeo = new THREE.BoxGeometry(0.028, 0.018, 0.01);
+    const dirtGeo = new THREE.DodecahedronGeometry(0.014, 0);
+    const colors = ['#f6f0e4', '#ece2ce', '#f3ead9', '#8a7866', '#6e6053'];
+    for (let i = 0; i < 12; i++) {
+      const isDirt = i % 3 === 2;
+      const mat = new THREE.MeshBasicMaterial({
+        color: colors[i % colors.length],
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(isDirt ? dirtGeo : flakeGeo, mat);
+      const side = i % 2 === 0 ? -1 : 1;
+      const spread = 0.45 + ((i * 37) % 10) * 0.07;
+      group.add(mesh);
+      this.footRubFlakes.push({
+        mesh,
+        mat,
+        phase: i / 12,
+        dirX: side * (0.14 + spread * 0.16),
+        dirY: -0.06 - ((i * 19) % 7) * 0.035,
+        liftZ: 0.12 + ((i * 23) % 6) * 0.032,
+        spinX: (side * 6) + (i % 4),
+        spinY: (-side * 5) - (i % 3),
+        baseScale: isDirt ? 0.85 + (i % 3) * 0.25 : 0.9 + (i % 3) * 0.28,
+      });
+    }
+    this.bodyGroup.add(group);
+    this.footRubFlakesGroup = group;
   }
 
   private createArm(side: -1 | 1, furMat: THREE.Material): THREE.Group {
@@ -2237,6 +2310,60 @@ export class RabbitDoll {
     this.wrenchGroup.visible = true;
   }
 
+  /** Shows or hides a cute 3D wooden tray of fresh BBQ food held in the right paw (lazily built). */
+  public setBbqTrayVisible(visible: boolean): void {
+    if (!visible) {
+      if (this.bbqTrayGroup) this.bbqTrayGroup.visible = false;
+      return;
+    }
+    if (!this.bbqTrayGroup) {
+      const group = new THREE.Group();
+      group.position.set(-0.08, -0.46, 0.34);
+      group.rotation.set(0.18, 0, 0);
+
+      const woodMat = new THREE.MeshStandardMaterial({ color: '#c9935b', roughness: 0.85 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: '#a87442', roughness: 0.88 });
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.34), woodMat);
+      board.castShadow = true;
+      group.add(board);
+
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.025, 0.38), rimMat);
+      rim.position.y = -0.015;
+      group.add(rim);
+
+      // Fresh yellow corn
+      const corn = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.045, 0.14, 5, 8),
+        new THREE.MeshStandardMaterial({ color: '#f5cc45', roughness: 0.65 })
+      );
+      corn.rotation.z = Math.PI / 2;
+      corn.position.set(-0.09, 0.055, 0.06);
+      group.add(corn);
+
+      // Fresh sausages
+      const sausageMat = new THREE.MeshStandardMaterial({ color: '#c4513b', roughness: 0.5 });
+      for (const sz of [-0.07, 0.01]) {
+        const sausage = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.12, 5, 8), sausageMat);
+        sausage.rotation.z = Math.PI / 2;
+        sausage.position.set(0.09, 0.048, sz);
+        group.add(sausage);
+      }
+
+      // Fresh orange carrot
+      const carrot = new THREE.Mesh(
+        new THREE.ConeGeometry(0.038, 0.16, 7),
+        new THREE.MeshStandardMaterial({ color: '#f28533', roughness: 0.7 })
+      );
+      carrot.rotation.z = -Math.PI / 2;
+      carrot.position.set(0.07, 0.048, 0.09);
+      group.add(carrot);
+
+      this.rightArmPivot.add(group);
+      this.bbqTrayGroup = group;
+    }
+    this.bbqTrayGroup.visible = true;
+  }
+
   /** Forces 訓覺兔's bandit bandana mask visible even during daytime (e.g. when stealing stall gifts). */
   public setBandanaForced(forced: boolean): void {
     this.bandanaForced = forced;
@@ -2333,6 +2460,85 @@ export class RabbitDoll {
     this.smokeGroup.visible = true;
   }
 
+  /** Shows or hides a romantic open velvet ring box with a sparkling diamond ring in the right paw (lazily built). */
+  public setProposalRingVisible(visible: boolean): void {
+    this.proposalRingProp = visible;
+    if (!visible) {
+      if (this.proposalRingGroup) this.proposalRingGroup.visible = false;
+      return;
+    }
+    if (!this.proposalRingGroup) {
+      const boxGroup = new THREE.Group();
+      // Positioned cleanly at the tip of the right paw, oriented upright when arm is extended forward
+      boxGroup.position.set(0.02, -0.52, 0.16);
+      boxGroup.rotation.set(Math.PI * 0.48, 0, 0.08);
+
+      const velvetMat = new THREE.MeshStandardMaterial({
+        color: '#a8183b',
+        roughness: 0.78,
+        metalness: 0.05,
+      });
+      const cushionMat = new THREE.MeshStandardMaterial({
+        color: '#fff6ee',
+        roughness: 0.9,
+      });
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: '#ffd659',
+        emissive: '#6e4d00',
+        emissiveIntensity: 0.25,
+        roughness: 0.18,
+        metalness: 0.88,
+      });
+      const diamondMat = new THREE.MeshStandardMaterial({
+        color: '#e8fbff',
+        emissive: '#a8f0ff',
+        emissiveIntensity: 1.15,
+        roughness: 0.04,
+        metalness: 0.2,
+      });
+      const sparkleMat = new THREE.MeshBasicMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+      });
+
+      // Lower velvet box base
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.16), velvetMat);
+      base.castShadow = true;
+      // Soft cream satin cushion inside
+      const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.025, 0.135), cushionMat);
+      cushion.position.y = 0.042;
+      // Hinged open lid tilted back
+      const lidPivot = new THREE.Group();
+      lidPivot.position.set(0, 0.045, -0.075);
+      lidPivot.rotation.x = -1.25;
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.036, 0.16), velvetMat);
+      lid.position.set(0, 0.018, 0.075);
+      const lidTrim = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.008, 0.145), goldMat);
+      lidTrim.position.set(0, 0.002, 0.075);
+      lidPivot.add(lid, lidTrim);
+
+      // Gold ring band standing upright in the cushion
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.011, 8, 18), goldMat);
+      band.position.set(0, 0.095, 0.005);
+      // Sparkling diamond gem mounted on top of the band
+      const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.038, 0), diamondMat);
+      diamond.position.set(0, 0.15, 0.005);
+      diamond.scale.set(1.0, 1.15, 1.0);
+      // Twinkling sparkle halo around the diamond
+      const sparkle = new THREE.Mesh(new THREE.OctahedronGeometry(0.062, 0), sparkleMat);
+      sparkle.position.copy(diamond.position);
+
+      boxGroup.add(base, cushion, lidPivot, band, diamond, sparkle);
+      this.rightArmPivot.add(boxGroup);
+      this.proposalRingGroup = boxGroup;
+      this.proposalRingDiamondMat = diamondMat;
+      this.proposalRingSparkle = sparkle;
+    }
+    this.proposalRingGroup.visible = true;
+  }
+
   /** Shows or hides a festive steaming mug of mulled wine held in the right paw (lazily built). */
   public setMulledWineVisible(visible: boolean): void {
     this.mulledWineProp = visible;
@@ -2392,6 +2598,34 @@ export class RabbitDoll {
       this.mulledWineMugGroup = mug;
     }
     this.mulledWineMugGroup.visible = true;
+  }
+
+  /** Shows or hides a cozy wooden cooking ladle/spatula held in the right paw (lazily built). */
+  public setCookingSpatulaVisible(visible: boolean): void {
+    if (!visible) {
+      if (this.cookingSpatulaGroup) this.cookingSpatulaGroup.visible = false;
+      return;
+    }
+    if (!this.cookingSpatulaGroup) {
+      const spatula = new THREE.Group();
+      spatula.position.set(0.06, -0.52, 0.12);
+      spatula.rotation.set(Math.PI * 0.42, 0, -0.15);
+
+      const woodMat = new THREE.MeshStandardMaterial({ color: '#c9935b', roughness: 0.72 });
+      const headMat = new THREE.MeshStandardMaterial({ color: '#b57b42', roughness: 0.68 });
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.56, 8), woodMat);
+      handle.position.y = 0.24;
+      handle.castShadow = true;
+      const scoop = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), headMat);
+      scoop.scale.set(1.05, 0.48, 1.3);
+      scoop.position.set(0, 0.54, 0.02);
+      scoop.castShadow = true;
+
+      spatula.add(handle, scoop);
+      this.rightArmPivot.add(spatula);
+      this.cookingSpatulaGroup = spatula;
+    }
+    this.cookingSpatulaGroup.visible = true;
   }
 
   /** Shows or hides a cute retro handheld camera with flash (lazily built, used by 大B 2 號 for catwalk photography). */
@@ -2566,17 +2800,21 @@ export class RabbitDoll {
     this.mulledWinePitcherGroup.visible = true;
   }
 
-  /** Shows or hides a cute 3D bamboo fishing rod with line & red-white bobber (lazily built). */
+  /** Shows or hides a cute 3D bamboo fishing rod with line, floating bobber & underwater bait (lazily built). */
   public setFishingRodVisible(visible: boolean): void {
     if (!visible) {
       if (this.fishingRodGroup) this.fishingRodGroup.visible = false;
       if (this.caughtFishGroup) this.caughtFishGroup.visible = false;
+      this.fishingLineLength = 0;
       return;
     }
     if (!this.fishingRodGroup) {
+      const scale = this.visualRoot.scale.y || 1;
+      const invScale = 1 / scale;
+
       const group = new THREE.Group();
       group.position.set(0.09, -0.5, 0.08);
-      group.rotation.set(Math.PI * 0.42, 0, -0.06);
+      group.rotation.set(Math.PI * 0.62, 0, -0.06);
 
       const handleMat = new THREE.MeshStandardMaterial({ color: '#8d5b34', roughness: 0.85 });
       const rodMat = new THREE.MeshStandardMaterial({ color: '#d4a36a', roughness: 0.72 });
@@ -2595,29 +2833,59 @@ export class RabbitDoll {
       reel.rotation.z = Math.PI / 2;
       reel.position.set(0, 0.32, 0.05);
 
-      // Fishing line & bobber hanging straight down from the rod tip in world space (compensated for rod pitch)
+      // Fishing line, surface bobber & underwater bait hanging straight down from the rod tip in world space
       const bobberGroup = new THREE.Group();
       bobberGroup.position.set(0, 2.2, 0);
-      bobberGroup.rotation.x = -Math.PI * 0.08;
 
-      const line = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1.05, 4), lineMat);
-      line.position.y = -0.525;
+      const line = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 4), lineMat);
+      line.position.y = -0.5;
 
+      // Red-and-white bobber floating on the water surface
+      const floatGroup = new THREE.Group();
+      floatGroup.scale.setScalar(invScale);
       const bobTop = new THREE.Mesh(
-        new THREE.SphereGeometry(0.055, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.SphereGeometry(0.052, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2),
         new THREE.MeshStandardMaterial({ color: '#ff5247', roughness: 0.4 })
       );
-      bobTop.position.y = -1.06;
-
       const bobBot = new THREE.Mesh(
-        new THREE.SphereGeometry(0.055, 10, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+        new THREE.SphereGeometry(0.052, 10, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
         new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.45 })
       );
-      bobBot.position.y = -1.06;
+      const bobStem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.006, 0.006, 0.055, 6),
+        new THREE.MeshStandardMaterial({ color: '#ff5247', roughness: 0.45 })
+      );
+      bobStem.position.y = 0.06;
+      floatGroup.add(bobTop, bobBot, bobStem);
 
-      // Cute tiny plush fish hanging from the bobber when caught!
+      // Submerged leader line descending below the water surface to the hook & bait
+      const submergedLine = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, 1, 4), lineMat);
+      submergedLine.position.y = -1.1;
+
+      // Hook & warm-colored bait morsel hanging underwater below the bobber
+      const baitGroup = new THREE.Group();
+      baitGroup.scale.setScalar(invScale);
+      const hookMat = new THREE.MeshStandardMaterial({ color: '#4c5664', metalness: 0.75, roughness: 0.3 });
+      const hookCurve = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0055, 6, 10, Math.PI * 1.25), hookMat);
+      hookCurve.rotation.z = Math.PI * 0.85;
+      hookCurve.position.y = -0.02;
+
+      const baitMat = new THREE.MeshStandardMaterial({
+        color: '#ff9a52',
+        emissive: '#ff7b29',
+        emissiveIntensity: 0.22,
+        roughness: 0.65,
+      });
+      const baitMain = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), baitMat);
+      baitMain.scale.set(0.95, 1.15, 0.9);
+      baitMain.position.set(0.008, -0.038, 0);
+      const baitTip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), baitMat);
+      baitTip.position.set(-0.022, -0.052, 0.012);
+      baitGroup.add(hookCurve, baitMain, baitTip);
+
+      // Cute tiny plush fish hanging from the hook when caught!
       const fishGroup = new THREE.Group();
-      fishGroup.position.set(0, -0.78, 0);
+      fishGroup.position.set(0, -1.2, 0);
       const fishMat = new THREE.MeshStandardMaterial({ color: '#ff9e44', roughness: 0.45 });
       const fishBody = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), fishMat);
       fishBody.scale.set(0.75, 1.35, 0.95);
@@ -2627,15 +2895,29 @@ export class RabbitDoll {
       fishGroup.add(fishBody, fishTail);
       fishGroup.visible = false;
 
-      bobberGroup.add(line, bobTop, bobBot, fishGroup);
+      bobberGroup.add(line, floatGroup, submergedLine, baitGroup, fishGroup);
       group.add(grip, pole, reel, bobberGroup);
       this.rightArmPivot.add(group);
       this.fishingRodGroup = group;
       this.fishingBobberGroup = bobberGroup;
+      this.fishingLineMesh = line;
+      this.fishingFloatGroup = floatGroup;
+      this.fishingSubmergedLineMesh = submergedLine;
+      this.fishingBaitGroup = baitGroup;
       this.caughtFishGroup = fishGroup;
       this.caughtFishMat = fishMat;
     }
     this.fishingRodGroup.visible = true;
+    this.fishingLineLength = 0;
+  }
+
+  /** Returns the current world position of the fishing bobber on the water, or null if not fishing. */
+  public getFishingBobberWorldPosition(out = new THREE.Vector3()): THREE.Vector3 | null {
+    if (!this.fishingRodGroup || !this.fishingRodGroup.visible || !this.fishingFloatGroup) {
+      return null;
+    }
+    this.root.updateMatrixWorld(true);
+    return this.fishingFloatGroup.getWorldPosition(out);
   }
 
   /** Shows a cute dangling caught fish on the fishing line, or hides it when `color` is null. */
@@ -2738,6 +3020,9 @@ export class RabbitDoll {
       pouringMulledWine = false,
       catwalk = 'none',
       takingPhoto = false,
+      eating = false,
+      cooking = false,
+      proposing = false,
     } = input;
     const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 3.5);
     const sprintBoost = THREE.MathUtils.clamp((moveFactor - 1.15) / 1.5, 0, 1);
@@ -2780,6 +3065,17 @@ export class RabbitDoll {
       ? stride * (0.58 * Math.min(moveFactor, 1.15) + sprintBoost * 0.78)
       : THREE.MathUtils.clamp(-verticalVelocity * 0.06, -0.35, 0.35);
     let rightLegTarget = -leftLegTarget;
+    let leftLegY = 0;
+    let rightLegY = 0;
+    let leftLegZ = 0;
+    let rightLegZ = 0;
+
+    if (sleeping) {
+      this.sleepTimer += dt;
+    } else {
+      this.sleepTimer = 0;
+    }
+    const isRubbingFeet = sleeping && this.sleepTimer > 0.45 && this.sleepTimer < 4.5;
 
     let leftArmX = isGrounded
       ? -stride * (0.48 * Math.min(moveFactor, 1.15) + sprintBoost * 0.92)
@@ -2995,6 +3291,31 @@ export class RabbitDoll {
       bodyPitch = -0.34;
       bodyRoll = rapidKick * 0.18;
       headRoll = -rapidKick * 0.1;
+    } else if (kungfu === 'punch') {
+      // Wing Chun / boxing wooden dummy rapid straight punches (連環直拳)!
+      const combo = Math.sin(elapsed * 20 + this.idleOffset);
+      leftArmX = -1.68 + combo * 0.62;
+      rightArmX = -1.68 - combo * 0.62;
+      leftArmZ = 0.16 - Math.max(0, combo) * 0.24;
+      rightArmZ = -0.16 + Math.max(0, -combo) * 0.24;
+      leftLegTarget = -0.26;
+      rightLegTarget = 0.26;
+      bodyPitch = 0.16;
+      bodyRoll = combo * 0.16;
+      headRoll = -combo * 0.08;
+    } else if (kungfu === 'kick') {
+      // Snappy alternating martial arts wooden dummy kicks (連環踢腿)!
+      const kickCycle = Math.sin(elapsed * 14 + this.idleOffset);
+      const kickPhase = kickCycle > 0 ? Math.pow(kickCycle, 0.7) : -Math.pow(-kickCycle, 0.7);
+      leftLegTarget = kickPhase > 0 ? -1.55 * kickPhase : 0.22;
+      rightLegTarget = kickPhase < 0 ? 1.55 * kickPhase : 0.22;
+      leftArmX = -1.35;
+      rightArmX = -1.15;
+      leftArmZ = -0.45;
+      rightArmZ = 0.45;
+      bodyPitch = -0.22 * Math.abs(kickPhase);
+      bodyRoll = -kickPhase * 0.22;
+      headRoll = kickPhase * 0.1;
     } else if (helicopter) {
       // Helicopter bunny flight pose: arms out like wings, legs dangling happily!
       leftArmX = -0.25;
@@ -3031,15 +3352,32 @@ export class RabbitDoll {
       leftLegTarget = flurry * 0.25;
       rightLegTarget = -flurry * 0.25;
     } else if (sleeping) {
-      // Snuggly sleeping pose on the bed: paws resting softly on tummy, peaceful slow breath
-      leftLegTarget = 0;
-      rightLegTarget = 0;
+      // Snuggly sleeping pose on the bed: paws resting softly on tummy, peaceful slow breath.
+      // Right after lying down, bring both soles together and briskly rub off dead skin & dirt!
+      if (isRubbingFeet) {
+        const rubT = this.sleepTimer - 0.45;
+        const rubDur = 4.05;
+        const fadeIn = Math.min(1, rubT / 0.28);
+        const fadeOut = Math.min(1, (rubDur - rubT) / 0.38);
+        const rubEnv = Math.max(0, Math.min(fadeIn, fadeOut));
+        const rub = Math.sin(rubT * 15);
+        leftLegTarget = (-0.34 + rub * 0.24) * rubEnv;
+        rightLegTarget = (-0.34 - rub * 0.24) * rubEnv;
+        leftLegZ = (0.19 + Math.abs(rub) * 0.04) * rubEnv;
+        rightLegZ = -(0.19 + Math.abs(rub) * 0.04) * rubEnv;
+        leftLegY = (0.44 + rub * 0.14) * rubEnv;
+        rightLegY = -(0.44 - rub * 0.14) * rubEnv;
+        bodyRoll = rub * 0.035 * rubEnv;
+      } else {
+        leftLegTarget = 0;
+        rightLegTarget = 0;
+        bodyRoll = 0;
+      }
       leftArmX = -0.65;
       rightArmX = -0.65;
       leftArmZ = 0.25;
       rightArmZ = -0.25;
       bodyPitch = 0;
-      bodyRoll = 0;
       headRoll = 0.14;
       headPitch = 0.04;
     } else if (sliding) {
@@ -3053,15 +3391,42 @@ export class RabbitDoll {
       bodyPitch = -0.32;
       headRoll = Math.sin(elapsed * 8) * 0.08;
     } else if (sitting) {
-      // Cozy seated playground pose (swings / seesaw / spinner): legs bent forward, paws holding rails/ropes!
+      // Cozy seated pose (swings / sofa / dining table): legs bent forward!
       leftLegTarget = -1.3;
       rightLegTarget = -1.3;
-      leftArmX = -1.15;
-      rightArmX = -1.15;
-      leftArmZ = -0.18;
-      rightArmZ = 0.18;
-      bodyPitch = 0.04;
-      headRoll = Math.sin(elapsed * 3.0 + this.idleOffset) * 0.07;
+      if (eating) {
+        // Happily scooping food from the bowl & munching at the kitchen dining table!
+        const eatCycle = (elapsed * 0.62 + this.idleOffset * 0.23) % 1;
+        const lift =
+          eatCycle > 0.25 && eatCycle < 0.72
+            ? Math.sin(((eatCycle - 0.25) / 0.47) * Math.PI)
+            : 0;
+        const chew = eatCycle >= 0.65 ? Math.sin(elapsed * 16 + this.idleOffset) * 0.065 : 0;
+        leftArmX = -1.08;
+        leftArmZ = -0.26;
+        rightArmX = THREE.MathUtils.lerp(-0.92, -1.68, lift);
+        rightArmZ = THREE.MathUtils.lerp(0.16, 0.48, lift);
+        bodyPitch = 0.08 + lift * 0.05;
+        headPitch = 0.1 - lift * 0.12 + chew;
+        headRoll = Math.sin(elapsed * 2.6 + this.idleOffset) * 0.08;
+      } else if (proposing) {
+        // Tender proposal pose: right paw holds out the sparkling ring box, leaning gently forward!
+        const gentleSway = Math.sin(elapsed * 3.2) * 0.04;
+        leftArmX = -0.95;
+        leftArmZ = -0.22;
+        rightArmX = -1.62 + gentleSway;
+        rightArmZ = 0.12;
+        bodyPitch = 0.14;
+        headPitch = -0.06;
+        headRoll = Math.sin(elapsed * 2.2) * 0.06;
+      } else {
+        leftArmX = -1.15;
+        rightArmX = -1.15;
+        leftArmZ = -0.18;
+        rightArmZ = 0.18;
+        bodyPitch = 0.04;
+        headRoll = Math.sin(elapsed * 3.0 + this.idleOffset) * 0.07;
+      }
     } else if (biking) {
       // Cozy bicycle pedaling pose: paws gripping handlebars, legs pedaling!
       const pedal = Math.sin(elapsed * (3 + moveFactor * 11));
@@ -3090,16 +3455,11 @@ export class RabbitDoll {
         : fishingReeling
           ? Math.sin(elapsed * 5.0) * 0.04
           : Math.sin(elapsed * 2.1 + this.idleOffset) * 0.05;
-      rightArmX = (fishingBite ? -1.42 : fishingReeling ? -1.48 : -1.08) + tug;
+      rightArmX = (fishingBite ? -1.32 : fishingReeling ? -1.52 : -1.08) + tug;
       rightArmZ = 0.08;
       leftArmX = -0.32;
       leftArmZ = -0.16;
       bodyPitch = fishingBite ? -0.06 : fishingReeling ? -0.05 : 0.05;
-      if (this.fishingBobberGroup) {
-        this.fishingBobberGroup.position.y =
-          2.2 + (fishingBite ? Math.sin(elapsed * 26) * 0.09 : Math.sin(elapsed * 3.0) * 0.03);
-        this.fishingBobberGroup.rotation.z = fishingBite ? Math.sin(elapsed * 18) * 0.18 : 0;
-      }
       if (this.caughtFishGroup && this.caughtFishGroup.visible) {
         this.caughtFishGroup.rotation.z = Math.sin(elapsed * 16) * 0.35;
       }
@@ -3181,6 +3541,17 @@ export class RabbitDoll {
       bodyPitch = 0.12;
       headPitch = 0.06 + Math.sin(elapsed * 3.2) * 0.04;
       headRoll = -0.08;
+    } else if (cooking) {
+      // Lively stove-top cooking pose: right paw stirs the simmering pot in circles, left paw steadies!
+      const stir = elapsed * 4.4 + this.idleOffset;
+      rightArmX = -1.22 + Math.sin(stir) * 0.24;
+      rightArmZ = 0.22 + Math.cos(stir) * 0.24;
+      leftArmX = -0.88 + Math.sin(stir * 0.5) * 0.08;
+      leftArmZ = -0.22;
+      bodyPitch = 0.09 + Math.sin(stir * 0.5) * 0.03;
+      bodyRoll = Math.cos(stir * 0.5) * 0.04;
+      headPitch = 0.14 + Math.sin(stir * 0.5) * 0.05;
+      headRoll = Math.sin(elapsed * 2.2 + this.idleOffset) * 0.08;
     } else if (drinkingMulledWine) {
       // Cozy sipping pose: holds steaming mulled wine mug, lifts it periodically for a warm sip!
       const cycle = (elapsed * 0.34 + this.idleOffset * 0.17) % 1;
@@ -3304,6 +3675,11 @@ export class RabbitDoll {
     const limbLerp = 1 - Math.exp(-(16 + sprintBoost * 14) * dt);
     this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, leftLegTarget, limbLerp);
     this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, rightLegTarget, limbLerp);
+    const legAlignLerp = 1 - Math.exp(-14 * dt);
+    this.leftLegPivot.rotation.y = THREE.MathUtils.lerp(this.leftLegPivot.rotation.y, leftLegY, legAlignLerp);
+    this.rightLegPivot.rotation.y = THREE.MathUtils.lerp(this.rightLegPivot.rotation.y, rightLegY, legAlignLerp);
+    this.leftLegPivot.rotation.z = THREE.MathUtils.lerp(this.leftLegPivot.rotation.z, leftLegZ, legAlignLerp);
+    this.rightLegPivot.rotation.z = THREE.MathUtils.lerp(this.rightLegPivot.rotation.z, rightLegZ, legAlignLerp);
 
     const armLerp = 1 - Math.exp(-(18 + sprintBoost * 14) * dt);
     this.leftArmPivot.rotation.x = THREE.MathUtils.lerp(this.leftArmPivot.rotation.x, leftArmX, armLerp);
@@ -3339,6 +3715,71 @@ export class RabbitDoll {
     this.bodyGroup.rotation.x = THREE.MathUtils.lerp(this.bodyGroup.rotation.x, bodyPitch, 1 - Math.exp(-12 * dt));
     this.bodyGroup.rotation.z = THREE.MathUtils.lerp(this.bodyGroup.rotation.z, bodyRoll, 1 - Math.exp(-12 * dt));
 
+    // Keep the fishing line hanging straight down into the pond so the bobber floats on the surface
+    // and the hook + bait sit submerged underwater (lifting cleanly out of the water when reeling in).
+    if (
+      fishing &&
+      this.fishingRodGroup &&
+      this.fishingRodGroup.visible &&
+      this.fishingBobberGroup &&
+      this.fishingLineMesh &&
+      this.fishingFloatGroup &&
+      this.fishingSubmergedLineMesh &&
+      this.fishingBaitGroup
+    ) {
+      this.root.updateMatrixWorld(true);
+      this.fishingBobberGroup.getWorldPosition(this._fishingTipWorld);
+      this.fishingRodGroup.getWorldQuaternion(this._fishingParentQuat);
+      this.fishingBobberGroup.quaternion
+        .copy(this._fishingParentQuat)
+        .invert()
+        .multiply(this.root.quaternion);
+      if (fishingBite) {
+        this._fishingSwayQuat.setFromAxisAngle(this._fishingZAxis, Math.sin(elapsed * 18) * 0.12);
+        this.fishingBobberGroup.quaternion.multiply(this._fishingSwayQuat);
+      }
+
+      // Matches pond water surface in CottageVillage.ts (-0.14 center + 0.09 half-height + gentle wave)
+      const waterSurfaceY = -0.05 + Math.sin(elapsed * 1.8) * 0.018;
+      let targetWorldLineLen: number;
+      if (fishingReeling) {
+        const liftedBobberY = Math.max(waterSurfaceY + 0.72, this._fishingTipWorld.y - 1.35);
+        targetWorldLineLen = Math.max(0.32, this._fishingTipWorld.y - liftedBobberY);
+      } else if (fishingBite) {
+        const biteBobberY = waterSurfaceY - 0.055 + Math.sin(elapsed * 26) * 0.048;
+        targetWorldLineLen = Math.max(0.3, this._fishingTipWorld.y - biteBobberY);
+      } else {
+        const idleBobberY = waterSurfaceY + Math.sin(elapsed * 3.0 + this.idleOffset) * 0.015;
+        targetWorldLineLen = Math.max(0.3, this._fishingTipWorld.y - idleBobberY);
+      }
+
+      const lineLerp = fishingReeling ? 1 - Math.exp(-10 * dt) : 1 - Math.exp(-14 * dt);
+      this.fishingLineLength =
+        this.fishingLineLength <= 0
+          ? targetWorldLineLen
+          : THREE.MathUtils.lerp(this.fishingLineLength, targetWorldLineLen, lineLerp);
+
+      const dollScale = this.visualRoot.scale.y || 1;
+      const localLineLen = this.fishingLineLength / dollScale;
+      const submergedWorldLen = 0.22;
+      const localSubmergedLen = submergedWorldLen / dollScale;
+
+      this.fishingLineMesh.scale.set(1, localLineLen, 1);
+      this.fishingLineMesh.position.y = -localLineLen * 0.5;
+      this.fishingFloatGroup.position.y = -localLineLen;
+      this.fishingSubmergedLineMesh.scale.set(1, localSubmergedLen, 1);
+      this.fishingSubmergedLineMesh.position.y = -(localLineLen + localSubmergedLen * 0.5);
+
+      const hookLocalY = -(localLineLen + localSubmergedLen);
+      this.fishingBaitGroup.position.y = hookLocalY;
+      this.fishingBaitGroup.visible = !(this.caughtFishGroup && this.caughtFishGroup.visible);
+      this.fishingBaitGroup.rotation.z =
+        Math.sin(elapsed * 2.8 + this.idleOffset) * (fishingBite ? 0.35 : 0.12);
+      if (this.caughtFishGroup) {
+        this.caughtFishGroup.position.y = hookLocalY;
+      }
+    }
+
     // Subtle head bob & ear springiness
     this.headGroup.rotation.z = THREE.MathUtils.lerp(this.headGroup.rotation.z, headRoll, 1 - Math.exp(-12 * dt));
     this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, headPitch, 1 - Math.exp(-12 * dt));
@@ -3356,6 +3797,30 @@ export class RabbitDoll {
       this.dizzyStarsGroup.rotation.z = Math.sin(elapsed * 5.5 + this.idleOffset) * 0.16;
     } else {
       this.dizzyStarsGroup.visible = false;
+    }
+
+    if (isRubbingFeet) {
+      this.ensureFootRubFlakes();
+      if (this.footRubFlakesGroup) {
+        this.footRubFlakesGroup.visible = true;
+        const rubT = this.sleepTimer - 0.45;
+        const rubEnv = Math.max(0, Math.min(1, rubT / 0.28, (4.05 - rubT) / 0.38));
+        for (const f of this.footRubFlakes) {
+          const life = (rubT * 1.65 + f.phase) % 1;
+          // Burst from between the rubbing feet, arc upward (+Z) then drift down onto the bed (-Z)
+          f.mesh.position.set(
+            f.dirX * life,
+            -0.58 + f.dirY * life,
+            0.27 + f.liftZ * Math.sin(life * Math.PI) - 0.16 * life * life
+          );
+          f.mesh.rotation.set(rubT * f.spinX, rubT * f.spinY, life * 4);
+          const fade = (life < 0.15 ? life / 0.15 : (1 - life) / 0.85) * rubEnv;
+          f.mesh.scale.setScalar(f.baseScale * (0.65 + 0.35 * (1 - life)));
+          f.mat.opacity = fade * 0.88;
+        }
+      }
+    } else if (this.footRubFlakesGroup) {
+      this.footRubFlakesGroup.visible = false;
     }
 
     if (this.sweatGroup && this.sweating && !sleeping) {
@@ -3425,6 +3890,20 @@ export class RabbitDoll {
       this.mulledWinePitcherGroup.visible = false;
     }
 
+    if (this.proposalRingGroup && this.proposalRingProp && !sleeping) {
+      this.proposalRingGroup.visible = true;
+      if (this.proposalRingDiamondMat) {
+        this.proposalRingDiamondMat.emissiveIntensity = 1.0 + Math.sin(elapsed * 7.5) * 0.55;
+      }
+      if (this.proposalRingSparkle) {
+        const s = 0.85 + Math.sin(elapsed * 8.5) * 0.35;
+        this.proposalRingSparkle.scale.setScalar(s);
+        this.proposalRingSparkle.rotation.y = elapsed * 2.4;
+      }
+    } else if (this.proposalRingGroup) {
+      this.proposalRingGroup.visible = false;
+    }
+
     if (thorStrike) {
       // Heroic Thor lightning power-up pose: arms raised high to the sky + electric tremble!
       const zap = Math.sin(elapsed * 52) * 0.12;
@@ -3491,6 +3970,31 @@ export class RabbitDoll {
       bodyPitch = -0.34;
       bodyRoll = rapidKick * 0.18;
       headRoll = -rapidKick * 0.1;
+    } else if (kungfu === 'punch') {
+      // Wing Chun / boxing wooden dummy rapid straight punches (連環直拳)!
+      const combo = Math.sin(elapsed * 20 + this.idleOffset);
+      leftArmX = -1.68 + combo * 0.62;
+      rightArmX = -1.68 - combo * 0.62;
+      leftArmZ = 0.16 - Math.max(0, combo) * 0.24;
+      rightArmZ = -0.16 + Math.max(0, -combo) * 0.24;
+      leftLegTarget = -0.26;
+      rightLegTarget = 0.26;
+      bodyPitch = 0.16;
+      bodyRoll = combo * 0.16;
+      headRoll = -combo * 0.08;
+    } else if (kungfu === 'kick') {
+      // Snappy alternating martial arts wooden dummy kicks (連環踢腿)!
+      const kickCycle = Math.sin(elapsed * 14 + this.idleOffset);
+      const kickPhase = kickCycle > 0 ? Math.pow(kickCycle, 0.7) : -Math.pow(-kickCycle, 0.7);
+      leftLegTarget = kickPhase > 0 ? -1.55 * kickPhase : 0.22;
+      rightLegTarget = kickPhase < 0 ? 1.55 * kickPhase : 0.22;
+      leftArmX = -1.35;
+      rightArmX = -1.15;
+      leftArmZ = -0.45;
+      rightArmZ = 0.45;
+      bodyPitch = -0.22 * Math.abs(kickPhase);
+      bodyRoll = -kickPhase * 0.22;
+      headRoll = kickPhase * 0.1;
     } else if (helicopter) {
       // Splay ears horizontally like propeller blades and spin rapidly!
       // Temporarily hide top-of-head hats & show right ear to prevent clipping with spinning ears
@@ -3518,13 +4022,18 @@ export class RabbitDoll {
       ) {
         for (const obj of this.defaultHeadAccessories) obj.visible = true;
       }
-      const restLeftZ = 0.1;
-      const restRightZ = this.config.floppyRightEar ? -1.25 : -0.1;
-      const restRightX = this.config.floppyRightEar ? 0.28 : this.earBounce - earSway * 0.8;
+      const restLeftZ = sleeping ? 1.12 : 0.1;
+      const restRightZ = sleeping ? -1.12 : this.config.floppyRightEar ? -1.25 : -0.1;
+      const restLeftX = sleeping ? 0.16 : this.earBounce + earSway;
+      const restRightX = sleeping
+        ? 0.16
+        : this.config.floppyRightEar
+          ? 0.28
+          : this.earBounce - earSway * 0.8;
       const returnAlpha = 1 - Math.exp(-10 * dt);
       this.leftEarPivot.rotation.z = THREE.MathUtils.lerp(this.leftEarPivot.rotation.z, restLeftZ, returnAlpha);
       this.rightEarPivot.rotation.z = THREE.MathUtils.lerp(this.rightEarPivot.rotation.z, restRightZ, returnAlpha);
-      this.leftEarPivot.rotation.x = THREE.MathUtils.lerp(this.leftEarPivot.rotation.x, this.earBounce + earSway, returnAlpha);
+      this.leftEarPivot.rotation.x = THREE.MathUtils.lerp(this.leftEarPivot.rotation.x, restLeftX, returnAlpha);
       this.rightEarPivot.rotation.x = THREE.MathUtils.lerp(this.rightEarPivot.rotation.x, restRightX, returnAlpha);
       // Smoothly unwind rotor back to front-facing 0
       const rotorDiff = Math.atan2(
@@ -3587,7 +4096,7 @@ export class RabbitDoll {
     if (thorStrike) {
       expr = 'surprised';
     } else if (sleeping) {
-      expr = 'sleepy';
+      expr = isRubbingFeet ? 'happy' : 'sleepy';
     } else if (knockedDown) {
       expr = 'surprised';
     } else if (dizzyClamped > 0.48) {
@@ -3596,8 +4105,10 @@ export class RabbitDoll {
       expr = 'sleepy';
     } else if (pushing) {
       expr = 'angry';
+    } else if (proposing) {
+      expr = 'blush';
     } else if (sliding || sitting) {
-      expr = 'happy';
+      expr = input.expression ?? 'happy';
     } else if (laisee) {
       expr = 'blush';
     } else if (kungfu !== 'none') {
@@ -3618,6 +4129,7 @@ export class RabbitDoll {
       feedingDuck ||
       pouringMulledWine ||
       drinkingMulledWine ||
+      cooking ||
       ((driving || biking) && moveFactor > 0.35)
     ) {
       expr = 'happy';

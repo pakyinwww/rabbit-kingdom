@@ -4,13 +4,21 @@ import {
   buildCottageVillage,
   CHRISTMAS_STALL,
   getChristmasStallDrinkSpots,
+  getClothingStallBrowseSpots,
+  getClothingStallSellerSpot,
   resolveCircleCollisions,
   type CottageDoorSpot,
 } from './world/CottageVillage';
 import { buildCottageInterior } from './world/CottageInterior';
 import { buildChapelInterior } from './world/ChapelInterior';
+import { buildBoxingGymInterior } from './world/BoxingGymInterior';
+import { buildChiefOfficeInterior } from './world/ChiefOfficeInterior';
+import { buildApartment256LobbyInterior } from './world/Apartment256LobbyInterior';
+import type { KungFuPose } from './entities/RabbitDoll';
+import { getLondonEyeFloorHeight } from './world/LondonEyeWheel';
 import {
   cancelNpcBbq,
+  cancelNpcClothingStall,
   cancelNpcMulledWine,
   cancelNpcPark,
   cancelNpcPond,
@@ -30,6 +38,7 @@ import {
 import { ThorScarfEvent } from './entities/ThorScarfEvent';
 import { WeddingCameraProp } from './entities/WeddingCameraProp';
 import { LampRepairRoutine } from './entities/LampRepairRoutine';
+import { BbqFoodReplaceRoutine } from './entities/BbqFoodReplaceRoutine';
 import { ChristmasStallEvent } from './entities/ChristmasStallEvent';
 import { RedCarpetCatwalkEvent } from './entities/RedCarpetCatwalkEvent';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
@@ -192,6 +201,12 @@ function init(): void {
   scene.add(interior.root);
   const chapelInterior = buildChapelInterior();
   scene.add(chapelInterior.root);
+  const gymInterior = buildBoxingGymInterior();
+  scene.add(gymInterior.root);
+  const officeInterior = buildChiefOfficeInterior();
+  scene.add(officeInterior.root);
+  const lobby256Interior = buildApartment256LobbyInterior();
+  scene.add(lobby256Interior.root);
   const rabbits: RabbitActor[] = createRabbitFamily(scene);
   const car = new CozyCar(
     village.parkingSpots.car.x,
@@ -231,9 +246,15 @@ function init(): void {
     ),
     village
   );
+  const bbqReplace = new BbqFoodReplaceRoutine(
+    rabbits.find((r) => r.doll.config.id === 'clover') ?? null,
+    village
+  );
   const stallEvent = new ChristmasStallEvent(rabbits, village.christmasStall, village.colliders);
   const catwalkEvent = new RedCarpetCatwalkEvent(rabbits, village.colliders);
   const mulledWineSpots = getChristmasStallDrinkSpots();
+  const clothingStallSellerSpot = getClothingStallSellerSpot();
+  const clothingStallBrowseSpots = getClothingStallBrowseSpots();
 
   let activeIndex = 0;
 
@@ -253,6 +274,7 @@ function init(): void {
       playerBusRole !== 'none' ||
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
+      isPlayerOnFerrisWheel() ||
       player.vehicleTransition
     )
       return;
@@ -271,6 +293,7 @@ function init(): void {
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.isOnFerrisWheel ||
         (r.parkState === 'playing' &&
           r.parkSeatObject !== null &&
           (r.parkSpotKind === 'swing' || r.parkSpotKind === 'seesaw')) ||
@@ -296,7 +319,7 @@ function init(): void {
         snapWeddingPhoto();
       } else if (isDriving || isBiking || playerBusRole === 'driver') {
         mobileHonkQueued = true;
-      } else if (!isSleeping && playerBusRole === 'none') {
+      } else if (!isSleeping && !isRunningTreadmill && playerBusRole === 'none') {
         playerController.queueHop();
       }
     },
@@ -320,13 +343,22 @@ function init(): void {
         !isPolaroidOpen() &&
         !isSettingsOpen() &&
         !isWeddingPhotoActive &&
-        !isIndoors &&
+        (!isIndoors || currentIndoorKind === 'gym') &&
         !isDriving &&
         !isBiking &&
         playerBusRole === 'none' &&
         !isRoasting
       ) {
-        playerController.triggerKungFu();
+        if (isIndoors && currentIndoorKind === 'gym' && playerGymDummyIndex >= 0) {
+          gymInterior.triggerDummyHit(playerGymDummyIndex, 'kick', 1.2);
+          playerGymCombo += 1;
+          updateCottageHudText();
+        } else {
+          playerController.triggerKungFu();
+          if (isIndoors && currentIndoorKind === 'gym' && nearGymDummyIndex >= 0) {
+            gymInterior.triggerDummyHit(nearGymDummyIndex, 'kick', 1.15);
+          }
+        }
       }
     },
     onShove: () => {
@@ -436,6 +468,13 @@ function init(): void {
   const busPassengerBtn = document.getElementById('bus-passenger-btn') as HTMLButtonElement;
   const busBoardBtn = document.getElementById('bus-board-btn') as HTMLButtonElement;
   const busStatusEl = document.getElementById('bus-status') as HTMLSpanElement;
+  const ferrisPromptEl = document.getElementById('ferris-prompt') as HTMLElement;
+  const ferrisToggleBtn = document.getElementById('ferris-toggle-btn') as HTMLButtonElement;
+  const ferrisProposeBtn = document.getElementById('ferris-propose-btn') as HTMLButtonElement;
+  const ferrisSpeedBtn = document.getElementById('ferris-speed-btn') as HTMLButtonElement;
+  const ferrisBoardAllBtn = document.getElementById('ferris-board-all-btn') as HTMLButtonElement;
+  const ferrisUnloadBtn = document.getElementById('ferris-unload-btn') as HTMLButtonElement;
+  const ferrisStatusEl = document.getElementById('ferris-status') as HTMLElement;
   const cottagePromptEl = document.getElementById('cottage-prompt') as HTMLElement;
   const cottageActionBtn = document.getElementById('cottage-action-btn') as HTMLButtonElement;
   const cottageStatusEl = document.getElementById('cottage-status') as HTMLElement;
@@ -629,6 +668,9 @@ function init(): void {
     if (lampRepair.isActiveFor(actor)) {
       lampRepair.cancel(actor);
     }
+    if (bbqReplace.isActiveFor(actor)) {
+      bbqReplace.cancel(actor);
+    }
     if (stallEvent.isActiveFor(actor)) {
       stallEvent.releaseActor(actor);
     }
@@ -653,6 +695,7 @@ function init(): void {
       actor.isOnBus = false;
       startDismount(actor, 'bus', 'passenger', pIdx, false, true);
     }
+    detachNpcFromFerrisWheel(actor, true);
   }
 
   function enterWeddingPhoto(): void {
@@ -666,6 +709,7 @@ function init(): void {
       playerBusRole !== 'none' ||
       isRoasting ||
       isFishing ||
+      isPlayerOnFerrisWheel() ||
       playerSlidePhase !== 'none' ||
       player.vehicleTransition
     ) {
@@ -762,7 +806,14 @@ function init(): void {
     photoParticipants.length = 0;
 
     const player = rabbits[activeIndex];
-    if (player && !isDriving && !isBiking && playerBusRole === 'none' && !isSleeping) {
+    if (
+      player &&
+      !isDriving &&
+      !isBiking &&
+      playerBusRole === 'none' &&
+      !isSleeping &&
+      !isRunningTreadmill
+    ) {
       player.doll.setSelected(true);
     }
     updatePhotoHudText();
@@ -894,7 +945,7 @@ function init(): void {
 
   const dialogueBox = new DialogueBox({
     onNpcReact: (npc) => {
-      if (npc.isGrounded) {
+      if (!isIndoors && npc.isGrounded) {
         npc.verticalVelocity = 3.8;
         npc.isGrounded = false;
       }
@@ -908,6 +959,9 @@ function init(): void {
     onClose: (npc, farewellCloud) => {
       npc.talkingToPlayer = false;
       playerController.clearQueuedActions();
+      if (isIndoors && currentIndoorKind === 'office') {
+        chiefNpcLineTimer = 7.5;
+      }
       if (farewellCloud) {
         npc.dialogueCloud.showTemporaryLine(farewellCloud, 4.2);
       }
@@ -933,10 +987,12 @@ function init(): void {
       playerBusRole !== 'none' ||
       isRoasting ||
       isFishing ||
+      isPlayerOnFerrisWheel() ||
       playerSlidePhase !== 'none' ||
       playerSpinnerSeatIndex >= 0 ||
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
+      isPlayerOnFerrisWheel() ||
       playerSpinnerKnockedTimer > 0 ||
       player.vehicleTransition !== null
     );
@@ -961,6 +1017,9 @@ function init(): void {
 
     if (lampRepair.isActiveFor(target)) {
       lampRepair.cancel(target);
+    }
+    if (bbqReplace.isActiveFor(target)) {
+      bbqReplace.cancel(target);
     }
     if (stallEvent.isActiveFor(target)) {
       stallEvent.releaseActor(target);
@@ -1018,17 +1077,360 @@ function init(): void {
   talkSwitchBtn.addEventListener('click', switchToNearestRabbit);
 
   let isIndoors = false;
-  let currentIndoorKind: 'cottage' | 'chapel' = 'cottage';
+  let currentIndoorKind: 'cottage' | 'chapel' | 'gym' | 'office' | 'lobby256' = 'cottage';
   let currentCottageHasBed = false;
+  let currentCottageIsLiving = false;
+  let currentCottageIsKitchen = false;
+  let currentCottageIsBathroom = false;
   let isSleeping = false;
+  let isRunningTreadmill = false;
+  let isSittingOnSofa = false;
+  let isSittingInChiefChair = false;
+  let isSittingInLobbySofa = false;
+  let isUsingToilet = false;
+  let isTakingBath = false;
+  let playerDiningSeatIndex = -1;
+  let nearDiningSeatIndex = -1;
+  let nearClockDoor = false;
+  let nearToilet = false;
+  let nearBathtub = false;
   let nearDoor: CottageDoorSpot | null = null;
   let nearIndoorExit = false;
   let nearBed = false;
+  let nearTreadmill = false;
+  let nearSofa = false;
+  let nearTv = false;
+  let nearChiefDesk = false;
+  let nearLobbyReception = false;
+  let nearLobbySofa = false;
+  let lobbyBellLineIndex = 0;
   let nearAngelStatue = false;
   let angelBlessingTimer = 0;
   let angelBlessingIndex = 0;
+  let nearGymDummyIndex = -1;
+  let playerGymDummyIndex = -1;
+  let playerGymPose: KungFuPose = 'punch';
+  let playerGymPoseTimer = 0;
+  let playerGymHitTimer = 0;
+  let playerGymCombo = 0;
+  let playerGymLineTimer = 0;
+  let playerGymLineIndex = 0;
+  const gymMasterIndices = [
+    rabbits.findIndex((r) => r.doll.config.id === 'ribbonWhite'),
+    rabbits.findIndex((r) => r.doll.config.id === 'ribbonTan'),
+  ].filter((idx) => idx >= 0);
+  interface GymNpcTrainee {
+    rabbitIndex: number;
+    dummyIndex: number;
+    savedPos: THREE.Vector3;
+    savedYaw: number;
+    pose: KungFuPose;
+    poseTimer: number;
+    hitTimer: number;
+    lineTimer: number;
+    lineIndex: number;
+  }
+  let gymNpcTrainees: GymNpcTrainee[] = [];
+  const sofaNpcIndex = rabbits.findIndex((r) => r.doll.config.id === 'chloe');
+  let sofaNpcWatchingTv = false;
+  let sofaNpcLineTimer = 0;
+  let sofaNpcLineIndex = 0;
+  const sofaNpcSavedOutdoorPos = new THREE.Vector3();
+  let sofaNpcSavedOutdoorYaw = 0;
+  const kitchenDinerIndices = ['heartie', 'willow', 'bluebell']
+    .map((id) => rabbits.findIndex((r) => r.doll.config.id === id))
+    .filter((idx) => idx >= 0);
+  interface KitchenNpcDiner {
+    rabbitIndex: number;
+    seatIndex: number;
+    savedPos: THREE.Vector3;
+    savedYaw: number;
+    lineTimer: number;
+    lineIndex: number;
+  }
+  let kitchenNpcDiners: KitchenNpcDiner[] = [];
+  const kitchenChefIndex = rabbits.findIndex((r) => r.doll.config.id === 'peachy');
+  let kitchenChefCooking = false;
+  let kitchenChefLineTimer = 0;
+  let kitchenChefLineIndex = 0;
+  const kitchenChefSavedOutdoorPos = new THREE.Vector3();
+  let kitchenChefSavedOutdoorYaw = 0;
+  const chiefNpcIndex = rabbits.findIndex((r) => r.doll.config.id === 'bean');
+  let chiefNpcAtDesk = false;
+  let chiefNpcLineTimer = 0;
+  let chiefNpcLineIndex = 0;
+  const chiefNpcSavedOutdoorPos = new THREE.Vector3();
+  let chiefNpcSavedOutdoorYaw = 0;
   let returnDoorPos = new THREE.Vector3(0, 0, 3);
   let returnDoorYaw = 0;
+
+  function placeActorInChiefChair(actor: RabbitActor): void {
+    const scale = actor.doll.config.scale ?? 1;
+    const seat = officeInterior.chiefSeatSurface;
+    actor.doll.root.position.set(seat.x, seat.y - 0.36 * scale, seat.z);
+    actor.doll.root.rotation.set(0, 0, 0);
+  }
+
+  function sitInChiefChair(): void {
+    if (!isIndoors || currentIndoorKind !== 'office' || isSittingInChiefChair || chiefNpcAtDesk) return;
+    isSittingInChiefChair = true;
+    const actor = rabbits[activeIndex];
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    placeActorInChiefChair(actor);
+    actor.doll.setSelected(false);
+    const lines = t().cottage.chiefIdleLines;
+    actor.dialogueCloud.showTemporaryLine(lines[chiefNpcLineIndex % lines.length], 4.2);
+    chiefNpcLineIndex = (chiefNpcLineIndex + 1) % lines.length;
+    updateCottageHudText();
+  }
+
+  function standFromChiefChair(): void {
+    if (!isSittingInChiefChair) return;
+    isSittingInChiefChair = false;
+    const actor = rabbits[activeIndex];
+    actor.doll.root.position.copy(officeInterior.deskSpot);
+    actor.doll.root.rotation.set(0, Math.PI, 0);
+    actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
+
+  function greetVillageChief(): void {
+    if (
+      !isIndoors ||
+      currentIndoorKind !== 'office' ||
+      !chiefNpcAtDesk ||
+      chiefNpcIndex < 0 ||
+      dialogueBox.isOpen()
+    ) {
+      return;
+    }
+    const player = rabbits[activeIndex];
+    const chief = rabbits[chiefNpcIndex];
+    if (!player || !chief || player === chief) return;
+    player.velocity.set(0, 0, 0);
+    playerController.clearQueuedActions();
+    chiefNpcLineTimer = 8.0;
+    dialogueBox.startChiefOfficeReport(player, chief);
+  }
+
+  function sitOnLobbySofa(): void {
+    if (!isIndoors || currentIndoorKind !== 'lobby256' || isSittingInLobbySofa) return;
+    isSittingInLobbySofa = true;
+    const actor = rabbits[activeIndex];
+    const scale = actor.doll.config.scale ?? 1;
+    const seat = lobby256Interior.loungeSeatSurface;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.root.position.set(seat.x, seat.y - 0.36 * scale, seat.z);
+    actor.doll.root.rotation.set(0, lobby256Interior.loungeSeatYaw, 0);
+    actor.doll.setSelected(false);
+    updateCottageHudText();
+  }
+
+  function standFromLobbySofa(): void {
+    if (!isSittingInLobbySofa) return;
+    isSittingInLobbySofa = false;
+    const actor = rabbits[activeIndex];
+    actor.doll.root.position.copy(lobby256Interior.loungeSofaSpot);
+    actor.doll.root.rotation.set(0, -Math.PI * 0.5, 0);
+    actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
+
+  function ringLobbyConciergeBell(): void {
+    if (!isIndoors || currentIndoorKind !== 'lobby256') return;
+    lobby256Interior.triggerConciergeBell();
+    const lines = t().cottage.lobbyConciergeLines;
+    const line = lines[lobbyBellLineIndex % lines.length];
+    lobbyBellLineIndex = (lobbyBellLineIndex + 1) % lines.length;
+    rabbits[activeIndex].dialogueCloud.showTemporaryLine(line, 4.4);
+  }
+
+  function standFromSofa(): void {
+    if (!isSittingOnSofa) return;
+    isSittingOnSofa = false;
+    const actor = rabbits[activeIndex];
+    actor.doll.root.position.copy(interior.sofaSpot);
+    actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+    actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
+
+  function placeActorOnSofaSeat(actor: RabbitActor, seatSurfacePos: THREE.Vector3): void {
+    const scale = actor.doll.config.scale ?? 1;
+    // Lower root by the scaled hip-to-foot height (~0.36) so the rabbit's butt rests flush on the cushion!
+    actor.doll.root.position.set(
+      seatSurfacePos.x,
+      seatSurfacePos.y - 0.36 * scale,
+      seatSurfacePos.z
+    );
+    actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+  }
+
+  function sitOnSofa(): void {
+    if (!isIndoors || !currentCottageIsLiving || isSittingOnSofa) return;
+    isSittingOnSofa = true;
+    const actor = rabbits[activeIndex];
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    placeActorOnSofaSeat(actor, interior.sofaSeatPlayer);
+    actor.doll.setSelected(false);
+    updateCottageHudText();
+  }
+
+  function toggleLivingTv(): void {
+    if (!isIndoors || !currentCottageIsLiving) return;
+    interior.setTvOn(!interior.isTvOn());
+    updateCottageHudText();
+  }
+
+  function placeActorOnDiningSeat(actor: RabbitActor, seatIndex: number): void {
+    const seat = interior.diningSeats[seatIndex];
+    if (!seat) return;
+    const scale = actor.doll.config.scale ?? 1;
+    actor.doll.root.position.set(
+      seat.seatPos.x,
+      seat.seatPos.y - 0.36 * scale,
+      seat.seatPos.z
+    );
+    actor.doll.root.rotation.set(0, seat.faceYaw, 0);
+  }
+
+  function sitAtDiningTable(seatIndex: number): void {
+    if (!isIndoors || !currentCottageIsKitchen || playerDiningSeatIndex >= 0) return;
+    if (seatIndex < 0 || seatIndex >= interior.diningSeats.length) return;
+    playerDiningSeatIndex = seatIndex;
+    const actor = rabbits[activeIndex];
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    placeActorOnDiningSeat(actor, seatIndex);
+    actor.doll.setSelected(false);
+    updateCottageHudText();
+  }
+
+  function standFromDiningTable(): void {
+    if (playerDiningSeatIndex < 0) return;
+    const seat = interior.diningSeats[playerDiningSeatIndex];
+    playerDiningSeatIndex = -1;
+    const actor = rabbits[activeIndex];
+    if (seat) {
+      actor.doll.root.position.copy(seat.standPos);
+      actor.doll.root.rotation.set(0, seat.faceYaw, 0);
+    }
+    actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
+
+  function enterKitchenBathroom(): void {
+    if (!isIndoors || !currentCottageIsKitchen) return;
+    standFromDiningTable();
+    currentCottageIsKitchen = false;
+    currentCottageIsBathroom = true;
+    nearClockDoor = false;
+    nearDiningSeatIndex = -1;
+    nearToilet = false;
+    nearBathtub = false;
+    for (const diner of kitchenNpcDiners) {
+      rabbits[diner.rabbitIndex].doll.root.visible = false;
+    }
+    if (kitchenChefCooking && kitchenChefIndex >= 0) {
+      rabbits[kitchenChefIndex].doll.root.visible = false;
+    }
+    interior.setRoomStyle('bathroom');
+    const actor = rabbits[activeIndex];
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.root.position.copy(interior.spawnPos);
+    actor.doll.root.rotation.set(0, Math.PI, 0);
+    updateCottageHudText();
+  }
+
+  function exitBathroomToKitchen(): void {
+    if (!isIndoors || !currentCottageIsBathroom) return;
+    standFromToilet();
+    exitBathtub();
+    currentCottageIsBathroom = false;
+    currentCottageIsKitchen = true;
+    nearToilet = false;
+    nearBathtub = false;
+    nearIndoorExit = false;
+    interior.setRoomStyle('kitchen');
+    for (const diner of kitchenNpcDiners) {
+      rabbits[diner.rabbitIndex].doll.root.visible = true;
+    }
+    if (kitchenChefCooking && kitchenChefIndex >= 0) {
+      rabbits[kitchenChefIndex].doll.root.visible = true;
+    }
+    const actor = rabbits[activeIndex];
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.root.position.copy(interior.clockDoorReturnPos);
+    actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+    updateCottageHudText();
+  }
+
+  function sitOnToilet(): void {
+    if (!isIndoors || !currentCottageIsBathroom || isUsingToilet) return;
+    isUsingToilet = true;
+    const actor = rabbits[activeIndex];
+    const scale = actor.doll.config.scale ?? 1;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.root.position.set(
+      interior.toiletSeatPos.x,
+      interior.toiletSeatPos.y - 0.36 * scale,
+      interior.toiletSeatPos.z
+    );
+    actor.doll.root.rotation.set(0, 0, 0);
+    actor.doll.setSelected(false);
+    updateCottageHudText();
+  }
+
+  function standFromToilet(): void {
+    if (!isUsingToilet) return;
+    isUsingToilet = false;
+    const actor = rabbits[activeIndex];
+    actor.doll.root.position.copy(interior.toiletStandPos);
+    actor.doll.root.rotation.set(0, 0, 0);
+    actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
+
+  function enterBathtub(): void {
+    if (!isIndoors || !currentCottageIsBathroom || isTakingBath) return;
+    isTakingBath = true;
+    const actor = rabbits[activeIndex];
+    const scale = actor.doll.config.scale ?? 1;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.root.position.set(
+      interior.bathSeatPos.x,
+      interior.bathSeatPos.y - 0.34 * scale,
+      interior.bathSeatPos.z
+    );
+    actor.doll.root.rotation.set(0, -Math.PI / 2, 0);
+    actor.doll.setSelected(false);
+    updateCottageHudText();
+  }
+
+  function exitBathtub(): void {
+    if (!isTakingBath) return;
+    isTakingBath = false;
+    const actor = rabbits[activeIndex];
+    actor.doll.root.position.copy(interior.bathStandPos);
+    actor.doll.root.rotation.set(0, -Math.PI / 2, 0);
+    actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
 
   function wakeUp(): void {
     if (!isSleeping) return;
@@ -1042,17 +1444,92 @@ function init(): void {
   }
 
   function startSleeping(): void {
-    if (!isIndoors || !currentCottageHasBed || isSleeping) return;
+    if (!isIndoors || !currentCottageHasBed || isSleeping || isRunningTreadmill) return;
     isSleeping = true;
     interior.setSleepingVisual(true);
     const actor = rabbits[activeIndex];
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
     actor.isGrounded = true;
-    actor.doll.root.position.copy(interior.bedSleepPos);
+    const scale = actor.doll.config.scale ?? 1;
+    interior.getBedSleepPos(scale, actor.doll.root.position);
     actor.doll.root.rotation.set(0, 0, 0);
     actor.doll.setSelected(false);
     updateCottageHudText();
+  }
+
+  function stopTreadmill(): void {
+    if (!isRunningTreadmill) return;
+    isRunningTreadmill = false;
+    interior.setTreadmillRunning(false);
+    const actor = rabbits[activeIndex];
+    actor.doll.root.position.copy(interior.treadmillSpot);
+    actor.doll.root.rotation.set(0, 0, 0);
+    actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
+
+  function startTreadmill(): void {
+    if (!isIndoors || !currentCottageHasBed || isSleeping || isRunningTreadmill) return;
+    isRunningTreadmill = true;
+    interior.setTreadmillRunning(true);
+    const actor = rabbits[activeIndex];
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.root.position.copy(interior.treadmillRunPos);
+    actor.doll.root.rotation.set(0, interior.treadmillRunYaw, 0);
+    actor.doll.setSelected(false);
+    updateCottageHudText();
+  }
+
+  function stopGymTraining(): void {
+    if (playerGymDummyIndex < 0) return;
+    playerGymDummyIndex = -1;
+    playerGymCombo = 0;
+    playerGymLineTimer = 0;
+    const actor = rabbits[activeIndex];
+    actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
+
+  function startGymTraining(dummyIndex: number): void {
+    if (!isIndoors || currentIndoorKind !== 'gym') return;
+    const dummy = gymInterior.dummies[dummyIndex];
+    if (!dummy) return;
+    playerGymDummyIndex = dummyIndex;
+    playerGymPose = 'punch';
+    playerGymPoseTimer = 1.45;
+    playerGymHitTimer = 0.22;
+    playerGymCombo = 1;
+    playerGymLineTimer = 2.6;
+
+    const actor = rabbits[activeIndex];
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.root.position.copy(dummy.spotPos);
+    actor.doll.root.rotation.set(0, dummy.faceYaw, 0);
+    actor.doll.setSelected(false);
+
+    gymInterior.triggerDummyHit(dummyIndex, 'punch', 1.0);
+    const lines = t().cottage.gymPlayerLines;
+    actor.dialogueCloud.showTemporaryLine(lines[playerGymLineIndex % lines.length], 3.2);
+    playerGymLineIndex = (playerGymLineIndex + 1) % lines.length;
+    updateCottageHudText();
+  }
+
+  function nextGymPose(current: KungFuPose): { pose: KungFuPose; duration: number; hitInterval: number } {
+    if (current === 'punch') {
+      return { pose: 'kick', duration: 1.25, hitInterval: 0.32 };
+    }
+    if (current === 'kick') {
+      return { pose: 'stance', duration: 0.55, hitInterval: 99 };
+    }
+    if (current === 'stance') {
+      return { pose: 'flyingKick', duration: 0.95, hitInterval: 0.24 };
+    }
+    return { pose: 'punch', duration: 1.45, hitInterval: 0.26 };
   }
 
   function enterCottage(door: CottageDoorSpot): void {
@@ -1065,11 +1542,51 @@ function init(): void {
     stopRoasting();
     stopFishing();
     isIndoors = true;
-    currentIndoorKind = door.kind === 'chapel' ? 'chapel' : 'cottage';
+    currentIndoorKind =
+      door.kind === 'chapel'
+        ? 'chapel'
+        : door.kind === 'gym'
+          ? 'gym'
+          : door.kind === 'office'
+            ? 'office'
+            : door.kind === 'lobby256'
+              ? 'lobby256'
+              : 'cottage';
+    const roomStyle = door.interiorStyle ?? (door.hasBed ? 'bedroom' : 'empty');
     currentCottageHasBed = currentIndoorKind === 'cottage' && door.hasBed;
+    currentCottageIsLiving = currentIndoorKind === 'cottage' && roomStyle === 'living';
+    currentCottageIsKitchen = currentIndoorKind === 'cottage' && roomStyle === 'kitchen';
+    currentCottageIsBathroom = false;
     isSleeping = false;
+    isRunningTreadmill = false;
+    interior.setTreadmillRunning(false);
+    isSittingOnSofa = false;
+    isSittingInChiefChair = false;
+    isSittingInLobbySofa = false;
+    isUsingToilet = false;
+    isTakingBath = false;
+    playerDiningSeatIndex = -1;
+    nearDiningSeatIndex = -1;
+    nearClockDoor = false;
+    nearToilet = false;
+    nearBathtub = false;
+    nearSofa = false;
+    nearTv = false;
+    nearChiefDesk = false;
+    nearLobbyReception = false;
+    nearLobbySofa = false;
     nearAngelStatue = false;
+    nearIndoorExit = false;
+    cottagePromptEl.classList.add('hidden');
     angelBlessingTimer = 0;
+    nearGymDummyIndex = -1;
+    playerGymDummyIndex = -1;
+    playerGymCombo = 0;
+    gymNpcTrainees = [];
+    sofaNpcWatchingTv = false;
+    kitchenNpcDiners = [];
+    kitchenChefCooking = false;
+    chiefNpcAtDesk = false;
     returnDoorPos.copy(door.pos);
     returnDoorYaw = door.rotY;
 
@@ -1082,11 +1599,140 @@ function init(): void {
       if (idx !== activeIndex) r.doll.root.visible = false;
     });
     const isChapel = currentIndoorKind === 'chapel';
-    interior.root.visible = !isChapel;
+    const isGym = currentIndoorKind === 'gym';
+    const isOffice = currentIndoorKind === 'office';
+    const isLobby256 = currentIndoorKind === 'lobby256';
+    interior.root.visible = !isChapel && !isGym && !isOffice && !isLobby256;
     chapelInterior.root.visible = isChapel;
-    if (!isChapel) {
-      interior.setHasBed(door.hasBed);
+    gymInterior.root.visible = isGym;
+    officeInterior.root.visible = isOffice;
+    lobby256Interior.root.visible = isLobby256;
+    if (isLobby256) {
+      // Bright luxury lobby interior
+    } else if (isOffice) {
+      // 吊頸兔 (bean) is the Village Chief on duty behind the desk!
+      if (chiefNpcIndex >= 0 && activeIndex !== chiefNpcIndex) {
+        const chief = rabbits[chiefNpcIndex];
+        chiefNpcAtDesk = true;
+        chiefNpcSavedOutdoorPos.copy(chief.doll.root.position);
+        chiefNpcSavedOutdoorYaw = chief.doll.root.rotation.y;
+        chief.doll.root.visible = true;
+        placeActorInChiefChair(chief);
+        chief.doll.setSelected(false);
+        chiefNpcLineTimer = 1.4;
+      }
+    } else if (isGym) {
+      // Sometimes 白色粗腳兔 and/or 啡色粗腳兔 are inside practicing punches & kicks on the wooden dummies!
+      const availableMasters = gymMasterIndices.filter((idx) => idx !== activeIndex);
+      if (availableMasters.length > 0 && Math.random() < 0.78) {
+        if (availableMasters.length >= 2 && Math.random() < 0.5) {
+          availableMasters.reverse();
+        }
+        const spawnBoth = availableMasters.length >= 2 && Math.random() < 0.45;
+        const chosenMasters = spawnBoth ? availableMasters.slice(0, 2) : availableMasters.slice(0, 1);
+        // Reserve center dummy (index 1) for the player; NPCs use left (0) and/or right (2) dummies
+        const dummySlots = Math.random() < 0.5 ? [0, 2] : [2, 0];
+        chosenMasters.forEach((rabbitIndex, i) => {
+          const dummyIndex = dummySlots[i];
+          const dummy = gymInterior.dummies[dummyIndex];
+          const master = rabbits[rabbitIndex];
+          const savedPos = master.doll.root.position.clone();
+          const savedYaw = master.doll.root.rotation.y;
+          master.doll.root.visible = true;
+          master.doll.root.position.copy(dummy.spotPos);
+          master.doll.root.rotation.set(0, dummy.faceYaw, 0);
+          master.doll.setSelected(false);
+          gymNpcTrainees.push({
+            rabbitIndex,
+            dummyIndex,
+            savedPos,
+            savedYaw,
+            pose: i % 2 === 0 ? 'punch' : 'kick',
+            poseTimer: 0.9 + Math.random() * 0.8,
+            hitTimer: 0.25 + i * 0.14,
+            lineTimer: 1.8 + i * 3.0 + Math.random() * 1.5,
+            lineIndex: i * 2,
+          });
+        });
+      }
+    } else if (!isChapel) {
+      interior.setRoomStyle(roomStyle);
       interior.setSleepingVisual(false);
+      if (currentCottageIsLiving) {
+        // AI Say my name (chloe) sometimes hangs out on the sofa watching the Bunny Makeup Tutorial on TV!
+        if (sofaNpcIndex >= 0 && activeIndex !== sofaNpcIndex && Math.random() < 0.6) {
+          const chloe = rabbits[sofaNpcIndex];
+          sofaNpcWatchingTv = true;
+          sofaNpcSavedOutdoorPos.copy(chloe.doll.root.position);
+          sofaNpcSavedOutdoorYaw = chloe.doll.root.rotation.y;
+          chloe.doll.root.visible = true;
+          placeActorOnSofaSeat(chloe, interior.sofaSeatNpc);
+          chloe.doll.setSelected(false);
+          sofaNpcLineTimer = 2.2;
+          interior.setTvOn(true);
+        } else {
+          // Even when Say my name isn't here, the TV is sometimes already playing the Bunny Makeup Tutorial
+          interior.setTvOn(Math.random() < 0.55);
+        }
+      } else if (currentCottageIsKitchen) {
+        interior.setTvOn(false);
+        // Sometimes 大B (heartie), 蠢蠢 (willow), and/or 訓覺兔 (bluebell) are sitting at the dining table eating!
+        const availableDiners = kitchenDinerIndices.filter((idx) => idx !== activeIndex);
+        if (availableDiners.length > 0 && Math.random() < 0.78) {
+          // Shuffle available diners
+          for (let i = availableDiners.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [availableDiners[i], availableDiners[j]] = [availableDiners[j], availableDiners[i]];
+          }
+          const roll = Math.random();
+          const count =
+            availableDiners.length >= 3 && roll < 0.42
+              ? 3
+              : availableDiners.length >= 2 && roll < 0.76
+                ? 2
+                : 1;
+          const chosenDiners = availableDiners.slice(0, count);
+          // Shuffle seat indices (always leaves at least 1 empty chair out of 4 for the player!)
+          const seatPool = [0, 1, 2, 3];
+          for (let i = seatPool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [seatPool[i], seatPool[j]] = [seatPool[j], seatPool[i]];
+          }
+          chosenDiners.forEach((rabbitIndex, i) => {
+            const seatIndex = seatPool[i];
+            const diner = rabbits[rabbitIndex];
+            const savedPos = diner.doll.root.position.clone();
+            const savedYaw = diner.doll.root.rotation.y;
+            diner.doll.root.visible = true;
+            placeActorOnDiningSeat(diner, seatIndex);
+            diner.doll.setSelected(false);
+            kitchenNpcDiners.push({
+              rabbitIndex,
+              seatIndex,
+              savedPos,
+              savedYaw,
+              lineTimer: 1.8 + i * 2.8 + Math.random() * 1.6,
+              lineIndex: Math.floor(Math.random() * 4),
+            });
+          });
+        }
+        // Sometimes 大B 2號 (peachy) is at the open kitchen stove cooking!
+        if (kitchenChefIndex >= 0 && activeIndex !== kitchenChefIndex && Math.random() < 0.65) {
+          const chef = rabbits[kitchenChefIndex];
+          kitchenChefCooking = true;
+          kitchenChefSavedOutdoorPos.copy(chef.doll.root.position);
+          kitchenChefSavedOutdoorYaw = chef.doll.root.rotation.y;
+          chef.doll.root.visible = true;
+          chef.doll.root.position.copy(interior.kitchenCookSpot);
+          chef.doll.root.rotation.set(0, interior.kitchenCookYaw, 0);
+          chef.doll.setSelected(false);
+          chef.doll.setCookingSpatulaVisible(true);
+          kitchenChefLineTimer = 2.0 + Math.random() * 1.5;
+          kitchenChefLineIndex = Math.floor(Math.random() * 5);
+        }
+      } else {
+        interior.setTvOn(false);
+      }
     }
     scene.fog = null;
     scene.background = indoorBg;
@@ -1097,26 +1743,100 @@ function init(): void {
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
     actor.isGrounded = true;
-    actor.doll.root.position.copy(isChapel ? chapelInterior.spawnPos : interior.spawnPos);
+    actor.doll.root.position.copy(
+      isChapel
+        ? chapelInterior.spawnPos
+        : isGym
+          ? gymInterior.spawnPos
+          : isOffice
+            ? officeInterior.spawnPos
+            : isLobby256
+              ? lobby256Interior.spawnPos
+              : interior.spawnPos
+    );
     actor.doll.root.rotation.set(0, Math.PI, 0);
-    followCamera.yaw = isChapel ? 0 : 0.25;
-    followCamera.pitch = isChapel ? 0.32 : 0.42;
+    followCamera.yaw = isChapel || isGym || isOffice || isLobby256 ? 0 : 0.25;
+    followCamera.pitch = isChapel ? 0.32 : isGym ? 0.34 : isOffice || isLobby256 ? 0.24 : 0.42;
     updateCottageHudText();
   }
 
   function exitCottage(): void {
     if (!isIndoors) return;
     wakeUp();
+    stopTreadmill();
+    standFromSofa();
+    standFromDiningTable();
+    standFromToilet();
+    exitBathtub();
+    standFromChiefChair();
+    standFromLobbySofa();
+    stopGymTraining();
+    if (gymNpcTrainees.length > 0) {
+      for (const trainee of gymNpcTrainees) {
+        const master = rabbits[trainee.rabbitIndex];
+        master.doll.root.position.copy(trainee.savedPos);
+        master.doll.root.rotation.set(0, trainee.savedYaw, 0);
+      }
+      gymNpcTrainees = [];
+    }
+    if (kitchenNpcDiners.length > 0) {
+      for (const diner of kitchenNpcDiners) {
+        const bunny = rabbits[diner.rabbitIndex];
+        bunny.doll.root.position.copy(diner.savedPos);
+        bunny.doll.root.rotation.set(0, diner.savedYaw, 0);
+      }
+      kitchenNpcDiners = [];
+    }
+    if (kitchenChefCooking && kitchenChefIndex >= 0) {
+      const chef = rabbits[kitchenChefIndex];
+      chef.doll.setCookingSpatulaVisible(false);
+      chef.doll.root.position.copy(kitchenChefSavedOutdoorPos);
+      chef.doll.root.rotation.set(0, kitchenChefSavedOutdoorYaw, 0);
+      kitchenChefCooking = false;
+    }
+    if (sofaNpcWatchingTv && sofaNpcIndex >= 0) {
+      const chloe = rabbits[sofaNpcIndex];
+      chloe.doll.root.position.copy(sofaNpcSavedOutdoorPos);
+      chloe.doll.root.rotation.set(0, sofaNpcSavedOutdoorYaw, 0);
+      sofaNpcWatchingTv = false;
+    }
+    if (chiefNpcAtDesk && chiefNpcIndex >= 0) {
+      dialogueBox.close();
+      const chief = rabbits[chiefNpcIndex];
+      chief.doll.root.position.copy(chiefNpcSavedOutdoorPos);
+      chief.doll.root.rotation.set(0, chiefNpcSavedOutdoorYaw, 0);
+      chiefNpcAtDesk = false;
+    }
+    interior.setTvOn(false);
     isIndoors = false;
     currentIndoorKind = 'cottage';
     currentCottageHasBed = false;
+    currentCottageIsLiving = false;
+    currentCottageIsKitchen = false;
+    currentCottageIsBathroom = false;
+    nearDiningSeatIndex = -1;
+    nearClockDoor = false;
+    nearToilet = false;
+    nearBathtub = false;
     nearBed = false;
+    nearTreadmill = false;
+    nearSofa = false;
+    nearTv = false;
+    nearChiefDesk = false;
+    nearLobbyReception = false;
+    nearLobbySofa = false;
     nearAngelStatue = false;
+    nearIndoorExit = false;
+    cottagePromptEl.classList.add('hidden');
     angelBlessingTimer = 0;
+    nearGymDummyIndex = -1;
     nearIndoorExit = false;
 
     interior.root.visible = false;
     chapelInterior.root.visible = false;
+    gymInterior.root.visible = false;
+    officeInterior.root.visible = false;
+    lobby256Interior.root.visible = false;
     village.root.visible = true;
     car.root.visible = true;
     bike.root.visible = true;
@@ -1157,12 +1877,70 @@ function init(): void {
         } else if (nearIndoorExit) {
           exitCottage();
         }
+      } else if (currentIndoorKind === 'lobby256') {
+        if (isSittingInLobbySofa) {
+          standFromLobbySofa();
+        } else if (nearLobbyReception) {
+          ringLobbyConciergeBell();
+        } else if (nearLobbySofa) {
+          sitOnLobbySofa();
+        } else if (nearIndoorExit) {
+          exitCottage();
+        }
+      } else if (currentIndoorKind === 'office') {
+        if (isSittingInChiefChair) {
+          standFromChiefChair();
+        } else if (nearChiefDesk) {
+          if (chiefNpcAtDesk) {
+            greetVillageChief();
+          } else {
+            sitInChiefChair();
+          }
+        } else if (nearIndoorExit) {
+          exitCottage();
+        }
+      } else if (currentIndoorKind === 'gym') {
+        if (playerGymDummyIndex >= 0) {
+          stopGymTraining();
+        } else if (nearGymDummyIndex >= 0) {
+          startGymTraining(nearGymDummyIndex);
+        } else if (nearIndoorExit) {
+          exitCottage();
+        }
       } else if (isSleeping) {
         wakeUp();
+      } else if (isRunningTreadmill) {
+        stopTreadmill();
+      } else if (isSittingOnSofa) {
+        standFromSofa();
+      } else if (playerDiningSeatIndex >= 0) {
+        standFromDiningTable();
+      } else if (isUsingToilet) {
+        standFromToilet();
+      } else if (isTakingBath) {
+        exitBathtub();
       } else if (nearBed) {
         startSleeping();
+      } else if (nearTreadmill) {
+        startTreadmill();
+      } else if (nearSofa) {
+        sitOnSofa();
+      } else if (nearClockDoor) {
+        enterKitchenBathroom();
+      } else if (nearToilet) {
+        sitOnToilet();
+      } else if (nearBathtub) {
+        enterBathtub();
+      } else if (nearDiningSeatIndex >= 0) {
+        sitAtDiningTable(nearDiningSeatIndex);
+      } else if (nearTv) {
+        toggleLivingTv();
       } else if (nearIndoorExit) {
-        exitCottage();
+        if (currentCottageIsBathroom) {
+          exitBathroomToKitchen();
+        } else {
+          exitCottage();
+        }
       }
     } else if (nearDoor) {
       enterCottage(nearDoor);
@@ -1180,19 +1958,107 @@ function init(): void {
           cottageActionBtn.textContent = tr.cottage.exitChapelPrompt;
           cottageStatusEl.textContent = '';
         }
+      } else if (currentIndoorKind === 'lobby256') {
+        if (isSittingInLobbySofa) {
+          cottageActionBtn.textContent = tr.cottage.standLobbySofaPrompt;
+          cottageStatusEl.textContent = tr.cottage.lobbySofaStatus;
+        } else if (nearLobbyReception) {
+          cottageActionBtn.textContent = tr.cottage.ringConciergePrompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearLobbySofa) {
+          cottageActionBtn.textContent = tr.cottage.sitLobbySofaPrompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearIndoorExit) {
+          cottageActionBtn.textContent = tr.cottage.exitLobby256Prompt;
+          cottageStatusEl.textContent = '';
+        }
+      } else if (currentIndoorKind === 'office') {
+        if (isSittingInChiefChair) {
+          cottageActionBtn.textContent = tr.cottage.standChiefChairPrompt;
+          cottageStatusEl.textContent = tr.cottage.chiefChairStatus;
+        } else if (nearChiefDesk) {
+          cottageActionBtn.textContent = chiefNpcAtDesk
+            ? tr.cottage.greetChiefPrompt
+            : tr.cottage.sitChiefChairPrompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearIndoorExit) {
+          cottageActionBtn.textContent = tr.cottage.exitOfficePrompt;
+          cottageStatusEl.textContent = '';
+        }
+      } else if (currentIndoorKind === 'gym') {
+        if (playerGymDummyIndex >= 0) {
+          cottageActionBtn.textContent = tr.cottage.stopTrainDummyPrompt;
+          cottageStatusEl.textContent = `${tr.cottage.trainingDummyStatus}${playerGymCombo} 🥊🔥`;
+        } else if (nearGymDummyIndex >= 0) {
+          cottageActionBtn.textContent = tr.cottage.trainDummyPrompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearIndoorExit) {
+          cottageActionBtn.textContent = tr.cottage.exitGymPrompt;
+          cottageStatusEl.textContent = '';
+        }
       } else if (isSleeping) {
         cottageActionBtn.textContent = tr.cottage.wakePrompt;
         cottageStatusEl.textContent = tr.cottage.sleepingStatus;
+      } else if (isRunningTreadmill) {
+        cottageActionBtn.textContent = tr.cottage.stopTreadmillPrompt;
+        cottageStatusEl.textContent = tr.cottage.treadmillRunningStatus;
+      } else if (isSittingOnSofa) {
+        cottageActionBtn.textContent = tr.cottage.standSofaPrompt;
+        cottageStatusEl.textContent = interior.isTvOn()
+          ? tr.cottage.sofaWatchingStatus
+          : tr.cottage.sofaRelaxStatus;
+      } else if (playerDiningSeatIndex >= 0) {
+        cottageActionBtn.textContent = tr.cottage.standDiningPrompt;
+        cottageStatusEl.textContent = tr.cottage.diningStatus;
+      } else if (isUsingToilet) {
+        cottageActionBtn.textContent = tr.cottage.standToiletPrompt;
+        cottageStatusEl.textContent = tr.cottage.toiletStatus;
+      } else if (isTakingBath) {
+        cottageActionBtn.textContent = tr.cottage.exitBathPrompt;
+        cottageStatusEl.textContent = tr.cottage.bathStatus;
       } else if (nearBed) {
         cottageActionBtn.textContent = tr.cottage.sleepPrompt;
         cottageStatusEl.textContent = '';
+      } else if (nearTreadmill) {
+        cottageActionBtn.textContent = tr.cottage.runTreadmillPrompt;
+        cottageStatusEl.textContent = '';
+      } else if (nearSofa) {
+        cottageActionBtn.textContent = tr.cottage.sitSofaPrompt;
+        cottageStatusEl.textContent = '';
+      } else if (nearClockDoor) {
+        cottageActionBtn.textContent = tr.cottage.enterBathroomPrompt;
+        cottageStatusEl.textContent = '';
+      } else if (nearToilet) {
+        cottageActionBtn.textContent = tr.cottage.sitToiletPrompt;
+        cottageStatusEl.textContent = '';
+      } else if (nearBathtub) {
+        cottageActionBtn.textContent = tr.cottage.enterBathPrompt;
+        cottageStatusEl.textContent = '';
+      } else if (nearDiningSeatIndex >= 0) {
+        cottageActionBtn.textContent = tr.cottage.sitDiningPrompt;
+        cottageStatusEl.textContent = '';
+      } else if (nearTv) {
+        cottageActionBtn.textContent = interior.isTvOn()
+          ? tr.cottage.tvTurnOffPrompt
+          : tr.cottage.tvTurnOnPrompt;
+        cottageStatusEl.textContent = '';
       } else if (nearIndoorExit) {
-        cottageActionBtn.textContent = tr.cottage.exitPrompt;
+        cottageActionBtn.textContent = currentCottageIsBathroom
+          ? tr.cottage.exitBathroomPrompt
+          : tr.cottage.exitPrompt;
         cottageStatusEl.textContent = '';
       }
     } else if (nearDoor) {
       cottageActionBtn.textContent =
-        nearDoor.kind === 'chapel' ? tr.cottage.enterChapelPrompt : tr.cottage.enterPrompt;
+        nearDoor.kind === 'chapel'
+          ? tr.cottage.enterChapelPrompt
+          : nearDoor.kind === 'gym'
+            ? tr.cottage.enterGymPrompt
+            : nearDoor.kind === 'office'
+              ? tr.cottage.enterOfficePrompt
+              : nearDoor.kind === 'lobby256'
+                ? tr.cottage.enterLobby256Prompt
+                : tr.cottage.enterPrompt;
       cottageStatusEl.textContent = '';
     }
   }
@@ -1327,6 +2193,28 @@ function init(): void {
       !actor.isNpcBiking &&
       !actor.isOnBus &&
       !actor.isRepairingLamp &&
+      !actor.isReplacingBbqFood &&
+      !actor.isInStallEvent &&
+      !actor.isInCatwalkEvent &&
+      actor.vehicleTransition === null &&
+      actor.knockedDownTimer <= 0
+    );
+  }
+
+  function isActorFreeForBbqReplace(actor: RabbitActor): boolean {
+    if (rabbits[activeIndex] === actor) return false;
+    return (
+      !actor.staysAtHome &&
+      !actor.photoPoseActive &&
+      !actor.talkingToPlayer &&
+      actor.interactionMode === 'none' &&
+      !actor.inRingMatch &&
+      !actor.isNpcDriving &&
+      !actor.isNpcBiking &&
+      !actor.isOnBus &&
+      !actor.isOnFerrisWheel &&
+      !actor.isRepairingLamp &&
+      !actor.isReplacingBbqFood &&
       !actor.isInStallEvent &&
       !actor.isInCatwalkEvent &&
       actor.vehicleTransition === null &&
@@ -2229,7 +3117,9 @@ function init(): void {
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.isOnFerrisWheel ||
         r.isRepairingLamp ||
+        r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.vehicleTransition
@@ -2416,6 +3306,1054 @@ function init(): void {
   busPassengerBtn.addEventListener('click', handleBusPassengerBtn);
   busBoardBtn.addEventListener('click', () => boardNearbyBunniesOntoBus(4));
 
+  // --- London Eye Ferris Wheel ("兔兔之眼 摩天輪") Riding & Sequential All-Rabbits Boarding ---
+  interface FerrisRiderState {
+    phase: 'queued' | 'boarding' | 'riding';
+    capsuleIndex: number;
+    seatIndex: 0 | 1;
+    hopProgress: number;
+    hopStartPos: THREE.Vector3;
+    lineCooldown: number;
+    invitedByPlayer: boolean;
+    rideTimer: number;
+  }
+
+  const ferrisRiders = new Map<RabbitActor, FerrisRiderState>();
+  const ferrisQueue: RabbitActor[] = [];
+  const ferrisTmpPos = new THREE.Vector3();
+  const ferrisCapPos = new THREE.Vector3();
+  let nearFerrisWheel = false;
+  let ferrisHudRefreshTimer = 0;
+  let ferrisAutoSpawnTimer = 7.5;
+
+  // --- 大B (heartie) Romantic Ferris Wheel Proposal to 蠢蠢 (willow) ---
+  type FerrisProposalPhase =
+    | 'idle'
+    | 'calling'
+    | 'boarding'
+    | 'rising'
+    | 'proposing'
+    | 'accepted'
+    | 'forgot';
+
+  interface FerrisProposalState {
+    phase: FerrisProposalPhase;
+    bigB: RabbitActor | null;
+    chunchun: RabbitActor | null;
+    capsuleIndex: number;
+    timer: number;
+    subStage: number;
+  }
+
+  const ferrisProposal: FerrisProposalState = {
+    phase: 'idle',
+    bigB: null,
+    chunchun: null,
+    capsuleIndex: -1,
+    timer: 0,
+    subStage: 0,
+  };
+
+  function isCapsuleAtTop(capsuleIndex: number, toleranceRad = 0.34): boolean {
+    const ang = village.londonEye.getCapsuleWorldAngle(capsuleIndex);
+    let diff = ang - Math.PI / 2;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    return Math.abs(diff) <= toleranceRad;
+  }
+
+  function cancelFerrisProposal(keepChunchunOnWheel = false): void {
+    if (ferrisProposal.phase === 'idle') return;
+    if (ferrisProposal.bigB) {
+      ferrisProposal.bigB.doll.setProposalRingVisible(false);
+    }
+    if (
+      ferrisProposal.chunchun &&
+      (!keepChunchunOnWheel || ferrisProposal.phase === 'calling')
+    ) {
+      if (ferrisProposal.phase === 'calling') {
+        ferrisProposal.chunchun.isOnFerrisWheel = false;
+        ferrisProposal.chunchun.velocity.set(0, 0, 0);
+        ferrisProposal.chunchun.pauseTimer = 0.6;
+      } else if (!keepChunchunOnWheel) {
+        detachNpcFromFerrisWheel(ferrisProposal.chunchun, false);
+      }
+    }
+    ferrisProposal.phase = 'idle';
+    ferrisProposal.bigB = null;
+    ferrisProposal.chunchun = null;
+    ferrisProposal.capsuleIndex = -1;
+    ferrisProposal.timer = 0;
+    ferrisProposal.subStage = 0;
+    updateFerrisHudText();
+  }
+
+  function startFerrisProposal(): void {
+    if (ferrisProposal.phase !== 'idle') return;
+    const activeActor = rabbits[activeIndex];
+    if (!activeActor || activeActor.doll.config.id !== 'heartie') return;
+    if (!isPlayerOnFerrisWheel()) return;
+    const bigBState = ferrisRiders.get(activeActor);
+    if (!bigBState || bigBState.capsuleIndex < 0) return;
+
+    const chunchun = rabbits.find((r) => r.doll.config.id === 'willow');
+    if (!chunchun) return;
+
+    // Resume gentle rotation if the wheel was paused so they actually reach the top & bottom!
+    if (village.londonEye.getSpeedMode() === 'paused') {
+      village.londonEye.setSpeedMode('normal');
+    }
+
+    const tr = t().ferris;
+    const targetCap = bigBState.capsuleIndex;
+    const existingChunchunState = ferrisRiders.get(chunchun);
+
+    // If another NPC is sharing 大B's capsule, politely relocate them so 蠢蠢 sits right beside 大B!
+    for (const [otherActor, otherSt] of ferrisRiders.entries()) {
+      if (
+        otherActor !== activeActor &&
+        otherActor !== chunchun &&
+        otherSt.capsuleIndex === targetCap &&
+        (otherSt.phase === 'riding' || otherSt.phase === 'boarding')
+      ) {
+        let altCap = village.londonEye.findClosestBottomCapsule(
+          (idx) => idx !== targetCap && countCapsuleRiders(idx) === 0
+        );
+        if (altCap < 0) {
+          altCap = village.londonEye.findClosestBottomCapsule(
+            (idx) => idx !== targetCap && findFreeSeatInCapsule(idx) >= 0
+          );
+        }
+        if (altCap >= 0) {
+          const altSeat = findFreeSeatInCapsule(altCap);
+          if (altSeat !== -1) {
+            otherSt.capsuleIndex = altCap;
+            otherSt.seatIndex = altSeat;
+          } else {
+            detachNpcFromFerrisWheel(otherActor, true);
+          }
+        } else {
+          detachNpcFromFerrisWheel(otherActor, true);
+        }
+      }
+    }
+
+    ferrisProposal.bigB = activeActor;
+    ferrisProposal.chunchun = chunchun;
+    ferrisProposal.capsuleIndex = targetCap;
+    ferrisProposal.timer = 0;
+    ferrisProposal.subStage = 0;
+
+    if (
+      existingChunchunState &&
+      existingChunchunState.capsuleIndex === targetCap &&
+      (existingChunchunState.phase === 'riding' || existingChunchunState.phase === 'boarding')
+    ) {
+      // 蠢蠢 is already in 大B's capsule!
+      existingChunchunState.invitedByPlayer = true;
+      existingChunchunState.rideTimer = 999;
+      ferrisProposal.phase = existingChunchunState.phase === 'boarding' ? 'boarding' : 'rising';
+      activeActor.dialogueCloud.showTemporaryLine(tr.proposeCallBigBLine, 3.6);
+    } else {
+      // Detach 蠢蠢 from whatever she was doing (even another capsule or queue) and summon her over!
+      detachNpcFromFerrisWheel(chunchun, false);
+      detachNpcForPhoto(chunchun);
+      cancelNpcBbq(chunchun);
+      cancelNpcPark(chunchun);
+      cancelNpcPond(chunchun);
+      cancelNpcMulledWine(chunchun);
+      cancelNpcClothingStall(chunchun);
+      if (chunchun.interactionMode !== 'none' || chunchun.inRingMatch) {
+        clearInteraction(chunchun, false);
+      }
+      chunchun.inRingMatch = false;
+      chunchun.ringState = 'none';
+      chunchun.chapelDutyActive = false;
+      chunchun.knockedDownTimer = 0;
+      chunchun.kungfuPose = 'none';
+      chunchun.kungfuTimer = 0;
+      chunchun.laiseeTimer = 0;
+      chunchun.laiseeTargetPos = null;
+      chunchun.flyTimer = 0;
+      chunchun.pauseTimer = 0;
+      chunchun.velocity.set(0, 0, 0);
+      chunchun.verticalVelocity = 0;
+      chunchun.isGrounded = true;
+      chunchun.isOnFerrisWheel = true;
+
+      ferrisProposal.phase = 'calling';
+      activeActor.dialogueCloud.showTemporaryLine(tr.proposeCallBigBLine, 3.8);
+      chunchun.dialogueCloud.showTemporaryLine(tr.proposeChunChunComeLine, 3.6);
+    }
+    updateFerrisHudText();
+  }
+
+  function pickFerrisLine(lines: string[]): string {
+    return lines[Math.floor(Math.random() * lines.length)];
+  }
+
+  function isPlayerOnFerrisWheel(): boolean {
+    const st = ferrisRiders.get(rabbits[activeIndex]);
+    return st !== undefined && (st.phase === 'riding' || st.phase === 'boarding');
+  }
+
+  function countCapsuleRiders(capsuleIndex: number): number {
+    let count = 0;
+    for (const st of ferrisRiders.values()) {
+      if ((st.phase === 'riding' || st.phase === 'boarding') && st.capsuleIndex === capsuleIndex) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  function findFreeSeatInCapsule(capsuleIndex: number): 0 | 1 | -1 {
+    let seat0Taken = false;
+    let seat1Taken = false;
+    for (const st of ferrisRiders.values()) {
+      if ((st.phase === 'riding' || st.phase === 'boarding') && st.capsuleIndex === capsuleIndex) {
+        if (st.seatIndex === 0) seat0Taken = true;
+        if (st.seatIndex === 1) seat1Taken = true;
+      }
+    }
+    if (!seat0Taken) return 0;
+    if (!seat1Taken) return 1;
+    return -1;
+  }
+
+  function detachNpcFromFerrisWheel(actor: RabbitActor, placeOnExitDeck = false): void {
+    const qIdx = ferrisQueue.indexOf(actor);
+    if (qIdx >= 0) ferrisQueue.splice(qIdx, 1);
+    const hadState = ferrisRiders.delete(actor);
+    if (hadState || actor.isOnFerrisWheel) {
+      actor.isOnFerrisWheel = false;
+      if (placeOnExitDeck) {
+        const angle = (Math.random() - 0.5) * 1.4;
+        const radius = 0.8 + Math.random() * 1.8;
+        const ex = village.londonEye.exitSpot.x + Math.cos(angle) * radius;
+        const ez = village.londonEye.exitSpot.z + Math.sin(angle) * radius;
+        actor.doll.root.position.set(ex, village.londonEye.exitSpot.y, ez);
+        actor.doll.root.rotation.set(0, Math.PI, 0);
+        actor.velocity.set(0, 0, 0);
+        actor.verticalVelocity = 0;
+        actor.isGrounded = true;
+      }
+    }
+  }
+
+  function updateFerrisHudText(): void {
+    const tr = t().ferris;
+    const activeActor = rabbits[activeIndex];
+    const playerState = ferrisRiders.get(activeActor);
+    const playerRiding =
+      playerState !== undefined &&
+      (playerState.phase === 'riding' || playerState.phase === 'boarding');
+
+    ferrisToggleBtn.textContent = playerRiding ? tr.exitPrompt : tr.enterPrompt;
+
+    const isBigB = activeActor.doll.config.id === 'heartie';
+    const showProposeBtn = playerRiding && isBigB;
+    ferrisProposeBtn.classList.toggle('hidden', !showProposeBtn);
+    if (showProposeBtn) {
+      if (ferrisProposal.phase === 'idle') {
+        ferrisProposeBtn.textContent = tr.proposeBtn;
+        ferrisProposeBtn.disabled = false;
+      } else if (ferrisProposal.phase === 'calling' || ferrisProposal.phase === 'boarding') {
+        ferrisProposeBtn.textContent = tr.proposeWaitingBtn;
+        ferrisProposeBtn.disabled = true;
+      } else if (ferrisProposal.phase === 'rising') {
+        ferrisProposeBtn.textContent = tr.proposeRisingBtn;
+        ferrisProposeBtn.disabled = true;
+      } else {
+        ferrisProposeBtn.textContent = tr.proposeSuccessBtn;
+        ferrisProposeBtn.disabled = true;
+      }
+    }
+
+    const speedMode = village.londonEye.getSpeedMode();
+    ferrisSpeedBtn.textContent =
+      speedMode === 'turbo'
+        ? tr.speedTurboBtn
+        : speedMode === 'fast'
+          ? tr.speedFastBtn
+          : speedMode === 'paused'
+            ? tr.speedPausedBtn
+            : tr.speedNormalBtn;
+
+    let aboardNpcCount = 0;
+    let queuedCount = 0;
+    for (const [actor, st] of ferrisRiders.entries()) {
+      if (actor === activeActor) continue;
+      if (st.phase === 'queued') queuedCount++;
+      else aboardNpcCount++;
+    }
+    const totalOtherRabbits = Math.max(0, rabbits.length - 1);
+    const allOthersAboard = aboardNpcCount >= totalOtherRabbits && queuedCount === 0;
+
+    if (allOthersAboard && totalOtherRabbits > 0) {
+      ferrisBoardAllBtn.textContent = `${tr.allAboardBtn} (${aboardNpcCount}/${totalOtherRabbits})`;
+      ferrisBoardAllBtn.disabled = true;
+    } else if (queuedCount > 0) {
+      ferrisBoardAllBtn.textContent = `${tr.boardingBtn} (${aboardNpcCount}/${totalOtherRabbits})`;
+      ferrisBoardAllBtn.disabled = true;
+    } else {
+      ferrisBoardAllBtn.textContent =
+        aboardNpcCount > 0
+          ? `${tr.boardAllBtn} (${aboardNpcCount}/${totalOtherRabbits})`
+          : tr.boardAllBtn;
+      ferrisBoardAllBtn.disabled = false;
+    }
+
+    const hasAnyNpcOnWheel = aboardNpcCount > 0 || queuedCount > 0;
+    ferrisUnloadBtn.textContent = tr.unloadAllBtn;
+    ferrisUnloadBtn.classList.toggle('hidden', !hasAnyNpcOnWheel);
+
+    if (playerRiding && playerState && playerState.capsuleIndex >= 0) {
+      const h = Math.round(village.londonEye.getCapsuleHeight(playerState.capsuleIndex));
+      if (activeActor.dizzy > 0.08) {
+        const pct = Math.min(99, Math.round(activeActor.dizzy * 100));
+        ferrisStatusEl.textContent = `${tr.heightLabel} ${h}m · ${tr.dizzyLabel} 😵‍💫 ${pct}%`;
+      } else if (isBigB && (ferrisProposal.phase === 'calling' || ferrisProposal.phase === 'boarding')) {
+        ferrisStatusEl.textContent = `${tr.heightLabel} ${h}m · ${tr.proposeStatusWaiting}`;
+      } else if (isBigB && ferrisProposal.phase === 'rising') {
+        ferrisStatusEl.textContent = `${tr.heightLabel} ${h}m · ${tr.proposeStatusRising}`;
+      } else if (isBigB && (ferrisProposal.phase === 'proposing' || ferrisProposal.phase === 'accepted')) {
+        ferrisStatusEl.textContent = `${tr.heightLabel} ${h}m · ${tr.proposeStatusAccepted}`;
+      } else {
+        ferrisStatusEl.textContent =
+          queuedCount > 0
+            ? `${tr.heightLabel} ${h}m · ${tr.queueStatus} ${queuedCount}`
+            : `${tr.heightLabel} ${h}m ✨`;
+      }
+    } else if (queuedCount > 0) {
+      ferrisStatusEl.textContent = `${tr.queueStatus} ${queuedCount} 🎡`;
+    } else {
+      ferrisStatusEl.textContent = '';
+    }
+  }
+
+  function enterFerrisWheelAsPlayer(): void {
+    if (
+      isPlayerOnFerrisWheel() ||
+      playerSpinnerSeatIndex >= 0 ||
+      playerSwingSeatIndex >= 0 ||
+      playerSeesawSeatIndex >= 0 ||
+      playerSpinnerKnockedTimer > 0 ||
+      isIndoors ||
+      isDriving ||
+      isBiking ||
+      playerBusRole !== 'none' ||
+      isWeddingPhotoActive ||
+      dialogueBox.isOpen()
+    ) {
+      return;
+    }
+    if (isRoasting) stopRoasting();
+    if (isFishing) stopFishing();
+    stopMulledWine();
+    playerSlidePhase = 'none';
+
+    const actor = rabbits[activeIndex];
+    const qIdx = ferrisQueue.indexOf(actor);
+    if (qIdx >= 0) ferrisQueue.splice(qIdx, 1);
+
+    village.londonEye.updateMatrixWorld();
+    // Prefer an empty capsule near the bottom; if all 18 have 1 bunny, share the closest bottom capsule!
+    let capIdx = village.londonEye.findClosestBottomCapsule((idx) => countCapsuleRiders(idx) === 0);
+    if (capIdx < 0) {
+      capIdx = village.londonEye.findClosestBottomCapsule((idx) => findFreeSeatInCapsule(idx) >= 0);
+    }
+    if (capIdx < 0) return;
+    const seatIdx = findFreeSeatInCapsule(capIdx);
+    if (seatIdx === -1) return;
+
+    actor.isOnFerrisWheel = true;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    ferrisRiders.set(actor, {
+      phase: 'boarding',
+      capsuleIndex: capIdx,
+      seatIndex: seatIdx,
+      hopProgress: 0,
+      hopStartPos: actor.doll.root.position.clone(),
+      lineCooldown: 6 + Math.random() * 5,
+      invitedByPlayer: true,
+      rideTimer: 999,
+    });
+    actor.dialogueCloud.showTemporaryLine(pickFerrisLine(t().ferris.boardLines), 3.2);
+    updateFerrisHudText();
+  }
+
+  const FERRIS_BOTTOM_EXIT_TOLERANCE_RAD = 0.35;
+
+  function launchRabbitFromFerrisSeat(
+    actor: RabbitActor,
+    st: FerrisRiderState,
+    isPlayer: boolean
+  ): void {
+    village.londonEye.updateMatrixWorld();
+    if (st.phase !== 'riding') {
+      const cap = village.londonEye.capsules[st.capsuleIndex];
+      if (cap) {
+        const seatAnchor = cap.seats[st.seatIndex];
+        seatAnchor.getWorldPosition(ferrisTmpPos);
+        const rabbitScale = actor.doll.config.scale ?? 1;
+        ferrisTmpPos.y -= 0.56 * rabbitScale;
+        actor.doll.root.position.copy(ferrisTmpPos);
+      }
+    }
+
+    // Leap forward (North, -Z) out of the open panoramic front of the pod!
+    actor.doll.root.position.y += 0.25;
+    actor.doll.root.position.z -= 0.35;
+
+    const outwardX = THREE.MathUtils.clamp(
+      (actor.doll.root.position.x - village.londonEye.center.x) * 0.14,
+      -2.0,
+      2.0
+    );
+    const jumpVx = isPlayer
+      ? outwardX * 0.6
+      : outwardX + (Math.random() - 0.5) * 2.4;
+    const jumpVz = isPlayer ? -5.8 : -(4.6 + Math.random() * 2.4);
+    const jumpVy = isPlayer ? 7.4 : 6.2 + Math.random() * 2.2;
+
+    actor.doll.root.rotation.set(0, Math.atan2(jumpVx, jumpVz), 0);
+    actor.velocity.set(0, 0, 0);
+    actor.knockVelocity.set(jumpVx, 0, jumpVz);
+    actor.verticalVelocity = jumpVy;
+    actor.isGrounded = false;
+    actor.flyTimer = 0;
+    actor.flyCooldown = Math.max(actor.flyCooldown, 4.5);
+  }
+
+  function exitFerrisWheelAsPlayer(): void {
+    const actor = rabbits[activeIndex];
+    if (!isPlayerOnFerrisWheel()) return;
+    if (ferrisProposal.bigB === actor) {
+      cancelFerrisProposal(true);
+    }
+    const st = ferrisRiders.get(actor);
+    const isNearBottom =
+      !st ||
+      st.capsuleIndex < 0 ||
+      village.londonEye.isCapsuleAtBoardingGate(st.capsuleIndex, FERRIS_BOTTOM_EXIT_TOLERANCE_RAD);
+    ferrisRiders.delete(actor);
+    actor.isOnFerrisWheel = false;
+
+    if (isNearBottom || !st) {
+      actor.doll.root.position.copy(village.londonEye.exitSpot);
+      actor.doll.root.rotation.set(0, Math.PI, 0);
+      actor.velocity.set(0, 0, 0);
+      actor.knockVelocity.set(0, 0, 0);
+      actor.verticalVelocity = 3.0;
+      actor.isGrounded = false;
+    } else {
+      launchRabbitFromFerrisSeat(actor, st, true);
+    }
+    actor.dialogueCloud.showTemporaryLine(pickFerrisLine(t().ferris.exitLines), 2.8);
+    updateFerrisHudText();
+  }
+
+  function toggleFerrisWheel(): void {
+    if (isPlayerOnFerrisWheel()) {
+      exitFerrisWheelAsPlayer();
+    } else if (nearFerrisWheel) {
+      enterFerrisWheelAsPlayer();
+    }
+  }
+
+  function cycleFerrisSpeed(): void {
+    if (!isPlayerOnFerrisWheel() && !nearFerrisWheel) return;
+    village.londonEye.cycleSpeedMode();
+    updateFerrisHudText();
+  }
+
+  function callAllRabbitsToFerrisWheel(): void {
+    if (!isPlayerOnFerrisWheel() && !nearFerrisWheel) return;
+    const activeActor = rabbits[activeIndex];
+    const boardingSpot = village.londonEye.boardingSpot;
+
+    const candidates = rabbits
+      .filter(
+        (r) =>
+          r !== activeActor &&
+          !ferrisRiders.has(r) &&
+          !(ferrisProposal.phase !== 'idle' && r === ferrisProposal.chunchun)
+      )
+      .sort(
+        (a, b) =>
+          a.doll.root.position.distanceToSquared(boardingSpot) -
+          b.doll.root.position.distanceToSquared(boardingSpot)
+      );
+
+    if (candidates.length === 0) {
+      updateFerrisHudText();
+      return;
+    }
+
+    // If the wheel was paused, resume normal rotation so capsules arrive smoothly for boarding!
+    if (village.londonEye.getSpeedMode() === 'paused') {
+      village.londonEye.setSpeedMode('normal');
+    }
+
+    const tr = t().ferris;
+    candidates.forEach((actor, i) => {
+      detachNpcForPhoto(actor);
+      cancelNpcBbq(actor);
+      cancelNpcPark(actor);
+      cancelNpcPond(actor);
+      cancelNpcMulledWine(actor);
+      cancelNpcClothingStall(actor);
+      if (actor.interactionMode !== 'none' || actor.inRingMatch) {
+        clearInteraction(actor, false);
+      }
+      actor.inRingMatch = false;
+      actor.ringState = 'none';
+      actor.chapelDutyActive = false;
+      actor.knockedDownTimer = 0;
+      actor.kungfuPose = 'none';
+      actor.kungfuTimer = 0;
+      actor.laiseeTimer = 0;
+      actor.laiseeTargetPos = null;
+      actor.flyTimer = 0;
+      actor.pauseTimer = 0;
+      actor.velocity.set(0, 0, 0);
+      actor.verticalVelocity = 0;
+      actor.isGrounded = true;
+      actor.isOnFerrisWheel = true;
+
+      ferrisQueue.push(actor);
+      ferrisRiders.set(actor, {
+        phase: 'queued',
+        capsuleIndex: -1,
+        seatIndex: 0,
+        hopProgress: 0,
+        hopStartPos: actor.doll.root.position.clone(),
+        lineCooldown: 5 + Math.random() * 7,
+        invitedByPlayer: true,
+        rideTimer: 999,
+      });
+
+      if (i < 4) {
+        actor.dialogueCloud.showTemporaryLine(pickFerrisLine(tr.callLines), 3.2);
+      }
+    });
+
+    updateFerrisHudText();
+  }
+
+  function unloadAllFerrisRabbits(): void {
+    if (ferrisProposal.phase !== 'idle') {
+      cancelFerrisProposal(false);
+    }
+    const activeActor = rabbits[activeIndex];
+    const exitBase = village.londonEye.exitSpot;
+    let unloaded = 0;
+    let deckExitIdx = 0;
+    const toRemove: Array<[RabbitActor, FerrisRiderState]> = [];
+    for (const [actor, st] of ferrisRiders.entries()) {
+      if (actor !== activeActor) {
+        toRemove.push([actor, st]);
+      }
+    }
+    const tr = t().ferris;
+    toRemove.forEach(([actor, st]) => {
+      const qIdx = ferrisQueue.indexOf(actor);
+      if (qIdx >= 0) ferrisQueue.splice(qIdx, 1);
+      ferrisRiders.delete(actor);
+      actor.isOnFerrisWheel = false;
+
+      if (st.phase === 'queued') {
+        actor.velocity.set(0, 0, 0);
+        actor.knockVelocity.set(0, 0, 0);
+        actor.verticalVelocity = 0;
+        actor.pauseTimer = 0.6 + Math.random() * 1.0;
+      } else {
+        const isNearBottom =
+          st.capsuleIndex < 0 ||
+          village.londonEye.isCapsuleAtBoardingGate(st.capsuleIndex, FERRIS_BOTTOM_EXIT_TOLERANCE_RAD);
+        if (isNearBottom) {
+          // Fan bottom-gate rabbits cleanly along the promenade/plaza in front of the wheel
+          const row = Math.floor(deckExitIdx / 6);
+          const col = deckExitIdx % 6;
+          deckExitIdx++;
+          const fx = exitBase.x - 1.8 - col * 1.15;
+          const fz = exitBase.z - 2.6 - row * 1.25;
+          const fy = Math.max(getTerrainHeight(fx, fz), getLondonEyeFloorHeight(fx, fz));
+          actor.doll.root.position.set(fx, fy, fz);
+          actor.doll.root.rotation.set(0, Math.PI, 0);
+          actor.velocity.set(0, 0, 0);
+          actor.knockVelocity.set(0, 0, 0);
+          actor.verticalVelocity = 0;
+          actor.isGrounded = true;
+          actor.pauseTimer = 0.8 + Math.random() * 1.4;
+        } else {
+          // Not near the bottom — leap straight out of the capsule seat!
+          launchRabbitFromFerrisSeat(actor, st, false);
+          actor.pauseTimer = 0.8 + Math.random() * 1.4;
+        }
+      }
+      if (unloaded < 3) {
+        actor.dialogueCloud.showTemporaryLine(pickFerrisLine(tr.exitLines), 3.0);
+      }
+      unloaded++;
+    });
+    updateFerrisHudText();
+  }
+
+  function updateFerrisWheelQueueAndBoarding(dt: number, elapsed: number): void {
+    // Clean any stale entries from ferrisQueue
+    for (let i = ferrisQueue.length - 1; i >= 0; i--) {
+      const st = ferrisRiders.get(ferrisQueue[i]);
+      if (!st || st.phase !== 'queued') {
+        ferrisQueue.splice(i, 1);
+      }
+    }
+
+    // Handle 大B's Ferris wheel proposal: 蠢蠢 hurries over and leaps right into 大B's capsule!
+    if (ferrisProposal.phase === 'calling' && ferrisProposal.chunchun && ferrisProposal.bigB) {
+      const chunchun = ferrisProposal.chunchun;
+      const bigBState = ferrisRiders.get(ferrisProposal.bigB);
+      if (!bigBState || bigBState.capsuleIndex < 0) {
+        cancelFerrisProposal(false);
+      } else {
+        const spot = village.londonEye.boardingSpot;
+        const pos = chunchun.doll.root.position;
+        const dx = spot.x - pos.x;
+        const dz = spot.z - pos.z;
+        const dist = Math.hypot(dx, dz);
+
+        if (dist > 2.3) {
+          const runSpeed = dist > 8 ? 7.4 : 5.6;
+          const step = Math.min(dist, runSpeed * dt);
+          const nx = dx / dist;
+          const nz = dz / dist;
+          pos.x += nx * step;
+          pos.z += nz * step;
+          const floorY = Math.max(getTerrainHeight(pos.x, pos.z), getLondonEyeFloorHeight(pos.x, pos.z));
+          pos.y += (floorY - pos.y) * (1 - Math.exp(-12 * dt));
+
+          const targetYaw = Math.atan2(nx, nz);
+          const diff = Math.atan2(
+            Math.sin(targetYaw - chunchun.doll.root.rotation.y),
+            Math.cos(targetYaw - chunchun.doll.root.rotation.y)
+          );
+          chunchun.doll.root.rotation.y += diff * (1 - Math.exp(-12 * dt));
+          chunchun.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: runSpeed,
+            maxSpeed: 7.4,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            expression: 'happy',
+          });
+        } else {
+          // Arrived at the Ferris wheel deck — leap right into the free seat beside 大B!
+          const seatIdx = findFreeSeatInCapsule(bigBState.capsuleIndex);
+          const assignedSeat: 0 | 1 = seatIdx !== -1 ? seatIdx : bigBState.seatIndex === 0 ? 1 : 0;
+          ferrisRiders.set(chunchun, {
+            phase: 'boarding',
+            capsuleIndex: bigBState.capsuleIndex,
+            seatIndex: assignedSeat,
+            hopProgress: 0,
+            hopStartPos: pos.clone(),
+            lineCooldown: 99,
+            invitedByPlayer: true,
+            rideTimer: 999,
+          });
+          ferrisProposal.capsuleIndex = bigBState.capsuleIndex;
+          ferrisProposal.phase = 'boarding';
+          chunchun.dialogueCloud.showTemporaryLine(t().ferris.proposeChunChunHopInLine, 3.2);
+          updateFerrisHudText();
+        }
+      }
+    }
+
+    // Autonomous NPC rabbits occasionally wander over to ride the Rabbit Eye by themselves!
+    ferrisAutoSpawnTimer -= dt;
+    if (ferrisAutoSpawnTimer <= 0) {
+      ferrisAutoSpawnTimer = 14 + Math.random() * 10;
+      const activeActor = rabbits[activeIndex];
+      let autoCount = 0;
+      for (const [r, st] of ferrisRiders.entries()) {
+        if (r !== activeActor && !st.invitedByPlayer) autoCount++;
+      }
+      if (ferrisQueue.length === 0 && autoCount < 4 && village.londonEye.getSpeedMode() !== 'paused') {
+        const boardingSpot = village.londonEye.boardingSpot;
+        const pool = rabbits.filter(
+          (r) =>
+            r !== activeActor &&
+            !ferrisRiders.has(r) &&
+            !r.staysAtHome &&
+            !r.chapelDutyActive &&
+            !r.photoPoseActive &&
+            !r.isNpcDriving &&
+            !r.isNpcBiking &&
+            !r.isOnBus &&
+            !r.isRepairingLamp &&
+            !r.isReplacingBbqFood &&
+            !r.isInStallEvent &&
+            !r.isInCatwalkEvent &&
+            !r.vehicleTransition &&
+            !r.inRingMatch &&
+            r.bbqState === 'none' &&
+            r.parkState === 'none' &&
+            r.pondState === 'none' &&
+            r.mulledWineState === 'none' &&
+            r.interactionMode === 'none' &&
+            r.knockedDownTimer <= 0
+        );
+        if (pool.length > 0) {
+          // Prefer closer idle bunnies with a bit of randomness so different rabbits visit!
+          pool.sort(
+            (a, b) =>
+              a.doll.root.position.distanceToSquared(boardingSpot) -
+              b.doll.root.position.distanceToSquared(boardingSpot)
+          );
+          const pickIdx = Math.floor(Math.random() * Math.min(4, pool.length));
+          const chosen = pool[pickIdx];
+          chosen.isOnFerrisWheel = true;
+          chosen.pauseTimer = 0;
+          chosen.velocity.set(0, 0, 0);
+          ferrisQueue.push(chosen);
+          ferrisRiders.set(chosen, {
+            phase: 'queued',
+            capsuleIndex: -1,
+            seatIndex: 0,
+            hopProgress: 0,
+            hopStartPos: chosen.doll.root.position.clone(),
+            lineCooldown: 6 + Math.random() * 6,
+            invitedByPlayer: false,
+            rideTimer: 32 + Math.random() * 20,
+          });
+          chosen.dialogueCloud.showTemporaryLine(pickFerrisLine(t().ferris.selfRideLines), 3.0);
+        }
+      }
+    }
+
+    village.londonEye.setBoardingBoost(ferrisQueue.length > 0);
+
+    // Move queued rabbits neatly into single-file order along the London Eye queue promenade
+    const queueSpots = village.londonEye.queueSpots;
+    for (let qIdx = 0; qIdx < ferrisQueue.length; qIdx++) {
+      const actor = ferrisQueue[qIdx];
+      const spot = queueSpots[Math.min(qIdx, queueSpots.length - 1)];
+      const pos = actor.doll.root.position;
+      const dx = spot.x - pos.x;
+      const dz = spot.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+
+      if (dist > 0.22) {
+        const walkSpeed = dist > 6.5 ? 5.6 : 3.2;
+        const step = Math.min(dist, walkSpeed * dt);
+        const nx = dx / dist;
+        const nz = dz / dist;
+        pos.x += nx * step;
+        pos.z += nz * step;
+
+        // Smoothly follow ramp/deck elevation when near the boarding deck, terrain height elsewhere
+        const nearDeck = dist < 3.5 && qIdx < 6;
+        const targetY = nearDeck ? spot.y : getTerrainHeight(pos.x, pos.z);
+        pos.y += (targetY - pos.y) * (1 - Math.exp(-12 * dt));
+
+        const targetYaw = Math.atan2(nx, nz);
+        const diff = Math.atan2(
+          Math.sin(targetYaw - actor.doll.root.rotation.y),
+          Math.cos(targetYaw - actor.doll.root.rotation.y)
+        );
+        actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+        actor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: walkSpeed,
+          maxSpeed: 5.6,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+        });
+      } else {
+        // Arrived at queue spot — face the rabbit ahead (or face the boarding wheel for spot 0)
+        pos.y += (spot.y - pos.y) * (1 - Math.exp(-12 * dt));
+        let lookX = village.londonEye.center.x - pos.x;
+        let lookZ = village.londonEye.center.z - pos.z;
+        if (qIdx > 0) {
+          const ahead = queueSpots[Math.min(qIdx - 1, queueSpots.length - 1)];
+          lookX = ahead.x - pos.x;
+          lookZ = ahead.z - pos.z;
+        }
+        if (Math.hypot(lookX, lookZ) > 0.05) {
+          const targetYaw = Math.atan2(lookX, lookZ);
+          const diff = Math.atan2(
+            Math.sin(targetYaw - actor.doll.root.rotation.y),
+            Math.cos(targetYaw - actor.doll.root.rotation.y)
+          );
+          actor.doll.root.rotation.y += diff * (1 - Math.exp(-8 * dt));
+        }
+        actor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+        });
+      }
+    }
+
+    // Sequential one-by-one boarding: only the rabbit at queue index 0 boards when an open capsule arrives at 6 o'clock!
+    let someoneBoarding = false;
+    for (const st of ferrisRiders.values()) {
+      if (st.phase === 'boarding') {
+        someoneBoarding = true;
+        break;
+      }
+    }
+    if (!someoneBoarding && ferrisQueue.length > 0) {
+      const front = ferrisQueue[0];
+      const frontState = ferrisRiders.get(front);
+      const gateSpot = queueSpots[0];
+      const distToGate = Math.hypot(
+        front.doll.root.position.x - gateSpot.x,
+        front.doll.root.position.z - gateSpot.z
+      );
+      if (frontState && distToGate < 1.25) {
+        // Prefer completely empty capsule at the boarding gate so rabbits spread across all 18 capsules!
+        let capIdx = village.londonEye.findBoardingCapsule((idx) => countCapsuleRiders(idx) === 0, 0.24);
+        if (capIdx < 0) {
+          capIdx = village.londonEye.findBoardingCapsule((idx) => findFreeSeatInCapsule(idx) >= 0, 0.24);
+        }
+        if (capIdx >= 0) {
+          const seatIdx = findFreeSeatInCapsule(capIdx);
+          if (seatIdx !== -1) {
+            ferrisQueue.shift();
+            frontState.phase = 'boarding';
+            frontState.capsuleIndex = capIdx;
+            frontState.seatIndex = seatIdx;
+            frontState.hopProgress = 0;
+            frontState.hopStartPos.copy(front.doll.root.position);
+            front.dialogueCloud.showTemporaryLine(pickFerrisLine(t().ferris.boardLines), 2.8);
+            updateFerrisHudText();
+          }
+        }
+      }
+    }
+  }
+
+  function syncFerrisRidersToCapsules(dt: number, elapsed: number): void {
+    if (ferrisRiders.size === 0) return;
+    village.londonEye.updateMatrixWorld();
+    const tr = t().ferris;
+    const angularSpeed = village.londonEye.getAngularSpeed();
+    const isTurboSpinning = angularSpeed > 1.35;
+    const activeActor = rabbits[activeIndex];
+    const autoDisembarkList: RabbitActor[] = [];
+
+    for (const [actor, st] of ferrisRiders.entries()) {
+      if (st.phase === 'queued') continue;
+      const cap = village.londonEye.capsules[st.capsuleIndex];
+      if (!cap) continue;
+      const seatAnchor = cap.seats[st.seatIndex];
+      seatAnchor.getWorldPosition(ferrisTmpPos);
+      // Center single riders neatly on the bench; offset side-by-side when 2 rabbits share a pod
+      if (countCapsuleRiders(st.capsuleIndex) <= 1) {
+        cap.group.getWorldPosition(ferrisCapPos);
+        ferrisTmpPos.x = ferrisCapPos.x;
+      }
+      // Adjust vertical seat offset by rabbit scale so every bunny (from tiny Bean to Giant B) sits flush on the bench!
+      const rabbitScale = actor.doll.config.scale ?? 1;
+      ferrisTmpPos.y -= 0.56 * rabbitScale;
+
+      if (st.phase === 'boarding') {
+        const hopDist = st.hopStartPos.distanceTo(ferrisTmpPos);
+        const hopDuration = hopDist > 4.0 ? 0.85 : 0.45;
+        const arcHeight = Math.min(2.6, 0.65 + Math.max(0, hopDist - 2.0) * 0.12);
+        st.hopProgress = Math.min(1, st.hopProgress + dt / hopDuration);
+        const eased = 1 - Math.pow(1 - st.hopProgress, 2);
+        actor.doll.root.position.lerpVectors(st.hopStartPos, ferrisTmpPos, eased);
+        actor.doll.root.position.y += Math.sin(st.hopProgress * Math.PI) * arcHeight;
+        actor.doll.root.rotation.set(0, Math.PI, 0);
+        actor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: st.hopProgress < 0.5 ? 2.5 : -2.5,
+          isGrounded: false,
+          justLanded: st.hopProgress >= 1,
+        });
+        if (st.hopProgress >= 1) {
+          st.phase = 'riding';
+        }
+      } else {
+        // High-speed turbo mode builds up rabbit dizziness (stars, head wobble, funny dizzy bubbles!)
+        if (isTurboSpinning) {
+          actor.dizzy = Math.min(1, actor.dizzy + dt * 0.22);
+          if (actor.dizzy >= 0.35 && actor.dizzyLineStage < 1) {
+            actor.dizzyLineStage = 1;
+            actor.dialogueCloud.showTemporaryLine(pickFerrisLine(tr.dizzyLines1), 3.0);
+          } else if (actor.dizzy >= 0.72 && actor.dizzyLineStage < 2) {
+            actor.dizzyLineStage = 2;
+            actor.dialogueCloud.showTemporaryLine(pickFerrisLine(tr.dizzyLines2), 3.2);
+          }
+        }
+
+        const isProposalBigB =
+          ferrisProposal.phase !== 'idle' && ferrisProposal.bigB === actor;
+        const isProposalChunchun =
+          ferrisProposal.phase !== 'idle' && ferrisProposal.chunchun === actor;
+        const isRomanticMoment =
+          ferrisProposal.phase === 'proposing' || ferrisProposal.phase === 'accepted';
+        const isBigBProposing = isProposalBigB && isRomanticMoment;
+
+        let proposalExpr: 'happy' | 'blush' | 'surprised' | 'sleepy' | undefined;
+        if (isProposalBigB) {
+          if (isRomanticMoment) proposalExpr = 'blush';
+          else if (ferrisProposal.phase === 'forgot' && ferrisProposal.subStage >= 1) proposalExpr = 'surprised';
+        } else if (isProposalChunchun) {
+          if (ferrisProposal.phase === 'proposing') proposalExpr = 'surprised';
+          else if (ferrisProposal.phase === 'accepted') proposalExpr = 'blush';
+          else if (ferrisProposal.phase === 'forgot') proposalExpr = 'sleepy';
+        }
+
+        // Seated comfortably facing straight forward (North, -Z), or angling tenderly toward each other during proposal!
+        actor.doll.root.position.copy(ferrisTmpPos);
+        const turnInward =
+          (isProposalBigB || isProposalChunchun) && (isRomanticMoment || ferrisProposal.phase === 'forgot')
+            ? st.seatIndex === 0
+              ? -0.52
+              : 0.52
+            : 0;
+        actor.doll.root.rotation.set(0, Math.PI + turnInward, 0);
+        actor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+          proposing: isBigBProposing,
+          expression: proposalExpr,
+          dizzy: actor.dizzy,
+        });
+
+        // Autonomous NPC riders gracefully disembark once their ride timer finishes & pod reaches the bottom gate
+        if (actor !== activeActor && !st.invitedByPlayer) {
+          st.rideTimer -= dt;
+          if (st.rideTimer <= 0 && !isTurboSpinning && village.londonEye.isCapsuleAtBoardingGate(st.capsuleIndex, 0.24)) {
+            autoDisembarkList.push(actor);
+            continue;
+          }
+        }
+
+        // Occasional cheerful sightseeing speech bubble near the top of the wheel (when not dizzy or mid-proposal)!
+        if (!isTurboSpinning && !isProposalBigB && !isProposalChunchun) {
+          st.lineCooldown -= dt;
+          if (st.lineCooldown <= 0) {
+            const height = village.londonEye.getCapsuleHeight(st.capsuleIndex);
+            if (height > 17 && !actor.dialogueCloud.isVisiblyShowing()) {
+              actor.dialogueCloud.showTemporaryLine(pickFerrisLine(tr.rideLines), 3.6);
+              st.lineCooldown = 14 + Math.random() * 14;
+            } else {
+              st.lineCooldown = 3 + Math.random() * 4;
+            }
+          }
+        }
+      }
+    }
+
+    for (const actor of autoDisembarkList) {
+      detachNpcFromFerrisWheel(actor, true);
+      actor.dialogueCloud.showTemporaryLine(pickFerrisLine(tr.exitLines), 2.8);
+      actor.pauseTimer = 1.0 + Math.random() * 1.5;
+    }
+
+    // Advance 大B & 蠢蠢 Ferris wheel proposal story beats (top ring reveal -> YES! -> bottom amnesia!)
+    if (ferrisProposal.phase !== 'idle' && ferrisProposal.phase !== 'calling') {
+      const bigB = ferrisProposal.bigB;
+      const chunchun = ferrisProposal.chunchun;
+      const bigBSt = bigB ? ferrisRiders.get(bigB) : undefined;
+      const ccSt = chunchun ? ferrisRiders.get(chunchun) : undefined;
+      if (!bigB || !chunchun || !bigBSt || !ccSt) {
+        cancelFerrisProposal(true);
+      } else if (ferrisProposal.phase === 'boarding') {
+        if (ccSt.phase === 'riding') {
+          ferrisProposal.phase = 'rising';
+          ferrisProposal.timer = 0;
+          updateFerrisHudText();
+        }
+      } else if (ferrisProposal.phase === 'rising') {
+        if (isCapsuleAtTop(ferrisProposal.capsuleIndex, 0.34)) {
+          ferrisProposal.phase = 'proposing';
+          ferrisProposal.timer = 0;
+          ferrisProposal.subStage = 0;
+          bigB.doll.setProposalRingVisible(true);
+          bigB.dialogueCloud.showTemporaryLine(tr.proposeTopAskLine, 4.4);
+          updateFerrisHudText();
+        }
+      } else if (ferrisProposal.phase === 'proposing') {
+        ferrisProposal.timer += dt;
+        if (ferrisProposal.timer >= 2.6) {
+          ferrisProposal.phase = 'accepted';
+          ferrisProposal.timer = 0;
+          ferrisProposal.subStage = 0;
+          chunchun.dialogueCloud.showTemporaryLine(tr.proposeTopYesLine, 4.4);
+          updateFerrisHudText();
+        }
+      } else if (ferrisProposal.phase === 'accepted') {
+        ferrisProposal.timer += dt;
+        if (ferrisProposal.subStage === 0 && ferrisProposal.timer >= 3.2) {
+          ferrisProposal.subStage = 1;
+          bigB.dialogueCloud.showTemporaryLine(tr.proposeTopBigBHappyLine, 3.8);
+        } else if (ferrisProposal.subStage === 1 && ferrisProposal.timer >= 6.4) {
+          ferrisProposal.subStage = 2;
+          chunchun.dialogueCloud.showTemporaryLine(tr.proposeTopPromiseLine, 3.8);
+        }
+        if (village.londonEye.isCapsuleAtBoardingGate(ferrisProposal.capsuleIndex, 0.35)) {
+          ferrisProposal.phase = 'forgot';
+          ferrisProposal.timer = 0;
+          ferrisProposal.subStage = 0;
+          bigB.doll.setProposalRingVisible(false);
+          chunchun.dialogueCloud.showTemporaryLine(
+            pickFerrisLine(tr.proposeBottomForgetLines),
+            4.4
+          );
+          updateFerrisHudText();
+        }
+      } else if (ferrisProposal.phase === 'forgot') {
+        ferrisProposal.timer += dt;
+        if (ferrisProposal.subStage === 0 && ferrisProposal.timer >= 2.5) {
+          ferrisProposal.subStage = 1;
+          bigB.dialogueCloud.showTemporaryLine(tr.proposeBottomBigBShockLine, 4.4);
+        } else if (ferrisProposal.subStage === 1 && ferrisProposal.timer >= 5.2) {
+          ferrisProposal.subStage = 2;
+          detachNpcFromFerrisWheel(chunchun, true);
+          chunchun.dialogueCloud.showTemporaryLine(tr.proposeBottomChunChunLeaveLine, 3.6);
+          chunchun.pauseTimer = 1.2;
+          ferrisProposal.phase = 'idle';
+          ferrisProposal.bigB = null;
+          ferrisProposal.chunchun = null;
+          ferrisProposal.capsuleIndex = -1;
+          ferrisProposal.timer = 0;
+          ferrisProposal.subStage = 0;
+          updateFerrisHudText();
+        }
+      }
+    }
+  }
+
+  ferrisToggleBtn.addEventListener('click', toggleFerrisWheel);
+  ferrisProposeBtn.addEventListener('click', startFerrisProposal);
+  ferrisSpeedBtn.addEventListener('click', cycleFerrisSpeed);
+  ferrisBoardAllBtn.addEventListener('click', callAllRabbitsToFerrisWheel);
+  ferrisUnloadBtn.addEventListener('click', unloadAllFerrisRabbits);
+
   function stopRoasting(): void {
     if (!isRoasting) return;
     isRoasting = false;
@@ -2432,6 +4370,7 @@ function init(): void {
     updateCarHudText();
     updateBikeHudText();
     updateBusHudText();
+    updateFerrisHudText();
     updateCottageHudText();
     updateTalkHudText();
     updatePhotoHudText();
@@ -2493,6 +4432,7 @@ function init(): void {
     updateCarHudText();
     updateBikeHudText();
     updateBusHudText();
+    updateFerrisHudText();
     updateCottageHudText();
     updateTalkHudText();
     updatePhotoHudText();
@@ -2630,7 +4570,9 @@ function init(): void {
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
+        r.isOnFerrisWheel ||
         r.isRepairingLamp ||
+        r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.vehicleTransition !== null ||
@@ -2656,6 +4598,7 @@ function init(): void {
     cancelNpcPark(best);
     cancelNpcPond(best);
     cancelNpcMulledWine(best);
+    cancelNpcClothingStall(best);
     if (best.interactionMode !== 'none') clearInteraction(best, false);
     best.laiseeTimer = 0;
     best.laiseeTargetPos = null;
@@ -2744,6 +4687,7 @@ function init(): void {
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
       playerSeesawSeatIndex === -1 &&
+      !isPlayerOnFerrisWheel() &&
       playerSpinnerKnockedTimer <= 0
     );
   }
@@ -2759,9 +4703,10 @@ function init(): void {
     actor.verticalVelocity = 3.8;
     actor.isGrounded = false;
     const yaw = actor.doll.root.rotation.y;
+    const bobberPos = actor.doll.getFishingBobberWorldPosition();
     village.spawnPondRipple(
-      actor.doll.root.position.x + Math.sin(yaw) * 1.9,
-      actor.doll.root.position.z + Math.cos(yaw) * 1.9,
+      bobberPos ? bobberPos.x : actor.doll.root.position.x + Math.sin(yaw) * 1.9,
+      bobberPos ? bobberPos.z : actor.doll.root.position.z + Math.cos(yaw) * 1.9,
       0xfff3c4,
       2.5
     );
@@ -2799,9 +4744,10 @@ function init(): void {
           pondToastTimer = 0;
           actor.doll.setCaughtFishColor(null);
           const yaw = actor.doll.root.rotation.y;
+          const bobberPos = actor.doll.getFishingBobberWorldPosition();
           village.spawnPondRipple(
-            actor.doll.root.position.x + Math.sin(yaw) * 1.9,
-            actor.doll.root.position.z + Math.cos(yaw) * 1.9,
+            bobberPos ? bobberPos.x : actor.doll.root.position.x + Math.sin(yaw) * 1.9,
+            bobberPos ? bobberPos.z : actor.doll.root.position.z + Math.cos(yaw) * 1.9,
             0xdff6ff,
             1.6
           );
@@ -3009,7 +4955,9 @@ function init(): void {
           !r.isNpcDriving &&
           !r.isNpcBiking &&
           !r.isOnBus &&
+          !r.isOnFerrisWheel &&
           !r.isRepairingLamp &&
+          !r.isReplacingBbqFood &&
           !r.isInStallEvent &&
           !r.isInCatwalkEvent &&
           !r.vehicleTransition &&
@@ -3101,6 +5049,7 @@ function init(): void {
       playerSpinnerSeatIndex >= 0 ||
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
+      isPlayerOnFerrisWheel() ||
       playerSpinnerKnockedTimer > 0 ||
       isIndoors ||
       isDriving ||
@@ -3330,6 +5279,7 @@ function init(): void {
       !seat ||
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
+      isPlayerOnFerrisWheel() ||
       playerSpinnerSeatIndex >= 0 ||
       playerSpinnerKnockedTimer > 0 ||
       isDriving ||
@@ -3732,6 +5682,7 @@ function init(): void {
       !actor.isNpcBiking &&
       !actor.isOnBus &&
       !actor.isRepairingLamp &&
+      !actor.isReplacingBbqFood &&
       !actor.isInStallEvent &&
       !actor.isInCatwalkEvent &&
       actor.vehicleTransition === null &&
@@ -3808,6 +5759,7 @@ function init(): void {
         !actor.isNpcBiking &&
         !actor.isOnBus &&
         !actor.isRepairingLamp &&
+        !actor.isReplacingBbqFood &&
       !actor.isInStallEvent &&
         !actor.isInCatwalkEvent &&
         actor.vehicleTransition === null &&
@@ -3999,6 +5951,9 @@ function init(): void {
       exitCottage();
     }
     const prevActor = rabbits[activeIndex];
+    if (index !== activeIndex && ferrisProposal.bigB === prevActor) {
+      cancelFerrisProposal(true);
+    }
     if (prevActor.vehicleTransition) {
       prevActor.vehicleTransition = null;
     }
@@ -4052,6 +6007,9 @@ function init(): void {
     if (lampRepair.isActiveFor(targetActor)) {
       lampRepair.cancel(targetActor);
     }
+    if (bbqReplace.isActiveFor(targetActor)) {
+      bbqReplace.cancel(targetActor);
+    }
     if (stallEvent.isActiveFor(targetActor)) {
       stallEvent.releaseActor(targetActor);
     }
@@ -4060,6 +6018,10 @@ function init(): void {
     }
     if (targetActor.vehicleTransition) {
       targetActor.vehicleTransition = null;
+    }
+    const targetFerris = ferrisRiders.get(targetActor);
+    if (targetFerris && targetFerris.phase === 'queued') {
+      detachNpcFromFerrisWheel(targetActor, false);
     }
     if (npcDriver && npcDriver === targetActor) {
       npcDriver = null;
@@ -4151,6 +6113,7 @@ function init(): void {
     if (isLockBackMode && !isWeddingPhotoActive) {
       followCamera.followBackYaw(getActiveFacingYaw(), 0, true);
     }
+    updateFerrisHudText();
     updateInventoryHud();
     backpackModal.refresh();
   }
@@ -4656,6 +6619,7 @@ function init(): void {
     updateCarHudText();
     updateBikeHudText();
     updateBusHudText();
+    updateFerrisHudText();
     updateCottageHudText();
     updateTalkHudText();
     updatePhotoHudText();
@@ -4679,6 +6643,7 @@ function init(): void {
       !isSettingsOpen() &&
       !isWeddingPhotoActive &&
       !isSleeping &&
+      !isRunningTreadmill &&
       !isDriving &&
       !isBiking &&
       playerBusRole === 'none' &&
@@ -4688,6 +6653,7 @@ function init(): void {
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
       playerSeesawSeatIndex === -1 &&
+      !isPlayerOnFerrisWheel() &&
       playerSpinnerKnockedTimer <= 0
   );
 
@@ -4888,6 +6854,8 @@ function init(): void {
         toggleSwing();
       } else if (playerSeesawSeatIndex >= 0 || nearSitSeesawIndex >= 0) {
         toggleSeesaw();
+      } else if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
+        toggleFerrisWheel();
       } else if (nearWeddingPhoto) {
         enterWeddingPhoto();
       } else if (nearTalkRabbit) {
@@ -4904,6 +6872,8 @@ function init(): void {
         inviteBunnyToSeesaw();
       } else if (nearMulledWineStall || playerMulledWineState !== 'none') {
         inviteBunnyToMulledWine();
+      } else if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
+        callAllRabbitsToFerrisWheel();
       }
     } else if (e.code === 'KeyR' && !e.repeat) {
       if (playerBusRole !== 'none' || nearBus) {
@@ -4917,12 +6887,28 @@ function init(): void {
         pushSwing(nearPushSwingIndex);
       } else if (playerSeesawSeatIndex >= 0) {
         pumpSeesaw();
+      } else if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
+        cycleFerrisSpeed();
       }
     } else if (e.code === 'Space' && !e.repeat && playerSeesawSeatIndex >= 0) {
       e.preventDefault();
       pumpSeesaw();
+    } else if (e.code === 'KeyM' && !e.repeat) {
+      if (isPlayerOnFerrisWheel() && rabbits[activeIndex].doll.config.id === 'heartie') {
+        startFerrisProposal();
+      }
     } else if (e.code === 'KeyP' && !e.repeat) {
       triggerPlayerShove();
+    } else if (e.code === 'Escape' && !e.repeat && playerGymDummyIndex >= 0) {
+      stopGymTraining();
+    } else if (e.code === 'KeyK' && !e.repeat && isIndoors && currentIndoorKind === 'gym') {
+      if (playerGymDummyIndex >= 0) {
+        gymInterior.triggerDummyHit(playerGymDummyIndex, 'kick', 1.2);
+        playerGymCombo += 1;
+        updateCottageHudText();
+      } else if (nearGymDummyIndex >= 0) {
+        gymInterior.triggerDummyHit(nearGymDummyIndex, 'kick', 1.15);
+      }
     } else if (e.code === 'Escape' && !e.repeat && isFishing) {
       stopFishing();
     } else if (e.code === 'KeyH' && !e.repeat) {
@@ -5059,6 +7045,7 @@ function init(): void {
       dialogueBox.isOpen() ||
       isWeddingPhotoActive ||
       isSleeping ||
+      isRunningTreadmill ||
       playerBusRole === 'passenger';
     if (mobileControls.setSuppressed(suppressMobileControls)) {
       syncHudLayoutMetrics();
@@ -5089,6 +7076,8 @@ function init(): void {
 
     if (isIndoors) {
       // Cozy indoor bedroom loop
+      dialogueBox.update(dt);
+      const isIndoorTalking = dialogueBox.isOpen();
       bbqPromptEl.classList.add('hidden');
       mulledWinePromptEl.classList.add('hidden');
       pondPromptEl.classList.add('hidden');
@@ -5114,6 +7103,74 @@ function init(): void {
           justLanded: false,
           sleeping: true,
         });
+      } else if (isRunningTreadmill) {
+        activeActor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 5.2,
+          maxSpeed: 5.2,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+        });
+      } else if (isSittingOnSofa || isSittingInChiefChair || isSittingInLobbySofa) {
+        activeActor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+        });
+      } else if (playerDiningSeatIndex >= 0) {
+        activeActor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+          eating: true,
+        });
+      } else if (isUsingToilet || isTakingBath) {
+        activeActor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+        });
+      } else if (isIndoorTalking) {
+        const talkingNpc = dialogueBox.getNpc();
+        activeActor.velocity.set(0, 0, 0);
+        if (talkingNpc) {
+          const dx = talkingNpc.doll.root.position.x - activeActor.doll.root.position.x;
+          const dz = talkingNpc.doll.root.position.z - activeActor.doll.root.position.z;
+          if (Math.hypot(dx, dz) > 0.05) {
+            const targetYaw = Math.atan2(dx, dz);
+            const diff = Math.atan2(
+              Math.sin(targetYaw - activeActor.doll.root.rotation.y),
+              Math.cos(targetYaw - activeActor.doll.root.rotation.y)
+            );
+            activeActor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+          }
+        }
+        activeActor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+        });
       } else if (currentIndoorKind === 'chapel') {
         playerController.update(
           activeActor,
@@ -5124,13 +7181,95 @@ function init(): void {
           false,
           { halfW: chapelInterior.roomHalfW, halfD: chapelInterior.roomHalfD }
         );
+      } else if (currentIndoorKind === 'lobby256') {
+        playerController.update(
+          activeActor,
+          followCamera.yaw,
+          dt,
+          elapsed,
+          lobby256Interior.colliders,
+          false,
+          { halfW: lobby256Interior.roomHalfW, halfD: lobby256Interior.roomHalfD }
+        );
+      } else if (currentIndoorKind === 'office') {
+        playerController.update(
+          activeActor,
+          followCamera.yaw,
+          dt,
+          elapsed,
+          officeInterior.colliders,
+          false,
+          { halfW: officeInterior.roomHalfW, halfD: officeInterior.roomHalfD }
+        );
+      } else if (currentIndoorKind === 'gym') {
+        if (playerGymDummyIndex >= 0) {
+          const dummy = gymInterior.dummies[playerGymDummyIndex];
+          activeActor.doll.root.position.copy(dummy.spotPos);
+          activeActor.doll.root.rotation.set(0, dummy.faceYaw, 0);
+
+          playerGymPoseTimer -= dt;
+          if (playerGymPoseTimer <= 0) {
+            const next = nextGymPose(playerGymPose);
+            playerGymPose = next.pose;
+            playerGymPoseTimer = next.duration;
+            playerGymHitTimer = Math.min(0.18, next.hitInterval);
+          }
+
+          if (playerGymPose === 'punch' || playerGymPose === 'kick' || playerGymPose === 'flyingKick') {
+            playerGymHitTimer -= dt;
+            if (playerGymHitTimer <= 0) {
+              const hitKind = playerGymPose === 'punch' ? 'punch' : 'kick';
+              gymInterior.triggerDummyHit(
+                playerGymDummyIndex,
+                hitKind,
+                playerGymPose === 'flyingKick' ? 1.25 : 1.0
+              );
+              playerGymCombo += 1;
+              playerGymHitTimer =
+                playerGymPose === 'punch' ? 0.28 : playerGymPose === 'flyingKick' ? 0.24 : 0.34;
+              updateCottageHudText();
+            }
+          }
+
+          activeActor.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            kungfu: playerGymPose,
+          });
+
+          playerGymLineTimer -= dt;
+          if (playerGymLineTimer <= 0) {
+            const lines = t().cottage.gymPlayerLines;
+            activeActor.dialogueCloud.showTemporaryLine(
+              lines[playerGymLineIndex % lines.length],
+              3.2
+            );
+            playerGymLineIndex = (playerGymLineIndex + 1) % lines.length;
+            playerGymLineTimer = 4.6 + Math.random() * 2.4;
+          }
+        } else {
+          playerController.update(
+            activeActor,
+            followCamera.yaw,
+            dt,
+            elapsed,
+            gymInterior.colliders,
+            false,
+            { halfW: gymInterior.roomHalfW, halfD: gymInterior.roomHalfD }
+          );
+        }
       } else {
         playerController.update(
           activeActor,
           followCamera.yaw,
           dt,
           elapsed,
-          [],
+          interior.getColliders(),
           false,
           { halfW: interior.roomHalfW, halfD: interior.roomHalfD }
         );
@@ -5142,7 +7281,7 @@ function init(): void {
         const prevNearExit = nearIndoorExit;
         nearBed = false;
         nearAngelStatue = p.distanceTo(chapelInterior.statueSpot) < 2.65;
-        nearIndoorExit = !nearAngelStatue && p.distanceTo(chapelInterior.doorPos) < 2.25;
+        nearIndoorExit = !nearAngelStatue && chapelInterior.isOnExitMat(p);
         if (prevNearStatue !== nearAngelStatue || prevNearExit !== nearIndoorExit) {
           updateCottageHudText();
         }
@@ -5152,19 +7291,366 @@ function init(): void {
           angelBlessingTimer = Math.max(0, angelBlessingTimer - dt);
         }
         activeActor.dialogueCloud.update(dt, elapsed, angelBlessingTimer <= 0, 0, false, false);
-        chapelInterior.update(dt, elapsed);
-      } else {
-        const prevNearBed = nearBed;
+        chapelInterior.update(dt, elapsed, camera.position);
+      } else if (currentIndoorKind === 'lobby256') {
+        const prevNearRec = nearLobbyReception;
+        const prevNearSofa = nearLobbySofa;
         const prevNearExit = nearIndoorExit;
+        nearBed = false;
         nearAngelStatue = false;
-        nearBed = currentCottageHasBed && !isSleeping && p.distanceTo(interior.bedSpot) < 2.25;
-        nearIndoorExit = !isSleeping && !nearBed && p.distanceTo(interior.doorPos) < 2.1;
-        if (prevNearBed !== nearBed || prevNearExit !== nearIndoorExit) {
+        nearLobbyReception =
+          !isSittingInLobbySofa && p.distanceTo(lobby256Interior.receptionSpot) < 2.25;
+        nearLobbySofa =
+          !isSittingInLobbySofa &&
+          !nearLobbyReception &&
+          p.distanceTo(lobby256Interior.loungeSofaSpot) < 1.95;
+        nearIndoorExit =
+          !isSittingInLobbySofa &&
+          !nearLobbyReception &&
+          !nearLobbySofa &&
+          lobby256Interior.isOnExitMat(p);
+        if (
+          prevNearRec !== nearLobbyReception ||
+          prevNearSofa !== nearLobbySofa ||
+          prevNearExit !== nearIndoorExit
+        ) {
           updateCottageHudText();
         }
-        cottagePromptEl.classList.toggle('hidden', !(isSleeping || nearBed || nearIndoorExit));
+        cottagePromptEl.classList.toggle(
+          'hidden',
+          !(isSittingInLobbySofa || nearLobbyReception || nearLobbySofa || nearIndoorExit)
+        );
+        activeActor.dialogueCloud.update(dt, elapsed, !isSittingInLobbySofa, 0, false, false);
+        lobby256Interior.update(dt, elapsed, camera.position);
+      } else if (currentIndoorKind === 'office') {
+        const prevNearDesk = nearChiefDesk;
+        const prevNearExit = nearIndoorExit;
+        nearBed = false;
+        nearAngelStatue = false;
+        nearChiefDesk =
+          !isSittingInChiefChair && p.distanceTo(officeInterior.deskSpot) < 2.2;
+        nearIndoorExit =
+          !isSittingInChiefChair &&
+          !nearChiefDesk &&
+          officeInterior.isOnExitMat(p);
+        if (prevNearDesk !== nearChiefDesk || prevNearExit !== nearIndoorExit) {
+          updateCottageHudText();
+        }
+        cottagePromptEl.classList.toggle(
+          'hidden',
+          isIndoorTalking || !(isSittingInChiefChair || nearChiefDesk || nearIndoorExit)
+        );
 
-        interior.update(dt, elapsed, isSleeping);
+        if (chiefNpcAtDesk && chiefNpcIndex >= 0) {
+          const chief = rabbits[chiefNpcIndex];
+          placeActorInChiefChair(chief);
+          chief.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            sitting: true,
+          });
+          if (!isIndoorTalking) {
+            chiefNpcLineTimer -= dt;
+            if (chiefNpcLineTimer <= 0) {
+              const chiefLines = t().cottage.chiefIdleLines;
+              chief.dialogueCloud.showTemporaryLine(
+                chiefLines[chiefNpcLineIndex % chiefLines.length],
+                4.6
+              );
+              chiefNpcLineIndex = (chiefNpcLineIndex + 1) % chiefLines.length;
+              chiefNpcLineTimer = 7.0 + Math.random() * 3.0;
+            }
+          }
+          chief.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+        }
+
+        activeActor.dialogueCloud.update(dt, elapsed, !isSittingInChiefChair, 0, false, false);
+        officeInterior.update(dt, elapsed, camera.position);
+      } else if (currentIndoorKind === 'gym') {
+        const prevNearDummy = nearGymDummyIndex;
+        const prevNearExit = nearIndoorExit;
+        nearBed = false;
+        nearAngelStatue = false;
+
+        let closestDummy = -1;
+        let closestDist = 1.9;
+        if (playerGymDummyIndex < 0) {
+          for (const d of gymInterior.dummies) {
+            const occupiedByNpc = gymNpcTrainees.some((tr) => tr.dummyIndex === d.index);
+            if (occupiedByNpc) continue;
+            const dist = p.distanceTo(d.spotPos);
+            if (dist < closestDist) {
+              closestDist = dist;
+              closestDummy = d.index;
+            }
+          }
+        }
+        nearGymDummyIndex = closestDummy;
+        nearIndoorExit =
+          playerGymDummyIndex < 0 &&
+          nearGymDummyIndex < 0 &&
+          gymInterior.isOnExitMat(p);
+        if (prevNearDummy !== nearGymDummyIndex || prevNearExit !== nearIndoorExit) {
+          updateCottageHudText();
+        }
+        cottagePromptEl.classList.toggle(
+          'hidden',
+          !(playerGymDummyIndex >= 0 || nearGymDummyIndex >= 0 || nearIndoorExit)
+        );
+
+        // Update any 粗腳兔 masters practicing on wooden dummies inside the gym!
+        for (const trainee of gymNpcTrainees) {
+          const master = rabbits[trainee.rabbitIndex];
+          const dummy = gymInterior.dummies[trainee.dummyIndex];
+          master.doll.root.position.copy(dummy.spotPos);
+          master.doll.root.rotation.set(0, dummy.faceYaw, 0);
+
+          trainee.poseTimer -= dt;
+          if (trainee.poseTimer <= 0) {
+            const next = nextGymPose(trainee.pose);
+            trainee.pose = next.pose;
+            trainee.poseTimer = next.duration;
+            trainee.hitTimer = Math.min(0.2, next.hitInterval);
+          }
+
+          if (trainee.pose === 'punch' || trainee.pose === 'kick' || trainee.pose === 'flyingKick') {
+            trainee.hitTimer -= dt;
+            if (trainee.hitTimer <= 0) {
+              const hitKind = trainee.pose === 'punch' ? 'punch' : 'kick';
+              gymInterior.triggerDummyHit(
+                trainee.dummyIndex,
+                hitKind,
+                trainee.pose === 'flyingKick' ? 1.2 : 0.95
+              );
+              trainee.hitTimer =
+                trainee.pose === 'punch' ? 0.3 : trainee.pose === 'flyingKick' ? 0.25 : 0.36;
+            }
+          }
+
+          master.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            kungfu: trainee.pose,
+          });
+
+          trainee.lineTimer -= dt;
+          if (trainee.lineTimer <= 0) {
+            const npcLines = t().cottage.gymNpcLines;
+            master.dialogueCloud.showTemporaryLine(
+              npcLines[trainee.lineIndex % npcLines.length],
+              3.8
+            );
+            trainee.lineIndex = (trainee.lineIndex + 1) % npcLines.length;
+            trainee.lineTimer = 6.2 + Math.random() * 3.4;
+          }
+          master.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+        }
+
+        activeActor.dialogueCloud.update(dt, elapsed, playerGymDummyIndex < 0, 0, false, false);
+        gymInterior.update(dt, elapsed, camera.position);
+      } else {
+        const prevNearBed = nearBed;
+        const prevNearTreadmill = nearTreadmill;
+        const prevNearSofa = nearSofa;
+        const prevNearTv = nearTv;
+        const prevNearDining = nearDiningSeatIndex;
+        const prevNearClockDoor = nearClockDoor;
+        const prevNearToilet = nearToilet;
+        const prevNearBathtub = nearBathtub;
+        const prevNearExit = nearIndoorExit;
+        nearAngelStatue = false;
+        nearBed =
+          currentCottageHasBed &&
+          !isSleeping &&
+          !isRunningTreadmill &&
+          p.distanceTo(interior.bedSpot) < 2.25;
+        nearTreadmill =
+          currentCottageHasBed &&
+          !isSleeping &&
+          !isRunningTreadmill &&
+          !nearBed &&
+          p.distanceTo(interior.treadmillSpot) < 1.85;
+        nearSofa =
+          currentCottageIsLiving &&
+          !isSittingOnSofa &&
+          p.x < -1.15 &&
+          p.z > -2.35 &&
+          p.z < 2.85;
+        nearTv =
+          currentCottageIsLiving &&
+          !isSittingOnSofa &&
+          !nearSofa &&
+          p.distanceTo(interior.tvSpot) < 1.95;
+        nearClockDoor =
+          currentCottageIsKitchen &&
+          playerDiningSeatIndex < 0 &&
+          p.distanceTo(interior.clockDoorSpot) < 1.55;
+        nearToilet =
+          currentCottageIsBathroom &&
+          !isUsingToilet &&
+          !isTakingBath &&
+          Math.hypot(p.x - interior.toiletSeatPos.x, p.z - interior.toiletSeatPos.z) < 1.45;
+        nearBathtub =
+          currentCottageIsBathroom &&
+          !isUsingToilet &&
+          !isTakingBath &&
+          !nearToilet &&
+          Math.hypot(p.x - interior.bathStandPos.x, p.z - interior.bathStandPos.z) < 1.65;
+        let closestDiningSeat = -1;
+        if (currentCottageIsKitchen && playerDiningSeatIndex < 0 && !nearClockDoor) {
+          let bestDist = 2.15;
+          for (const seat of interior.diningSeats) {
+            if (kitchenNpcDiners.some((d) => d.seatIndex === seat.index)) continue;
+            const d = Math.hypot(p.x - seat.seatPos.x, p.z - seat.seatPos.z);
+            if (d < bestDist) {
+              bestDist = d;
+              closestDiningSeat = seat.index;
+            }
+          }
+        }
+        nearDiningSeatIndex = closestDiningSeat;
+        nearIndoorExit =
+          !isSleeping &&
+          !isRunningTreadmill &&
+          !isSittingOnSofa &&
+          playerDiningSeatIndex < 0 &&
+          !isUsingToilet &&
+          !isTakingBath &&
+          !nearBed &&
+          !nearTreadmill &&
+          !nearSofa &&
+          !nearTv &&
+          !nearClockDoor &&
+          !nearToilet &&
+          !nearBathtub &&
+          nearDiningSeatIndex < 0 &&
+          interior.isOnExitMat(p);
+        if (
+          prevNearBed !== nearBed ||
+          prevNearTreadmill !== nearTreadmill ||
+          prevNearSofa !== nearSofa ||
+          prevNearTv !== nearTv ||
+          prevNearDining !== nearDiningSeatIndex ||
+          prevNearClockDoor !== nearClockDoor ||
+          prevNearToilet !== nearToilet ||
+          prevNearBathtub !== nearBathtub ||
+          prevNearExit !== nearIndoorExit
+        ) {
+          updateCottageHudText();
+        }
+        cottagePromptEl.classList.toggle(
+          'hidden',
+          !(
+            isSleeping ||
+            isRunningTreadmill ||
+            isSittingOnSofa ||
+            playerDiningSeatIndex >= 0 ||
+            isUsingToilet ||
+            isTakingBath ||
+            nearBed ||
+            nearTreadmill ||
+            nearSofa ||
+            nearTv ||
+            nearClockDoor ||
+            nearToilet ||
+            nearBathtub ||
+            nearDiningSeatIndex >= 0 ||
+            nearIndoorExit
+          )
+        );
+
+        if (sofaNpcWatchingTv && sofaNpcIndex >= 0) {
+          const chloe = rabbits[sofaNpcIndex];
+          chloe.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            sitting: true,
+          });
+          sofaNpcLineTimer -= dt;
+          if (sofaNpcLineTimer <= 0 && interior.isTvOn()) {
+            const tvLines = t().cottage.giantBTvLines;
+            const line = tvLines[sofaNpcLineIndex % tvLines.length];
+            sofaNpcLineIndex = (sofaNpcLineIndex + 1) % tvLines.length;
+            chloe.dialogueCloud.showTemporaryLine(line, 4.4);
+            sofaNpcLineTimer = 6.5 + Math.random() * 3.5;
+          }
+          chloe.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+        }
+
+        if (currentCottageIsKitchen && kitchenNpcDiners.length > 0) {
+          const dinerLineMap = t().cottage.kitchenDinerLines;
+          for (const diner of kitchenNpcDiners) {
+            const bunny = rabbits[diner.rabbitIndex];
+            bunny.doll.updateAnimation({
+              dt,
+              elapsed,
+              speed: 0,
+              maxSpeed: 4.5,
+              verticalVelocity: 0,
+              isGrounded: true,
+              justLanded: false,
+              sitting: true,
+              eating: true,
+            });
+            diner.lineTimer -= dt;
+            if (diner.lineTimer <= 0) {
+              const lines = dinerLineMap[bunny.doll.config.id] ?? dinerLineMap.heartie ?? [];
+              if (lines.length > 0) {
+                const line = lines[diner.lineIndex % lines.length];
+                diner.lineIndex = (diner.lineIndex + 1) % lines.length;
+                bunny.dialogueCloud.showTemporaryLine(line, 4.2);
+              }
+              diner.lineTimer = 6.2 + Math.random() * 4.2;
+            }
+            bunny.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+          }
+        }
+
+        if (currentCottageIsKitchen && kitchenChefCooking && kitchenChefIndex >= 0) {
+          const chef = rabbits[kitchenChefIndex];
+          chef.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            cooking: true,
+          });
+          kitchenChefLineTimer -= dt;
+          if (kitchenChefLineTimer <= 0) {
+            const cookLines = t().cottage.kitchenCookLines;
+            const line = cookLines[kitchenChefLineIndex % cookLines.length];
+            kitchenChefLineIndex = (kitchenChefLineIndex + 1) % cookLines.length;
+            chef.dialogueCloud.showTemporaryLine(line, 4.4);
+            kitchenChefLineTimer = 6.0 + Math.random() * 3.8;
+          }
+          chef.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+        }
+
+        if (isLockBackMode) {
+          followCamera.followBackYaw(activeActor.doll.root.rotation.y, dt);
+        }
+        followCamera.update(p, dt, true);
+        interior.update(dt, elapsed, isSleeping, camera.position);
+        renderer.render(scene, camera);
+        return;
       }
       if (isLockBackMode) {
         followCamera.followBackYaw(activeActor.doll.root.rotation.y, dt);
@@ -5241,7 +7727,10 @@ function init(): void {
           onHit();
           npcCarStallTarget = false;
           npcBusStallTarget = false;
-          stallEvent.trigger(rabbits[activeIndex], (actor) => lampRepair.cancel(actor));
+          stallEvent.trigger(rabbits[activeIndex], (actor) => {
+            lampRepair.cancel(actor);
+            bbqReplace.cancel(actor);
+          });
         }
       }
     };
@@ -5336,7 +7825,9 @@ function init(): void {
                 r.bbqState !== 'none' ||
                 r.isNpcBiking ||
                 r.isOnBus ||
+        r.isOnFerrisWheel ||
                 r.isRepairingLamp ||
+                r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
                 r.vehicleTransition
@@ -5446,7 +7937,9 @@ function init(): void {
                 r.bbqState !== 'none' ||
                 r.isNpcDriving ||
                 r.isOnBus ||
+        r.isOnFerrisWheel ||
                 r.isRepairingLamp ||
+                r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
                 r.vehicleTransition
@@ -5588,7 +8081,9 @@ function init(): void {
                 r.isNpcDriving ||
                 r.isNpcBiking ||
                 r.isOnBus ||
+        r.isOnFerrisWheel ||
                 r.isRepairingLamp ||
+                r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
                 r.vehicleTransition
@@ -5867,6 +8362,8 @@ function init(): void {
         justLanded: false,
         sitting: true,
       });
+    } else if (isPlayerOnFerrisWheel()) {
+      // Riding smoothly inside a London Eye glass capsule (synced after village.update)
     } else if (isDriving) {
       activeActor.doll.updateAnimation({
         dt,
@@ -5942,9 +8439,10 @@ function init(): void {
         if (fishingPhase === 'waiting' && fishingPhaseTimer <= 0) {
           fishingPhase = 'bite';
           fishingPhaseTimer = 3.2;
+          const bobberPos = activeActor.doll.getFishingBobberWorldPosition();
           village.spawnPondRipple(
-            spot.x + Math.sin(pondYaw) * 1.9,
-            spot.z + Math.cos(pondYaw) * 1.9,
+            bobberPos ? bobberPos.x : spot.x + Math.sin(pondYaw) * 1.9,
+            bobberPos ? bobberPos.z : spot.z + Math.cos(pondYaw) * 1.9,
             0xffffff,
             2.3
           );
@@ -6070,6 +8568,7 @@ function init(): void {
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
       playerSeesawSeatIndex === -1 &&
+      !isPlayerOnFerrisWheel() &&
       playerSpinnerKnockedTimer <= 0
     ) {
       const distToTramp = Math.hypot(
@@ -6097,7 +8596,8 @@ function init(): void {
     const onPlaygroundRide =
       playerSpinnerSeatIndex >= 0 ||
       playerSwingSeatIndex >= 0 ||
-      playerSeesawSeatIndex >= 0;
+      playerSeesawSeatIndex >= 0 ||
+      isPlayerOnFerrisWheel();
 
     // Bus proximity prompt
     const distToBus = Math.hypot(
@@ -6302,6 +8802,7 @@ function init(): void {
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
       playerSeesawSeatIndex === -1 &&
+      !isPlayerOnFerrisWheel() &&
       playerSpinnerKnockedTimer <= 0 &&
       !nearCar &&
       !nearBike &&
@@ -6350,6 +8851,7 @@ function init(): void {
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
       playerSeesawSeatIndex === -1 &&
+      !isPlayerOnFerrisWheel() &&
       playerSpinnerKnockedTimer <= 0 &&
       !nearCar &&
       !nearBike &&
@@ -6376,6 +8878,46 @@ function init(): void {
       updateSeesawHudText();
     }
     seesawPromptEl.classList.toggle('hidden', !showSeesawPrompt);
+
+    // London Eye Ferris Wheel ("兔兔之眼 摩天輪") proximity — board/exit, control speed, or call all rabbits sequentially!
+    const distToFerris = Math.min(
+      Math.hypot(
+        activePos.x - village.londonEye.boardingSpot.x,
+        activePos.z - village.londonEye.boardingSpot.z
+      ),
+      Math.hypot(
+        activePos.x - village.londonEye.center.x,
+        activePos.z - village.londonEye.center.z
+      )
+    );
+    const prevNearFerris = nearFerrisWheel;
+    const playerOnFerris = isPlayerOnFerrisWheel();
+    nearFerrisWheel =
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !isRoasting &&
+      !isFishing &&
+      playerSlidePhase === 'none' &&
+      !onPlaygroundRide &&
+      playerSpinnerKnockedTimer <= 0 &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq &&
+      !nearPond &&
+      !nearSpinner &&
+      !nearSwing &&
+      distToFerris < 11.5;
+    const showFerrisPrompt =
+      !isWeddingPhotoActive && !isTalking && (playerOnFerris || nearFerrisWheel);
+    if (nearFerrisWheel !== prevNearFerris) {
+      updateFerrisHudText();
+    }
+    ferrisPromptEl.classList.toggle('hidden', !showFerrisPrompt);
 
     // Cottage front-door proximity (hidden while riding or near vehicle/BBQ)
     let closestDoor: CottageDoorSpot | null = null;
@@ -6425,6 +8967,7 @@ function init(): void {
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
       playerSeesawSeatIndex === -1 &&
+      !isPlayerOnFerrisWheel() &&
       playerSpinnerKnockedTimer <= 0 &&
       !playerBusyTransition &&
       !nearCar &&
@@ -6528,7 +9071,9 @@ function init(): void {
       village.pondSpots,
       playerPondSpotIndex,
       mulledWineSpots,
-      !village.christmasStall.isBroken()
+      !village.christmasStall.isBroken(),
+      clothingStallSellerSpot,
+      clothingStallBrowseSpots
     );
 
     for (let i = 0; i < rabbits.length; i++) {
@@ -6574,10 +9119,14 @@ function init(): void {
           });
         } else if (lampRepair.isActiveFor(actor)) {
           lampRepair.updateActor(actor, dt, elapsed);
+        } else if (bbqReplace.isActiveFor(actor)) {
+          bbqReplace.updateActor(actor, dt, elapsed);
         } else if (stallEvent.isActiveFor(actor)) {
           stallEvent.updateActor(actor, dt, elapsed);
         } else if (catwalkEvent.isActiveFor(actor)) {
           catwalkEvent.updateActor(actor, dt, elapsed);
+        } else if (actor.isOnFerrisWheel) {
+          // Managed by London Eye queue & capsule sync
         } else {
           updateAutonomousRabbit(
             actor,
@@ -6623,9 +9172,14 @@ function init(): void {
     }
 
     thorScarf.update(dt, elapsed);
-    stallEvent.update(dt, activeActor, (actor) => lampRepair.cancel(actor));
-    catwalkEvent.update(dt, activeActor, isWeddingPhotoActive, (actor) => lampRepair.cancel(actor));
+    const cancelRoutines = (actor: RabbitActor) => {
+      lampRepair.cancel(actor);
+      bbqReplace.cancel(actor);
+    };
+    stallEvent.update(dt, activeActor, cancelRoutines);
+    catwalkEvent.update(dt, activeActor, isWeddingPhotoActive, cancelRoutines);
     lampRepair.updateSchedule(dt, isActorFreeForLampRepair);
+    bbqReplace.updateSchedule(dt, isActorFreeForBbqReplace);
 
     // Soft plushie-to-plushie collision so bunnies don't clip through each other
     resolveRabbitCollisions(
@@ -6732,6 +9286,7 @@ function init(): void {
           actor.isNpcDriving ||
           actor.isNpcBiking ||
           actor.isOnBus ||
+          actor.isOnFerrisWheel ||
           actor.vehicleTransition?.phase === 'boarding' ||
           actor.vehicleTransition?.phase === 'dismounting' ||
           (isPlayer && (isDriving || isBiking || onBusAsPlayer));
@@ -6804,8 +9359,10 @@ function init(): void {
     }
 
     updateNpcPlaygroundAi(dt);
+    updateFerrisWheelQueueAndBoarding(dt, elapsed);
 
     village.update(dt, elapsed, focusPos);
+    syncFerrisRidersToCapsules(dt, elapsed);
 
     // Keep seated spinner riders synced tightly after village.update advances the disk rotation
     if (playerSpinnerSeatIndex >= 0) {
@@ -6947,9 +9504,14 @@ function init(): void {
           if (actor.dizzy < 0.2) actor.dizzyLineStage = 0;
         }
       } else if (actor.dizzy > 0) {
-        const isKnocked = isPlayer ? playerSpinnerKnockedTimer > 0 : actor.knockedDownTimer > 0;
-        actor.dizzy = Math.max(0, actor.dizzy - dt * (isKnocked ? 0.24 : 0.65));
-        if (actor.dizzy === 0) actor.dizzyLineStage = 0;
+        const ferrisState = ferrisRiders.get(actor);
+        const isRidingFerrisTurbo =
+          ferrisState?.phase === 'riding' && village.londonEye.getAngularSpeed() > 1.35;
+        if (!isRidingFerrisTurbo) {
+          const isKnocked = isPlayer ? playerSpinnerKnockedTimer > 0 : actor.knockedDownTimer > 0;
+          actor.dizzy = Math.max(0, actor.dizzy - dt * (isKnocked ? 0.24 : 0.65));
+          if (actor.dizzy === 0) actor.dizzyLineStage = 0;
+        }
       }
     }
 
@@ -6980,6 +9542,15 @@ function init(): void {
       }
     }
 
+    // Refresh Ferris wheel status HUD (height & sequential boarding progress) while visible
+    if (showFerrisPrompt) {
+      ferrisHudRefreshTimer -= dt;
+      if (ferrisHudRefreshTimer <= 0) {
+        ferrisHudRefreshTimer = 0.2;
+        updateFerrisHudText();
+      }
+    }
+
     // Apply subtle camera wobble & dizzy vignette for the active player rabbit
     const playerDizzy = activeActor.dizzy;
     followCamera.dizzyAmount = playerDizzy;
@@ -6993,7 +9564,13 @@ function init(): void {
     }
 
     // Keep camera stable (no high-speed yaw spinning!) while riding or knocked down from the spinner
-    if (isLockBackMode && !isWeddingPhotoActive && playerSpinnerSeatIndex === -1 && playerSpinnerKnockedTimer <= 0) {
+    if (
+      isLockBackMode &&
+      !isWeddingPhotoActive &&
+      playerSpinnerSeatIndex === -1 &&
+      !isPlayerOnFerrisWheel() &&
+      playerSpinnerKnockedTimer <= 0
+    ) {
       followCamera.followBackYaw(getActiveFacingYaw(), dt);
     } else if (playerSpinnerSeatIndex >= 0 && !followCamera.isDragging() && playerDizzy > 0.05) {
       followCamera.yaw += dt * (0.28 + playerDizzy * 0.95);

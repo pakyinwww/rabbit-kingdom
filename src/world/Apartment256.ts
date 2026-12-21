@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BUILDING_256_CENTER, getTerrainHeight } from './terrain';
-import type { CircleCollider } from './CottageVillage';
+import type { CircleCollider, CottageDoorSpot } from './CottageVillage';
 
 function seededRand(seed: number): () => number {
   let a = seed >>> 0;
@@ -254,7 +254,8 @@ function createHouseNumberTexture(
  */
 export function buildApartment256(
   parent: THREE.Object3D,
-  colliders: CircleCollider[]
+  colliders: CircleCollider[],
+  cottageDoors?: CottageDoorSpot[]
 ): void {
   const cx = BUILDING_256_CENTER.x;
   const cz = BUILDING_256_CENTER.z;
@@ -520,6 +521,15 @@ export function buildApartment256(
     group.add(spot);
   }
 
+  // Dark charcoal entrance welcome mat right under the canopy
+  const entryMat = new THREE.Mesh(
+    new THREE.BoxGeometry(2.55, 0.03, 1.15),
+    new THREE.MeshStandardMaterial({ color: '#383d46', roughness: 0.94 })
+  );
+  entryMat.position.set(entranceX, 0.075, frontZ + 0.82);
+  entryMat.receiveShadow = true;
+  group.add(entryMat);
+
   // Large illuminated "256" architectural house-number sign mounted atop the entrance canopy!
   const canopySignTex = createHouseNumberTexture(384, 192, {
     bg: '#2c1e19',
@@ -660,5 +670,17 @@ export function buildApartment256(
   addLocalCollider(monumentX, monumentZ, 0.85, 2.0);
   for (const px of planterPositions) {
     addLocalCollider(px, frontZ + 1.65, 1.15, 0.95);
+  }
+
+  // 8. Enterable Main Lobby Door Spot (mapped from local coords via rotY = Math.PI)
+  if (cottageDoors) {
+    const doorWorldX = cx - entranceX;
+    const doorWorldZ = cz - (frontZ + 1.35);
+    cottageDoors.push({
+      pos: new THREE.Vector3(doorWorldX, getTerrainHeight(doorWorldX, doorWorldZ), doorWorldZ),
+      rotY: Math.PI,
+      hasBed: false,
+      kind: 'lobby256',
+    });
   }
 }

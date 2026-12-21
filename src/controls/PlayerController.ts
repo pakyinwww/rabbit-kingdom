@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { KungFuPose } from '../entities/RabbitDoll';
 import type { RabbitActor } from '../entities/rabbitFamily';
 import { getTerrainHeight } from '../world/terrain';
+import { getLondonEyeFloorHeight } from '../world/LondonEyeWheel';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
 
 const WALK_SPEED = 4.6;
@@ -247,7 +248,9 @@ export class PlayerController {
       this.hopQueued = false;
     }
 
-    const groundY = indoorBounds ? 0 : getTerrainHeight(pos.x, pos.z);
+    const groundY = indoorBounds
+      ? 0
+      : Math.max(getTerrainHeight(pos.x, pos.z), getLondonEyeFloorHeight(pos.x, pos.z));
     let justLanded = false;
 
     // Helicopter ears flight: press F to toggle, or hold Space/Hop in mid-air!

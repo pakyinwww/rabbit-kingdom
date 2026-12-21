@@ -4,6 +4,7 @@ import {
   getPathFactor,
   getRingRoadDistance,
   getTerrainHeight,
+  LONDON_EYE_CENTER,
   PARKING_LOT_CENTER,
   POND_CENTER,
   POND_RADIUS,
@@ -13,11 +14,26 @@ import {
 } from './terrain';
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
 import { buildApartment256 } from './Apartment256';
+import {
+  buildLondonEyeWheel,
+  type FerrisSpeedMode,
+  type LondonEyeController,
+} from './LondonEyeWheel';
 import { createFabricMaterial, IS_MOBILE } from '../config/performance';
 
-export { PARKING_LOT_CENTER };
+export { PARKING_LOT_CENTER, LONDON_EYE_CENTER };
+export type { FerrisSpeedMode, LondonEyeController };
 export const CHRISTMAS_STALL = {
   x: -9.5,
+  z: 28.0,
+  rotY: Math.PI,
+  halfWidth: 4.1,
+  halfDepth: 1.05,
+};
+
+/** Boutique clothing stall placed beside the pink-roof cottage, directly opposite 聖誕兔's stall. */
+export const CLOTHING_STALL = {
+  x: 9.5,
   z: 28.0,
   rotY: Math.PI,
   halfWidth: 4.1,
@@ -52,6 +68,30 @@ export function getChristmasStallDrinkSpots(): THREE.Vector3[] {
   return localSpots.map(([lx, lz]) => {
     const wx = CHRISTMAS_STALL.x + lx * cos + lz * sin;
     const wz = CHRISTMAS_STALL.z - lx * sin + lz * cos;
+    return new THREE.Vector3(wx, getTerrainHeight(wx, wz), wz);
+  });
+}
+
+/** Seller standing spot right in front of the boutique clothing stall (mirroring 聖誕兔's spot). */
+export function getClothingStallSellerSpot(): THREE.Vector3 {
+  const wx = CLOTHING_STALL.x + Math.sin(CLOTHING_STALL.rotY) * 1.45;
+  const wz = CLOTHING_STALL.z + Math.cos(CLOTHING_STALL.rotY) * 1.45;
+  return new THREE.Vector3(wx, getTerrainHeight(wx, wz), wz);
+}
+
+/** 4 cozy browsing spots in front of the clothing stall where bunnies admire outfits. */
+export function getClothingStallBrowseSpots(): THREE.Vector3[] {
+  const cos = Math.cos(CLOTHING_STALL.rotY);
+  const sin = Math.sin(CLOTHING_STALL.rotY);
+  const localSpots: Array<[number, number]> = [
+    [-1.95, 2.95],
+    [-0.82, 3.45],
+    [0.82, 3.45],
+    [1.95, 2.95],
+  ];
+  return localSpots.map(([lx, lz]) => {
+    const wx = CLOTHING_STALL.x + lx * cos + lz * sin;
+    const wz = CLOTHING_STALL.z - lx * sin + lz * cos;
     return new THREE.Vector3(wx, getTerrainHeight(wx, wz), wz);
   });
 }
@@ -130,6 +170,28 @@ interface FlameActor {
   baseY: number;
   baseScale: number;
   phase: number;
+  flareOnly?: boolean;
+}
+
+interface BbqGrillFoodItem {
+  mesh: THREE.Mesh;
+  material: THREE.MeshStandardMaterial;
+  baseColor: THREE.Color;
+  baseRoughness: number;
+  baseY: number;
+}
+
+export type BbqGrillState = 'normal' | 'flare' | 'burnt' | 'replacing';
+
+export interface BbqGrillController {
+  readonly state: BbqGrillState;
+  readonly fireIntensity: number;
+  readonly burnProgress: number;
+  startReplace: () => boolean;
+  setReplaceProgress: (progress: number) => void;
+  cancelReplace: () => void;
+  completeReplace: () => void;
+  triggerFlare: () => void;
 }
 
 interface SparkActor {
@@ -230,11 +292,14 @@ interface PondRipple {
   maxScale: number;
 }
 
+export type CottageInteriorStyle = 'bedroom' | 'living' | 'kitchen' | 'bathroom' | 'empty';
+
 export interface CottageDoorSpot {
   pos: THREE.Vector3;
   rotY: number;
   hasBed: boolean;
-  kind?: 'cottage' | 'chapel';
+  interiorStyle?: CottageInteriorStyle;
+  kind?: 'cottage' | 'chapel' | 'gym' | 'office' | 'lobby256';
 }
 
 export type ParkSpotKind = 'trampoline' | 'swing' | 'seesaw' | 'slide' | 'spinner';
@@ -404,6 +469,7 @@ export interface VillageWorld {
   christmasStall: ChristmasStallController;
   bbqSpot: THREE.Vector3;
   bbqSeats: THREE.Vector3[];
+  bbqGrill: BbqGrillController;
   pondSpots: THREE.Vector3[];
   tossDuckFood: (
     fromPos: THREE.Vector3,
@@ -421,6 +487,7 @@ export interface VillageWorld {
   seesaw: SeesawData;
   cottageDoors: CottageDoorSpot[];
   parkingSpots: VillageParkingSpots;
+  londonEye: LondonEyeController;
   breakLampPost: (id: number, hitDirX: number, hitDirZ: number, impactSpeed?: number) => boolean;
   startRepairLampPost: (id: number) => boolean;
   setLampRepairProgress: (id: number, progress: number) => void;
@@ -956,6 +1023,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       shutterColor: '#8db9c9',
       seed: 11,
       hasBed: true,
+      interiorStyle: 'bedroom' as CottageInteriorStyle,
     },
     {
       x: 21.5,
@@ -968,6 +1036,9 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       shutterColor: '#e99ca9',
       seed: 22,
       hasBed: false,
+      interiorStyle: 'empty' as CottageInteriorStyle,
+      kind: 'office' as const,
+      officeSign: true,
     },
     {
       x: -21.0,
@@ -980,6 +1051,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       shutterColor: '#f2c97d',
       seed: 33,
       hasBed: false,
+      interiorStyle: 'living' as CottageInteriorStyle,
     },
     {
       x: 21.0,
@@ -992,6 +1064,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       shutterColor: '#f4d38c',
       seed: 44,
       hasBed: false,
+      interiorStyle: 'kitchen' as CottageInteriorStyle,
     },
   ];
 
@@ -1014,12 +1087,15 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       pos: new THREE.Vector3(dx, getTerrainHeight(dx, dz), dz),
       rotY: c.rotY,
       hasBed: c.hasBed,
+      interiorStyle: c.interiorStyle,
+      kind: 'kind' in c ? c.kind : 'cottage',
     });
   }
 
   // 3. Village Plaza Details (Signpost, Bench, Stepping Stones)
   buildPlazaProps(root, colliders);
   const christmasStall = buildChristmasStall(root, colliders, (...args) => spawnLampBurst(...args));
+  buildClothingStall(root, colliders);
 
   // 5. Stylized Puffy Storybook Trees
   buildTrees(root, colliders);
@@ -1031,23 +1107,118 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   const cloudMat = buildClouds(root, clouds);
 
   // 8. Cozy Meadow BBQ & Campfire Grill Area
-  const bbqResult = buildBbqArea(root, colliders, flames, sparks, smokePuffs);
+  const bbqResult = buildBbqArea(root, colliders, flames, sparks);
   fireLight = bbqResult.fireLight;
+  const bbqSmokePuffs = bbqResult.bbqSmokePuffs;
+  const bbqEmberMat = bbqResult.emberMat;
+  const bbqGrillFoods = bbqResult.grillFoods;
+
+  let bbqGrillState: BbqGrillState = 'normal';
+  let bbqFireIntensity = 1.0;
+  let bbqBurnProgress = 0;
+  let bbqFlareElapsed = 0;
+  let bbqFlareDuration = 7.4;
+  let bbqNextFlareTimer = 28 + Math.random() * 20;
+  let bbqReplaceProgress = 0;
+  const bbqCharColor = new THREE.Color('#1c1816');
+  const bbqScorchEmissive = new THREE.Color('#4d1604');
+  const bbqNormalSmokeColor = new THREE.Color('#ffffff');
+  const bbqBurntSmokeColor = new THREE.Color('#252220');
+  const bbqNormalLightColor = new THREE.Color('#ff9b42');
+  const bbqFlareLightColor = new THREE.Color('#ff5e14');
+
+  const applyBbqGrillFoodVisuals = (burn: number, scale: number, liftY: number): void => {
+    const clampedBurn = THREE.MathUtils.clamp(burn, 0, 1);
+    const scorchGlow =
+      bbqGrillState === 'flare'
+        ? clampedBurn * Math.max(0, bbqFireIntensity - 1.2) * 0.28
+        : 0;
+    for (const item of bbqGrillFoods) {
+      item.material.color.copy(item.baseColor).lerp(bbqCharColor, clampedBurn);
+      item.material.roughness = THREE.MathUtils.lerp(item.baseRoughness, 0.98, clampedBurn);
+      item.material.emissive.copy(bbqScorchEmissive);
+      item.material.emissiveIntensity = scorchGlow;
+      item.mesh.scale.setScalar(Math.max(0.001, scale));
+      item.mesh.visible = scale > 0.01;
+      item.mesh.position.y = item.baseY + liftY;
+    }
+  };
+
+  const bbqGrill: BbqGrillController = {
+    get state() {
+      return bbqGrillState;
+    },
+    get fireIntensity() {
+      return bbqFireIntensity;
+    },
+    get burnProgress() {
+      return bbqBurnProgress;
+    },
+    startReplace(): boolean {
+      if (bbqGrillState !== 'burnt') return false;
+      bbqGrillState = 'replacing';
+      bbqReplaceProgress = 0;
+      return true;
+    },
+    setReplaceProgress(progress: number): void {
+      if (bbqGrillState !== 'replacing') return;
+      bbqReplaceProgress = THREE.MathUtils.clamp(progress, 0, 1);
+      if (bbqReplaceProgress < 0.45) {
+        // Lifting away & clearing the charred food
+        const tClear = bbqReplaceProgress / 0.45;
+        const scale = Math.max(0.01, 1 - tClear * 0.95);
+        const liftY = Math.sin(tClear * Math.PI * 0.5) * 0.22;
+        applyBbqGrillFoodVisuals(1, scale, liftY);
+      } else if (bbqReplaceProgress < 0.56) {
+        // Brief empty grate beat before fresh food lands
+        applyBbqGrillFoodVisuals(0, 0.001, 0);
+      } else {
+        // Placing fresh new corn, sausages, and carrot onto the grill!
+        const tPlace = (bbqReplaceProgress - 0.56) / 0.44;
+        const overshoot = tPlace < 0.75 ? (tPlace / 0.75) * 1.12 : 1.12 - ((tPlace - 0.75) / 0.25) * 0.12;
+        const liftY = (1 - tPlace) * 0.2;
+        bbqBurnProgress = 0;
+        applyBbqGrillFoodVisuals(0, overshoot, liftY);
+      }
+    },
+    cancelReplace(): void {
+      if (bbqGrillState !== 'replacing') return;
+      bbqGrillState = 'burnt';
+      bbqBurnProgress = 1;
+      bbqReplaceProgress = 0;
+      applyBbqGrillFoodVisuals(1, 1, 0);
+    },
+    completeReplace(): void {
+      bbqGrillState = 'normal';
+      bbqBurnProgress = 0;
+      bbqReplaceProgress = 0;
+      bbqNextFlareTimer = 65 + Math.random() * 45;
+      applyBbqGrillFoodVisuals(0, 1, 0);
+    },
+    triggerFlare(): void {
+      if (bbqGrillState !== 'normal') return;
+      bbqGrillState = 'flare';
+      bbqFlareElapsed = 0;
+      bbqFlareDuration = 6.8 + Math.random() * 2.2;
+      bbqBurnProgress = 0;
+    },
+  };
 
   // 9. Sparkling Village Pond with Lily Pads, Wooden Pier & Swimming Duckies
   pondWaterMesh = buildVillagePond(root, lilyPads, ducks);
 
   // 10. Rabbit Boxing & Kung Fu Gym (West) + Romantic Wedding Chapel (East)
-  buildBoxingGym(root, colliders);
+  buildBoxingGym(root, colliders, cottageDoors);
   buildWeddingChapel(root, colliders, windowGlowMats, cottageDoors);
 
   // 11. Sunny Rabbit Playground Park (North: Slide, Swings, Seesaw, Trampoline, Spinner & Boxing Ring!)
   const park = buildPlaygroundPark(root, colliders);
 
-  // 12. Scenic Outer Ring Road (環村外圍馬路), Roadside Parking Lot & Stepped Apartment Building No. 256 (門牌256大屋)
+  // 12. Scenic Outer Ring Road (環村外圍馬路), Roadside Parking Lot, Stepped Apartment Building No. 256 & London Eye Ferris Wheel
   buildRingRoad(root, colliders, lampGlowMats, lampHaloMats, lampPosts);
   const parkingSpots = buildParkingLot(root, colliders, lampGlowMats);
-  buildApartment256(root, colliders);
+  buildApartment256(root, colliders, cottageDoors);
+  const londonEye = buildLondonEyeWheel(root, colliders);
 
   // 13. Storybook Wrought-Iron Village Street Lamps (along plaza, lanes, cottages & landmarks)
   buildVillageStreetLamps(
@@ -1215,6 +1386,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     christmasStall,
     bbqSpot: bbqResult.center,
     bbqSeats: bbqResult.seats,
+    bbqGrill,
     pondSpots,
     tossDuckFood,
     spawnPondRipple,
@@ -1227,6 +1399,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     seesaw: park.seesaw,
     cottageDoors,
     parkingSpots,
+    londonEye,
     breakLampPost(id: number, hitDirX: number, hitDirZ: number, impactSpeed = 6): boolean {
       const rec = lampPosts[id];
       if (!rec || rec.state !== 'intact') return false;
@@ -1382,6 +1555,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     update(dt: number, elapsed: number, focusPos?: THREE.Vector3) {
       park.update(dt, elapsed);
       christmasStall.update(dt);
+      londonEye.update(dt, elapsed, Math.max(0, currentLampFactor));
       // Gentle shimmering pond water, bobbing lily pads & swimming duckies
       if (pondWaterMesh) {
         pondWaterMesh.position.y = -0.14 + Math.sin(elapsed * 1.8) * 0.018;
@@ -1764,33 +1938,133 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         duck.group.rotation.x = peckDip * 0.48 + disappointFade * 0.14;
         duck.group.rotation.z = disappointFade * Math.sin(elapsed * 20 + duck.phase) * 0.24;
       }
+      // BBQ fire flare-up state machine (sometimes roars up huge and chars the food on the grill!)
+      let targetFireIntensity = 1.0;
+      if (bbqGrillState === 'normal') {
+        bbqNextFlareTimer -= dt;
+        if (bbqNextFlareTimer <= 0) {
+          bbqGrillState = 'flare';
+          bbqFlareElapsed = 0;
+          bbqFlareDuration = 6.8 + Math.random() * 2.2;
+          bbqBurnProgress = 0;
+        }
+      } else if (bbqGrillState === 'flare') {
+        bbqFlareElapsed += dt;
+        const flareT = THREE.MathUtils.clamp(bbqFlareElapsed / bbqFlareDuration, 0, 1);
+        // Roar up dramatically, peak high above the grate, then ease slightly toward burnt
+        if (flareT < 0.78) {
+          targetFireIntensity = 2.65 + Math.sin(elapsed * 9.5) * 0.25;
+        } else {
+          const coolT = (flareT - 0.78) / 0.22;
+          targetFireIntensity = THREE.MathUtils.lerp(2.65, 1.3, coolT);
+        }
+        bbqBurnProgress = THREE.MathUtils.clamp(flareT / 0.86, 0, 1);
+        applyBbqGrillFoodVisuals(bbqBurnProgress, 1, 0);
+        if (bbqFlareElapsed >= bbqFlareDuration) {
+          bbqGrillState = 'burnt';
+          bbqBurnProgress = 1;
+          applyBbqGrillFoodVisuals(1, 1, 0);
+        }
+      } else if (bbqGrillState === 'burnt') {
+        targetFireIntensity = 1.08;
+      } else if (bbqGrillState === 'replacing') {
+        targetFireIntensity = 0.85;
+      }
+      bbqFireIntensity += (targetFireIntensity - bbqFireIntensity) * (1 - Math.exp(-3.4 * dt));
+      bbqEmberMat.emissiveIntensity = 1.3 * bbqFireIntensity;
+
       // Flickering campfire flames & sparks
+      const flareBoost = Math.max(0, bbqFireIntensity - 1.0);
+      const flameSpeedMult = 1 + flareBoost * 0.55;
       for (const f of flames) {
-        const flicker = Math.sin(elapsed * 11 + f.phase) * 0.16 + Math.cos(elapsed * 17 + f.phase) * 0.08;
+        const fMat = f.mesh.material as THREE.MeshStandardMaterial;
+        if (f.flareOnly) {
+          const extraAlpha = THREE.MathUtils.clamp((bbqFireIntensity - 1.2) / 1.35, 0, 1);
+          if (extraAlpha <= 0.01) {
+            f.mesh.visible = false;
+            continue;
+          }
+          f.mesh.visible = true;
+          const flicker =
+            Math.sin(elapsed * 14 * flameSpeedMult + f.phase) * 0.22 +
+            Math.cos(elapsed * 21 * flameSpeedMult + f.phase) * 0.1;
+          const wScale = f.baseScale * (0.65 + extraAlpha * 0.85) * (1 - flicker * 0.28);
+          const hScale = f.baseScale * (0.35 + extraAlpha * 1.95) * (1 + flicker);
+          f.mesh.scale.set(wScale, hScale, wScale);
+          f.mesh.position.y = f.baseY + extraAlpha * 0.34 + flicker * 0.12;
+          f.mesh.rotation.y = elapsed * 3.4 + f.phase;
+          fMat.emissiveIntensity = 1.65 + extraAlpha * 1.1;
+          continue;
+        }
+        const flicker =
+          Math.sin(elapsed * 11 * flameSpeedMult + f.phase) * (0.16 + flareBoost * 0.06) +
+          Math.cos(elapsed * 17 * flameSpeedMult + f.phase) * (0.08 + flareBoost * 0.03);
+        const widthMult = 1 + flareBoost * 0.42;
+        const heightMult = 1 + flareBoost * 0.92;
         f.mesh.scale.set(
-          f.baseScale * (1 - flicker * 0.35),
-          f.baseScale * (1 + flicker),
-          f.baseScale * (1 - flicker * 0.35)
+          f.baseScale * widthMult * (1 - flicker * 0.35),
+          f.baseScale * heightMult * (1 + flicker),
+          f.baseScale * widthMult * (1 - flicker * 0.35)
         );
-        f.mesh.position.y = f.baseY + flicker * 0.08;
-        f.mesh.rotation.y = elapsed * 2.2 + f.phase;
+        f.mesh.position.y = f.baseY + flareBoost * 0.22 + flicker * 0.08;
+        f.mesh.rotation.y = elapsed * (2.2 + flareBoost * 1.2) + f.phase;
+        fMat.emissiveIntensity = 1.5 + flareBoost * 0.7;
       }
 
+      const sparkSpeed = 0.72 + flareBoost * 0.42;
+      const sparkHeight = 1.9 + flareBoost * 1.35;
       for (const sp of sparks) {
-        const cycle = (elapsed * 0.72 + sp.phase) % 1;
+        const cycle = (elapsed * sparkSpeed + sp.phase) % 1;
         sp.mesh.position.set(
-          sp.origin.x + Math.sin(elapsed * 4.5 + sp.phase * 12) * 0.24 * cycle,
-          sp.origin.y + cycle * 1.9,
-          sp.origin.z + Math.cos(elapsed * 3.8 + sp.phase * 9) * 0.24 * cycle
+          sp.origin.x + Math.sin(elapsed * 4.5 + sp.phase * 12) * (0.24 + flareBoost * 0.14) * cycle,
+          sp.origin.y + cycle * sparkHeight,
+          sp.origin.z + Math.cos(elapsed * 3.8 + sp.phase * 9) * (0.24 + flareBoost * 0.14) * cycle
         );
-        sp.mesh.scale.setScalar(Math.max(0.01, (1 - cycle) * 1.1));
+        sp.mesh.scale.setScalar(Math.max(0.01, (1 - cycle) * (1.1 + flareBoost * 0.45)));
       }
 
       if (fireLight) {
-        fireLight.intensity = 2.6 + Math.sin(elapsed * 13) * 0.45 + Math.cos(elapsed * 19) * 0.25;
+        fireLight.intensity =
+          2.6 * bbqFireIntensity +
+          Math.sin(elapsed * 13 * flameSpeedMult) * (0.45 + flareBoost * 0.35) +
+          Math.cos(elapsed * 19 * flameSpeedMult) * (0.25 + flareBoost * 0.2);
+        fireLight.color
+          .copy(bbqNormalLightColor)
+          .lerp(bbqFlareLightColor, THREE.MathUtils.clamp(flareBoost * 0.55, 0, 1));
       }
 
-      // Gentle chimney & BBQ smoke puffs rising
+      // BBQ smoke puffs (turns thick dark charcoal grey when food is charring or burnt!)
+      const bbqSmokeDarkness =
+        bbqGrillState === 'replacing'
+          ? THREE.MathUtils.clamp(1 - bbqReplaceProgress * 2.1, 0, 1)
+          : bbqBurnProgress;
+      const bbqSmokeSpeed = 0.32 + bbqSmokeDarkness * 0.22 + flareBoost * 0.12;
+      for (let i = 0; i < bbqSmokePuffs.length; i++) {
+        const puff = bbqSmokePuffs[i];
+        const isExtraBurntPuff = i >= 3;
+        const mat = puff.mesh.material as THREE.MeshStandardMaterial;
+        if (isExtraBurntPuff && bbqSmokeDarkness <= 0.05) {
+          puff.mesh.visible = false;
+          continue;
+        }
+        puff.mesh.visible = true;
+        const cycle = (elapsed * bbqSmokeSpeed + puff.phase) % 1;
+        const driftAmp = 0.25 + bbqSmokeDarkness * 0.18;
+        puff.mesh.position.set(
+          puff.origin.x + Math.sin(elapsed * 0.9 + puff.phase * 6) * driftAmp * cycle,
+          puff.origin.y + cycle * (2.6 + bbqSmokeDarkness * 1.15),
+          puff.origin.z + Math.cos(elapsed * 0.7 + puff.phase * 5) * (driftAmp * 0.72) * cycle
+        );
+        const s = (0.35 + cycle * 0.95) * (1 + bbqSmokeDarkness * 0.55);
+        puff.mesh.scale.setScalar(s);
+        mat.color.copy(bbqNormalSmokeColor).lerp(bbqBurntSmokeColor, bbqSmokeDarkness);
+        const baseOpacity = isExtraBurntPuff
+          ? bbqSmokeDarkness * 0.68
+          : 0.52 + bbqSmokeDarkness * 0.26;
+        mat.opacity = Math.sin(cycle * Math.PI) * baseOpacity;
+      }
+
+      // Gentle cottage chimney smoke puffs rising
       for (const puff of smokePuffs) {
         const cycle = (elapsed * 0.32 + puff.phase) % 1;
         puff.mesh.position.set(
@@ -1974,6 +2248,37 @@ interface CottageSpec {
   doorColor: string;
   shutterColor: string;
   seed: number;
+  officeSign?: boolean;
+}
+
+function createChiefOfficeSignTexture(): THREE.CanvasTexture {
+  const w = 512;
+  const h = 160;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#2d5943';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = '#e7c46b';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(10, 10, w - 20, h - 20);
+
+  ctx.fillStyle = '#fff8e2';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 58px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+  ctx.fillText('村長辦公室', w / 2, h * 0.42);
+
+  ctx.fillStyle = '#f2d586';
+  ctx.font = 'bold 26px "Georgia", serif';
+  ctx.fillText("CHIEF'S OFFICE · 吊頸兔", w / 2, h * 0.78);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function createCottage(
@@ -2101,6 +2406,32 @@ function createCottage(
   awning.rotation.x = 0.22;
   awning.castShadow = true;
   group.add(awning);
+
+  if (spec.officeSign) {
+    const signFrameMat = new THREE.MeshStandardMaterial({ color: '#6b4528', roughness: 0.75 });
+    const signBoard = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.66, 0.12), signFrameMat);
+    signBoard.position.set(0, 3.16, 2.56);
+    signBoard.castShadow = true;
+    group.add(signBoard);
+
+    const signFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.02, 0.56),
+      new THREE.MeshStandardMaterial({
+        map: createChiefOfficeSignTexture(),
+        roughness: 0.48,
+      })
+    );
+    signFace.position.set(0, 3.16, 2.625);
+    group.add(signFace);
+
+    // Small brass village chief badge on the front door
+    const doorBadge = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.18, 0.04),
+      new THREE.MeshStandardMaterial({ color: '#e3bd60', metalness: 0.6, roughness: 0.3 })
+    );
+    doorBadge.position.set(0, 1.88, 2.33);
+    group.add(doorBadge);
+  }
 
   // Stone front doorstep
   const step = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.24, 0.95), stoneMat);
@@ -2762,6 +3093,249 @@ function buildChristmasStall(
   };
 }
 
+/**
+ * Builds the cozy pastel boutique clothing stall beside the pink-roof cottage (opposite 聖誕兔's stall),
+ * featuring a rose-and-cream striped awning, folded apparel stacks, a garment rack with hanging dresses,
+ * a dressmaker mannequin, and a gold-framed standing mirror.
+ */
+function buildClothingStall(parent: THREE.Group, colliders: CircleCollider[]): void {
+  const { x, z, rotY } = CLOTHING_STALL;
+  const baseY = getTerrainHeight(x, z);
+  const stall = new THREE.Group();
+  stall.position.set(x, baseY, z);
+  stall.rotation.y = rotY;
+  parent.add(stall);
+
+  const warmOak = new THREE.MeshStandardMaterial({ color: '#b98962', roughness: 0.82 });
+  const darkWood = new THREE.MeshStandardMaterial({ color: '#6e4c36', roughness: 0.88 });
+  const cream = new THREE.MeshStandardMaterial({ color: '#fff8ef', roughness: 0.8 });
+  const blushPink = new THREE.MeshStandardMaterial({ color: '#e695ae', roughness: 0.68 });
+  const dustyRose = new THREE.MeshStandardMaterial({ color: '#c46c8a', roughness: 0.68 });
+  const softLavender = new THREE.MeshStandardMaterial({ color: '#c2a6d4', roughness: 0.72 });
+  const skyBlue = new THREE.MeshStandardMaterial({ color: '#8ab4d4', roughness: 0.72 });
+  const mintGreen = new THREE.MeshStandardMaterial({ color: '#90c7ab', roughness: 0.72 });
+  const coralRed = new THREE.MeshStandardMaterial({ color: '#d96a5d', roughness: 0.68 });
+  const chicBlack = new THREE.MeshStandardMaterial({ color: '#222128', roughness: 0.62 });
+  const brass = new THREE.MeshStandardMaterial({
+    color: '#e5bf69',
+    metalness: 0.52,
+    roughness: 0.34,
+  });
+  const fairyGold = new THREE.MeshStandardMaterial({
+    color: '#ffe699',
+    emissive: '#ffbe4d',
+    emissiveIntensity: 0.9,
+    roughness: 0.28,
+  });
+  const mirrorGlass = new THREE.MeshStandardMaterial({
+    color: '#d8eef7',
+    metalness: 0.72,
+    roughness: 0.14,
+  });
+  const wicker = new THREE.MeshStandardMaterial({ color: '#c9a374', roughness: 0.9 });
+
+  const cube = new THREE.BoxGeometry();
+  const ball = new THREE.SphereGeometry(1, 12, 8);
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 10);
+  const cone = new THREE.ConeGeometry(1, 1, 14);
+
+  function addPart(
+    target: THREE.Group,
+    geometry: THREE.BufferGeometry,
+    mat: THREE.Material,
+    px: number,
+    py: number,
+    pz: number,
+    w: number,
+    h = w,
+    d = w
+  ): THREE.Mesh {
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.position.set(px, py, pz);
+    mesh.scale.set(w, h, d);
+    mesh.castShadow = mesh.receiveShadow = true;
+    target.add(mesh);
+    return mesh;
+  }
+
+  // --- Boutique Counter Base (cream paneled front with pastel rose trim & fabric bunting) ---
+  addPart(stall, cube, cream, 0, 0.46, 0, 5.1, 0.92, 1.24);
+  // Subtle recessed vertical wood panels & rose waist trim
+  addPart(stall, cube, blushPink, 0, 0.84, 0.635, 5.16, 0.1, 0.06);
+  addPart(stall, cube, warmOak, 0, 0.08, 0.635, 5.16, 0.12, 0.06);
+  for (let i = -2; i <= 2; i++) {
+    const sx = i * 0.98;
+    addPart(stall, cube, warmOak, sx, 0.46, 0.63, 0.07, 0.66, 0.04);
+    if (i < 2) {
+      // Cute pastel decorative ribbon bow on each front panel
+      const bowMat = i % 2 === 0 ? dustyRose : softLavender;
+      const bx = sx + 0.49;
+      addPart(stall, ball, bowMat, bx - 0.08, 0.56, 0.65, 0.09, 0.055, 0.04).rotation.z = 0.3;
+      addPart(stall, ball, bowMat, bx + 0.08, 0.56, 0.65, 0.09, 0.055, 0.04).rotation.z = -0.3;
+      addPart(stall, ball, brass, bx, 0.56, 0.665, 0.045);
+    }
+  }
+
+  // Warm oak countertop
+  addPart(stall, cube, warmOak, 0, 0.96, 0, 5.4, 0.12, 1.44);
+
+  // --- Folded Clothes Stacks on the Countertop ---
+  const foldedStacks: Array<{ x: number; z: number; colors: THREE.Material[]; rotY: number }> = [
+    { x: -1.9, z: 0.16, colors: [blushPink, cream, dustyRose, softLavender], rotY: 0.06 },
+    { x: -1.12, z: 0.22, colors: [skyBlue, cream, mintGreen], rotY: -0.1 },
+    { x: 1.18, z: 0.2, colors: [chicBlack, coralRed, cream], rotY: 0.12 },
+    { x: 1.94, z: 0.14, colors: [softLavender, blushPink, cream, skyBlue], rotY: -0.07 },
+  ];
+  for (const stack of foldedStacks) {
+    const g = new THREE.Group();
+    g.position.set(stack.x, 1.02, stack.z);
+    g.rotation.y = stack.rotY;
+    stall.add(g);
+    stack.colors.forEach((mat, idx) => {
+      addPart(g, cube, mat, 0, 0.055 + idx * 0.1, 0, 0.56 - idx * 0.02, 0.09, 0.44 - idx * 0.015);
+    });
+    // Tiny ribbon tie on top of stack
+    addPart(g, cube, brass, 0, 0.055 + stack.colors.length * 0.1 - 0.04, 0, 0.56, 0.02, 0.06);
+  }
+
+  // Center boutique wooden tray with accessories & miniature price-tag easel
+  addPart(stall, cube, wicker, -0.18, 1.06, 0.14, 0.62, 0.08, 0.44);
+  addPart(stall, ball, blushPink, -0.32, 1.12, 0.12, 0.09, 0.06, 0.09);
+  addPart(stall, ball, softLavender, -0.14, 1.12, 0.18, 0.085, 0.06, 0.085);
+  addPart(stall, ball, coralRed, 0.02, 1.12, 0.11, 0.08, 0.055, 0.08);
+  // Little boutique price sign easel on the counter
+  addPart(stall, cube, darkWood, 0.44, 1.2, 0.24, 0.34, 0.36, 0.04).rotation.x = -0.22;
+  addPart(stall, cube, cream, 0.44, 1.2, 0.26, 0.28, 0.28, 0.02).rotation.x = -0.22;
+  addPart(stall, ball, dustyRose, 0.44, 1.24, 0.28, 0.055);
+  addPart(stall, cube, brass, 0.44, 1.13, 0.28, 0.16, 0.025, 0.02);
+
+  // --- Side Wooden Posts with Brass Collars & Warm Boutique Lanterns ---
+  for (const side of [-1, 1]) {
+    const px = side * 2.42;
+    addPart(stall, cube, cream, px, 1.9, -0.32, 0.17, 2.12, 0.17);
+    addPart(stall, cube, brass, px, 1.84, -0.32, 0.21, 0.1, 0.21);
+    addPart(stall, cube, blushPink, px, 2.28, -0.32, 0.2, 0.1, 0.2);
+    // Hanging warm boutique globe lantern
+    addPart(stall, cube, brass, px, 2.42, -0.14, 0.04, 0.04, 0.28);
+    addPart(stall, ball, fairyGold, px, 2.28, -0.02, 0.1, 0.12, 0.1);
+    addPart(stall, cone, dustyRose, px, 2.39, -0.02, 0.13, 0.09, 0.13);
+  }
+
+  // --- Rose-Pink & Cream Striped Scalloped Awning + Warm Fairy Lights ---
+  for (let i = -7; i <= 7; i++) {
+    const mat = i % 2 === 0 ? blushPink : cream;
+    const sx = i * 0.38;
+    addPart(stall, cube, mat, sx, 2.94, 0.2, 0.38, 0.12, 2.18).rotation.x = 0.22;
+    addPart(stall, ball, mat, sx, 2.7, 1.25, 0.19, 0.18, 0.08);
+    const bulbMat = i % 2 === 0 ? fairyGold : cream;
+    addPart(stall, ball, bulbMat, sx, 2.34 + 0.007 * i * i, 1.18, 0.056);
+  }
+  const cord = new THREE.CatmullRomCurve3(
+    Array.from({ length: 15 }, (_, i) =>
+      new THREE.Vector3((i - 7) * 0.38, 2.38 + 0.007 * (i - 7) ** 2, 1.18)
+    )
+  );
+  addPart(stall, new THREE.TubeGeometry(cord, 26, 0.015, 6), brass, 0, 0, 0, 1);
+
+  // Cute Boutique Top Signboard with Miniature Hanger & Dress Emblem
+  addPart(stall, cube, cream, 0, 3.24, 0.72, 1.72, 0.54, 0.09);
+  addPart(stall, cube, brass, 0, 3.51, 0.72, 1.78, 0.05, 0.11);
+  addPart(stall, cube, brass, 0, 2.97, 0.72, 1.78, 0.05, 0.11);
+  // Miniature dress icon in the center of the signboard
+  addPart(stall, cone, dustyRose, 0, 3.19, 0.78, 0.17, 0.26, 0.06);
+  addPart(stall, cube, dustyRose, 0, 3.33, 0.78, 0.14, 0.11, 0.06);
+  addPart(stall, ball, brass, 0, 3.42, 0.78, 0.035);
+  // Decorative side stars/buttons on signboard
+  addPart(stall, ball, blushPink, -0.56, 3.24, 0.78, 0.065);
+  addPart(stall, ball, softLavender, 0.56, 3.24, 0.78, 0.065);
+
+  // --- Left Flank: Stylish Boutique Garment Rack with 5 Hanging Outfits ---
+  const rack = new THREE.Group();
+  rack.position.set(-3.55, 0, 0.05);
+  rack.rotation.y = 0.22;
+  stall.add(rack);
+  // Wooden base & brass A-frame poles + top hanging rail
+  addPart(rack, cube, warmOak, 0, 0.06, 0, 1.62, 0.1, 0.58);
+  for (const s of [-1, 1]) {
+    addPart(rack, cyl, brass, s * 0.74, 0.94, 0, 0.035, 1.78, 0.035);
+    addPart(rack, ball, brass, s * 0.74, 1.86, 0, 0.055);
+  }
+  const rail = addPart(rack, cyl, brass, 0, 1.82, 0, 0.035, 1.56, 0.035);
+  rail.rotation.z = Math.PI / 2;
+
+  const hangingOutfits: Array<{ x: number; mat: THREE.Material; trim: THREE.Material; isDress: boolean }> = [
+    { x: -0.52, mat: coralRed, trim: cream, isDress: true },
+    { x: -0.26, mat: chicBlack, trim: blushPink, isDress: true },
+    { x: 0.0, mat: blushPink, trim: cream, isDress: false },
+    { x: 0.26, mat: skyBlue, trim: cream, isDress: false },
+    { x: 0.52, mat: softLavender, trim: dustyRose, isDress: true },
+  ];
+  for (const item of hangingOutfits) {
+    // Little brass hanger hook
+    addPart(rack, cyl, brass, item.x, 1.72, 0, 0.014, 0.16, 0.014);
+    addPart(rack, cube, warmOak, item.x, 1.63, 0, 0.04, 0.035, 0.34);
+    // Hanging garment body (turned sideways on the rail like a real boutique rack!)
+    if (item.isDress) {
+      addPart(rack, cube, item.mat, item.x, 1.46, 0, 0.09, 0.3, 0.34);
+      addPart(rack, cone, item.mat, item.x, 1.12, 0, 0.12, 0.5, 0.28);
+      addPart(rack, cube, item.trim, item.x, 1.32, 0, 0.105, 0.045, 0.3);
+    } else {
+      addPart(rack, cube, item.mat, item.x, 1.36, 0, 0.1, 0.5, 0.38);
+      addPart(rack, cube, item.trim, item.x, 1.58, 0, 0.11, 0.07, 0.22);
+    }
+  }
+
+  // --- Right Flank: Dressmaker Mannequin + Gold-Framed Boutique Mirror + Scarf Basket ---
+  const display = new THREE.Group();
+  display.position.set(3.45, 0, 0.05);
+  display.rotation.y = -0.24;
+  stall.add(display);
+
+  // Dressmaker mannequin on a turned wooden tripod stand
+  const manX = -0.34;
+  const manZ = 0.18;
+  addPart(display, cyl, darkWood, manX, 0.42, manZ, 0.045, 0.84, 0.045);
+  addPart(display, cyl, darkWood, manX, 0.06, manZ, 0.26, 0.08, 0.26);
+  // Mannequin dress (floral/rose flared skirt + cream bodice + rose belt)
+  addPart(display, cone, dustyRose, manX, 0.92, manZ, 0.34, 0.62, 0.32);
+  addPart(display, cyl, blushPink, manX, 1.32, manZ, 0.15, 0.34, 0.13);
+  addPart(display, cyl, cream, manX, 1.16, manZ, 0.17, 0.06, 0.16);
+  addPart(display, ball, brass, manX, 1.56, manZ, 0.075);
+
+  // Full-length gold-framed boutique mirror right beside the mannequin
+  const mirGroup = new THREE.Group();
+  mirGroup.position.set(0.46, 0.96, -0.05);
+  mirGroup.rotation.y = -0.22;
+  mirGroup.rotation.x = -0.12;
+  display.add(mirGroup);
+  addPart(mirGroup, cube, brass, 0, 0, 0, 0.66, 1.56, 0.06);
+  addPart(mirGroup, cube, mirrorGlass, 0, 0, 0.032, 0.54, 1.44, 0.02);
+  addPart(mirGroup, cube, darkWood, 0, -0.08, -0.24, 0.07, 1.4, 0.05).rotation.x = 0.28;
+
+  // Woven wicker basket of pastel scarves beside the mannequin
+  addPart(display, cyl, wicker, -0.28, 0.2, 0.78, 0.26, 0.34, 0.26);
+  addPart(display, ball, mintGreen, -0.34, 0.38, 0.74, 0.11, 0.09, 0.11);
+  addPart(display, ball, softLavender, -0.2, 0.39, 0.82, 0.1, 0.085, 0.1);
+  addPart(display, ball, coralRed, -0.28, 0.42, 0.74, 0.095, 0.08, 0.095);
+
+  // --- Circle Colliders (matching counter, left garment rack & right mannequin/mirror) ---
+  const cos = Math.cos(rotY);
+  const sin = Math.sin(rotY);
+  const addStallCollider = (lx: number, lz: number, radius: number, height: number): void => {
+    colliders.push({
+      x: x + lx * cos + lz * sin,
+      z: z - lx * sin + lz * cos,
+      radius,
+      height,
+    });
+  };
+  for (const dx of [-2.1, -1.4, -0.7, 0, 0.7, 1.4, 2.1]) {
+    addStallCollider(dx, 0, 0.7, 3.2);
+  }
+  addStallCollider(-3.55, 0.05, 0.88, 2.1); // Garment rack
+  addStallCollider(3.45, 0.05, 0.85, 2.1);  // Mannequin & mirror
+}
+
 function buildPlazaProps(parent: THREE.Object3D, colliders: CircleCollider[]): void {
   const woodMat = new THREE.MeshStandardMaterial({ color: '#a87952', roughness: 0.85 });
   const lightWoodMat = new THREE.MeshStandardMaterial({ color: '#d7b28a', roughness: 0.84 });
@@ -2895,6 +3469,7 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
     if (Math.hypot(x - -21.5, z - -19.5) < 9.5) continue;
     if (Math.hypot(x - 30.5, z - 0.0) < 9.5) continue;
     if (Math.hypot(x - CHRISTMAS_STALL.x, z - CHRISTMAS_STALL.z) < 6.5) continue;
+    if (Math.hypot(x - CLOTHING_STALL.x, z - CLOTHING_STALL.z) < 6.5) continue;
     if (Math.hypot(x - 0, z - -39.5) < 20.0) continue;
     if (getRingRoadDistance(x, z) < RING_ROAD.width * 0.5 + 3.0) continue;
     if (
@@ -2905,6 +3480,11 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
     if (
       Math.abs(x - BUILDING_256_CENTER.x) < BUILDING_256_CENTER.halfWidth + 4.0 &&
       Math.abs(z - BUILDING_256_CENTER.z) < BUILDING_256_CENTER.halfDepth + 4.0
+    )
+      continue;
+    if (
+      Math.abs(x - LONDON_EYE_CENTER.x) < LONDON_EYE_CENTER.halfWidth + 4.0 &&
+      Math.abs(z - LONDON_EYE_CENTER.z) < LONDON_EYE_CENTER.halfDepth + 4.0
     )
       continue;
 
@@ -3001,6 +3581,7 @@ function buildMeadowFlora(
     if (Math.hypot(cx - -21.5, cz - -19.5) < 8.2) continue;
     if (Math.hypot(cx - 30.5, cz - 0.0) < 8.2) continue;
     if (Math.hypot(cx - 0, cz - -39.5) < 18.8) continue;
+    if (Math.hypot(cx - CLOTHING_STALL.x, cz - CLOTHING_STALL.z) < 5.6) continue;
     if (getRingRoadDistance(cx, cz) < RING_ROAD.width * 0.5 + 1.8) continue;
     if (
       Math.abs(cx - PARKING_LOT_CENTER.x) < 9.8 &&
@@ -3010,6 +3591,11 @@ function buildMeadowFlora(
     if (
       Math.abs(cx - BUILDING_256_CENTER.x) < BUILDING_256_CENTER.halfWidth + 3.2 &&
       Math.abs(cz - BUILDING_256_CENTER.z) < BUILDING_256_CENTER.halfDepth + 3.2
+    )
+      continue;
+    if (
+      Math.abs(cx - LONDON_EYE_CENTER.x) < LONDON_EYE_CENTER.halfWidth + 3.2 &&
+      Math.abs(cz - LONDON_EYE_CENTER.z) < LONDON_EYE_CENTER.halfDepth + 3.2
     )
       continue;
     let blocked = false;
@@ -3102,9 +3688,15 @@ function buildBbqArea(
   parent: THREE.Object3D,
   colliders: CircleCollider[],
   flames: FlameActor[],
-  sparks: SparkActor[],
-  smokePuffs: SmokePuff[]
-): { center: THREE.Vector3; seats: THREE.Vector3[]; fireLight: THREE.PointLight } {
+  sparks: SparkActor[]
+): {
+  center: THREE.Vector3;
+  seats: THREE.Vector3[];
+  fireLight: THREE.PointLight;
+  emberMat: THREE.MeshStandardMaterial;
+  grillFoods: BbqGrillFoodItem[];
+  bbqSmokePuffs: SmokePuff[];
+} {
   const bx = -9.8;
   const bz = 10.6;
   const by = getTerrainHeight(bx, bz);
@@ -3181,6 +3773,34 @@ function buildBbqArea(
     flames.push({ mesh: fMesh, baseY: fy, baseScale: sc, phase: idx * 1.9 });
   });
 
+  // Extra roaring flare-up flames (hidden during normal cozy fire, erupt above the grate during flare-ups!)
+  const flareSpecs: Array<[number, number, number, string, number]> = [
+    [0, 0.56, 0, '#ff5412', 1.12],
+    [-0.26, 0.48, 0.14, '#ff8e1f', 0.88],
+    [0.26, 0.5, -0.12, '#ffcf38', 0.86],
+  ];
+  flareSpecs.forEach(([fx, fy, fz, col, sc], idx) => {
+    const fMat = new THREE.MeshStandardMaterial({
+      color: col,
+      emissive: col,
+      emissiveIntensity: 1.8,
+      transparent: true,
+      opacity: 0.9,
+      roughness: 0.35,
+    });
+    const fMesh = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.78, 7), fMat);
+    fMesh.position.set(fx, fy, fz);
+    fMesh.visible = false;
+    bbqGroup.add(fMesh);
+    flames.push({
+      mesh: fMesh,
+      baseY: fy,
+      baseScale: sc,
+      phase: (idx + 4) * 2.1,
+      flareOnly: true,
+    });
+  });
+
   // Rising glowing sparks
   const sparkMat = new THREE.MeshBasicMaterial({ color: '#ffdf78' });
   for (let i = 0; i < 6; i++) {
@@ -3189,8 +3809,9 @@ function buildBbqArea(
     sparks.push({ mesh: sp, origin: new THREE.Vector3(0, 0.52, 0), phase: i / 6 });
   }
 
-  // Gentle BBQ smoke puffs
-  for (let i = 0; i < 3; i++) {
+  // BBQ smoke puffs (3 gentle normal puffs + 2 extra dark burnt smoke puffs during flare/burnt)
+  const bbqSmokePuffs: SmokePuff[] = [];
+  for (let i = 0; i < 5; i++) {
     const pMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       transparent: true,
@@ -3198,11 +3819,12 @@ function buildBbqArea(
       roughness: 1,
     });
     const puff = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), pMat);
+    if (i >= 3) puff.visible = false;
     bbqGroup.add(puff);
-    smokePuffs.push({
+    bbqSmokePuffs.push({
       mesh: puff,
       origin: new THREE.Vector3(0, 1.05, 0),
-      phase: i / 3 + 0.5,
+      phase: i / 5 + 0.35,
     });
   }
 
@@ -3222,29 +3844,47 @@ function buildBbqArea(
   bbqGroup.add(grateFrame);
 
   // Cute sizzling food items sitting on the grill grate (corn, sausages, carrot)
-  const cornMesh = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.07, 0.24, 6, 10),
-    new THREE.MeshStandardMaterial({ color: '#f5cc45', roughness: 0.65 })
-  );
+  const grillFoods: BbqGrillFoodItem[] = [];
+  const cornMat = new THREE.MeshStandardMaterial({ color: '#f5cc45', roughness: 0.65 });
+  const cornMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.24, 6, 10), cornMat);
   cornMesh.rotation.z = Math.PI / 2;
   cornMesh.position.set(-0.34, 0.79, 0.14);
   bbqGroup.add(cornMesh);
+  grillFoods.push({
+    mesh: cornMesh,
+    material: cornMat,
+    baseColor: new THREE.Color('#f5cc45'),
+    baseRoughness: 0.65,
+    baseY: 0.79,
+  });
 
-  const sausageMat = new THREE.MeshStandardMaterial({ color: '#c4513b', roughness: 0.5 });
   for (const sz of [-0.14, -0.02]) {
+    const sausageMat = new THREE.MeshStandardMaterial({ color: '#c4513b', roughness: 0.5 });
     const sausage = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.2, 6, 10), sausageMat);
     sausage.rotation.z = Math.PI / 2;
     sausage.position.set(0.24, 0.78, sz);
     bbqGroup.add(sausage);
+    grillFoods.push({
+      mesh: sausage,
+      material: sausageMat,
+      baseColor: new THREE.Color('#c4513b'),
+      baseRoughness: 0.5,
+      baseY: 0.78,
+    });
   }
 
-  const grillCarrot = new THREE.Mesh(
-    new THREE.ConeGeometry(0.06, 0.28, 8),
-    new THREE.MeshStandardMaterial({ color: '#f28533', roughness: 0.7 })
-  );
+  const carrotMat = new THREE.MeshStandardMaterial({ color: '#f28533', roughness: 0.7 });
+  const grillCarrot = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.28, 8), carrotMat);
   grillCarrot.rotation.z = -Math.PI / 2;
   grillCarrot.position.set(0.18, 0.78, 0.22);
   bbqGroup.add(grillCarrot);
+  grillFoods.push({
+    mesh: grillCarrot,
+    material: carrotMat,
+    baseColor: new THREE.Color('#f28533'),
+    baseRoughness: 0.7,
+    baseY: 0.78,
+  });
 
   // Warm flickering campfire PointLight
   const fireLight = new THREE.PointLight('#ff9b42', 2.8, 12, 1.6);
@@ -3304,7 +3944,7 @@ function buildBbqArea(
   // Keep bunnies from walking directly into the firepit center
   colliders.push({ x: bx, z: bz, radius: 1.05, height: 0.85 });
 
-  return { center, seats, fireLight };
+  return { center, seats, fireLight, emberMat, grillFoods, bbqSmokePuffs };
 }
 
 function buildVillagePond(
@@ -3496,7 +4136,11 @@ function buildVillagePond(
 /**
  * Builds the Rabbit Kingdom Boxing & Kung Fu Gym (拳館) with a hanging punching bag!
  */
-function buildBoxingGym(parent: THREE.Object3D, colliders: CircleCollider[]): void {
+function buildBoxingGym(
+  parent: THREE.Object3D,
+  colliders: CircleCollider[],
+  cottageDoors: CottageDoorSpot[]
+): void {
   const gx = -21.5;
   const gz = -19.5;
   const gy = getTerrainHeight(gx, gz);
@@ -3604,8 +4248,29 @@ function buildBoxingGym(parent: THREE.Object3D, colliders: CircleCollider[]): vo
   bag.castShadow = true;
   gym.add(bagPost, bagArm, bag);
 
+  // Welcoming red dojo doormat right outside the double wooden doors
+  const gymMat = new THREE.Mesh(
+    new THREE.BoxGeometry(1.9, 0.06, 0.95),
+    new THREE.MeshStandardMaterial({ color: '#b83b3b', roughness: 0.9 })
+  );
+  gymMat.position.set(0, 0.14, 3.35);
+  gymMat.receiveShadow = true;
+  gym.add(gymMat);
+
   parent.add(gym);
   colliders.push({ x: gx, z: gz, radius: 4.35, height: 6.2 });
+
+  // Enterable Boxing Gym front doorstep right outside the double doors
+  const gymRotY = Math.PI * 0.22;
+  const doorDist = 4.95;
+  const doorX = gx + Math.sin(gymRotY) * doorDist;
+  const doorZ = gz + Math.cos(gymRotY) * doorDist;
+  cottageDoors.push({
+    pos: new THREE.Vector3(doorX, getTerrainHeight(doorX, doorZ), doorZ),
+    rotY: gymRotY,
+    hasBed: false,
+    kind: 'gym',
+  });
 }
 
 /**
@@ -4699,6 +5364,11 @@ function buildRingRoad(
     if (
       Math.abs(p.x - BUILDING_256_CENTER.x) < BUILDING_256_CENTER.halfWidth + 2.2 &&
       Math.abs(p.z - BUILDING_256_CENTER.z) < BUILDING_256_CENTER.halfDepth + 2.6
+    )
+      continue;
+    if (
+      Math.abs(p.x - LONDON_EYE_CENTER.x) < LONDON_EYE_CENTER.halfWidth + 2.2 &&
+      Math.abs(p.z - LONDON_EYE_CENTER.z) < LONDON_EYE_CENTER.halfDepth + 2.6
     )
       continue;
 
