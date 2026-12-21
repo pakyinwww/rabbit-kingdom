@@ -8,6 +8,7 @@ import {
   type CottageDoorSpot,
 } from './world/CottageVillage';
 import { buildCottageInterior } from './world/CottageInterior';
+import { buildChapelInterior } from './world/ChapelInterior';
 import {
   cancelNpcBbq,
   cancelNpcMulledWine,
@@ -33,7 +34,15 @@ import { ChristmasStallEvent } from './entities/ChristmasStallEvent';
 import { RedCarpetCatwalkEvent } from './entities/RedCarpetCatwalkEvent';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
-import { MobileControls } from './controls/MobileControls';
+import {
+  ACTION_PAD_SLOTS,
+  ALL_SELF_ACTIONS,
+  DEFAULT_ACTION_PAD_CONFIG,
+  MobileControls,
+  type ActionPadConfig,
+  type ActionPadSlotId,
+  type SelfActionId,
+} from './controls/MobileControls';
 import { DialogueBox } from './ui/DialogueBox';
 import { DialogueLog, type DialogueLogKind } from './ui/DialogueLog';
 import { BackpackModal } from './ui/BackpackModal';
@@ -181,6 +190,8 @@ function init(): void {
   );
   const interior = buildCottageInterior();
   scene.add(interior.root);
+  const chapelInterior = buildChapelInterior();
+  scene.add(chapelInterior.root);
   const rabbits: RabbitActor[] = createRabbitFamily(scene);
   const car = new CozyCar(
     village.parkingSpots.car.x,
@@ -369,6 +380,23 @@ function init(): void {
   const qualityOptionButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[data-quality-preset]')
   );
+  const settingsActionPadLabelEl = document.getElementById('settings-action-pad-label') as HTMLElement;
+  const actionPadResetBtn = document.getElementById('action-pad-reset-btn') as HTMLButtonElement;
+  const actionPadVisibleBtn = document.getElementById('action-pad-visible-btn') as HTMLButtonElement;
+  const actionPadSlotListEl = document.getElementById('action-pad-slot-list') as HTMLElement;
+  const settingsActionPadHintEl = document.getElementById('settings-action-pad-hint') as HTMLElement;
+  const actionSlotLabelEls: Record<ActionPadSlotId, HTMLElement> = {
+    main: document.getElementById('action-slot-label-main') as HTMLElement,
+    toe1: document.getElementById('action-slot-label-toe1') as HTMLElement,
+    toe2: document.getElementById('action-slot-label-toe2') as HTMLElement,
+    toe3: document.getElementById('action-slot-label-toe3') as HTMLElement,
+  };
+  const actionSlotSelects: Record<ActionPadSlotId, HTMLSelectElement> = {
+    main: document.getElementById('action-slot-main') as HTMLSelectElement,
+    toe1: document.getElementById('action-slot-toe1') as HTMLSelectElement,
+    toe2: document.getElementById('action-slot-toe2') as HTMLSelectElement,
+    toe3: document.getElementById('action-slot-toe3') as HTMLSelectElement,
+  };
   const bbqPromptEl = document.getElementById('bbq-prompt') as HTMLElement;
   const bbqToggleBtn = document.getElementById('bbq-toggle-btn') as HTMLButtonElement;
   const bbqSwapBtn = document.getElementById('bbq-swap-btn') as HTMLButtonElement;
@@ -431,7 +459,7 @@ function init(): void {
   const promptStackEl = document.getElementById('prompt-stack') as HTMLElement | null;
   const mobileControlsEl = document.getElementById('mobile-controls') as HTMLElement | null;
   const mobileJoyEl = document.getElementById('mobile-joystick') as HTMLElement | null;
-  const mobileActionPadEl = document.querySelector('.mobile-action-pad') as HTMLElement | null;
+  const mobileActionPadEl = document.getElementById('paw-action-pad') as HTMLElement | null;
 
   function syncHudLayoutMetrics(): void {
     const rootStyle = document.documentElement.style;
@@ -462,12 +490,14 @@ function init(): void {
       mobileControlsEl !== null &&
       getComputedStyle(mobileControlsEl).display !== 'none' &&
       mobileControlsEl.getBoundingClientRect().height > 0;
+    let joyVisible = false;
     if (mobileVisible && mobileControlsEl) {
       mobileH = Math.ceil(mobileControlsEl.getBoundingClientRect().height);
-      if (mobileJoyEl) {
+      if (mobileJoyEl && getComputedStyle(mobileJoyEl).display !== 'none') {
+        joyVisible = true;
         mobileLeftW = Math.max(0, Math.ceil(mobileJoyEl.getBoundingClientRect().right));
       }
-      if (mobileActionPadEl) {
+      if (mobileActionPadEl && getComputedStyle(mobileActionPadEl).display !== 'none') {
         mobileRightW = Math.max(0, Math.ceil(vw - mobileActionPadEl.getBoundingClientRect().left));
       }
     }
@@ -477,7 +507,7 @@ function init(): void {
 
     if (promptStackEl) {
       const middleWidth = vw - mobileLeftW - mobileRightW;
-      promptStackEl.classList.toggle('prompts-above', mobileVisible && middleWidth < 190);
+      promptStackEl.classList.toggle('prompts-above', joyVisible && middleWidth < 190);
     }
   }
 
@@ -988,11 +1018,15 @@ function init(): void {
   talkSwitchBtn.addEventListener('click', switchToNearestRabbit);
 
   let isIndoors = false;
+  let currentIndoorKind: 'cottage' | 'chapel' = 'cottage';
   let currentCottageHasBed = false;
   let isSleeping = false;
   let nearDoor: CottageDoorSpot | null = null;
   let nearIndoorExit = false;
   let nearBed = false;
+  let nearAngelStatue = false;
+  let angelBlessingTimer = 0;
+  let angelBlessingIndex = 0;
   let returnDoorPos = new THREE.Vector3(0, 0, 3);
   let returnDoorYaw = 0;
 
@@ -1031,12 +1065,15 @@ function init(): void {
     stopRoasting();
     stopFishing();
     isIndoors = true;
-    currentCottageHasBed = door.hasBed;
+    currentIndoorKind = door.kind === 'chapel' ? 'chapel' : 'cottage';
+    currentCottageHasBed = currentIndoorKind === 'cottage' && door.hasBed;
     isSleeping = false;
+    nearAngelStatue = false;
+    angelBlessingTimer = 0;
     returnDoorPos.copy(door.pos);
     returnDoorYaw = door.rotY;
 
-    // Hide exterior world, vehicles, and other bunnies; show cozy cottage interior!
+    // Hide exterior world, vehicles, and other bunnies; show cozy interior!
     village.root.visible = false;
     car.root.visible = false;
     bike.root.visible = false;
@@ -1044,9 +1081,13 @@ function init(): void {
     rabbits.forEach((r, idx) => {
       if (idx !== activeIndex) r.doll.root.visible = false;
     });
-    interior.root.visible = true;
-    interior.setHasBed(door.hasBed);
-    interior.setSleepingVisual(false);
+    const isChapel = currentIndoorKind === 'chapel';
+    interior.root.visible = !isChapel;
+    chapelInterior.root.visible = isChapel;
+    if (!isChapel) {
+      interior.setHasBed(door.hasBed);
+      interior.setSleepingVisual(false);
+    }
     scene.fog = null;
     scene.background = indoorBg;
     sunLight.intensity = 0.25;
@@ -1056,10 +1097,10 @@ function init(): void {
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
     actor.isGrounded = true;
-    actor.doll.root.position.copy(interior.spawnPos);
+    actor.doll.root.position.copy(isChapel ? chapelInterior.spawnPos : interior.spawnPos);
     actor.doll.root.rotation.set(0, Math.PI, 0);
-    followCamera.yaw = 0.25;
-    followCamera.pitch = 0.42;
+    followCamera.yaw = isChapel ? 0 : 0.25;
+    followCamera.pitch = isChapel ? 0.32 : 0.42;
     updateCottageHudText();
   }
 
@@ -1067,11 +1108,15 @@ function init(): void {
     if (!isIndoors) return;
     wakeUp();
     isIndoors = false;
+    currentIndoorKind = 'cottage';
     currentCottageHasBed = false;
     nearBed = false;
+    nearAngelStatue = false;
+    angelBlessingTimer = 0;
     nearIndoorExit = false;
 
     interior.root.visible = false;
+    chapelInterior.root.visible = false;
     village.root.visible = true;
     car.root.visible = true;
     bike.root.visible = true;
@@ -1094,9 +1139,25 @@ function init(): void {
     updateCottageHudText();
   }
 
+  function prayAtAngelStatue(): void {
+    if (!isIndoors || currentIndoorKind !== 'chapel' || !nearAngelStatue) return;
+    chapelInterior.triggerBlessing();
+    const lines = t().cottage.angelBlessings;
+    const line = lines[angelBlessingIndex % lines.length];
+    angelBlessingIndex = (angelBlessingIndex + 1) % lines.length;
+    angelBlessingTimer = 4.6;
+    rabbits[activeIndex].dialogueCloud.showTemporaryLine(line, 4.5);
+  }
+
   function handleCottageAction(): void {
     if (isIndoors) {
-      if (isSleeping) {
+      if (currentIndoorKind === 'chapel') {
+        if (nearAngelStatue) {
+          prayAtAngelStatue();
+        } else if (nearIndoorExit) {
+          exitCottage();
+        }
+      } else if (isSleeping) {
         wakeUp();
       } else if (nearBed) {
         startSleeping();
@@ -1111,7 +1172,15 @@ function init(): void {
   function updateCottageHudText(): void {
     const tr = t();
     if (isIndoors) {
-      if (isSleeping) {
+      if (currentIndoorKind === 'chapel') {
+        if (nearAngelStatue) {
+          cottageActionBtn.textContent = tr.cottage.prayAngelPrompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearIndoorExit) {
+          cottageActionBtn.textContent = tr.cottage.exitChapelPrompt;
+          cottageStatusEl.textContent = '';
+        }
+      } else if (isSleeping) {
         cottageActionBtn.textContent = tr.cottage.wakePrompt;
         cottageStatusEl.textContent = tr.cottage.sleepingStatus;
       } else if (nearBed) {
@@ -1122,7 +1191,8 @@ function init(): void {
         cottageStatusEl.textContent = '';
       }
     } else if (nearDoor) {
-      cottageActionBtn.textContent = tr.cottage.enterPrompt;
+      cottageActionBtn.textContent =
+        nearDoor.kind === 'chapel' ? tr.cottage.enterChapelPrompt : tr.cottage.enterPrompt;
       cottageStatusEl.textContent = '';
     }
   }
@@ -4301,6 +4371,42 @@ function init(): void {
     }
     settingsQualityHintEl.textContent = qualityHintMap[qualityPreset];
 
+    settingsActionPadLabelEl.textContent = tr.settings.actionPadLabel;
+    actionPadResetBtn.textContent = tr.settings.actionPadReset;
+    actionPadVisibleBtn.textContent = actionPadVisible
+      ? tr.settings.actionPadShowOn
+      : tr.settings.actionPadShowOff;
+    actionPadVisibleBtn.classList.toggle('active', actionPadVisible);
+    actionPadVisibleBtn.setAttribute('aria-pressed', String(actionPadVisible));
+    actionPadSlotListEl.classList.toggle('is-dimmed', !actionPadVisible);
+    settingsActionPadHintEl.textContent = tr.settings.actionPadHint;
+
+    const slotLabelMap: Record<ActionPadSlotId, string> = {
+      main: tr.settings.actionSlotMain,
+      toe1: tr.settings.actionSlotToe1,
+      toe2: tr.settings.actionSlotToe2,
+      toe3: tr.settings.actionSlotToe3,
+    };
+    const actionOptionMap: Record<SelfActionId, string> = {
+      hop: tr.settings.actionOptionHop,
+      sprint: tr.settings.actionOptionSprint,
+      fly: tr.settings.actionOptionFly,
+      kungfu: tr.settings.actionOptionKungfu,
+      shove: tr.settings.actionOptionShove,
+    };
+    for (const slotId of ACTION_PAD_SLOTS) {
+      actionSlotLabelEls[slotId].textContent = slotLabelMap[slotId];
+      const selectEl = actionSlotSelects[slotId];
+      selectEl.innerHTML = '';
+      for (const act of ALL_SELF_ACTIONS) {
+        const opt = document.createElement('option');
+        opt.value = act;
+        opt.textContent = actionOptionMap[act];
+        selectEl.appendChild(opt);
+      }
+      selectEl.value = actionPadConfig[slotId];
+    }
+
     const open = isSettingsOpen();
     settingsBtn.classList.toggle('active', open);
     settingsBtn.setAttribute('aria-expanded', String(open));
@@ -4402,6 +4508,104 @@ function init(): void {
       }
     });
   }
+
+  // --- Customizable 4-Button Bunny Paw Action Pad ---
+  const ACTION_PAD_SLOTS_STORAGE_KEY = 'rabbit-kingdom:action-pad-slots';
+  const ACTION_PAD_VISIBLE_STORAGE_KEY = 'rabbit-kingdom:action-pad-visible';
+
+  function loadActionPadConfig(): ActionPadConfig {
+    try {
+      const raw = window.localStorage.getItem(ACTION_PAD_SLOTS_STORAGE_KEY);
+      if (!raw) return { ...DEFAULT_ACTION_PAD_CONFIG };
+      const parsed = JSON.parse(raw) as Partial<Record<ActionPadSlotId, unknown>>;
+      const validSet = new Set<string>(ALL_SELF_ACTIONS);
+      const next: ActionPadConfig = { ...DEFAULT_ACTION_PAD_CONFIG };
+      const used = new Set<SelfActionId>();
+      for (const slotId of ACTION_PAD_SLOTS) {
+        const val = parsed[slotId];
+        if (typeof val === 'string' && validSet.has(val) && !used.has(val as SelfActionId)) {
+          next[slotId] = val as SelfActionId;
+          used.add(val as SelfActionId);
+        } else {
+          return { ...DEFAULT_ACTION_PAD_CONFIG };
+        }
+      }
+      return next;
+    } catch {
+      return { ...DEFAULT_ACTION_PAD_CONFIG };
+    }
+  }
+
+  function loadActionPadVisible(): boolean {
+    try {
+      const raw = window.localStorage.getItem(ACTION_PAD_VISIBLE_STORAGE_KEY);
+      if (raw === '0') return false;
+      return true;
+    } catch {
+      return true;
+    }
+  }
+
+  let actionPadConfig: ActionPadConfig = loadActionPadConfig();
+  let actionPadVisible = loadActionPadVisible();
+
+  function applyActionPadConfig(next: ActionPadConfig): void {
+    actionPadConfig = { ...next };
+    mobileControls.setActionConfig(actionPadConfig);
+    try {
+      window.localStorage.setItem(ACTION_PAD_SLOTS_STORAGE_KEY, JSON.stringify(actionPadConfig));
+    } catch {
+      // ignore storage errors
+    }
+    updateSettingsHud();
+  }
+
+  function setActionPadVisible(visible: boolean): void {
+    actionPadVisible = visible;
+    mobileControls.setPadVisible(visible);
+    try {
+      window.localStorage.setItem(ACTION_PAD_VISIBLE_STORAGE_KEY, visible ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+    syncHudLayoutMetrics();
+    updateSettingsHud();
+  }
+
+  function assignActionPadSlot(slotId: ActionPadSlotId, nextAction: SelfActionId): void {
+    const prevAction = actionPadConfig[slotId];
+    if (prevAction === nextAction) return;
+    const next: ActionPadConfig = { ...actionPadConfig };
+    // Auto-swap if another slot already uses this action
+    for (const otherSlot of ACTION_PAD_SLOTS) {
+      if (otherSlot !== slotId && next[otherSlot] === nextAction) {
+        next[otherSlot] = prevAction;
+        break;
+      }
+    }
+    next[slotId] = nextAction;
+    applyActionPadConfig(next);
+  }
+
+  actionPadVisibleBtn.addEventListener('click', () => {
+    setActionPadVisible(!actionPadVisible);
+  });
+
+  actionPadResetBtn.addEventListener('click', () => {
+    applyActionPadConfig({ ...DEFAULT_ACTION_PAD_CONFIG });
+  });
+
+  for (const slotId of ACTION_PAD_SLOTS) {
+    actionSlotSelects[slotId].addEventListener('change', () => {
+      const val = actionSlotSelects[slotId].value as SelfActionId;
+      if (ALL_SELF_ACTIONS.includes(val)) {
+        assignActionPadSlot(slotId, val);
+      }
+    });
+  }
+
+  mobileControls.setActionConfig(actionPadConfig);
+  mobileControls.setPadVisible(actionPadVisible);
 
   function applyLocale(locale: Locale): void {
     setLocale(locale);
@@ -4910,6 +5114,16 @@ function init(): void {
           justLanded: false,
           sleeping: true,
         });
+      } else if (currentIndoorKind === 'chapel') {
+        playerController.update(
+          activeActor,
+          followCamera.yaw,
+          dt,
+          elapsed,
+          chapelInterior.colliders,
+          false,
+          { halfW: chapelInterior.roomHalfW, halfD: chapelInterior.roomHalfD }
+        );
       } else {
         playerController.update(
           activeActor,
@@ -4923,16 +5137,35 @@ function init(): void {
       }
 
       const p = activeActor.doll.root.position;
-      const prevNearBed = nearBed;
-      const prevNearExit = nearIndoorExit;
-      nearBed = currentCottageHasBed && !isSleeping && p.distanceTo(interior.bedSpot) < 2.25;
-      nearIndoorExit = !isSleeping && !nearBed && p.distanceTo(interior.doorPos) < 2.1;
-      if (prevNearBed !== nearBed || prevNearExit !== nearIndoorExit) {
-        updateCottageHudText();
-      }
-      cottagePromptEl.classList.toggle('hidden', !(isSleeping || nearBed || nearIndoorExit));
+      if (currentIndoorKind === 'chapel') {
+        const prevNearStatue = nearAngelStatue;
+        const prevNearExit = nearIndoorExit;
+        nearBed = false;
+        nearAngelStatue = p.distanceTo(chapelInterior.statueSpot) < 2.65;
+        nearIndoorExit = !nearAngelStatue && p.distanceTo(chapelInterior.doorPos) < 2.25;
+        if (prevNearStatue !== nearAngelStatue || prevNearExit !== nearIndoorExit) {
+          updateCottageHudText();
+        }
+        cottagePromptEl.classList.toggle('hidden', !(nearAngelStatue || nearIndoorExit));
 
-      interior.update(dt, elapsed, isSleeping);
+        if (angelBlessingTimer > 0) {
+          angelBlessingTimer = Math.max(0, angelBlessingTimer - dt);
+        }
+        activeActor.dialogueCloud.update(dt, elapsed, angelBlessingTimer <= 0, 0, false, false);
+        chapelInterior.update(dt, elapsed);
+      } else {
+        const prevNearBed = nearBed;
+        const prevNearExit = nearIndoorExit;
+        nearAngelStatue = false;
+        nearBed = currentCottageHasBed && !isSleeping && p.distanceTo(interior.bedSpot) < 2.25;
+        nearIndoorExit = !isSleeping && !nearBed && p.distanceTo(interior.doorPos) < 2.1;
+        if (prevNearBed !== nearBed || prevNearExit !== nearIndoorExit) {
+          updateCottageHudText();
+        }
+        cottagePromptEl.classList.toggle('hidden', !(isSleeping || nearBed || nearIndoorExit));
+
+        interior.update(dt, elapsed, isSleeping);
+      }
       if (isLockBackMode) {
         followCamera.followBackYaw(activeActor.doll.root.rotation.y, dt);
       }

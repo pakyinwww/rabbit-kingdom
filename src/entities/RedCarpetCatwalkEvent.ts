@@ -23,6 +23,16 @@ const CHAPEL_FRONT_X = 19.3;
 const CHAPEL_FRONT_Z = -0.55;
 const BRIDE_PRESENT_RADIUS = 11.5;
 const MAX_SHOW_DURATION = 55.0;
+/** Probability that 大B 2 號 (peachy) comes over with a camera to photograph a catwalk show. */
+const PHOTOGRAPHER_JOIN_CHANCE = 0.65;
+/** Sideline & runway-end vantage points around the red carpet for 大B 2 號. */
+const PHOTOGRAPHER_SPOTS: Array<[number, number]> = [
+  [5.35, 0.0],
+  [6.2, 2.25],
+  [6.2, -2.25],
+  [11.4, 2.35],
+  [11.4, -2.35],
+];
 
 type ModelPhase =
   | 'approach'
@@ -45,6 +55,18 @@ interface ModelState {
   laneZ: number;
 }
 
+interface PhotographerState {
+  actor: RabbitActor;
+  phase: 'approach' | 'shooting';
+  spotIndex: number;
+  targetPos: THREE.Vector3;
+  snapCooldown: number;
+  burstRemaining: number;
+  repositionTimer: number;
+  lineCooldown: number;
+  shotsTaken: number;
+}
+
 function pickLine(lines: string[]): string {
   return lines[Math.floor(Math.random() * lines.length)];
 }
@@ -65,7 +87,9 @@ export class RedCarpetCatwalkEvent {
   private readonly colliders: CircleCollider[];
   private readonly models: Record<CatwalkModelId, RabbitActor | null>;
   private readonly bride: RabbitActor | null;
+  private readonly photographer: RabbitActor | null;
   private readonly activeModels: ModelState[] = [];
+  private activePhotographer: PhotographerState | null = null;
 
   private active = false;
   private cooldownTimer = 14 + Math.random() * 8;
@@ -86,6 +110,7 @@ export class RedCarpetCatwalkEvent {
       maple: byId('maple'),
     };
     this.bride = byId('bride');
+    this.photographer = byId('peachy');
   }
 
   public isActive(): boolean {
@@ -94,11 +119,16 @@ export class RedCarpetCatwalkEvent {
 
   public isActiveFor(actor: RabbitActor): boolean {
     if (!this.active) return false;
+    if (this.activePhotographer?.actor === actor) return true;
     return this.activeModels.some((m) => m.actor === actor);
   }
 
   /** Cleanly releases one rabbit (e.g. player switches to them, talks, or photo mode starts). */
   public releaseActor(actor: RabbitActor): void {
+    if (this.activePhotographer?.actor === actor) {
+      this.cleanupPhotographer(false);
+      return;
+    }
     const idx = this.activeModels.findIndex((m) => m.actor === actor);
     if (idx < 0) return;
     this.cleanupModel(this.activeModels[idx]);
@@ -118,6 +148,7 @@ export class RedCarpetCatwalkEvent {
       this.cleanupModel(m);
     }
     this.activeModels.length = 0;
+    this.cleanupPhotographer(false);
     this.active = false;
     this.showTimer = 0;
     this.pendingReplyActor = null;
@@ -173,6 +204,25 @@ export class RedCarpetCatwalkEvent {
       }
     }
 
+    // Release photographer if they became player-controlled or interrupted
+    if (this.activePhotographer) {
+      const p = this.activePhotographer.actor;
+      if (
+        p === activeActor ||
+        p.knockedDownTimer > 0 ||
+        p.talkingToPlayer ||
+        p.photoPoseActive ||
+        p.inRingMatch ||
+        p.isNpcDriving ||
+        p.isNpcBiking ||
+        p.isOnBus ||
+        p.vehicleTransition !== null ||
+        p.isInStallEvent
+      ) {
+        this.cleanupPhotographer(false);
+      }
+    }
+
     if (this.activeModels.length === 0) {
       this.finishShow();
       return;
@@ -210,6 +260,10 @@ export class RedCarpetCatwalkEvent {
 
   /** Updates movement and catwalk strut/pose animations for a participating NPC rabbit. */
   public updateActor(actor: RabbitActor, dt: number, elapsed: number): void {
+    if (this.activePhotographer?.actor === actor) {
+      this.updatePhotographer(this.activePhotographer, dt, elapsed);
+      return;
+    }
     const m = this.activeModels.find((entry) => entry.actor === actor);
     if (!m) return;
 
@@ -439,6 +493,180 @@ export class RedCarpetCatwalkEvent {
         laneZ: -0.25,
       });
     });
+
+    // 大B 2 號 (peachy) might rush over with a handheld camera to photograph the catwalk!
+    this.tryAssignPhotographer(activeActor, cancelLampRepair);
+  }
+
+  private tryAssignPhotographer(
+    activeActor: RabbitActor,
+    cancelLampRepair: (actor: RabbitActor) => void
+  ): void {
+    const p = this.photographer;
+    if (!p || p === activeActor) return;
+    if (Math.random() >= PHOTOGRAPHER_JOIN_CHANCE) return;
+    if (
+      p.knockedDownTimer > 0 ||
+      p.talkingToPlayer ||
+      p.photoPoseActive ||
+      p.inRingMatch ||
+      p.isNpcDriving ||
+      p.isNpcBiking ||
+      p.isOnBus ||
+      p.vehicleTransition !== null ||
+      p.isInStallEvent
+    ) {
+      return;
+    }
+
+    if (p.isRepairingLamp) {
+      cancelLampRepair(p);
+    }
+    cancelNpcBbq(p);
+    cancelNpcPark(p);
+    cancelNpcPond(p);
+    cancelNpcMulledWine(p);
+    if (p.interactionMode !== 'none') clearInteraction(p, false);
+    p.doll.setRoastingFood(null);
+    p.doll.setWrenchVisible(false);
+    p.velocity.set(0, 0, 0);
+    p.isInCatwalkEvent = true;
+    p.doll.setCameraVisible(true);
+
+    const spotIndex = Math.floor(Math.random() * PHOTOGRAPHER_SPOTS.length);
+    const [sx, sz] = PHOTOGRAPHER_SPOTS[spotIndex];
+    this.activePhotographer = {
+      actor: p,
+      phase: 'approach',
+      spotIndex,
+      targetPos: new THREE.Vector3(sx, getTerrainHeight(sx, sz), sz),
+      snapCooldown: 0.6,
+      burstRemaining: 0,
+      repositionTimer: 9 + Math.random() * 5,
+      lineCooldown: 2.0,
+      shotsTaken: 0,
+    };
+
+    p.dialogueCloud.showTemporaryLine(
+      pickLine(t().redCarpetCatwalk.photographerApproachLines),
+      3.8
+    );
+  }
+
+  private updatePhotographer(state: PhotographerState, dt: number, elapsed: number): void {
+    const actor = state.actor;
+    const pos = actor.doll.root.position;
+    let horizontalSpeed = 0;
+    let takingPhoto = false;
+
+    if (state.phase === 'approach') {
+      const dx = state.targetPos.x - pos.x;
+      const dz = state.targetPos.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.45) {
+        state.phase = 'shooting';
+        state.snapCooldown = 0.45;
+        state.repositionTimer = 8.5 + Math.random() * 5.0;
+      } else {
+        horizontalSpeed = stepRabbitTowardTarget(
+          actor,
+          state.targetPos.x,
+          state.targetPos.z,
+          3.6,
+          dt,
+          8,
+          this.colliders
+        );
+      }
+    } else {
+      takingPhoto = true;
+      pos.x = THREE.MathUtils.lerp(pos.x, state.targetPos.x, 1 - Math.exp(-7 * dt));
+      pos.z = THREE.MathUtils.lerp(pos.z, state.targetPos.z, 1 - Math.exp(-7 * dt));
+
+      const subject = this.pickPhotoSubject();
+      const targetX = subject ? subject.actor.doll.root.position.x : (RED_CARPET_RUNWAY.runwayStartX + RED_CARPET_RUNWAY.runwayEndX) * 0.5;
+      const targetZ = subject ? subject.actor.doll.root.position.z : RED_CARPET_RUNWAY.z;
+      const lookYaw = Math.atan2(targetX - pos.x, targetZ - pos.z);
+      this.lerpYaw(actor, lookYaw, 9, dt);
+
+      state.snapCooldown -= dt;
+      state.lineCooldown -= dt;
+      state.repositionTimer -= dt;
+
+      if (subject && state.snapCooldown <= 0) {
+        actor.doll.triggerCameraFlash();
+        state.shotsTaken += 1;
+
+        if (state.lineCooldown <= 0) {
+          actor.dialogueCloud.showTemporaryLine(
+            pickLine(t().redCarpetCatwalk.photographerSnapLines),
+            3.6
+          );
+          state.lineCooldown = 4.6 + Math.random() * 2.8;
+        }
+
+        if (subject.phase === 'poseEnd' && actor.isGrounded && Math.random() < 0.45) {
+          actor.verticalVelocity = 3.2;
+          actor.isGrounded = false;
+        }
+
+        if (state.burstRemaining > 0) {
+          state.burstRemaining -= 1;
+          state.snapCooldown = 0.45;
+        } else if (subject.phase === 'poseEnd') {
+          state.burstRemaining = 1;
+          state.snapCooldown = 0.45;
+        } else {
+          state.snapCooldown = 1.65 + Math.random() * 1.35;
+        }
+      }
+
+      // Periodically jog to a new sideline angle for dynamic runway coverage
+      if (state.repositionTimer <= 0 && PHOTOGRAPHER_SPOTS.length > 1) {
+        const nextIndex =
+          (state.spotIndex + 1 + Math.floor(Math.random() * (PHOTOGRAPHER_SPOTS.length - 1))) %
+          PHOTOGRAPHER_SPOTS.length;
+        const [nx, nz] = PHOTOGRAPHER_SPOTS[nextIndex];
+        state.spotIndex = nextIndex;
+        state.targetPos.set(nx, getTerrainHeight(nx, nz), nz);
+        state.phase = 'approach';
+      }
+    }
+
+    resolveCircleCollisions(pos, 0.45, this.colliders);
+    const groundY = getTerrainHeight(pos.x, pos.z);
+    if (!actor.isGrounded || actor.verticalVelocity > 0) {
+      actor.verticalVelocity -= 24 * dt;
+      pos.y += actor.verticalVelocity * dt;
+      if (pos.y <= groundY) {
+        pos.y = groundY;
+        actor.verticalVelocity = 0;
+        actor.isGrounded = true;
+      }
+    } else {
+      pos.y = groundY;
+    }
+
+    actor.doll.updateAnimation({
+      dt,
+      elapsed,
+      speed: horizontalSpeed,
+      maxSpeed: 3.6,
+      verticalVelocity: actor.verticalVelocity,
+      isGrounded: actor.isGrounded,
+      justLanded: false,
+      takingPhoto,
+      expression: takingPhoto ? 'happy' : undefined,
+    });
+  }
+
+  private pickPhotoSubject(): ModelState | null {
+    const priority: ModelPhase[] = ['poseEnd', 'strutOut', 'strutBack', 'poseReturn', 'waitTurn', 'approach'];
+    for (const phase of priority) {
+      const found = this.activeModels.find((m) => m.phase === phase);
+      if (found) return found;
+    }
+    return this.activeModels[0] ?? null;
   }
 
   private canEnterRunway(m: ModelState): boolean {
@@ -546,7 +774,22 @@ export class RedCarpetCatwalkEvent {
     m.actor.isInCatwalkEvent = false;
   }
 
+  private cleanupPhotographer(showWrapUpLine: boolean): void {
+    if (!this.activePhotographer) return;
+    const { actor, shotsTaken } = this.activePhotographer;
+    actor.isInCatwalkEvent = false;
+    actor.doll.setCameraVisible(false);
+    if (showWrapUpLine && shotsTaken > 0) {
+      actor.dialogueCloud.showTemporaryLine(
+        pickLine(t().redCarpetCatwalk.photographerDoneLines),
+        3.6
+      );
+    }
+    this.activePhotographer = null;
+  }
+
   private finishShow(): void {
+    this.cleanupPhotographer(true);
     this.active = false;
     this.showTimer = 0;
     this.pendingReplyActor = null;

@@ -228,6 +228,37 @@
             </div>
             <p class="settings-hint" id="settings-quality-hint"></p>
           </div>
+          <div class="settings-section settings-section-divider">
+            <div class="settings-section-head">
+              <p class="settings-label" id="settings-action-pad-label">🐾 肉球動作按鍵</p>
+              <button type="button" class="settings-reset-btn" id="action-pad-reset-btn">↺ 恢復預設</button>
+            </div>
+            <button
+              type="button"
+              class="time-option-btn action-pad-toggle-btn active"
+              id="action-pad-visible-btn"
+              aria-pressed="true"
+            >🐾 顯示肉球按鍵：開啟</button>
+            <div class="action-pad-slot-list" id="action-pad-slot-list">
+              <label class="action-pad-slot-row" for="action-slot-main">
+                <span class="action-pad-slot-name" id="action-slot-label-main">🐾 掌心主鍵</span>
+                <select class="action-pad-select" id="action-slot-main" data-slot="main"></select>
+              </label>
+              <label class="action-pad-slot-row" for="action-slot-toe1">
+                <span class="action-pad-slot-name" id="action-slot-label-toe1">🐾 左趾鍵</span>
+                <select class="action-pad-select" id="action-slot-toe1" data-slot="toe1"></select>
+              </label>
+              <label class="action-pad-slot-row" for="action-slot-toe2">
+                <span class="action-pad-slot-name" id="action-slot-label-toe2">🐾 中趾鍵</span>
+                <select class="action-pad-select" id="action-slot-toe2" data-slot="toe2"></select>
+              </label>
+              <label class="action-pad-slot-row" for="action-slot-toe3">
+                <span class="action-pad-slot-name" id="action-slot-label-toe3">🐾 右趾鍵</span>
+                <select class="action-pad-select" id="action-slot-toe3" data-slot="toe3"></select>
+              </label>
+            </div>
+            <p class="settings-hint" id="settings-action-pad-hint">揀選已使用嘅動作會自動同該鍵互換</p>
+          </div>
         </div>
       </div>
 
@@ -327,7 +358,7 @@
         </div>
       </aside>
 
-      <div class="mobile-controls" id="mobile-controls" aria-label="Touch controls">
+      <div class="mobile-controls" id="mobile-controls" aria-label="Game controls">
         <div class="mobile-joystick" id="mobile-joystick" aria-label="Move joystick">
           <span class="joy-arrow joy-up"></span>
           <span class="joy-arrow joy-down"></span>
@@ -336,31 +367,38 @@
           <div class="mobile-joystick-knob" id="mobile-joystick-knob"></div>
         </div>
 
-        <div class="mobile-action-pad">
-          <div class="mobile-action-secondary">
-            <button type="button" class="m-btn m-btn-sm" id="mobile-btn-fly">
-              <span class="m-btn-icon">🚁</span>
-              <span class="m-btn-label">直升機</span>
+        <div class="paw-action-pad" id="paw-action-pad" role="group" aria-label="Bunny paw action buttons">
+          <div class="paw-halo" aria-hidden="true"></div>
+          <div class="paw-toes">
+            <button type="button" class="paw-btn paw-btn-toe paw-btn-toe-left" id="paw-btn-toe1" data-slot="toe1" data-action="sprint">
+              <span class="paw-btn-inner">
+                <span class="paw-btn-icon">⚡</span>
+                <span class="paw-btn-label">奔跑</span>
+                <span class="paw-btn-key">Shift</span>
+              </span>
             </button>
-            <button type="button" class="m-btn m-btn-sm" id="mobile-btn-kungfu">
-              <span class="m-btn-icon">🥋</span>
-              <span class="m-btn-label">功夫</span>
+            <button type="button" class="paw-btn paw-btn-toe paw-btn-toe-mid" id="paw-btn-toe2" data-slot="toe2" data-action="fly">
+              <span class="paw-btn-inner">
+                <span class="paw-btn-icon">🚁</span>
+                <span class="paw-btn-label">直升機</span>
+                <span class="paw-btn-key">F</span>
+              </span>
             </button>
-            <button type="button" class="m-btn m-btn-sm" id="mobile-btn-shove">
-              <span class="m-btn-icon">👋</span>
-              <span class="m-btn-label">推推</span>
+            <button type="button" class="paw-btn paw-btn-toe paw-btn-toe-right" id="paw-btn-toe3" data-slot="toe3" data-action="kungfu">
+              <span class="paw-btn-inner">
+                <span class="paw-btn-icon">🥋</span>
+                <span class="paw-btn-label">功夫</span>
+                <span class="paw-btn-key">K</span>
+              </span>
             </button>
           </div>
-          <div class="mobile-action-primary">
-            <button type="button" class="m-btn m-btn-md" id="mobile-btn-sprint">
-              <span class="m-btn-icon">⚡</span>
-              <span class="m-btn-label">奔跑</span>
-            </button>
-            <button type="button" class="m-btn m-btn-lg" id="mobile-btn-hop">
-              <span class="m-btn-icon">⬆️</span>
-              <span class="m-btn-label">跳躍</span>
-            </button>
-          </div>
+          <button type="button" class="paw-btn paw-btn-palm" id="paw-btn-main" data-slot="main" data-action="hop">
+            <span class="paw-btn-inner">
+              <span class="paw-btn-icon">⬆️</span>
+              <span class="paw-btn-label">跳躍</span>
+              <span class="paw-btn-key">Space</span>
+            </span>
+          </button>
         </div>
       </div>
     </div>

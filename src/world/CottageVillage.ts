@@ -234,6 +234,7 @@ export interface CottageDoorSpot {
   pos: THREE.Vector3;
   rotY: number;
   hasBed: boolean;
+  kind?: 'cottage' | 'chapel';
 }
 
 export type ParkSpotKind = 'trampoline' | 'swing' | 'seesaw' | 'slide' | 'spinner';
@@ -1038,7 +1039,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
 
   // 10. Rabbit Boxing & Kung Fu Gym (West) + Romantic Wedding Chapel (East)
   buildBoxingGym(root, colliders);
-  buildWeddingChapel(root, colliders, windowGlowMats);
+  buildWeddingChapel(root, colliders, windowGlowMats, cottageDoors);
 
   // 11. Sunny Rabbit Playground Park (North: Slide, Swings, Seesaw, Trampoline, Spinner & Boxing Ring!)
   const park = buildPlaygroundPark(root, colliders);
@@ -3613,7 +3614,8 @@ function buildBoxingGym(parent: THREE.Object3D, colliders: CircleCollider[]): vo
 function buildWeddingChapel(
   parent: THREE.Object3D,
   colliders: CircleCollider[],
-  windowGlowMats: THREE.MeshStandardMaterial[]
+  windowGlowMats: THREE.MeshStandardMaterial[],
+  cottageDoors: CottageDoorSpot[]
 ): void {
   const cx = 30.5;
   const cz = 0.0;
@@ -3780,6 +3782,16 @@ function buildWeddingChapel(
 
   parent.add(chapel);
   colliders.push({ x: cx, z: cz, radius: 4.5, height: 8.5 });
+
+  // Enterable Wedding Chapel front doorstep right on the red carpet in front of the doors
+  const doorX = cx - 5.1;
+  const doorZ = cz;
+  cottageDoors.push({
+    pos: new THREE.Vector3(doorX, getTerrainHeight(doorX, doorZ), doorZ),
+    rotY: -Math.PI / 2,
+    hasBed: false,
+    kind: 'chapel',
+  });
 }
 
 /**

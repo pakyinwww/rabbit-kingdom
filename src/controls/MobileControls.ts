@@ -1,5 +1,26 @@
 export type MobileControlMode = 'foot' | 'indoor' | 'car' | 'bike' | 'bus';
 
+export type SelfActionId = 'hop' | 'sprint' | 'fly' | 'kungfu' | 'shove';
+export type ActionPadSlotId = 'main' | 'toe1' | 'toe2' | 'toe3';
+export type ActionPadConfig = Record<ActionPadSlotId, SelfActionId>;
+
+export const ALL_SELF_ACTIONS: readonly SelfActionId[] = [
+  'hop',
+  'sprint',
+  'fly',
+  'kungfu',
+  'shove',
+];
+
+export const ACTION_PAD_SLOTS: readonly ActionPadSlotId[] = ['main', 'toe1', 'toe2', 'toe3'];
+
+export const DEFAULT_ACTION_PAD_CONFIG: ActionPadConfig = {
+  main: 'hop',
+  toe1: 'sprint',
+  toe2: 'fly',
+  toe3: 'kungfu',
+};
+
 export interface MobileControlLabels {
   hop: string;
   honk: string;
@@ -18,9 +39,25 @@ export interface MobileControlCallbacks {
   onShove: () => void;
 }
 
+interface SlotElements {
+  btn: HTMLButtonElement;
+  iconEl: HTMLElement;
+  labelEl: HTMLElement;
+  keyEl: HTMLElement | null;
+}
+
+const ACTION_HOTKEYS: Record<SelfActionId, string> = {
+  hop: 'Space',
+  sprint: 'Shift',
+  fly: 'F',
+  kungfu: 'K',
+  shove: 'P',
+};
+
 /**
- * Touch-native virtual analog joystick & pastel action pad for mobile / tablet play.
- * Uses Pointer Events with pointer capture so multi-touch (move + jump + camera orbit) works seamlessly.
+ * Virtual analog joystick (mobile/touch) + customizable 4-button Bunny Paw action pad
+ * (desktop & mobile). Uses Pointer Events with pointer capture for smooth multi-touch
+ * and desktop click/hold support.
  */
 export class MobileControls {
   public moveX = 0; // -1 (left) to +1 (right)
@@ -31,17 +68,8 @@ export class MobileControls {
   private readonly rootEl: HTMLElement;
   private readonly joyBaseEl: HTMLElement;
   private readonly joyKnobEl: HTMLElement;
-  private readonly hopBtn: HTMLButtonElement;
-  private readonly hopIconEl: HTMLElement;
-  private readonly hopLabelEl: HTMLElement;
-  private readonly sprintBtn: HTMLButtonElement;
-  private readonly sprintLabelEl: HTMLElement;
-  private readonly flyBtn: HTMLButtonElement;
-  private readonly flyLabelEl: HTMLElement;
-  private readonly kungfuBtn: HTMLButtonElement;
-  private readonly kungfuLabelEl: HTMLElement;
-  private readonly shoveBtn: HTMLButtonElement;
-  private readonly shoveLabelEl: HTMLElement;
+  private readonly pawPadEl: HTMLElement;
+  private readonly slots: Record<ActionPadSlotId, SlotElements>;
 
   private joyPointerId: number | null = null;
   private joyCenterX = 0;
@@ -51,13 +79,16 @@ export class MobileControls {
   private hopPointerId: number | null = null;
   private sprintPointerId: number | null = null;
   private mode: MobileControlMode = 'foot';
+  private heliActive = false;
+  private padVisible = true;
+  private config: ActionPadConfig = { ...DEFAULT_ACTION_PAD_CONFIG };
   private labels: MobileControlLabels = {
-    hop: '跳',
+    hop: '跳躍',
     honk: '響咹',
     bell: '響鈴',
-    sprint: '衝刺',
+    sprint: '奔跑',
     boost: '加速',
-    fly: '飛行',
+    fly: '直升機',
     kungfu: '功夫',
     shove: '推推',
   };
@@ -66,59 +97,161 @@ export class MobileControls {
     this.rootEl = document.getElementById('mobile-controls') as HTMLElement;
     this.joyBaseEl = document.getElementById('mobile-joystick') as HTMLElement;
     this.joyKnobEl = document.getElementById('mobile-joystick-knob') as HTMLElement;
-    this.hopBtn = document.getElementById('mobile-btn-hop') as HTMLButtonElement;
-    this.hopIconEl = this.hopBtn.querySelector('.m-btn-icon') as HTMLElement;
-    this.hopLabelEl = this.hopBtn.querySelector('.m-btn-label') as HTMLElement;
-    this.sprintBtn = document.getElementById('mobile-btn-sprint') as HTMLButtonElement;
-    this.sprintLabelEl = this.sprintBtn.querySelector('.m-btn-label') as HTMLElement;
-    this.flyBtn = document.getElementById('mobile-btn-fly') as HTMLButtonElement;
-    this.flyLabelEl = this.flyBtn.querySelector('.m-btn-label') as HTMLElement;
-    this.kungfuBtn = document.getElementById('mobile-btn-kungfu') as HTMLButtonElement;
-    this.kungfuLabelEl = this.kungfuBtn.querySelector('.m-btn-label') as HTMLElement;
-    this.shoveBtn = document.getElementById('mobile-btn-shove') as HTMLButtonElement;
-    this.shoveLabelEl = this.shoveBtn.querySelector('.m-btn-label') as HTMLElement;
+    this.pawPadEl = document.getElementById('paw-action-pad') as HTMLElement;
+
+    const getSlotEls = (id: string): SlotElements => {
+      const btn = document.getElementById(id) as HTMLButtonElement;
+      return {
+        btn,
+        iconEl: btn.querySelector('.paw-btn-icon') as HTMLElement,
+        labelEl: btn.querySelector('.paw-btn-label') as HTMLElement,
+        keyEl: btn.querySelector('.paw-btn-key'),
+      };
+    };
+
+    this.slots = {
+      main: getSlotEls('paw-btn-main'),
+      toe1: getSlotEls('paw-btn-toe1'),
+      toe2: getSlotEls('paw-btn-toe2'),
+      toe3: getSlotEls('paw-btn-toe3'),
+    };
 
     this.bindJoystick();
-    this.bindButtons();
+    this.bindPawButtons();
+    this.refreshPadUI();
     window.addEventListener('blur', this.resetAll);
   }
 
   public setLabels(labels: MobileControlLabels): void {
     this.labels = labels;
-    this.flyLabelEl.textContent = labels.fly;
-    this.kungfuLabelEl.textContent = labels.kungfu;
-    this.shoveLabelEl.textContent = labels.shove;
-    this.refreshModeUI();
+    this.refreshPadUI();
+  }
+
+  public setActionConfig(nextConfig: ActionPadConfig): void {
+    this.config = { ...nextConfig };
+    this.releaseActionHolds();
+    this.refreshPadUI();
+  }
+
+  public getActionConfig(): ActionPadConfig {
+    return { ...this.config };
+  }
+
+  public setPadVisible(visible: boolean): void {
+    this.padVisible = visible;
+    this.pawPadEl.classList.toggle('paw-hidden', !visible);
+    if (!visible) {
+      this.releaseActionHolds();
+    }
+  }
+
+  public isPadVisible(): boolean {
+    return this.padVisible;
   }
 
   public setMode(mode: MobileControlMode, heliActive = false): void {
-    const modeChanged = this.mode !== mode;
+    const changed = this.mode !== mode || this.heliActive !== heliActive;
     this.mode = mode;
-    this.flyBtn.classList.toggle('active', heliActive && mode === 'foot');
-    if (modeChanged) {
-      this.refreshModeUI();
+    this.heliActive = heliActive;
+    if (changed) {
+      this.refreshPadUI();
     }
   }
 
-  private refreshModeUI(): void {
+  private getActionVisual(action: SelfActionId): {
+    icon: string;
+    label: string;
+    key: string;
+    disabled: boolean;
+    active: boolean;
+  } {
     const onVehicle = this.mode === 'car' || this.mode === 'bike' || this.mode === 'bus';
     const isFoot = this.mode === 'foot';
 
-    if (this.mode === 'bike') {
-      this.hopIconEl.textContent = '🔔';
-      this.hopLabelEl.textContent = this.labels.bell;
-    } else if (this.mode === 'car' || this.mode === 'bus') {
-      this.hopIconEl.textContent = '📣';
-      this.hopLabelEl.textContent = this.labels.honk;
-    } else {
-      this.hopIconEl.textContent = '⬆️';
-      this.hopLabelEl.textContent = this.labels.hop;
-    }
+    switch (action) {
+      case 'hop':
+        if (this.mode === 'bike') {
+          return {
+            icon: '🔔',
+            label: this.labels.bell,
+            key: ACTION_HOTKEYS.hop,
+            disabled: false,
+            active: false,
+          };
+        }
+        if (this.mode === 'car' || this.mode === 'bus') {
+          return {
+            icon: '📣',
+            label: this.labels.honk,
+            key: ACTION_HOTKEYS.hop,
+            disabled: false,
+            active: false,
+          };
+        }
+        return {
+          icon: '⬆️',
+          label: this.labels.hop,
+          key: ACTION_HOTKEYS.hop,
+          disabled: false,
+          active: false,
+        };
 
-    this.sprintLabelEl.textContent = onVehicle ? this.labels.boost : this.labels.sprint;
-    this.flyBtn.classList.toggle('m-hidden', !isFoot);
-    this.kungfuBtn.classList.toggle('m-hidden', !isFoot);
-    this.shoveBtn.classList.toggle('m-hidden', !isFoot);
+      case 'sprint':
+        return {
+          icon: onVehicle ? '🚀' : '⚡',
+          label: onVehicle ? this.labels.boost : this.labels.sprint,
+          key: ACTION_HOTKEYS.sprint,
+          disabled: false,
+          active: this.sprinting,
+        };
+
+      case 'fly':
+        return {
+          icon: '🚁',
+          label: this.labels.fly,
+          key: ACTION_HOTKEYS.fly,
+          disabled: !isFoot,
+          active: this.heliActive && isFoot,
+        };
+
+      case 'kungfu':
+        return {
+          icon: '🥋',
+          label: this.labels.kungfu,
+          key: ACTION_HOTKEYS.kungfu,
+          disabled: !isFoot,
+          active: false,
+        };
+
+      case 'shove':
+        return {
+          icon: '👋',
+          label: this.labels.shove,
+          key: ACTION_HOTKEYS.shove,
+          disabled: !isFoot,
+          active: false,
+        };
+    }
+  }
+
+  private refreshPadUI(): void {
+    for (const slotId of ACTION_PAD_SLOTS) {
+      const action = this.config[slotId];
+      const el = this.slots[slotId];
+      const vis = this.getActionVisual(action);
+
+      el.btn.dataset.action = action;
+      el.iconEl.textContent = vis.icon;
+      el.labelEl.textContent = vis.label;
+      if (el.keyEl) {
+        el.keyEl.textContent = vis.key;
+      }
+      el.btn.title = `${vis.label} (${vis.key})`;
+      el.btn.setAttribute('aria-label', vis.label);
+      el.btn.classList.toggle('is-disabled', vis.disabled);
+      el.btn.classList.toggle('active', vis.active);
+      el.btn.disabled = vis.disabled;
+    }
   }
 
   private suppressed = false;
@@ -137,18 +270,24 @@ export class MobileControls {
     return true;
   }
 
-  private readonly resetAll = (): void => {
-    this.joyPointerId = null;
+  private releaseActionHolds(): void {
     this.hopPointerId = null;
     this.sprintPointerId = null;
-    this.moveX = 0;
-    this.moveY = 0;
     this.sprinting = false;
     this.holdingJump = false;
+    for (const slotId of ACTION_PAD_SLOTS) {
+      this.slots[slotId].btn.classList.remove('pressed');
+    }
+  }
+
+  private readonly resetAll = (): void => {
+    this.joyPointerId = null;
+    this.moveX = 0;
+    this.moveY = 0;
     this.joyKnobEl.style.transform = 'translate(-50%, -50%)';
     this.joyBaseEl.classList.remove('active');
-    this.hopBtn.classList.remove('pressed');
-    this.sprintBtn.classList.remove('pressed');
+    this.releaseActionHolds();
+    this.refreshPadUI();
   };
 
   private bindJoystick(): void {
@@ -209,74 +348,61 @@ export class MobileControls {
     }
   }
 
-  private bindButtons(): void {
-    // Hop / Honk / Bell (supports tap + hold for mid-air helicopter ears!)
-    this.hopBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      this.hopPointerId = e.pointerId;
-      this.hopBtn.setPointerCapture(e.pointerId);
-      this.holdingJump = true;
-      this.hopBtn.classList.add('pressed');
-      this.callbacks.onHopOrHonk();
-    });
-    const releaseHop = (e: PointerEvent): void => {
-      if (e.pointerId !== this.hopPointerId) return;
-      e.stopPropagation();
-      this.hopPointerId = null;
-      this.holdingJump = false;
-      this.hopBtn.classList.remove('pressed');
-    };
-    this.hopBtn.addEventListener('pointerup', releaseHop);
-    this.hopBtn.addEventListener('pointercancel', releaseHop);
+  private bindPawButtons(): void {
+    for (const slotId of ACTION_PAD_SLOTS) {
+      const { btn } = this.slots[slotId];
 
-    // Sprint / Boost (hold)
-    this.sprintBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      this.sprintPointerId = e.pointerId;
-      this.sprintBtn.setPointerCapture(e.pointerId);
-      this.sprinting = true;
-      this.sprintBtn.classList.add('pressed');
-    });
-    const releaseSprint = (e: PointerEvent): void => {
-      if (e.pointerId !== this.sprintPointerId) return;
-      e.stopPropagation();
-      this.sprintPointerId = null;
-      this.sprinting = false;
-      this.sprintBtn.classList.remove('pressed');
-    };
-    this.sprintBtn.addEventListener('pointerup', releaseSprint);
-    this.sprintBtn.addEventListener('pointercancel', releaseSprint);
+      btn.addEventListener('pointerdown', (e) => {
+        if (btn.disabled) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const action = this.config[slotId];
+        btn.classList.add('pressed');
 
-    // Helicopter toggle
-    this.flyBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      this.flyBtn.classList.add('pressed');
-      this.callbacks.onToggleHelicopter();
-    });
-    this.flyBtn.addEventListener('pointerup', () => this.flyBtn.classList.remove('pressed'));
-    this.flyBtn.addEventListener('pointercancel', () => this.flyBtn.classList.remove('pressed'));
+        if (action === 'hop') {
+          this.hopPointerId = e.pointerId;
+          try {
+            btn.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore capture error
+          }
+          this.holdingJump = true;
+          this.callbacks.onHopOrHonk();
+        } else if (action === 'sprint') {
+          this.sprintPointerId = e.pointerId;
+          try {
+            btn.setPointerCapture(e.pointerId);
+          } catch {
+            // ignore capture error
+          }
+          this.sprinting = true;
+          btn.classList.add('active');
+        } else if (action === 'fly') {
+          this.callbacks.onToggleHelicopter();
+        } else if (action === 'kungfu') {
+          this.callbacks.onKungFu();
+        } else if (action === 'shove') {
+          this.callbacks.onShove();
+        }
+      });
 
-    // Kung Fu combo
-    this.kungfuBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      this.kungfuBtn.classList.add('pressed');
-      this.callbacks.onKungFu();
-    });
-    this.kungfuBtn.addEventListener('pointerup', () => this.kungfuBtn.classList.remove('pressed'));
-    this.kungfuBtn.addEventListener('pointercancel', () => this.kungfuBtn.classList.remove('pressed'));
+      const releaseSlot = (e: PointerEvent): void => {
+        e.stopPropagation();
+        btn.classList.remove('pressed');
+        if (e.pointerId === this.hopPointerId) {
+          this.hopPointerId = null;
+          this.holdingJump = false;
+        }
+        if (e.pointerId === this.sprintPointerId) {
+          this.sprintPointerId = null;
+          this.sprinting = false;
+          btn.classList.remove('active');
+        }
+      };
 
-    // Playful bunny shove
-    this.shoveBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      this.shoveBtn.classList.add('pressed');
-      this.callbacks.onShove();
-    });
-    this.shoveBtn.addEventListener('pointerup', () => this.shoveBtn.classList.remove('pressed'));
-    this.shoveBtn.addEventListener('pointercancel', () => this.shoveBtn.classList.remove('pressed'));
+      btn.addEventListener('pointerup', releaseSlot);
+      btn.addEventListener('pointercancel', releaseSlot);
+      btn.addEventListener('lostpointercapture', releaseSlot);
+    }
   }
 }

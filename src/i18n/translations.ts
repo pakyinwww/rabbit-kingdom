@@ -54,6 +54,20 @@ export interface Translations {
     qualityHintLow: string;
     qualityHintMedium: string;
     qualityHintHigh: string;
+    actionPadLabel: string;
+    actionPadReset: string;
+    actionPadShowOn: string;
+    actionPadShowOff: string;
+    actionPadHint: string;
+    actionSlotMain: string;
+    actionSlotToe1: string;
+    actionSlotToe2: string;
+    actionSlotToe3: string;
+    actionOptionHop: string;
+    actionOptionSprint: string;
+    actionOptionFly: string;
+    actionOptionKungfu: string;
+    actionOptionShove: string;
   };
   inventory: {
     btnBackpack: string;
@@ -234,6 +248,10 @@ export interface Translations {
     sleepPrompt: string;
     wakePrompt: string;
     sleepingStatus: string;
+    enterChapelPrompt: string;
+    exitChapelPrompt: string;
+    prayAngelPrompt: string;
+    angelBlessings: string[];
   };
   talk: {
     promptPrefix: string;
@@ -330,6 +348,9 @@ export interface Translations {
     modelLines: Record<'chloe' | 'velvet' | 'poppy' | 'plum' | 'maple', string[]>;
     brideScoldLines: string[];
     modelReplyToBrideLines: string[];
+    photographerApproachLines: string[];
+    photographerSnapLines: string[];
+    photographerDoneLines: string[];
   };
   pushLines: Array<[string, string]>;
   ringKungfuLines: Array<[string, string]>;
@@ -381,6 +402,20 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       qualityHintLow: '關閉即時陰影與動態路燈光源，最省電最流暢',
       qualityHintMedium: '平衡畫質與流暢度，適合手機日常遊玩',
       qualityHintHigh: '高解析度與柔和陰影，適合電腦或高階裝置',
+      actionPadLabel: '🐾 肉球動作按鍵',
+      actionPadReset: '↺ 恢復預設',
+      actionPadShowOn: '🐾 顯示肉球按鍵：開啟',
+      actionPadShowOff: '🐾 顯示肉球按鍵：隱藏',
+      actionPadHint: '揀選已使用嘅動作會自動同該鍵互換',
+      actionSlotMain: '🐾 掌心主鍵',
+      actionSlotToe1: '🐾 左趾鍵',
+      actionSlotToe2: '🐾 中趾鍵',
+      actionSlotToe3: '🐾 右趾鍵',
+      actionOptionHop: '⬆️ 跳躍（載具響咹／響鈴）',
+      actionOptionSprint: '⚡ 奔跑（載具加速）',
+      actionOptionFly: '🚁 耳仔直升機',
+      actionOptionKungfu: '🥋 功夫無影腳',
+      actionOptionShove: '👋 推推／推千秋',
     },
     inventory: {
       btnBackpack: '背包',
@@ -933,6 +968,22 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '條紅地毯咁長唔行好嘥呀嘛～😎✨',
         '影埋呢個 Pose 就走啦婚B～📸💨',
       ],
+      photographerApproachLines: [
+        '有人行 Catwalk？大B 2 號即刻拎相機嚟影相！📸🎀',
+        '等等我！大B 2 號趕過嚟影紅地毯特寫啦！📷💨',
+        '時裝騷開鑼！大B 2 號攝影師即刻就位！📸✨',
+      ],
+      photographerSnapLines: [
+        '咔嚓！呢個 Pose 超靚，唔好郁呀～📸✨',
+        '大B 2 號專業攝影！望鏡頭笑一個！📷🎀',
+        '咔嚓咔嚓！紅地毯頭條相搞掂！✨📸',
+        '呢個角度一流！實上兔兔雜誌封面！📸🌟',
+        '轉圈嗰下影得超清楚！大B 2 號快門神手！📷💨',
+      ],
+      photographerDoneLines: [
+        '收機！大B 2 號影咗好多靚相～📸🎀',
+        '今日 Catwalk 影得好過癮，返去執相先！📷✨',
+      ],
     },
     bike: {
       enterPrompt: '按 E 踩單車 🚲',
@@ -975,6 +1026,17 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sleepPrompt: '按 E 上床訓覺 💤',
       wakePrompt: '按 E 起身 ☀️',
       sleepingStatus: '訓得好香呀… zZz 💤',
+      enterChapelPrompt: '按 E 進入教堂 ⛪',
+      exitChapelPrompt: '按 E 離開教堂 🌿',
+      prayAngelPrompt: '按 E 向守護天使兔祈願 👼✨',
+      angelBlessings: [
+        '守護天使兔祝福你日日開心、平安順遂 👼✨',
+        '願兔仔王國永遠充滿愛同溫暖嘅陽光 💛🌸',
+        '天使兔輕輕拍翼，送你一顆滿滿好運嘅星光 ⭐🐰',
+        '無論幾時，守護天使兔都會靜靜守護住大家 💕✨',
+        '願今日嘅每一隻小兔都食飽訓甜、笑口常開 🥕💫',
+        '金色光環閃一閃～你嘅溫柔心願已經收到啦 👼💖',
+      ],
     },
     talk: {
       promptPrefix: '按 T 同「',
@@ -1828,6 +1890,20 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       qualityHintLow: 'Shadows & dynamic lamp lights off — smoothest on phones',
       qualityHintMedium: 'Balanced visuals & frame rate for mobile devices',
       qualityHintHigh: 'Sharp resolution & soft shadows for desktop / flagship devices',
+      actionPadLabel: '🐾 Paw Action Buttons',
+      actionPadReset: '↺ Reset',
+      actionPadShowOn: '🐾 Show Paw Pad: ON',
+      actionPadShowOff: '🐾 Show Paw Pad: OFF',
+      actionPadHint: 'Picking an assigned action automatically swaps the two buttons',
+      actionSlotMain: '🐾 Main Palm',
+      actionSlotToe1: '🐾 Left Toe',
+      actionSlotToe2: '🐾 Middle Toe',
+      actionSlotToe3: '🐾 Right Toe',
+      actionOptionHop: '⬆️ Hop (Honk / Bell)',
+      actionOptionSprint: '⚡ Sprint (Boost)',
+      actionOptionFly: '🚁 Helicopter Ears',
+      actionOptionKungfu: '🥋 Kung Fu Kick',
+      actionOptionShove: '👋 Playful Shove',
     },
     inventory: {
       btnBackpack: 'Bag',
@@ -2366,6 +2442,22 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'The red carpet is so long, it would be a waste not to strut~ 😎✨',
         'One last pose and we are out, Bride B~ 📸💨',
       ],
+      photographerApproachLines: [
+        'A catwalk?! Big B #2 is grabbing the camera right now! 📸🎀',
+        'Wait for me! Big B #2 coming in for red-carpet close-ups! 📷💨',
+        'Fashion show time! Photographer Big B #2 reporting for duty! 📸✨',
+      ],
+      photographerSnapLines: [
+        'Click! Gorgeous pose—hold it right there~ 📸✨',
+        'Big B #2 on the lens! Give me a big smile! 📷🎀',
+        'Snap, snap! Front-page red carpet shot secured! ✨📸',
+        'Amazing angle! Straight onto Bunny Vogue cover! 📸🌟',
+        'Caught that twirl mid-spin! Fastest shutter in the village! 📷💨',
+      ],
+      photographerDoneLines: [
+        'That is a wrap! Big B #2 got so many great shots~ 📸🎀',
+        'Super fun catwalk shoot—off to develop the photos! 📷✨',
+      ],
     },
     bike: {
       enterPrompt: 'Press E to Ride Bike 🚲',
@@ -2404,6 +2496,17 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sleepPrompt: 'Press E to Sleep in Bed 💤',
       wakePrompt: 'Press E to Wake Up ☀️',
       sleepingStatus: 'Sleeping soundly... zZz 💤',
+      enterChapelPrompt: 'Press E to Enter Chapel ⛪',
+      exitChapelPrompt: 'Press E to Leave Chapel 🌿',
+      prayAngelPrompt: 'Press E to Make a Wish at the Angel Bunny 👼✨',
+      angelBlessings: [
+        'The Guardian Angel Bunny blesses you with joy & peace 👼✨',
+        'May Rabbit Kingdom always glow with warmth and love 💛🌸',
+        'Soft angel wings flutter—sending lucky starlight your way ⭐🐰',
+        'The Guardian Angel Bunny watches gently over every bunny 💕✨',
+        'Wishing cozy naps, sweet carrots, and bright smiles today 🥕💫',
+        'The golden halo shimmers—your gentle wish has been heard 👼💖',
+      ],
     },
     talk: {
       promptPrefix: 'Press T to talk to ',

@@ -115,6 +115,8 @@ export interface RabbitAnimationInput {
   pouringMulledWine?: boolean;
   /** Red-carpet fashion catwalk animation ('strut' while walking runway, 'pose' while striking a pose). */
   catwalk?: 'none' | 'strut' | 'pose';
+  /** True when raising a handheld camera with both paws to photograph the catwalk! */
+  takingPhoto?: boolean;
 }
 
 /**
@@ -203,6 +205,12 @@ export class RabbitDoll {
   private mulledWinePitcherGroup: THREE.Group | null = null;
   private mulledWineStreamMesh: THREE.Mesh | null = null;
   private mulledWinePitcherProp = false;
+  // Lazily created cute handheld retro camera with working flash for catwalk photography (大B 2 號)
+  private handheldCameraGroup: THREE.Group | null = null;
+  private handheldCameraFlashMat: THREE.MeshStandardMaterial | null = null;
+  private handheldCameraFlashLight: THREE.PointLight | null = null;
+  private handheldCameraFlashTimer = 0;
+  private handheldCameraProp = false;
   private flashlightGroup: THREE.Group | null = null;
   private flashlightBeamOuterMat: THREE.MeshBasicMaterial | null = null;
   private flashlightBeamInnerMat: THREE.MeshBasicMaterial | null = null;
@@ -2386,6 +2394,121 @@ export class RabbitDoll {
     this.mulledWineMugGroup.visible = true;
   }
 
+  /** Shows or hides a cute retro handheld camera with flash (lazily built, used by 大B 2 號 for catwalk photography). */
+  public setCameraVisible(visible: boolean): void {
+    this.handheldCameraProp = visible;
+    if (!visible) {
+      this.handheldCameraFlashTimer = 0;
+      if (this.handheldCameraGroup) this.handheldCameraGroup.visible = false;
+      if (this.handheldCameraFlashLight) this.handheldCameraFlashLight.intensity = 0;
+      return;
+    }
+    if (!this.handheldCameraGroup) {
+      const cam = new THREE.Group();
+      cam.position.set(0, 0.68, 0.46);
+
+      const creamMat = new THREE.MeshStandardMaterial({
+        color: '#fff6ec',
+        roughness: 0.5,
+        metalness: 0.08,
+      });
+      const pinkGripMat = new THREE.MeshStandardMaterial({
+        color: '#e89aa8',
+        roughness: 0.78,
+        metalness: 0.05,
+      });
+      const metalMat = new THREE.MeshStandardMaterial({
+        color: '#d8dde3',
+        roughness: 0.32,
+        metalness: 0.72,
+      });
+      const darkMetalMat = new THREE.MeshStandardMaterial({
+        color: '#2b3038',
+        roughness: 0.4,
+        metalness: 0.58,
+      });
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: '#e5be67',
+        roughness: 0.3,
+        metalness: 0.75,
+      });
+      const lensGlassMat = new THREE.MeshStandardMaterial({
+        color: '#1b2b3d',
+        roughness: 0.08,
+        metalness: 0.88,
+        emissive: '#1d3b5c',
+        emissiveIntensity: 0.4,
+      });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.16), creamMat);
+      body.castShadow = true;
+      cam.add(body);
+
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.348, 0.125, 0.166), pinkGripMat);
+      grip.position.y = -0.01;
+      cam.add(grip);
+
+      const topPlate = new THREE.Mesh(new THREE.BoxGeometry(0.344, 0.048, 0.164), metalMat);
+      topPlate.position.y = 0.09;
+      cam.add(topPlate);
+
+      const viewfinder = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.12), metalMat);
+      viewfinder.position.set(0, 0.13, -0.005);
+      cam.add(viewfinder);
+
+      const shutterBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.032, 10), goldMat);
+      shutterBtn.position.set(-0.11, 0.125, 0.01);
+      cam.add(shutterBtn);
+
+      const lensBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.09, 0.11, 16), darkMetalMat);
+      lensBarrel.rotation.x = Math.PI / 2;
+      lensBarrel.position.set(0, -0.005, 0.115);
+      lensBarrel.castShadow = true;
+      cam.add(lensBarrel);
+
+      const lensRing = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.024, 16), goldMat);
+      lensRing.rotation.x = Math.PI / 2;
+      lensRing.position.set(0, -0.005, 0.158);
+      cam.add(lensRing);
+
+      const lensGlass = new THREE.Mesh(new THREE.CircleGeometry(0.066, 16), lensGlassMat);
+      lensGlass.position.set(0, -0.005, 0.172);
+      cam.add(lensGlass);
+
+      const flashHousing = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.075, 0.065), darkMetalMat);
+      flashHousing.position.set(0.105, 0.155, 0.01);
+      cam.add(flashHousing);
+
+      const flashBulbMat = new THREE.MeshStandardMaterial({
+        color: '#fff9e6',
+        emissive: '#fff4cc',
+        emissiveIntensity: 0.35,
+        roughness: 0.15,
+      });
+      const flashFace = new THREE.Mesh(new THREE.PlaneGeometry(0.088, 0.052), flashBulbMat);
+      flashFace.position.set(0.105, 0.155, 0.044);
+      cam.add(flashFace);
+
+      const flashLight = new THREE.PointLight('#fff6dd', 0, 12, 1.6);
+      flashLight.position.set(0.105, 0.16, 0.24);
+      cam.add(flashLight);
+
+      this.bodyGroup.add(cam);
+      this.handheldCameraGroup = cam;
+      this.handheldCameraFlashMat = flashBulbMat;
+      this.handheldCameraFlashLight = flashLight;
+    }
+    this.handheldCameraGroup.visible = true;
+  }
+
+  /** Fires a bright 3D flash burst from the handheld camera. */
+  public triggerCameraFlash(): void {
+    if (!this.handheldCameraProp) {
+      this.setCameraVisible(true);
+    }
+    this.handheldCameraFlashTimer = 0.34;
+  }
+
   /** Shows or hides 聖誕兔's warm copper mulled wine pitcher with pouring ruby stream (lazily built). */
   public setMulledWinePitcherVisible(visible: boolean): void {
     this.mulledWinePitcherProp = visible;
@@ -2614,6 +2737,7 @@ export class RabbitDoll {
       drinkingMulledWine = false,
       pouringMulledWine = false,
       catwalk = 'none',
+      takingPhoto = false,
     } = input;
     const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 3.5);
     const sprintBoost = THREE.MathUtils.clamp((moveFactor - 1.15) / 1.5, 0, 1);
@@ -2700,7 +2824,9 @@ export class RabbitDoll {
       smoking ||
       drinkingMulledWine ||
       pouringMulledWine ||
-      repairing;
+      repairing ||
+      takingPhoto ||
+      this.handheldCameraProp;
 
     this.laiseeMesh.visible = laisee || (!busyWithOtherProp && this.equippedHandId === 'hand_laisee');
 
@@ -2769,6 +2895,37 @@ export class RabbitDoll {
         if (this.flashlightLight) this.flashlightLight.intensity = (this.nightMode ? 2.2 : 0.5) * flicker;
       } else if (this.flashlightLight) {
         this.flashlightLight.intensity = 0;
+      }
+    }
+
+    if (this.handheldCameraGroup) {
+      this.handheldCameraGroup.visible = this.handheldCameraProp;
+      if (this.handheldCameraProp) {
+        if (this.handheldCameraFlashTimer > 0) {
+          this.handheldCameraFlashTimer = Math.max(0, this.handheldCameraFlashTimer - dt);
+        }
+        const flashT = this.handheldCameraFlashTimer / 0.34;
+        const burst = flashT * flashT;
+        if (this.handheldCameraFlashLight) {
+          this.handheldCameraFlashLight.intensity = burst * 11.5;
+        }
+        if (this.handheldCameraFlashMat) {
+          this.handheldCameraFlashMat.emissiveIntensity = 0.35 + burst * 6.0;
+        }
+        const targetCamY = takingPhoto ? 0.69 : 0.46;
+        const targetCamZ = (takingPhoto ? 0.47 : 0.36) - burst * 0.045;
+        this.handheldCameraGroup.position.y = THREE.MathUtils.lerp(
+          this.handheldCameraGroup.position.y,
+          targetCamY,
+          1 - Math.exp(-12 * dt)
+        );
+        this.handheldCameraGroup.position.z = THREE.MathUtils.lerp(
+          this.handheldCameraGroup.position.z,
+          targetCamZ,
+          1 - Math.exp(-16 * dt)
+        );
+      } else if (this.handheldCameraFlashLight) {
+        this.handheldCameraFlashLight.intensity = 0;
       }
     }
 
@@ -3094,6 +3251,25 @@ export class RabbitDoll {
       headRoll = -0.18 - poseWave * 0.04;
       headPitch = -0.07;
       headYaw = 0.18 * Math.sin(elapsed * 2.1 + this.idleOffset);
+    } else if (takingPhoto) {
+      // Enthusiastic paparazzi pose: both paws holding the retro camera up to eye level!
+      const focusBob = Math.sin(elapsed * 3.4 + this.idleOffset) * 0.03;
+      const snapRecoil = this.handheldCameraFlashTimer > 0.16 ? 0.07 : 0;
+      leftArmX = -1.42 + focusBob - snapRecoil;
+      rightArmX = -1.42 + focusBob - snapRecoil;
+      leftArmZ = 0.24;
+      rightArmZ = -0.24;
+      bodyPitch = 0.07 + snapRecoil * 0.35;
+      bodyRoll = 0.04 * Math.sin(elapsed * 1.9 + this.idleOffset);
+      headPitch = 0.06;
+      headRoll = 0.09;
+      headYaw = 0;
+    } else if (this.handheldCameraProp) {
+      // Jogging over to the runway while clutching the camera safely at chest height
+      leftArmX = -0.92;
+      rightArmX = -0.92;
+      leftArmZ = 0.22;
+      rightArmZ = -0.22;
     } else if (isHoldingSaber && isDefaultPose) {
       // Heroic Jedi guard pose for 巨B holding the glowing lightsaber!
       const sway = Math.sin(elapsed * 2.4 + this.idleOffset);
