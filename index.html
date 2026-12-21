@@ -48,6 +48,33 @@
           <button
             type="button"
             class="settings-btn"
+            id="backpack-btn"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-label="背包"
+            title="I"
+          >
+            <span aria-hidden="true">🎒</span>
+            <span id="backpack-btn-label">背包</span>
+            <span class="hud-count-pill" id="backpack-count-pill">0</span>
+          </button>
+
+          <button
+            type="button"
+            class="settings-btn"
+            id="equipment-btn"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-label="裝備"
+            title="C"
+          >
+            <span aria-hidden="true">🎀</span>
+            <span id="equipment-btn-label">裝備</span>
+          </button>
+
+          <button
+            type="button"
+            class="settings-btn"
             id="settings-btn"
             aria-haspopup="dialog"
             aria-expanded="false"
@@ -198,6 +225,24 @@
         </div>
       </div>
 
+      <div class="backpack-modal hidden" id="backpack-modal" role="dialog" aria-modal="true" aria-labelledby="backpack-rabbit-name">
+        <div class="backpack-card">
+          <div class="backpack-header">
+            <div class="backpack-owner">
+              <span class="rabbit-swatch" id="backpack-rabbit-swatch"></span>
+              <h2 class="backpack-title" id="backpack-rabbit-name">兔仔的背包</h2>
+            </div>
+            <button type="button" class="settings-close-btn" id="backpack-close-btn" aria-label="Close">✕</button>
+          </div>
+          <div class="backpack-tabs" role="tablist">
+            <button type="button" class="backpack-tab-btn active" id="backpack-tab-bag" role="tab" aria-selected="true">🎒 背包</button>
+            <button type="button" class="backpack-tab-btn" id="backpack-tab-equip" role="tab" aria-selected="false">🎀 裝備</button>
+          </div>
+          <div class="backpack-body" id="backpack-body"></div>
+          <p class="backpack-footer-hint" id="backpack-footer-hint">行近其他兔仔就可以送禮 🎁</p>
+        </div>
+      </div>
+
       <section class="dialogue-box hidden" id="dialogue-box" aria-live="polite" aria-label="Rabbit dialogue">
         <div class="dialogue-card" id="dialogue-card">
           <div class="dialogue-header">
@@ -271,6 +316,8 @@
           <kbd id="ctrl-orbit-key">Drag / ↑↓←→</kbd><span id="ctrl-orbit">旋轉視角</span>
           <kbd>Scroll</kbd><span id="ctrl-zoom">縮放</span>
           <kbd>V</kbd><span id="ctrl-lock-back">鎖定背脊</span>
+          <kbd>I</kbd><span id="ctrl-backpack">背包</span>
+          <kbd>C</kbd><span id="ctrl-equipment">裝備</span>
         </div>
       </aside>
 

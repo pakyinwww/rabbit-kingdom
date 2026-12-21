@@ -55,6 +55,43 @@ export interface Translations {
     qualityHintMedium: string;
     qualityHintHigh: string;
   };
+  inventory: {
+    btnBackpack: string;
+    btnEquipment: string;
+    tabBackpack: string;
+    tabEquipment: string;
+    ownerSuffix: string;
+    filterAll: string;
+    filterEquipment: string;
+    filterConsumable: string;
+    emptyBag: string;
+    slotEmpty: string;
+    btnEquip: string;
+    btnUnequip: string;
+    btnUse: string;
+    btnGiftTo: string;
+    btnPickFromBag: string;
+    consumableTag: string;
+    giftHint: string;
+    giftReadyPrefix: string;
+    outfitBarePlush: string;
+    obtainedPrefix: string;
+    rareFoundPrefix: string;
+    giftedBubble: string;
+    receivedGiftLines: string[];
+    slots: {
+      head: string;
+      neckFace: string;
+      bag: string;
+      hand: string;
+      outfit: string;
+    };
+    rarity: {
+      common: string;
+      special: string;
+      rare: string;
+    };
+  };
   mobile: {
     hop: string;
     honk: string;
@@ -336,6 +373,47 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       qualityHintLow: '關閉即時陰影與動態路燈光源，最省電最流暢',
       qualityHintMedium: '平衡畫質與流暢度，適合手機日常遊玩',
       qualityHintHigh: '高解析度與柔和陰影，適合電腦或高階裝置',
+    },
+    inventory: {
+      btnBackpack: '背包',
+      btnEquipment: '裝備',
+      tabBackpack: '🎒 背包',
+      tabEquipment: '🎀 裝備',
+      ownerSuffix: '嘅私家袋',
+      filterAll: '全部',
+      filterEquipment: '裝備',
+      filterConsumable: '食物／道具',
+      emptyBag: '呢格暫時空空如也～去釣魚、BBQ 或聖誕攤位收集嘢啦！',
+      slotEmpty: '未裝備',
+      btnEquip: '裝備',
+      btnUnequip: '卸下',
+      btnUse: '食／用',
+      btnGiftTo: '送畀',
+      btnPickFromBag: '去背包揀',
+      consumableTag: '美食',
+      giftHint: '行近其他兔仔即可直接送禮 🎁',
+      giftReadyPrefix: '✨ 可送禮對象：',
+      outfitBarePlush: '純毛絨素體（未著衫 🐰）',
+      obtainedPrefix: '收到入袋：',
+      rareFoundPrefix: '🌟 發現稀有寶物：',
+      giftedBubble: '送份小禮物畀你呀！🎁',
+      receivedGiftLines: [
+        '嘩！送畀我㗎？好多謝你呀！💕',
+        '好鐘意呀！我會好好收埋喺背包入面！✨',
+        '你真係最好嘅兔兔朋友～🎁💖',
+      ],
+      slots: {
+        head: '頭飾',
+        neckFace: '頸／臉飾',
+        bag: '背／袋飾',
+        hand: '手持',
+        outfit: '套裝',
+      },
+      rarity: {
+        common: '日常',
+        special: '專屬',
+        rare: '稀有',
+      },
     },
     mobile: {
       hop: '跳躍',
@@ -1689,6 +1767,47 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       qualityHintLow: 'Shadows & dynamic lamp lights off — smoothest on phones',
       qualityHintMedium: 'Balanced visuals & frame rate for mobile devices',
       qualityHintHigh: 'Sharp resolution & soft shadows for desktop / flagship devices',
+    },
+    inventory: {
+      btnBackpack: 'Bag',
+      btnEquipment: 'Gear',
+      tabBackpack: '🎒 Backpack',
+      tabEquipment: '🎀 Equipment',
+      ownerSuffix: '’s Bag',
+      filterAll: 'All',
+      filterEquipment: 'Gear',
+      filterConsumable: 'Treats',
+      emptyBag: 'Nothing here yet—try fishing, BBQ, or the Christmas stall!',
+      slotEmpty: 'Empty',
+      btnEquip: 'Equip',
+      btnUnequip: 'Unequip',
+      btnUse: 'Use',
+      btnGiftTo: 'Gift ',
+      btnPickFromBag: 'Pick from bag',
+      consumableTag: 'Treat',
+      giftHint: 'Walk near another bunny to gift items 🎁',
+      giftReadyPrefix: '✨ Ready to gift: ',
+      outfitBarePlush: 'Bare plush bunny (no outfit 🐰)',
+      obtainedPrefix: 'Added to bag: ',
+      rareFoundPrefix: '🌟 Rare treasure found: ',
+      giftedBubble: 'A little gift for you! 🎁',
+      receivedGiftLines: [
+        'Whoa, for me?! Thank you so much! 💕',
+        'I love it! Keeping it safe in my backpack! ✨',
+        'You are the sweetest bunny friend ever! 🎁💖',
+      ],
+      slots: {
+        head: 'Head',
+        neckFace: 'Neck / Face',
+        bag: 'Bag',
+        hand: 'Held',
+        outfit: 'Outfit',
+      },
+      rarity: {
+        common: 'Cozy',
+        special: 'Signature',
+        rare: 'Rare',
+      },
     },
     mobile: {
       hop: 'Hop',

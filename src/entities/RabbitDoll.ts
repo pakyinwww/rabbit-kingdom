@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createFabricMaterial } from '../config/performance';
+import { getItemDef, type OutfitSpec } from '../data/items';
 import type { BbqFoodId } from '../i18n/translations';
 import {
   createClothingTexture,
@@ -203,6 +204,31 @@ export class RabbitDoll {
   private flashlightBeamInnerMat: THREE.MeshBasicMaterial | null = null;
   private flashlightLight: THREE.PointLight | null = null;
 
+  // Externalized equipment slot containers & default accessory references
+  private readonly equippedHeadSlot = new THREE.Group();
+  private readonly equippedNeckSlot = new THREE.Group();
+  private readonly equippedBagSlot = new THREE.Group();
+  private readonly equippedHandSlot = new THREE.Group();
+  private readonly bareTorsoGroup = new THREE.Group();
+  private readonly outfitBodySlot = new THREE.Group();
+  private readonly outfitHeadSlot = new THREE.Group();
+  private readonly leftLegOutfitSlot = new THREE.Group();
+  private readonly rightLegOutfitSlot = new THREE.Group();
+  private readonly leftArmOutfitSlot = new THREE.Group();
+  private readonly rightArmOutfitSlot = new THREE.Group();
+  private readonly furMaterial: THREE.Material;
+  private readonly eyeMaterial: THREE.Material;
+  private readonly noseMaterial: THREE.Material;
+  private readonly defaultHeadAccessories: THREE.Object3D[] = [];
+  private readonly defaultBagAccessories: THREE.Object3D[] = [];
+  private builtInScarfMesh: THREE.Object3D | null = null;
+  private equippedOutfitId: string | null | undefined = undefined;
+  private equippedHeadId: string | null = null;
+  private equippedNeckFaceId: string | null = null;
+  private equippedBagId: string | null = null;
+  private equippedHandId: string | null = null;
+  private hidesRightEarForHat = false;
+
   private walkPhase = 0;
   private earBounce = 0;
   private earVelocity = 0;
@@ -228,12 +254,6 @@ export class RabbitDoll {
     const plushBump = getPlushBumpTexture();
     const fabricBump = getFabricBumpTexture();
     const furTex = createPlushFurTexture(config.furColor, config.seed ?? 77);
-    const shirtTex = createClothingTexture(
-      config.shirtPattern,
-      config.shirtColor,
-      config.shirtAccentColor
-    );
-    const shortsTex = createShortsTexture(config.shortsColor);
 
     const furSheenColor = new THREE.Color(config.furColor).lerp(new THREE.Color('#ffffff'), 0.45);
     const furMaterial = createFabricMaterial({
@@ -246,6 +266,7 @@ export class RabbitDoll {
       sheenRoughness: 0.72,
       sheenColor: furSheenColor,
     });
+    this.furMaterial = furMaterial;
 
     const innerEarMaterial = createFabricMaterial({
       color: config.innerEarColor,
@@ -256,46 +277,8 @@ export class RabbitDoll {
       sheenColor: new THREE.Color('#fff0f3'),
     });
 
-    const isCoat = config.outfitStyle === 'coat';
-    const isVest = config.outfitStyle === 'vest';
-    const isTunic = config.outfitStyle === 'tunic';
-    const isPinafore = config.outfitStyle === 'pinafore';
-    const isSleevelessDress = config.outfitStyle === 'sleevelessDress';
-    const isDress = config.outfitStyle === 'dress' || isSleevelessDress;
-    const isHoodie = config.outfitStyle === 'hoodie';
-    const isKnitHoodie = config.outfitStyle === 'knitHoodie';
     const isBride = config.outfitStyle === 'bride';
-    const isSuit = config.outfitStyle === 'suit';
-    const isRibbon = config.outfitStyle === 'ribbon';
     const isSanta = config.outfitStyle === 'santa';
-    const sleeveless = isVest || isTunic || isBride || isRibbon || isSanta || isSleevelessDress;
-    const longSleeves = isHoodie || isKnitHoodie || isSuit || Boolean(config.furCollarColor);
-    const noShorts = isVest || isDress || isHoodie || isBride || isRibbon;
-
-    const shirtMaterial = isRibbon
-      ? furMaterial
-      : createFabricMaterial({
-          map: isBride || isSuit ? null : shirtTex,
-          color: isBride || isSuit ? config.shirtColor : '#ffffff',
-          bumpMap: isBride || isSuit ? null : isCoat ? plushBump : fabricBump,
-          bumpScale: isCoat ? 0.018 : 0.008,
-          roughness: isBride ? 0.32 : isSuit ? 0.36 : isCoat ? 0.94 : 0.86,
-          metalness: isSuit ? 0.14 : isBride ? 0.04 : 0.0,
-          sheen: isBride ? 0.7 : isCoat ? 0.65 : 0.35,
-          sheenRoughness: isBride ? 0.35 : 0.78,
-          sheenColor: new THREE.Color(isCoat ? config.shirtAccentColor : '#ffffff'),
-        });
-
-    const underShirtMaterial = config.underShirtColor
-      ? createFabricMaterial({
-          color: config.underShirtColor,
-          bumpMap: fabricBump,
-          bumpScale: 0.007,
-          roughness: 0.9,
-          sheen: 0.25,
-          sheenColor: new THREE.Color('#dfe3e6'),
-        })
-      : null;
 
     const footPadMaterial = config.footPadColor
       ? new THREE.MeshStandardMaterial({
@@ -303,29 +286,6 @@ export class RabbitDoll {
           roughness: 0.88,
         })
       : null;
-
-    const hoodMaterial = config.hoodColor
-      ? createFabricMaterial({
-          color: config.hoodColor,
-          bumpMap: plushBump,
-          bumpScale: 0.015,
-          roughness: 0.9,
-          sheen: 0.8,
-          sheenRoughness: 0.72,
-          sheenColor: new THREE.Color('#ffe8ee'),
-        })
-      : null;
-
-    const shortsMaterial = isSuit || isSanta
-      ? shirtMaterial
-      : createFabricMaterial({
-          map: shortsTex,
-          bumpMap: fabricBump,
-          bumpScale: 0.009,
-          roughness: 0.88,
-          sheen: 0.28,
-          sheenColor: new THREE.Color('#e8f4fb'),
-        });
 
     const bowMaterial = new THREE.MeshStandardMaterial({
       color: config.bowColor,
@@ -338,6 +298,7 @@ export class RabbitDoll {
       roughness: 0.14,
       metalness: 0.08,
     });
+    this.eyeMaterial = eyeMaterial;
 
     const noseMaterial = createFabricMaterial({
       color: config.noseColor,
@@ -347,221 +308,40 @@ export class RabbitDoll {
       sheen: 0.35,
       sheenColor: new THREE.Color('#7a4b34'),
     });
+    this.noseMaterial = noseMaterial;
 
     // Body group sits at hip height (legs hang down to y = 0)
     this.bodyGroup = new THREE.Group();
     this.bodyGroup.position.y = 0.66;
     this.visualRoot.add(this.bodyGroup);
 
-    // --- LEGS (long slender plush legs + rounded feet) ---
-    this.leftLegPivot = this.createLeg(-0.145, furMaterial, noShorts ? shirtMaterial : shortsMaterial, footPadMaterial, noShorts);
-    this.rightLegPivot = this.createLeg(0.145, furMaterial, noShorts ? shirtMaterial : shortsMaterial, footPadMaterial, noShorts);
-    this.bodyGroup.add(this.leftLegPivot, this.rightLegPivot);
-
-    // --- SHORTS WAIST / PELVIS (or puffed floral bubble skirt / flared A-line dress) ---
-    if (isVest) {
-      const bubbleSkirt = new THREE.Mesh(
-        new THREE.SphereGeometry(0.355, 22, 18),
-        shirtMaterial
-      );
-      bubbleSkirt.position.y = 0.04;
-      bubbleSkirt.scale.set(1.06, 0.68, 0.96);
-      bubbleSkirt.castShadow = true;
-      bubbleSkirt.receiveShadow = true;
-      this.bodyGroup.add(bubbleSkirt);
-    } else if (isDress || isBride) {
-      // Flared one-piece, two-tone, floral, or bridal satin gown skirt (no shorts)
-      let skirtMat: THREE.Material = shirtMaterial;
-      if (config.skirtPattern) {
-        const skTex = createClothingTexture(
-          config.skirtPattern,
-          config.skirtColor ?? '#f6f3ea',
-          config.bowColor
-        );
-        skirtMat = createFabricMaterial({
-          map: skTex,
-          bumpMap: fabricBump,
-          bumpScale: 0.008,
-          roughness: 0.86,
-          sheen: 0.3,
-          sheenColor: new THREE.Color('#ffffff'),
-        });
-      } else if (config.skirtColor) {
-        skirtMat = createFabricMaterial({
-          color: config.skirtColor,
-          bumpMap: fabricBump,
-          bumpScale: 0.008,
-          roughness: 0.86,
-          sheen: 0.35,
-          sheenColor: new THREE.Color('#eef0ff'),
-        });
-      }
-      const hemRadius = isBride ? 0.48 : isSleevelessDress ? 0.36 : 0.435;
-      const dressSkirt = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.285, hemRadius, isBride ? 0.56 : 0.42, 24),
-        skirtMat
-      );
-      dressSkirt.position.y = isBride ? -0.08 : -0.02;
-      dressSkirt.scale.set(1.05, 1, 0.92);
-      dressSkirt.castShadow = true;
-      dressSkirt.receiveShadow = true;
-      this.bodyGroup.add(dressSkirt);
-    } else if (isRibbon) {
-      // Naked full-fur plushie pelvis (no clothes on body!)
-      const plushBelly = new THREE.Mesh(new THREE.SphereGeometry(0.27, 18, 16), furMaterial);
-      plushBelly.position.y = 0.06;
-      plushBelly.scale.set(1.04, 0.95, 0.92);
-      plushBelly.castShadow = true;
-      plushBelly.receiveShadow = true;
-      this.bodyGroup.add(plushBelly);
-    } else if (isHoodie) {
-      // Cozy flared striped tunic hem (no shorts)
-      const tunicHem = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.295, 0.365, 0.28, 22),
-        shirtMaterial
-      );
-      tunicHem.position.y = 0.03;
-      tunicHem.scale.set(1.04, 1, 0.89);
-      tunicHem.castShadow = true;
-      tunicHem.receiveShadow = true;
-      this.bodyGroup.add(tunicHem);
-    } else {
-      const pelvis = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.245, 0.275, 0.22, 20),
-        shortsMaterial
-      );
-      pelvis.position.y = 0.04;
-      pelvis.scale.set(1.06, 1, 0.88);
-      pelvis.castShadow = true;
-      pelvis.receiveShadow = true;
-      this.bodyGroup.add(pelvis);
-    }
-
-    // --- SHIRT TORSO (soft A-line flared blouse) ---
-    const shirtTorso = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.205, 0.31, 0.52, 24),
-      shirtMaterial
+    // --- PERMANENT BARE PLUSH TORSO (revealed when outfit is unequipped or wearing a neck ribbon) ---
+    const bareBelly = new THREE.Mesh(new THREE.SphereGeometry(0.27, 18, 16), furMaterial);
+    bareBelly.position.y = 0.06;
+    bareBelly.scale.set(1.04, 0.95, 0.92);
+    bareBelly.castShadow = true;
+    bareBelly.receiveShadow = true;
+    const bareTorso = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.202, 0.305, 0.52, 24),
+      furMaterial
     );
-    shirtTorso.position.y = 0.35;
-    shirtTorso.scale.set(1.04, 1, 0.88);
-    shirtTorso.castShadow = true;
-    shirtTorso.receiveShadow = true;
-    this.bodyGroup.add(shirtTorso);
+    bareTorso.position.y = 0.35;
+    bareTorso.scale.set(1.03, 1, 0.87);
+    bareTorso.castShadow = true;
+    bareTorso.receiveShadow = true;
+    const bareShoulders = new THREE.Mesh(new THREE.SphereGeometry(0.222, 20, 14), furMaterial);
+    bareShoulders.position.y = 0.56;
+    bareShoulders.scale.set(1.05, 0.64, 0.89);
+    bareShoulders.castShadow = true;
+    this.bareTorsoGroup.add(bareBelly, bareTorso, bareShoulders);
+    this.bodyGroup.add(this.bareTorsoGroup);
 
-    // Soft shoulder dome to blend collar & sleeves
-    const collarDome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.225, 20, 14),
-      shirtMaterial
-    );
-    collarDome.position.y = 0.56;
-    collarDome.scale.set(1.06, 0.65, 0.9);
-    collarDome.castShadow = true;
-    this.bodyGroup.add(collarDome);
+    // Dynamic outfit torso slot
+    this.bodyGroup.add(this.outfitBodySlot);
 
-    // --- COLLAR DETAIL (ribbon bow for blouse, or turtleneck + 2 big wooden buttons for coat) ---
-    if (isCoat) {
-      if (underShirtMaterial) {
-        const turtleneck = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.165, 0.195, 0.14, 18),
-          underShirtMaterial
-        );
-        turtleneck.position.y = 0.62;
-        this.bodyGroup.add(turtleneck);
-      }
-
-      // Soft folded coat lapels
-      for (const side of [-1, 1]) {
-        const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.06), shirtMaterial);
-        lapel.position.set(side * 0.13, 0.59, 0.185);
-        lapel.rotation.z = side * 0.25;
-        lapel.rotation.y = side * 0.2;
-        this.bodyGroup.add(lapel);
-      }
-
-      // Two big warm wooden coat buttons slightly off-center like the photo
-      const btnMat = new THREE.MeshStandardMaterial({
-        color: config.buttonColor ?? '#e3c066',
-        roughness: 0.52,
-        metalness: 0.05,
-      });
-      const holeMat = new THREE.MeshStandardMaterial({ color: '#6b5225', roughness: 0.9 });
-      for (const [bx, by, bz] of [
-        [0.085, 0.52, 0.228],
-        [0.105, 0.31, 0.258],
-      ]) {
-        const btn = new THREE.Group();
-        btn.position.set(bx, by, bz);
-        btn.rotation.x = Math.PI / 2 - 0.16;
-        btn.rotation.z = -0.25;
-
-        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.022, 18), btnMat);
-        disc.castShadow = true;
-        btn.add(disc);
-
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.008, 8, 18), btnMat);
-        rim.rotation.x = Math.PI / 2;
-        rim.position.y = 0.01;
-        btn.add(rim);
-
-        for (const [hx, hz] of [
-          [-0.012, -0.012],
-          [0.012, -0.012],
-          [-0.012, 0.012],
-          [0.012, 0.012],
-        ]) {
-          const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.026, 6), holeMat);
-          hole.position.set(hx, 0.002, hz);
-          btn.add(hole);
-        }
-        this.bodyGroup.add(btn);
-      }
-    } else if (isVest) {
-      // Natural linen sleeveless tie-front vest layered over the floral dress
-      const vestMat = createFabricMaterial({
-        color: config.vestColor ?? '#d6cbb8',
-        bumpMap: fabricBump,
-        bumpScale: 0.011,
-        roughness: 0.92,
-        sheen: 0.22,
-        sheenColor: new THREE.Color('#f5efe6'),
-      });
-
-      // Back panel of the vest wrapping around sides
-      const vestBack = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.222, 0.305, 0.44, 22, 1, true, Math.PI * 0.28, Math.PI * 1.44),
-        vestMat
-      );
-      vestBack.position.y = 0.39;
-      vestBack.scale.set(1.05, 1, 0.92);
-      vestBack.castShadow = true;
-      vestBack.receiveShadow = true;
-      this.bodyGroup.add(vestBack);
-
-      // Two rounded front vest panels flanking the open center
-      for (const side of [-1, 1]) {
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.39, 0.055), vestMat);
-        panel.position.set(side * 0.14, 0.395, 0.205);
-        panel.rotation.y = side * 0.34;
-        panel.rotation.x = -0.14;
-        panel.castShadow = true;
-        this.bodyGroup.add(panel);
-
-        // Soft rounded bottom corner of each vest panel
-        const hem = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), vestMat);
-        hem.position.set(side * 0.145, 0.22, 0.232);
-        hem.scale.set(1.0, 0.65, 0.42);
-        hem.rotation.y = side * 0.34;
-        this.bodyGroup.add(hem);
-      }
-
-      // Cute linen tie bow knotted at the front waist of the vest
-      const vestBow = this.createCollarBow(vestMat);
-      vestBow.position.set(0, 0.26, 0.268);
-      vestBow.scale.setScalar(1.35);
-      this.bodyGroup.add(vestBow);
-    } else if (isTunic) {
-      // Red-and-white gingham neckerchief tucked under the neckline
-      const scarfTex = createClothingTexture('gingham', config.scarfColor ?? '#c94343', '#ffffff');
+    // Optional built-in removable gingham neckerchief (externalized into neckFace slot)
+    if (config.scarfColor) {
+      const scarfTex = createClothingTexture('gingham', config.scarfColor, '#ffffff');
       const scarfMat = createFabricMaterial({
         map: scarfTex,
         bumpMap: fabricBump,
@@ -573,112 +353,17 @@ export class RabbitDoll {
       scarfRing.position.y = 0.625;
       scarfRing.castShadow = true;
       this.scarfMesh = scarfRing;
+      this.builtInScarfMesh = scarfRing;
       this.bodyGroup.add(scarfRing);
+    }
 
-      // White scalloped lace trim beads around the front neckline
-      const laceMat = new THREE.MeshStandardMaterial({ color: '#f3f2ee', roughness: 0.9 });
-      for (let i = -4; i <= 4; i++) {
-        const angle = i * 0.24;
-        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), laceMat);
-        bead.position.set(Math.sin(angle) * 0.205, 0.575, Math.cos(angle) * 0.195);
-        this.bodyGroup.add(bead);
-      }
-
-      // Three big soft grey-white felt circle buttons stacked down the front center
-      const feltDotMat = new THREE.MeshStandardMaterial({
-        color: config.buttonColor ?? '#d2d4d6',
-        roughness: 0.95,
-      });
-      for (const [dy, dz] of [
-        [0.48, 0.236],
-        [0.35, 0.256],
-        [0.22, 0.275],
-      ]) {
-        const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.016, 16), feltDotMat);
-        dot.position.set(0, dy, dz);
-        dot.rotation.x = Math.PI / 2 - 0.16;
-        this.bodyGroup.add(dot);
-      }
-    } else if (isPinafore) {
-      // Dusty-lavender pinafore apron layered over the front of the gingham blouse
-      const apronMat = createFabricMaterial({
-        color: config.vestColor ?? '#b598ad',
-        bumpMap: fabricBump,
-        bumpScale: 0.009,
-        roughness: 0.9,
-        sheen: 0.25,
-        sheenColor: new THREE.Color('#eadbe6'),
-      });
-      const apronBody = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.195, 0.305, 0.48, 20, 1, true, -Math.PI * 0.36, Math.PI * 0.72),
-        apronMat
-      );
-      apronBody.position.set(0, 0.34, 0.016);
-      apronBody.scale.set(1.04, 1, 0.91);
-      apronBody.castShadow = true;
-      this.bodyGroup.add(apronBody);
-
-      // Soft shoulder ruffles / straps of the pinafore
-      for (const side of [-1, 1]) {
-        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.16, 0.18), apronMat);
-        strap.position.set(side * 0.155, 0.56, 0.04);
-        strap.rotation.z = side * 0.12;
-        this.bodyGroup.add(strap);
-      }
-    } else if (isHoodie && hoodMaterial) {
-      // Pink fleece bonnet chin strap & two cute dangling pink pom-pom balls!
-      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.026, 10, 22), hoodMaterial);
-      strap.rotation.x = Math.PI / 2;
-      strap.position.y = 0.625;
-      this.bodyGroup.add(strap);
-
-      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), hoodMaterial);
-      knot.position.set(0, 0.59, 0.215);
-      this.bodyGroup.add(knot);
-
-      // Left pom-pom higher & closer to knot
-      const pom1 = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), hoodMaterial);
-      pom1.position.set(-0.068, 0.555, 0.235);
-      pom1.castShadow = true;
-      this.bodyGroup.add(pom1);
-
-      // Right string + lower dangling pom-pom
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.13, 8), hoodMaterial);
-      cord.position.set(0.01, 0.505, 0.232);
-      cord.rotation.z = 0.12;
-      this.bodyGroup.add(cord);
-
-      const pom2 = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 12), hoodMaterial);
-      pom2.position.set(0.018, 0.43, 0.245);
-      pom2.castShadow = true;
-      this.bodyGroup.add(pom2);
-    } else if (isKnitHoodie) {
-      // Cozy cream knit hood resting behind the neck + two long flat cream drawstrings in front
-      const knitMat = createFabricMaterial({
-        color: config.shirtColor,
-        bumpMap: fabricBump,
-        bumpScale: 0.014,
-        roughness: 0.92,
-        sheen: 0.4,
-        sheenColor: new THREE.Color('#ffffff'),
-      });
-      const backHood = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.062, 10, 20), knitMat);
-      backHood.rotation.x = Math.PI / 2 - 0.18;
-      backHood.position.set(0, 0.61, -0.04);
-      backHood.castShadow = true;
-      this.bodyGroup.add(backHood);
-
-      for (const side of [-1, 1]) {
-        const stringLen = side === -1 ? 0.48 : 0.4;
-        const cord = new THREE.Mesh(new THREE.BoxGeometry(0.028, stringLen, 0.012), knitMat);
-        cord.position.set(side * 0.125, 0.56 - stringLen / 2, 0.245);
-        cord.rotation.z = side * 0.06;
-        cord.castShadow = true;
-        this.bodyGroup.add(cord);
-      }
-    } else if (config.bunnyBag) {
+    // Optional built-in plush bunny crossbody bag (externalized into bag slot)
+    if (config.bunnyBag) {
       const fabric = new THREE.MeshStandardMaterial({
-        color: config.bunnyBag.color, bumpMap: plushBump, bumpScale: 0.012, roughness: 0.92,
+        color: config.bunnyBag.color,
+        bumpMap: plushBump,
+        bumpScale: 0.012,
+        roughness: 0.92,
       });
       const pink = fabric.clone();
       pink.color.set(config.bunnyBag.earColor);
@@ -687,7 +372,6 @@ export class RabbitDoll {
       bag.rotation.set(-0.1, 0.32, 0.53);
       this.bodyGroup.add(bag);
 
-      // Carry the strap over the opposite shoulder and around the back to the bag.
       const strapPath = new THREE.CatmullRomCurve3([
         new THREE.Vector3(0.235, 0.145, 0.225),
         new THREE.Vector3(0.095, 0.285, 0.235),
@@ -704,113 +388,23 @@ export class RabbitDoll {
       const strap = new THREE.Mesh(new THREE.TubeGeometry(strapPath, 48, 0.025, 8), fabric);
       strap.castShadow = true;
       this.bodyGroup.add(strap);
-    } else if (config.bunnyCharmColor) {
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.035, 10, 24), bowMaterial);
-      band.rotation.x = Math.PI / 2;
-      band.position.y = 0.6;
-      this.bodyGroup.add(band);
-
-      const plush = createFabricMaterial({
-        color: config.bunnyCharmColor,
-        bumpMap: plushBump,
-        bumpScale: 0.015,
-        roughness: 0.94,
-        sheen: 0.7,
-        sheenColor: new THREE.Color('#ffdbe3'),
-      });
-      const charm = this.createBunnyCharm(plush, eyeMaterial, noseMaterial);
-      charm.position.set(-0.195, 0.51, 0.235);
-      charm.rotation.z = 0.28;
-      this.bodyGroup.add(charm);
-    } else if (config.furCollarColor) {
-      // Fluffy white shearling/fleece collar ring (e.g. 毛領兔)
-      const furCollarMat = createFabricMaterial({
-        color: config.furCollarColor,
-        bumpMap: plushBump,
-        bumpScale: 0.02,
-        roughness: 0.94,
-        sheen: 0.85,
-        sheenColor: new THREE.Color('#ffffff'),
-      });
-      const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.068, 12, 24), furCollarMat);
-      collarRing.rotation.x = Math.PI / 2;
-      collarRing.position.y = 0.61;
-      collarRing.castShadow = true;
-      this.bodyGroup.add(collarRing);
-    } else if (isSuit) {
-      // Tuxedo white dress shirt V-neck, pocket square & 2 black buttons
-      const whiteShirtMat = new THREE.MeshStandardMaterial({ color: '#f7f6f2', roughness: 0.6 });
-      const shirtV = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 4), whiteShirtMat);
-      shirtV.rotation.z = Math.PI;
-      shirtV.rotation.y = Math.PI / 4;
-      shirtV.position.set(0, 0.56, 0.17);
-      shirtV.scale.set(1, 1, 0.45);
-      this.bodyGroup.add(shirtV);
-
-      const pocketSq = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.04, 0.015), whiteShirtMat);
-      pocketSq.position.set(0.145, 0.48, 0.215);
-      pocketSq.rotation.z = 0.18;
-      this.bodyGroup.add(pocketSq);
-
-      const btnMat = new THREE.MeshStandardMaterial({ color: '#1b1b1d', roughness: 0.35 });
-      for (const [by, bz] of [
-        [0.44, 0.232],
-        [0.31, 0.252],
-      ]) {
-        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.014, 12), btnMat);
-        b.rotation.x = Math.PI / 2;
-        b.position.set(0, by, bz);
-        this.bodyGroup.add(b);
-      }
-    } else if (isRibbon) {
-      // Big patterned neck ribbon bow (polka-dot or gingham) on a full-fur plushie!
-      const ribTex = createClothingTexture(
-        config.ribbonPattern ?? 'polka',
-        config.bowColor,
-        config.ribbonAccentColor ?? '#fff7ef'
-      );
-      const ribMat = new THREE.MeshStandardMaterial({ map: ribTex, roughness: 0.65 });
-      const neckBand = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.032, 10, 22), ribMat);
-      neckBand.rotation.x = Math.PI / 2;
-      neckBand.position.y = 0.62;
-      this.bodyGroup.add(neckBand);
-
-      const bigBow = this.createCollarBow(ribMat);
-      bigBow.position.set(0, 0.57, 0.225);
-      bigBow.scale.set(1.65, 1.85, 1.4);
-      this.bodyGroup.add(bigBow);
-    } else if (isBride) {
-      // Minimal satin bodice neckline (bridal veil & pearl bow are on the head!)
-    } else if (config.collarPatchColor) {
-      // Cute cream polka-dot bib/collar patch at the front neckline
-      const patchTex = createClothingTexture('polka', config.collarPatchColor, '#7a9ea8');
-      const patchMat = new THREE.MeshStandardMaterial({ map: patchTex, roughness: 0.85 });
-      const patch = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 14), patchMat);
-      patch.position.set(0, 0.56, 0.165);
-      patch.scale.set(1.0, 1.0, 0.45);
-      this.bodyGroup.add(patch);
-    } else if (isHoodie) {
-      // Cozy flared striped tunic hem (no shorts)
-      const tunicHem = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.295, 0.365, 0.28, 22),
-        shirtMaterial
-      );
-      tunicHem.position.y = 0.03;
-      tunicHem.scale.set(1.04, 1, 0.89);
-      tunicHem.castShadow = true;
-      tunicHem.receiveShadow = true;
-      this.bodyGroup.add(tunicHem);
-    } else if (!isSanta) {
-      const bowGroup = this.createCollarBow(bowMaterial);
-      bowGroup.position.set(0, 0.605, 0.205);
-      this.bodyGroup.add(bowGroup);
+      this.defaultBagAccessories.push(bag, strap);
     }
 
-    // --- ARMS (ruffled cap sleeves, coat sleeve + under-sleeve, long sleeves, or sleeveless) ---
-    this.leftArmPivot = this.createArm(-1, furMaterial, shirtMaterial, isCoat, sleeveless, longSleeves, underShirtMaterial);
+    // --- LEGS (permanent plush legs + dynamic shorts outfit slots) ---
+    this.leftLegPivot = this.createLeg(-0.145, furMaterial, footPadMaterial);
+    this.rightLegPivot = this.createLeg(0.145, furMaterial, footPadMaterial);
+    this.leftLegPivot.add(this.leftLegOutfitSlot);
+    this.rightLegPivot.add(this.rightLegOutfitSlot);
+    this.bodyGroup.add(this.leftLegPivot, this.rightLegPivot);
+
+    // --- ARMS (permanent plush arms + dynamic sleeve outfit slots) ---
+    this.leftArmPivot = this.createArm(-1, furMaterial);
     this.leftArmPivot.position.set(-0.225, 0.56, 0);
-    this.rightArmPivot = this.createArm(1, furMaterial, shirtMaterial, isCoat, sleeveless, longSleeves, underShirtMaterial);
+    this.leftArmPivot.add(this.leftArmOutfitSlot);
+    this.rightArmPivot = this.createArm(1, furMaterial);
     this.rightArmPivot.position.set(0.225, 0.56, 0);
+    this.rightArmPivot.add(this.rightArmOutfitSlot);
     this.bodyGroup.add(this.leftArmPivot, this.rightArmPivot);
 
     // --- BBQ ROASTING SKEWER (held in right paw when roasting) ---
@@ -873,15 +467,8 @@ export class RabbitDoll {
     headMain.receiveShadow = true;
     this.headGroup.add(headMain);
 
-    // Optional cozy fleece bunny-ear bonnet wrapping the head (framing the face cleanly)
-    if (hoodMaterial) {
-      const bonnet = new THREE.Mesh(new THREE.SphereGeometry(0.388, 28, 24), hoodMaterial);
-      bonnet.position.set(0, 0.35, -0.055);
-      bonnet.scale.set(0.97, 1.08, 0.93);
-      bonnet.castShadow = true;
-      bonnet.receiveShadow = true;
-      this.headGroup.add(bonnet);
-    }
+    // Dynamic head bonnet slot for hoodie outfits
+    this.headGroup.add(this.outfitHeadSlot);
 
     // --- EYES (small glossy black beads, warmly spaced & nestled into fur) ---
     const eyeGeo = new THREE.SphereGeometry(0.029, 12, 12);
@@ -1013,11 +600,9 @@ export class RabbitDoll {
     }
     this.headGroup.add(this.dizzyStarsGroup);
 
-    const earOuterMat = hoodMaterial ?? furMaterial;
-    const earInnerMat = hoodMaterial ?? innerEarMaterial;
-    this.leftEarPivot = this.createEar(-1, earOuterMat, earInnerMat);
+    this.leftEarPivot = this.createEar(-1, furMaterial, innerEarMaterial);
     this.leftEarPivot.position.set(-0.125, 0, 0);
-    this.rightEarPivot = this.createEar(1, earOuterMat, earInnerMat);
+    this.rightEarPivot = this.createEar(1, furMaterial, innerEarMaterial);
     this.rightEarPivot.position.set(0.125, 0, 0);
 
     // Optional cute fabric hairband/ribbon wrapped around the base of the ear
@@ -1074,6 +659,7 @@ export class RabbitDoll {
       flowerGroup.position.set(0.155, 0.64, 0.165);
       flowerGroup.rotation.set(-0.28, 0.24, -0.14);
       this.headGroup.add(flowerGroup);
+      this.defaultHeadAccessories.push(flowerGroup);
     }
 
     // Optional sheer white wedding veil + pearl satin bow between the ears for Bride bunny!
@@ -1105,6 +691,7 @@ export class RabbitDoll {
       );
       pearl.position.set(0.06, 0.685, 0.205);
       this.headGroup.add(pearl);
+      this.defaultHeadAccessories.push(veil, headBow, pearl);
     }
 
     // Optional charming floppy right ear (e.g. 垂耳毛毛兔)
@@ -1116,8 +703,20 @@ export class RabbitDoll {
     this.earRotorGroup.add(this.leftEarPivot, this.rightEarPivot);
     if (isSanta) {
       this.rightEarPivot.visible = false;
-      this.earRotorGroup.add(this.createSantaHat(bowMaterial, furMaterial));
+      this.hidesRightEarForHat = true;
+      const santaHat = this.createSantaHat(bowMaterial, furMaterial);
+      this.earRotorGroup.add(santaHat);
+      this.defaultHeadAccessories.push(santaHat);
     }
+
+    // Attach externalized equipment slot containers
+    this.headGroup.add(this.equippedHeadSlot);
+    this.bodyGroup.add(this.equippedNeckSlot);
+    this.bodyGroup.add(this.equippedBagSlot);
+    this.rightArmPivot.add(this.equippedHandSlot);
+
+    // Build initial default outfit from config until InventorySystem.applyEquipment syncs
+    this.buildOutfitFromSpec(config);
 
     // --- SUBTLE ACTIVE SELECTION RING ON GROUND ---
     const ringGeo = new THREE.RingGeometry(0.46, 0.56, 36);
@@ -1450,40 +1049,17 @@ export class RabbitDoll {
   private createLeg(
     xOffset: number,
     furMat: THREE.Material,
-    shortsMat: THREE.Material,
-    footPadMat: THREE.Material | null,
-    isBloomer = false
+    footPadMat: THREE.Material | null
   ): THREE.Group {
     const pivot = new THREE.Group();
     pivot.position.set(xOffset, -0.01, 0);
 
-    if (!isBloomer) {
-      // Upper shorts leg sleeve
-      const shortLeg = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.122, 0.128, 0.21, 16),
-        shortsMat
-      );
-      shortLeg.position.y = -0.105;
-      shortLeg.castShadow = true;
-      pivot.add(shortLeg);
-
-      // Rolled cuff at bottom of shorts
-      const cuff = new THREE.Mesh(
-        new THREE.TorusGeometry(0.124, 0.024, 10, 20),
-        shortsMat
-      );
-      cuff.rotation.x = Math.PI / 2;
-      cuff.position.y = -0.205;
-      cuff.castShadow = true;
-      pivot.add(cuff);
-    }
-
-    // Slender plush lower leg
+    // Full plush leg extending cleanly up to the hip (visible when bare or wearing skirts/dresses)
     const lowerLeg = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.088, 0.34, 8, 14),
+      new THREE.CapsuleGeometry(0.088, 0.46, 8, 14),
       furMat
     );
-    lowerLeg.position.y = -0.39;
+    lowerLeg.position.y = -0.33;
     lowerLeg.castShadow = true;
     lowerLeg.receiveShadow = true;
     pivot.add(lowerLeg);
@@ -1507,67 +1083,8 @@ export class RabbitDoll {
     return pivot;
   }
 
-  private createArm(
-    side: -1 | 1,
-    furMat: THREE.Material,
-    shirtMat: THREE.Material,
-    isCoat: boolean,
-    isVest: boolean,
-    isHoodie: boolean,
-    underShirtMat: THREE.Material | null
-  ): THREE.Group {
+  private createArm(side: -1 | 1, furMat: THREE.Material): THREE.Group {
     const pivot = new THREE.Group();
-
-    if (isCoat) {
-      // Cozy short wool coat sleeve
-      const coatShoulder = new THREE.Mesh(new THREE.SphereGeometry(0.118, 14, 12), shirtMat);
-      coatShoulder.position.set(side * 0.025, -0.03, 0);
-      coatShoulder.castShadow = true;
-      pivot.add(coatShoulder);
-
-      const coatSleeve = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.102, 0.112, 0.23, 14),
-        shirtMat
-      );
-      coatSleeve.position.set(side * 0.038, -0.145, 0);
-      coatSleeve.rotation.z = side * 0.14;
-      coatSleeve.castShadow = true;
-      pivot.add(coatSleeve);
-
-      // Heather-grey long under-shirt sleeve extending down the forearm
-      if (underShirtMat) {
-        const underSleeve = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.085, 0.082, 0.22, 14),
-          underShirtMat
-        );
-        underSleeve.position.set(side * 0.062, -0.32, 0);
-        underSleeve.rotation.z = side * 0.14;
-        underSleeve.castShadow = true;
-        pivot.add(underSleeve);
-      }
-    } else if (isHoodie) {
-      // Long cozy striped hoodie sleeve leaving plush paws peeking out
-      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.116, 14, 12), shirtMat);
-      shoulder.position.set(side * 0.025, -0.03, 0);
-      shoulder.castShadow = true;
-      pivot.add(shoulder);
-
-      const longSleeve = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.098, 0.096, 0.42, 14),
-        shirtMat
-      );
-      longSleeve.position.set(side * 0.048, -0.23, 0);
-      longSleeve.rotation.z = side * 0.14;
-      longSleeve.castShadow = true;
-      pivot.add(longSleeve);
-    } else if (!isVest) {
-      // Ruffled cap sleeve at shoulder
-      const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.118, 14, 12), shirtMat);
-      sleeve.position.set(side * 0.03, -0.03, 0);
-      sleeve.scale.set(1.05, 0.9, 1.0);
-      sleeve.castShadow = true;
-      pivot.add(sleeve);
-    }
 
     // Long slender plush arm
     const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.44, 8, 14), furMat);
@@ -1667,9 +1184,1000 @@ export class RabbitDoll {
     this.selectionRing.visible = selected;
   }
 
-  /** Enables or disables night-time special props & poses (巨B lightsaber, 訓覺兔 burglar gear). */
+  /** Enables or disables night-time special props & poses (extra glow for lightsaber/flashlight). */
   public setNightMode(isNight: boolean): void {
     this.nightMode = isNight;
+  }
+
+  /** Applies externalized equipment slots (outfit, head, neckFace, bag, hand) to this rabbit doll. */
+  public applyEquipment(equipped: {
+    outfit?: string | null;
+    head?: string | null;
+    neckFace?: string | null;
+    bag?: string | null;
+    hand?: string | null;
+  }): void {
+    const outfitId = equipped.outfit ?? null;
+    const headId = equipped.head ?? null;
+    const neckFaceId = equipped.neckFace ?? null;
+    const bagId = equipped.bag ?? null;
+    const handId = equipped.hand ?? null;
+
+    if (outfitId !== this.equippedOutfitId) {
+      this.equippedOutfitId = outfitId;
+      this.rebuildOutfitEquipment(outfitId);
+    }
+    if (headId !== this.equippedHeadId) {
+      this.equippedHeadId = headId;
+      this.rebuildHeadEquipment(headId);
+    }
+    if (neckFaceId !== this.equippedNeckFaceId) {
+      this.equippedNeckFaceId = neckFaceId;
+      this.rebuildNeckFaceEquipment(neckFaceId);
+    }
+    if (bagId !== this.equippedBagId) {
+      this.equippedBagId = bagId;
+      this.rebuildBagEquipment(bagId);
+    }
+    if (handId !== this.equippedHandId) {
+      this.equippedHandId = handId;
+      this.rebuildHandEquipment(handId);
+    }
+  }
+
+  private rebuildOutfitEquipment(outfitId: string | null): void {
+    const spec = outfitId ? getItemDef(outfitId)?.outfitSpec ?? null : null;
+    this.buildOutfitFromSpec(spec);
+  }
+
+  private buildOutfitFromSpec(spec: OutfitSpec | null): void {
+    this.outfitBodySlot.clear();
+    this.outfitHeadSlot.clear();
+    this.leftLegOutfitSlot.clear();
+    this.rightLegOutfitSlot.clear();
+    this.leftArmOutfitSlot.clear();
+    this.rightArmOutfitSlot.clear();
+
+    if (!spec) {
+      // Bare plush bunny!
+      this.bareTorsoGroup.visible = true;
+      return;
+    }
+
+    const plushBump = getPlushBumpTexture();
+    const fabricBump = getFabricBumpTexture();
+    const isCoat = spec.outfitStyle === 'coat';
+    const isVest = spec.outfitStyle === 'vest';
+    const isTunic = spec.outfitStyle === 'tunic';
+    const isPinafore = spec.outfitStyle === 'pinafore';
+    const isSleevelessDress = spec.outfitStyle === 'sleevelessDress';
+    const isDress = spec.outfitStyle === 'dress' || isSleevelessDress;
+    const isHoodie = spec.outfitStyle === 'hoodie';
+    const isKnitHoodie = spec.outfitStyle === 'knitHoodie';
+    const isBride = spec.outfitStyle === 'bride';
+    const isSuit = spec.outfitStyle === 'suit';
+    const isRibbon = spec.outfitStyle === 'ribbon';
+    const isSanta = spec.outfitStyle === 'santa';
+    const sleeveless = isVest || isTunic || isBride || isRibbon || isSanta || isSleevelessDress;
+    const longSleeves = isHoodie || isKnitHoodie || isSuit || Boolean(spec.furCollarColor);
+    const noShorts = isVest || isDress || isHoodie || isBride || isRibbon;
+
+    // Show bare plush torso when wearing a neck-ribbon-only outfit; hide underneath full clothes to prevent z-fighting
+    this.bareTorsoGroup.visible = isRibbon;
+
+    const shirtTex = createClothingTexture(
+      spec.shirtPattern,
+      spec.shirtColor,
+      spec.shirtAccentColor
+    );
+    const shortsTex = createShortsTexture(spec.shortsColor);
+
+    const shirtMaterial = isRibbon
+      ? this.furMaterial
+      : createFabricMaterial({
+          map: isBride || isSuit ? null : shirtTex,
+          color: isBride || isSuit ? spec.shirtColor : '#ffffff',
+          bumpMap: isBride || isSuit ? null : isCoat ? plushBump : fabricBump,
+          bumpScale: isCoat ? 0.018 : 0.008,
+          roughness: isBride ? 0.32 : isSuit ? 0.36 : isCoat ? 0.94 : 0.86,
+          metalness: isSuit ? 0.14 : isBride ? 0.04 : 0.0,
+          sheen: isBride ? 0.7 : isCoat ? 0.65 : 0.35,
+          sheenRoughness: isBride ? 0.35 : 0.78,
+          sheenColor: new THREE.Color(isCoat ? spec.shirtAccentColor : '#ffffff'),
+        });
+
+    const underShirtMaterial = spec.underShirtColor
+      ? createFabricMaterial({
+          color: spec.underShirtColor,
+          bumpMap: fabricBump,
+          bumpScale: 0.007,
+          roughness: 0.9,
+          sheen: 0.25,
+          sheenColor: new THREE.Color('#dfe3e6'),
+        })
+      : null;
+
+    const hoodMaterial = spec.hoodColor
+      ? createFabricMaterial({
+          color: spec.hoodColor,
+          bumpMap: plushBump,
+          bumpScale: 0.015,
+          roughness: 0.9,
+          sheen: 0.8,
+          sheenRoughness: 0.72,
+          sheenColor: new THREE.Color('#ffe8ee'),
+        })
+      : null;
+
+    const shortsMaterial =
+      isSuit || isSanta
+        ? shirtMaterial
+        : createFabricMaterial({
+            map: shortsTex,
+            bumpMap: fabricBump,
+            bumpScale: 0.009,
+            roughness: 0.88,
+            sheen: 0.28,
+            sheenColor: new THREE.Color('#e8f4fb'),
+          });
+
+    const bowMaterial = new THREE.MeshStandardMaterial({
+      color: spec.bowColor,
+      roughness: 0.52,
+      metalness: 0.04,
+    });
+
+    // --- SHORTS LEGS & CUFFS ---
+    if (!noShorts) {
+      for (const legSlot of [this.leftLegOutfitSlot, this.rightLegOutfitSlot]) {
+        const shortLeg = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.122, 0.128, 0.21, 16),
+          shortsMaterial
+        );
+        shortLeg.position.y = -0.105;
+        shortLeg.castShadow = true;
+        const cuff = new THREE.Mesh(
+          new THREE.TorusGeometry(0.124, 0.024, 10, 20),
+          shortsMaterial
+        );
+        cuff.rotation.x = Math.PI / 2;
+        cuff.position.y = -0.205;
+        cuff.castShadow = true;
+        legSlot.add(shortLeg, cuff);
+        this.tagEquippedGroup(legSlot);
+      }
+    }
+
+    // --- ARM SLEEVES ---
+    const armPairs: Array<[-1 | 1, THREE.Group]> = [
+      [-1, this.leftArmOutfitSlot],
+      [1, this.rightArmOutfitSlot],
+    ];
+    for (const [side, armSlot] of armPairs) {
+      if (isCoat) {
+        const coatShoulder = new THREE.Mesh(new THREE.SphereGeometry(0.118, 14, 12), shirtMaterial);
+        coatShoulder.position.set(side * 0.025, -0.03, 0);
+        coatShoulder.castShadow = true;
+        const coatSleeve = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.102, 0.112, 0.23, 14),
+          shirtMaterial
+        );
+        coatSleeve.position.set(side * 0.038, -0.145, 0);
+        coatSleeve.rotation.z = side * 0.14;
+        coatSleeve.castShadow = true;
+        armSlot.add(coatShoulder, coatSleeve);
+        if (underShirtMaterial) {
+          const underSleeve = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.085, 0.082, 0.22, 14),
+            underShirtMaterial
+          );
+          underSleeve.position.set(side * 0.062, -0.32, 0);
+          underSleeve.rotation.z = side * 0.14;
+          underSleeve.castShadow = true;
+          armSlot.add(underSleeve);
+        }
+      } else if (longSleeves) {
+        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.116, 14, 12), shirtMaterial);
+        shoulder.position.set(side * 0.025, -0.03, 0);
+        shoulder.castShadow = true;
+        const longSleeve = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.098, 0.096, 0.42, 14),
+          shirtMaterial
+        );
+        longSleeve.position.set(side * 0.048, -0.23, 0);
+        longSleeve.rotation.z = side * 0.14;
+        longSleeve.castShadow = true;
+        armSlot.add(shoulder, longSleeve);
+      } else if (!sleeveless) {
+        const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.118, 14, 12), shirtMaterial);
+        sleeve.position.set(side * 0.03, -0.03, 0);
+        sleeve.scale.set(1.05, 0.9, 1.0);
+        sleeve.castShadow = true;
+        armSlot.add(sleeve);
+      }
+      this.tagEquippedGroup(armSlot);
+    }
+
+    // --- PELVIS / SKIRT / TUNIC HEM ---
+    if (isVest) {
+      const bubbleSkirt = new THREE.Mesh(new THREE.SphereGeometry(0.355, 22, 18), shirtMaterial);
+      bubbleSkirt.position.y = 0.04;
+      bubbleSkirt.scale.set(1.06, 0.68, 0.96);
+      bubbleSkirt.castShadow = true;
+      bubbleSkirt.receiveShadow = true;
+      this.outfitBodySlot.add(bubbleSkirt);
+    } else if (isDress || isBride) {
+      let skirtMat: THREE.Material = shirtMaterial;
+      if (spec.skirtPattern) {
+        const skTex = createClothingTexture(
+          spec.skirtPattern,
+          spec.skirtColor ?? '#f6f3ea',
+          spec.bowColor
+        );
+        skirtMat = createFabricMaterial({
+          map: skTex,
+          bumpMap: fabricBump,
+          bumpScale: 0.008,
+          roughness: 0.86,
+          sheen: 0.3,
+          sheenColor: new THREE.Color('#ffffff'),
+        });
+      } else if (spec.skirtColor) {
+        skirtMat = createFabricMaterial({
+          color: spec.skirtColor,
+          bumpMap: fabricBump,
+          bumpScale: 0.008,
+          roughness: 0.86,
+          sheen: 0.35,
+          sheenColor: new THREE.Color('#eef0ff'),
+        });
+      }
+      const hemRadius = isBride ? 0.48 : isSleevelessDress ? 0.36 : 0.435;
+      const dressSkirt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.285, hemRadius, isBride ? 0.56 : 0.42, 24),
+        skirtMat
+      );
+      dressSkirt.position.y = isBride ? -0.08 : -0.02;
+      dressSkirt.scale.set(1.05, 1, 0.92);
+      dressSkirt.castShadow = true;
+      dressSkirt.receiveShadow = true;
+      this.outfitBodySlot.add(dressSkirt);
+    } else if (isHoodie) {
+      const tunicHem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.295, 0.365, 0.28, 22),
+        shirtMaterial
+      );
+      tunicHem.position.y = 0.03;
+      tunicHem.scale.set(1.04, 1, 0.89);
+      tunicHem.castShadow = true;
+      tunicHem.receiveShadow = true;
+      this.outfitBodySlot.add(tunicHem);
+    } else if (!isRibbon) {
+      const pelvis = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.245, 0.275, 0.22, 20),
+        shortsMaterial
+      );
+      pelvis.position.y = 0.04;
+      pelvis.scale.set(1.06, 1, 0.88);
+      pelvis.castShadow = true;
+      pelvis.receiveShadow = true;
+      this.outfitBodySlot.add(pelvis);
+    }
+
+    // --- SHIRT TORSO & SHOULDER DOME (skipped for ribbon-only plushie) ---
+    if (!isRibbon) {
+      const shirtTorso = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.205, 0.31, 0.52, 24),
+        shirtMaterial
+      );
+      shirtTorso.position.y = 0.35;
+      shirtTorso.scale.set(1.04, 1, 0.88);
+      shirtTorso.castShadow = true;
+      shirtTorso.receiveShadow = true;
+      this.outfitBodySlot.add(shirtTorso);
+
+      const collarDome = new THREE.Mesh(new THREE.SphereGeometry(0.225, 20, 14), shirtMaterial);
+      collarDome.position.y = 0.56;
+      collarDome.scale.set(1.06, 0.65, 0.9);
+      collarDome.castShadow = true;
+      this.outfitBodySlot.add(collarDome);
+    }
+
+    // --- COLLAR / BODICE DETAILS ---
+    if (isCoat) {
+      if (underShirtMaterial) {
+        const turtleneck = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.165, 0.195, 0.14, 18),
+          underShirtMaterial
+        );
+        turtleneck.position.y = 0.62;
+        this.outfitBodySlot.add(turtleneck);
+      }
+      for (const side of [-1, 1]) {
+        const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.06), shirtMaterial);
+        lapel.position.set(side * 0.13, 0.59, 0.185);
+        lapel.rotation.z = side * 0.25;
+        lapel.rotation.y = side * 0.2;
+        this.outfitBodySlot.add(lapel);
+      }
+      const btnMat = new THREE.MeshStandardMaterial({
+        color: spec.buttonColor ?? '#e3c066',
+        roughness: 0.52,
+        metalness: 0.05,
+      });
+      const holeMat = new THREE.MeshStandardMaterial({ color: '#6b5225', roughness: 0.9 });
+      for (const [bx, by, bz] of [
+        [0.085, 0.52, 0.228],
+        [0.105, 0.31, 0.258],
+      ]) {
+        const btn = new THREE.Group();
+        btn.position.set(bx, by, bz);
+        btn.rotation.x = Math.PI / 2 - 0.16;
+        btn.rotation.z = -0.25;
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.022, 18), btnMat);
+        disc.castShadow = true;
+        btn.add(disc);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.008, 8, 18), btnMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 0.01;
+        btn.add(rim);
+        for (const [hx, hz] of [
+          [-0.012, -0.012],
+          [0.012, -0.012],
+          [-0.012, 0.012],
+          [0.012, 0.012],
+        ]) {
+          const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.026, 6), holeMat);
+          hole.position.set(hx, 0.002, hz);
+          btn.add(hole);
+        }
+        this.outfitBodySlot.add(btn);
+      }
+    } else if (isVest) {
+      const vestMat = createFabricMaterial({
+        color: spec.vestColor ?? '#d6cbb8',
+        bumpMap: fabricBump,
+        bumpScale: 0.011,
+        roughness: 0.92,
+        sheen: 0.22,
+        sheenColor: new THREE.Color('#f5efe6'),
+      });
+      const vestBack = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.222, 0.305, 0.44, 22, 1, true, Math.PI * 0.28, Math.PI * 1.44),
+        vestMat
+      );
+      vestBack.position.y = 0.39;
+      vestBack.scale.set(1.05, 1, 0.92);
+      vestBack.castShadow = true;
+      vestBack.receiveShadow = true;
+      this.outfitBodySlot.add(vestBack);
+      for (const side of [-1, 1]) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.39, 0.055), vestMat);
+        panel.position.set(side * 0.14, 0.395, 0.205);
+        panel.rotation.y = side * 0.34;
+        panel.rotation.x = -0.14;
+        panel.castShadow = true;
+        this.outfitBodySlot.add(panel);
+        const hem = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), vestMat);
+        hem.position.set(side * 0.145, 0.22, 0.232);
+        hem.scale.set(1.0, 0.65, 0.42);
+        hem.rotation.y = side * 0.34;
+        this.outfitBodySlot.add(hem);
+      }
+      const vestBow = this.createCollarBow(vestMat);
+      vestBow.position.set(0, 0.26, 0.268);
+      vestBow.scale.setScalar(1.35);
+      this.outfitBodySlot.add(vestBow);
+    } else if (isTunic) {
+      const laceMat = new THREE.MeshStandardMaterial({ color: '#f3f2ee', roughness: 0.9 });
+      for (let i = -4; i <= 4; i++) {
+        const angle = i * 0.24;
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), laceMat);
+        bead.position.set(Math.sin(angle) * 0.205, 0.575, Math.cos(angle) * 0.195);
+        this.outfitBodySlot.add(bead);
+      }
+      const feltDotMat = new THREE.MeshStandardMaterial({
+        color: spec.buttonColor ?? '#d2d4d6',
+        roughness: 0.95,
+      });
+      for (const [dy, dz] of [
+        [0.48, 0.236],
+        [0.35, 0.256],
+        [0.22, 0.275],
+      ]) {
+        const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.016, 16), feltDotMat);
+        dot.position.set(0, dy, dz);
+        dot.rotation.x = Math.PI / 2 - 0.16;
+        this.outfitBodySlot.add(dot);
+      }
+    } else if (isPinafore) {
+      const apronMat = createFabricMaterial({
+        color: spec.vestColor ?? '#b598ad',
+        bumpMap: fabricBump,
+        bumpScale: 0.009,
+        roughness: 0.9,
+        sheen: 0.25,
+        sheenColor: new THREE.Color('#eadbe6'),
+      });
+      const apronBody = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.195, 0.305, 0.48, 20, 1, true, -Math.PI * 0.36, Math.PI * 0.72),
+        apronMat
+      );
+      apronBody.position.set(0, 0.34, 0.016);
+      apronBody.scale.set(1.04, 1, 0.91);
+      apronBody.castShadow = true;
+      this.outfitBodySlot.add(apronBody);
+      for (const side of [-1, 1]) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.16, 0.18), apronMat);
+        strap.position.set(side * 0.155, 0.56, 0.04);
+        strap.rotation.z = side * 0.12;
+        this.outfitBodySlot.add(strap);
+      }
+    } else if (isHoodie && hoodMaterial) {
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.026, 10, 22), hoodMaterial);
+      strap.rotation.x = Math.PI / 2;
+      strap.position.y = 0.625;
+      this.outfitBodySlot.add(strap);
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), hoodMaterial);
+      knot.position.set(0, 0.59, 0.215);
+      this.outfitBodySlot.add(knot);
+      const pom1 = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), hoodMaterial);
+      pom1.position.set(-0.068, 0.555, 0.235);
+      pom1.castShadow = true;
+      this.outfitBodySlot.add(pom1);
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.13, 8), hoodMaterial);
+      cord.position.set(0.01, 0.505, 0.232);
+      cord.rotation.z = 0.12;
+      this.outfitBodySlot.add(cord);
+      const pom2 = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 12), hoodMaterial);
+      pom2.position.set(0.018, 0.43, 0.245);
+      pom2.castShadow = true;
+      this.outfitBodySlot.add(pom2);
+
+      // Fleece bonnet wrapping the head
+      const bonnet = new THREE.Mesh(new THREE.SphereGeometry(0.388, 28, 24), hoodMaterial);
+      bonnet.position.set(0, 0.35, -0.055);
+      bonnet.scale.set(0.97, 1.08, 0.93);
+      bonnet.castShadow = true;
+      bonnet.receiveShadow = true;
+      this.outfitHeadSlot.add(bonnet);
+      this.tagEquippedGroup(this.outfitHeadSlot);
+    } else if (isKnitHoodie) {
+      const knitMat = createFabricMaterial({
+        color: spec.shirtColor,
+        bumpMap: fabricBump,
+        bumpScale: 0.014,
+        roughness: 0.92,
+        sheen: 0.4,
+        sheenColor: new THREE.Color('#ffffff'),
+      });
+      const backHood = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.062, 10, 20), knitMat);
+      backHood.rotation.x = Math.PI / 2 - 0.18;
+      backHood.position.set(0, 0.61, -0.04);
+      backHood.castShadow = true;
+      this.outfitBodySlot.add(backHood);
+      for (const side of [-1, 1]) {
+        const stringLen = side === -1 ? 0.48 : 0.4;
+        const cord = new THREE.Mesh(new THREE.BoxGeometry(0.028, stringLen, 0.012), knitMat);
+        cord.position.set(side * 0.125, 0.56 - stringLen / 2, 0.245);
+        cord.rotation.z = side * 0.06;
+        cord.castShadow = true;
+        this.outfitBodySlot.add(cord);
+      }
+    } else if (spec.bunnyCharmColor) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.035, 10, 24), bowMaterial);
+      band.rotation.x = Math.PI / 2;
+      band.position.y = 0.6;
+      this.outfitBodySlot.add(band);
+      const plush = createFabricMaterial({
+        color: spec.bunnyCharmColor,
+        bumpMap: plushBump,
+        bumpScale: 0.015,
+        roughness: 0.94,
+        sheen: 0.7,
+        sheenColor: new THREE.Color('#ffdbe3'),
+      });
+      const charm = this.createBunnyCharm(plush, this.eyeMaterial, this.noseMaterial);
+      charm.position.set(-0.195, 0.51, 0.235);
+      charm.rotation.z = 0.28;
+      this.outfitBodySlot.add(charm);
+    } else if (spec.furCollarColor) {
+      const furCollarMat = createFabricMaterial({
+        color: spec.furCollarColor,
+        bumpMap: plushBump,
+        bumpScale: 0.02,
+        roughness: 0.94,
+        sheen: 0.85,
+        sheenColor: new THREE.Color('#ffffff'),
+      });
+      const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.068, 12, 24), furCollarMat);
+      collarRing.rotation.x = Math.PI / 2;
+      collarRing.position.y = 0.61;
+      collarRing.castShadow = true;
+      this.outfitBodySlot.add(collarRing);
+    } else if (isSuit) {
+      const whiteShirtMat = new THREE.MeshStandardMaterial({ color: '#f7f6f2', roughness: 0.6 });
+      const shirtV = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 4), whiteShirtMat);
+      shirtV.rotation.z = Math.PI;
+      shirtV.rotation.y = Math.PI / 4;
+      shirtV.position.set(0, 0.56, 0.17);
+      shirtV.scale.set(1, 1, 0.45);
+      this.outfitBodySlot.add(shirtV);
+      const pocketSq = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.04, 0.015), whiteShirtMat);
+      pocketSq.position.set(0.145, 0.48, 0.215);
+      pocketSq.rotation.z = 0.18;
+      this.outfitBodySlot.add(pocketSq);
+      const btnMat = new THREE.MeshStandardMaterial({ color: '#1b1b1d', roughness: 0.35 });
+      for (const [by, bz] of [
+        [0.44, 0.232],
+        [0.31, 0.252],
+      ]) {
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.014, 12), btnMat);
+        b.rotation.x = Math.PI / 2;
+        b.position.set(0, by, bz);
+        this.outfitBodySlot.add(b);
+      }
+    } else if (isRibbon) {
+      const ribTex = createClothingTexture(
+        spec.ribbonPattern ?? 'polka',
+        spec.bowColor,
+        spec.ribbonAccentColor ?? '#fff7ef'
+      );
+      const ribMat = new THREE.MeshStandardMaterial({ map: ribTex, roughness: 0.65 });
+      const neckBand = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.032, 10, 22), ribMat);
+      neckBand.rotation.x = Math.PI / 2;
+      neckBand.position.y = 0.62;
+      this.outfitBodySlot.add(neckBand);
+      const bigBow = this.createCollarBow(ribMat);
+      bigBow.position.set(0, 0.57, 0.225);
+      bigBow.scale.set(1.65, 1.85, 1.4);
+      this.outfitBodySlot.add(bigBow);
+    } else if (spec.collarPatchColor) {
+      const patchTex = createClothingTexture('polka', spec.collarPatchColor, '#7a9ea8');
+      const patchMat = new THREE.MeshStandardMaterial({ map: patchTex, roughness: 0.85 });
+      const patch = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 14), patchMat);
+      patch.position.set(0, 0.56, 0.165);
+      patch.scale.set(1.0, 1.0, 0.45);
+      this.outfitBodySlot.add(patch);
+    } else if (!isBride && !isSanta && !isSleevelessDress) {
+      const bowGroup = this.createCollarBow(bowMaterial);
+      bowGroup.position.set(0, 0.605, 0.205);
+      this.outfitBodySlot.add(bowGroup);
+    }
+
+    this.tagEquippedGroup(this.outfitBodySlot);
+  }
+
+  private tagEquippedGroup(group: THREE.Object3D): void {
+    group.traverse((obj) => {
+      obj.userData.rabbitId = this.config.id;
+      if (obj.userData.ignoreRaycast) {
+        obj.raycast = () => {};
+      }
+    });
+  }
+
+  private rebuildHeadEquipment(headId: string | null): void {
+    // Always hide built-in default headwear when externalized system controls the head slot
+    for (const obj of this.defaultHeadAccessories) {
+      obj.visible = false;
+    }
+    this.equippedHeadSlot.clear();
+    this.hidesRightEarForHat = false;
+    this.rightEarPivot.visible = true;
+
+    if (!headId) return;
+
+    // Reuse native built-in meshes when equipping a rabbit's own native headwear
+    if (headId === 'head_santa_hat' && this.config.outfitStyle === 'santa' && this.defaultHeadAccessories.length > 0) {
+      for (const obj of this.defaultHeadAccessories) obj.visible = true;
+      this.hidesRightEarForHat = true;
+      this.rightEarPivot.visible = false;
+      return;
+    }
+    if (headId === 'head_flower_blue' && this.config.headFlower && this.defaultHeadAccessories.length > 0) {
+      for (const obj of this.defaultHeadAccessories) obj.visible = true;
+      return;
+    }
+    if (headId === 'head_bride_veil' && this.config.outfitStyle === 'bride' && this.defaultHeadAccessories.length > 0) {
+      for (const obj of this.defaultHeadAccessories) obj.visible = true;
+      return;
+    }
+
+    const plushBump = getPlushBumpTexture();
+    const built = new THREE.Group();
+
+    if (headId === 'head_flower_blue') {
+      const petalMat = createFabricMaterial({
+        color: '#7b9bb0',
+        bumpMap: plushBump,
+        bumpScale: 0.015,
+        roughness: 0.92,
+        sheen: 0.75,
+        sheenColor: new THREE.Color('#c2d8e8'),
+      });
+      const centerMat = createFabricMaterial({
+        color: '#e8c6be',
+        bumpMap: plushBump,
+        bumpScale: 0.014,
+        roughness: 0.9,
+      });
+      const petalGeo = new THREE.SphereGeometry(0.068, 12, 10);
+      for (let i = 0; i < 5; i++) {
+        const angle = (i * Math.PI * 2) / 5 + Math.PI / 2;
+        const petal = new THREE.Mesh(petalGeo, petalMat);
+        petal.position.set(Math.cos(angle) * 0.088, Math.sin(angle) * 0.088, 0);
+        petal.scale.set(1, 1, 0.56);
+        petal.castShadow = true;
+        built.add(petal);
+      }
+      const center = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), centerMat);
+      center.position.z = 0.028;
+      center.scale.set(1, 1, 0.68);
+      built.add(center);
+      built.position.set(0.155, 0.64, 0.165);
+      built.rotation.set(-0.28, 0.24, -0.14);
+    } else if (headId === 'head_sunglasses') {
+      const frameMat = new THREE.MeshStandardMaterial({ color: '#1b1d24', roughness: 0.28, metalness: 0.35 });
+      const lensMat = new THREE.MeshStandardMaterial({
+        color: '#111622',
+        roughness: 0.08,
+        metalness: 0.65,
+        emissive: '#1e2c45',
+        emissiveIntensity: 0.22,
+      });
+      for (const side of [-1, 1]) {
+        const lens = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.105, 0.026), lensMat);
+        lens.position.set(side * 0.125, 0.38, 0.365);
+        lens.rotation.y = side * 0.16;
+        built.add(lens);
+
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.172, 0.122, 0.018), frameMat);
+        rim.position.set(side * 0.125, 0.38, 0.357);
+        rim.rotation.y = side * 0.16;
+        built.add(rim);
+
+        const temple = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.024, 0.34), frameMat);
+        temple.position.set(side * 0.255, 0.39, 0.19);
+        temple.rotation.y = side * 0.14;
+        built.add(temple);
+      }
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.024, 0.024), frameMat);
+      bridge.position.set(0, 0.405, 0.372);
+      built.add(bridge);
+    } else if (headId === 'head_ribbon_bow') {
+      const ribbonMat = createFabricMaterial({
+        color: '#f48fb1',
+        bumpMap: getFabricBumpTexture(),
+        bumpScale: 0.008,
+        roughness: 0.72,
+        sheen: 0.55,
+        sheenColor: new THREE.Color('#ffd6e5'),
+      });
+      const bow = this.createCollarBow(ribbonMat);
+      bow.scale.setScalar(1.55);
+      bow.position.set(-0.155, 0.665, 0.145);
+      bow.rotation.set(-0.22, -0.24, 0.24);
+      built.add(bow);
+    } else if (headId === 'head_beret') {
+      const beretMat = createFabricMaterial({
+        color: '#c95c5c',
+        bumpMap: plushBump,
+        bumpScale: 0.016,
+        roughness: 0.92,
+        sheen: 0.5,
+        sheenColor: new THREE.Color('#f0a8a8'),
+      });
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 14), beretMat);
+      crown.scale.set(1.18, 0.42, 1.12);
+      crown.castShadow = true;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.08, 8), beretMat);
+      stem.position.set(0.02, 0.13, -0.02);
+      stem.rotation.z = -0.25;
+      built.add(crown, stem);
+      built.position.set(-0.04, 0.72, -0.01);
+      built.rotation.set(-0.08, 0, 0.18);
+    } else if (headId === 'head_santa_hat') {
+      const velvet = createFabricMaterial({
+        color: '#c82b33',
+        bumpMap: plushBump,
+        bumpScale: 0.014,
+        roughness: 0.85,
+        sheen: 0.65,
+        sheenColor: new THREE.Color('#ff8e94'),
+      });
+      const fleece = createFabricMaterial({
+        color: '#fffbf5',
+        bumpMap: plushBump,
+        bumpScale: 0.018,
+        roughness: 0.95,
+      });
+      const hat = this.createSantaHat(velvet, fleece);
+      hat.position.set(0.085, 0.65, -0.025);
+      built.add(hat);
+      this.hidesRightEarForHat = true;
+      this.rightEarPivot.visible = false;
+    } else if (headId === 'head_bride_veil') {
+      const veilMat = createFabricMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.52,
+        roughness: 0.45,
+        side: THREE.DoubleSide,
+      });
+      const veil = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.42, 0.92, 18, 1, true, Math.PI * 0.65, Math.PI * 0.7),
+        veilMat
+      );
+      veil.position.set(0, 0.24, -0.18);
+      veil.rotation.x = 0.12;
+      const satinMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.28 });
+      const headBow = this.createCollarBow(satinMat);
+      headBow.position.set(0.06, 0.68, 0.18);
+      headBow.scale.setScalar(1.25);
+      const pearl = new THREE.Mesh(
+        new THREE.SphereGeometry(0.036, 12, 12),
+        createFabricMaterial({ color: '#fffdf8', roughness: 0.12, metalness: 0.15, clearcoat: 1 })
+      );
+      pearl.position.set(0.06, 0.685, 0.205);
+      built.add(veil, headBow, pearl);
+    } else if (headId === 'head_crown') {
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: '#f5c542',
+        metalness: 0.72,
+        roughness: 0.22,
+        emissive: '#6e4e00',
+        emissiveIntensity: 0.18,
+      });
+      const gemMat = new THREE.MeshStandardMaterial({
+        color: '#ff5277',
+        emissive: '#ff3366',
+        emissiveIntensity: 0.35,
+        roughness: 0.15,
+      });
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.125, 0.085, 16, 1, true), goldMat);
+      band.castShadow = true;
+      built.add(band);
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5;
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.11, 4), goldMat);
+        tip.position.set(Math.sin(a) * 0.132, 0.085, Math.cos(a) * 0.132);
+        tip.castShadow = true;
+        built.add(tip);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), i === 0 ? gemMat : goldMat);
+        orb.position.set(Math.sin(a) * 0.132, 0.145, Math.cos(a) * 0.132);
+        built.add(orb);
+      }
+      built.position.set(0, 0.735, 0.03);
+      built.rotation.x = 0.08;
+    } else if (headId === 'head_duck_hat') {
+      const duckMat = createFabricMaterial({
+        color: '#ffd644',
+        bumpMap: plushBump,
+        bumpScale: 0.016,
+        roughness: 0.9,
+      });
+      const beakMat = new THREE.MeshStandardMaterial({ color: '#ff8a2b', roughness: 0.5 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.2 });
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
+        duckMat
+      );
+      dome.castShadow = true;
+      const beak = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), beakMat);
+      beak.scale.set(1.35, 0.55, 1.05);
+      beak.position.set(0, 0.06, 0.22);
+      built.add(dome, beak);
+      for (const side of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), eyeMat);
+        eye.position.set(side * 0.085, 0.125, 0.195);
+        built.add(eye);
+      }
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 8), duckMat);
+      tuft.position.set(0, 0.25, 0);
+      tuft.rotation.z = -0.18;
+      built.add(tuft);
+      built.position.set(0, 0.665, 0.03);
+    }
+
+    this.tagEquippedGroup(built);
+    this.equippedHeadSlot.add(built);
+  }
+
+  private rebuildNeckFaceEquipment(neckFaceId: string | null): void {
+    if (this.builtInScarfMesh) {
+      this.builtInScarfMesh.visible = false;
+    }
+    this.equippedNeckSlot.clear();
+    this.scarfMesh = this.builtInScarfMesh;
+
+    if (!neckFaceId) return;
+
+    if (neckFaceId === 'neck_red_scarf') {
+      if (this.builtInScarfMesh) {
+        this.builtInScarfMesh.visible = true;
+        this.scarfMesh = this.builtInScarfMesh;
+      } else {
+        const scarfTex = createClothingTexture('gingham', '#c94343', '#ffffff');
+        const scarfMat = createFabricMaterial({
+          map: scarfTex,
+          bumpMap: getFabricBumpTexture(),
+          bumpScale: 0.008,
+          roughness: 0.88,
+        });
+        const scarfRing = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.052, 12, 24), scarfMat);
+        scarfRing.rotation.x = Math.PI / 2;
+        scarfRing.position.y = 0.625;
+        scarfRing.castShadow = true;
+        this.tagEquippedGroup(scarfRing);
+        this.equippedNeckSlot.add(scarfRing);
+        this.scarfMesh = scarfRing;
+      }
+    } else if (neckFaceId === 'neck_blue_scarf') {
+      const scarfMat = createFabricMaterial({
+        color: '#6ec3f0',
+        bumpMap: getFabricBumpTexture(),
+        bumpScale: 0.012,
+        roughness: 0.9,
+        sheen: 0.45,
+        sheenColor: new THREE.Color('#c8ecff'),
+      });
+      const group = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.192, 0.052, 12, 24), scarfMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.625;
+      ring.castShadow = true;
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.24, 0.032), scarfMat);
+      tail.position.set(0.11, 0.49, 0.205);
+      tail.rotation.z = -0.18;
+      tail.castShadow = true;
+      group.add(ring, tail);
+      this.tagEquippedGroup(group);
+      this.equippedNeckSlot.add(group);
+    } else if (neckFaceId === 'face_bandana') {
+      if (!this.bandanaGroup) {
+        this.initBandanaMask(getFabricBumpTexture());
+        if (this.bandanaGroup) {
+          this.tagEquippedGroup(this.bandanaGroup);
+        }
+      }
+    }
+  }
+
+  private rebuildBagEquipment(bagId: string | null): void {
+    for (const obj of this.defaultBagAccessories) {
+      obj.visible = false;
+    }
+    this.equippedBagSlot.clear();
+    if (!bagId) return;
+
+    if (bagId === 'bag_bunny_pouch') {
+      if (this.defaultBagAccessories.length > 0) {
+        for (const obj of this.defaultBagAccessories) obj.visible = true;
+        return;
+      }
+      const plushBump = getPlushBumpTexture();
+      const fabric = new THREE.MeshStandardMaterial({
+        color: '#fffaf4',
+        bumpMap: plushBump,
+        bumpScale: 0.012,
+        roughness: 0.92,
+      });
+      const pink = fabric.clone();
+      pink.color.set('#f09cae');
+      const eyeMat = new THREE.MeshStandardMaterial({ color: '#1b1615', roughness: 0.2 });
+      const bag = this.createBunnyCharm(fabric, eyeMat, eyeMat, pink);
+      bag.position.set(0.275, 0.115, 0.257);
+      bag.rotation.set(-0.1, 0.32, 0.53);
+      const strapPath = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.235, 0.145, 0.225),
+        new THREE.Vector3(0.095, 0.285, 0.235),
+        new THREE.Vector3(-0.075, 0.46, 0.21),
+        new THREE.Vector3(-0.165, 0.58, 0.15),
+        new THREE.Vector3(-0.18, 0.66, 0),
+        new THREE.Vector3(-0.165, 0.58, -0.15),
+        new THREE.Vector3(-0.075, 0.46, -0.21),
+        new THREE.Vector3(0.095, 0.285, -0.235),
+        new THREE.Vector3(0.245, 0.16, -0.17),
+        new THREE.Vector3(0.32, 0.13, 0),
+        new THREE.Vector3(0.31, 0.14, 0.205),
+      ]);
+      const strap = new THREE.Mesh(new THREE.TubeGeometry(strapPath, 36, 0.024, 8), fabric);
+      strap.castShadow = true;
+      const group = new THREE.Group();
+      group.add(bag, strap);
+      this.tagEquippedGroup(group);
+      this.equippedBagSlot.add(group);
+    } else if (bagId === 'bag_mini_backpack') {
+      const packMat = createFabricMaterial({
+        color: '#c98650',
+        bumpMap: getPlushBumpTexture(),
+        bumpScale: 0.014,
+        roughness: 0.88,
+      });
+      const trimMat = createFabricMaterial({
+        color: '#f2d4a7',
+        roughness: 0.85,
+      });
+      const buckleMat = new THREE.MeshStandardMaterial({ color: '#e8b948', metalness: 0.65, roughness: 0.28 });
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.17), packMat);
+      body.position.set(0, 0.36, -0.295);
+      body.castShadow = true;
+      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.16, 0.17, 14), packMat);
+      topCap.rotation.x = Math.PI / 2;
+      topCap.scale.set(1.02, 1, 0.52);
+      topCap.position.set(0, 0.52, -0.295);
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.06), trimMat);
+      pocket.position.set(0, 0.27, -0.39);
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.045, 0.025), buckleMat);
+      buckle.position.set(0, 0.36, -0.39);
+      group.add(body, topCap, pocket, buckle);
+      for (const side of [-1, 1]) {
+        const strap = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.022, 8, 16), trimMat);
+        strap.position.set(side * 0.175, 0.42, -0.12);
+        strap.rotation.y = Math.PI / 2;
+        strap.scale.set(1.25, 1.35, 1);
+        group.add(strap);
+      }
+      this.tagEquippedGroup(group);
+      this.equippedBagSlot.add(group);
+    }
+  }
+
+  private rebuildHandEquipment(handId: string | null): void {
+    this.equippedHandSlot.clear();
+    if (!handId) return;
+
+    if (handId === 'hand_lightsaber') {
+      if (!this.lightsaberGroup) {
+        this.initLightsaber();
+        if (this.lightsaberGroup) this.tagEquippedGroup(this.lightsaberGroup);
+        if (this.lightsaberBladeGroup) {
+          this.lightsaberBladeGroup.traverse((obj) => {
+            obj.raycast = () => {};
+          });
+        }
+      }
+    } else if (handId === 'hand_flashlight') {
+      if (!this.flashlightGroup) {
+        this.initFlashlight();
+        if (this.flashlightGroup) this.tagEquippedGroup(this.flashlightGroup);
+      }
+    } else if (handId === 'hand_wrench') {
+      if (!this.wrenchGroup) {
+        this.setWrenchVisible(true);
+        this.setWrenchVisible(false);
+        if (this.wrenchGroup) this.tagEquippedGroup(this.wrenchGroup);
+      }
+    } else if (handId === 'hand_carrot_wand') {
+      const group = new THREE.Group();
+      group.position.set(0.09, -0.49, 0.12);
+      group.rotation.set(Math.PI * 0.35, 0, -0.18);
+      const stickMat = new THREE.MeshStandardMaterial({ color: '#f5d27a', metalness: 0.35, roughness: 0.32 });
+      const carrotMat = createFabricMaterial({ color: '#ff7f32', roughness: 0.72 });
+      const leafMat = createFabricMaterial({ color: '#4db85c', roughness: 0.78 });
+      const starMat = new THREE.MeshStandardMaterial({
+        color: '#ffe87c',
+        emissive: '#ffbb33',
+        emissiveIntensity: 0.55,
+        roughness: 0.2,
+      });
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.52, 10), stickMat);
+      stick.position.y = 0.22;
+      stick.castShadow = true;
+      const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.2, 12), carrotMat);
+      carrot.rotation.x = Math.PI;
+      carrot.position.y = 0.54;
+      carrot.castShadow = true;
+      const leaves = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.1, 8), leafMat);
+      leaves.position.y = 0.67;
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.052, 0), starMat);
+      star.position.y = 0.75;
+      group.add(stick, carrot, leaves, star);
+      this.tagEquippedGroup(group);
+      this.equippedHandSlot.add(group);
+    }
   }
 
   /** Shows or hides the gingham neckerchief (used when 訓覺兔 drops & recalls its Shawl!). */
@@ -2165,9 +2673,7 @@ export class RabbitDoll {
     let headPitch = isGrounded ? breath * 0.02 - sprintBoost * 0.14 : -verticalVelocity * 0.02;
     let headYaw = 0;
 
-    this.laiseeMesh.visible = laisee;
-
-    // Night-time special gear visibility & idle/walk poses
+    // Activity props temporarily override equipped held items
     const busyWithOtherProp =
       thorStrike ||
       knockedDown ||
@@ -2186,17 +2692,33 @@ export class RabbitDoll {
       tripping ||
       smoking ||
       drinkingMulledWine ||
-      pouringMulledWine;
-    const canHoldNightProp = this.nightMode && !busyWithOtherProp;
-    const canShowBandana = (this.nightMode || this.bandanaForced) && !sleeping;
-    const isHoldingSaber = canHoldNightProp && this.lightsaberGroup !== null;
-    const isSneakingWithFlashlight = canHoldNightProp && this.flashlightGroup !== null;
+      pouringMulledWine ||
+      repairing;
+
+    this.laiseeMesh.visible = laisee || (!busyWithOtherProp && this.equippedHandId === 'hand_laisee');
+
+    const canShowBandana = (this.equippedNeckFaceId === 'face_bandana' || this.bandanaForced) && !sleeping;
+    const isHoldingSaber =
+      !busyWithOtherProp && this.equippedHandId === 'hand_lightsaber' && this.lightsaberGroup !== null;
+    const isHoldingFlashlight =
+      !busyWithOtherProp && this.equippedHandId === 'hand_flashlight' && this.flashlightGroup !== null;
+    const isSneakingWithFlashlight = isHoldingFlashlight && this.nightMode;
+    const isHoldingCustomHandProp =
+      !busyWithOtherProp &&
+      (this.equippedHandId === 'hand_carrot_wand' ||
+        this.equippedHandId === 'hand_wrench' ||
+        (isHoldingFlashlight && !this.nightMode));
     const isDefaultPose =
       !busyWithOtherProp &&
       !pushing &&
       kungfu === 'none' &&
       !helicopter &&
       interaction === 'none';
+
+    if (this.wrenchGroup && !repairing) {
+      this.wrenchGroup.visible = !busyWithOtherProp && this.equippedHandId === 'hand_wrench';
+    }
+    this.equippedHandSlot.visible = !busyWithOtherProp && this.equippedHandSlot.children.length > 0;
 
     if (this.lightsaberGroup && this.lightsaberBladeGroup) {
       const targetExtend = isHoldingSaber ? 1 : 0;
@@ -2208,11 +2730,18 @@ export class RabbitDoll {
       const showSaber = this.lightsaberExtend > 0.01 || isHoldingSaber;
       this.lightsaberGroup.visible = showSaber;
       if (showSaber) {
+        const nightBoost = this.nightMode ? 1.25 : 0.78;
         this.lightsaberBladeGroup.scale.set(1, Math.max(0.001, this.lightsaberExtend), 1);
         const hum = 0.92 + Math.sin(elapsed * 42) * 0.05 + Math.sin(elapsed * 17) * 0.03;
-        if (this.lightsaberGlowMat) this.lightsaberGlowMat.opacity = 0.58 * hum * this.lightsaberExtend;
-        if (this.lightsaberOuterGlowMat) this.lightsaberOuterGlowMat.opacity = 0.24 * hum * this.lightsaberExtend;
-        if (this.lightsaberLight) this.lightsaberLight.intensity = 2.4 * hum * this.lightsaberExtend;
+        if (this.lightsaberGlowMat) {
+          this.lightsaberGlowMat.opacity = Math.min(1, 0.58 * nightBoost * hum * this.lightsaberExtend);
+        }
+        if (this.lightsaberOuterGlowMat) {
+          this.lightsaberOuterGlowMat.opacity = Math.min(1, 0.24 * nightBoost * hum * this.lightsaberExtend);
+        }
+        if (this.lightsaberLight) {
+          this.lightsaberLight.intensity = (this.nightMode ? 2.8 : 1.0) * hum * this.lightsaberExtend;
+        }
       } else if (this.lightsaberLight) {
         this.lightsaberLight.intensity = 0;
       }
@@ -2223,12 +2752,13 @@ export class RabbitDoll {
     }
 
     if (this.flashlightGroup) {
-      this.flashlightGroup.visible = isSneakingWithFlashlight;
-      if (isSneakingWithFlashlight) {
+      this.flashlightGroup.visible = isHoldingFlashlight;
+      if (isHoldingFlashlight) {
         const flicker = 0.95 + Math.sin(elapsed * 11.3) * 0.03;
-        if (this.flashlightBeamOuterMat) this.flashlightBeamOuterMat.opacity = 0.14 * flicker;
-        if (this.flashlightBeamInnerMat) this.flashlightBeamInnerMat.opacity = 0.12 * flicker;
-        if (this.flashlightLight) this.flashlightLight.intensity = 2.0 * flicker;
+        const beamScale = this.nightMode ? 1.0 : 0.42;
+        if (this.flashlightBeamOuterMat) this.flashlightBeamOuterMat.opacity = 0.14 * beamScale * flicker;
+        if (this.flashlightBeamInnerMat) this.flashlightBeamInnerMat.opacity = 0.12 * beamScale * flicker;
+        if (this.flashlightLight) this.flashlightLight.intensity = (this.nightMode ? 2.2 : 0.5) * flicker;
       } else if (this.flashlightLight) {
         this.flashlightLight.intensity = 0;
       }
@@ -2541,6 +3071,10 @@ export class RabbitDoll {
         leftLegTarget *= 0.85;
         rightLegTarget *= 0.85;
       }
+    } else if (isHoldingCustomHandProp && isDefaultPose) {
+      const sway = Math.sin(elapsed * 2.5 + this.idleOffset);
+      rightArmX = -0.82 + sway * 0.06 - (isMoving ? stride * 0.14 : 0);
+      rightArmZ = 0.2;
     }
 
     const limbLerp = 1 - Math.exp(-(16 + sprintBoost * 14) * dt);
@@ -2735,6 +3269,12 @@ export class RabbitDoll {
       headRoll = -rapidKick * 0.1;
     } else if (helicopter) {
       // Splay ears horizontally like propeller blades and spin rapidly!
+      // Temporarily hide top-of-head hats & show right ear to prevent clipping with spinning ears
+      this.rightEarPivot.visible = true;
+      if (this.equippedHeadId && this.equippedHeadId !== 'head_sunglasses') {
+        this.equippedHeadSlot.visible = false;
+        for (const obj of this.defaultHeadAccessories) obj.visible = false;
+      }
       const splayAlpha = 1 - Math.exp(-14 * dt);
       this.leftEarPivot.rotation.z = THREE.MathUtils.lerp(this.leftEarPivot.rotation.z, 1.38, splayAlpha);
       this.rightEarPivot.rotation.z = THREE.MathUtils.lerp(this.rightEarPivot.rotation.z, -1.38, splayAlpha);
@@ -2742,6 +3282,18 @@ export class RabbitDoll {
       this.rightEarPivot.rotation.x = THREE.MathUtils.lerp(this.rightEarPivot.rotation.x, -0.15, splayAlpha);
       this.earRotorGroup.rotation.y += dt * 26;
     } else {
+      // Restore headwear & ear visibility after helicopter mode
+      this.equippedHeadSlot.visible = true;
+      if (this.hidesRightEarForHat) {
+        this.rightEarPivot.visible = false;
+      }
+      if (
+        (this.equippedHeadId === 'head_santa_hat' && this.config.outfitStyle === 'santa') ||
+        (this.equippedHeadId === 'head_flower_blue' && this.config.headFlower) ||
+        (this.equippedHeadId === 'head_bride_veil' && this.config.outfitStyle === 'bride')
+      ) {
+        for (const obj of this.defaultHeadAccessories) obj.visible = true;
+      }
       const restLeftZ = 0.1;
       const restRightZ = this.config.floppyRightEar ? -1.25 : -0.1;
       const restRightX = this.config.floppyRightEar ? 0.28 : this.earBounce - earSway * 0.8;

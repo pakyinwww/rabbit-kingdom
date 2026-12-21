@@ -35,6 +35,14 @@ import { PlayerController } from './controls/PlayerController';
 import { MobileControls } from './controls/MobileControls';
 import { DialogueBox } from './ui/DialogueBox';
 import { DialogueLog, type DialogueLogKind } from './ui/DialogueLog';
+import { BackpackModal } from './ui/BackpackModal';
+import { InventorySystem } from './systems/InventorySystem';
+import {
+  BBQ_FOOD_TO_ITEM_ID,
+  getItemDef,
+  getItemName,
+  type EquipmentSlot,
+} from './data/items';
 import { CozyCar } from './entities/CozyCar';
 import { CozyBike } from './entities/CozyBike';
 import { CozyBus } from './entities/CozyBus';
@@ -192,7 +200,15 @@ function init(): void {
   );
   scene.add(bus.root);
   const thorScarf = new ThorScarfEvent(scene);
-  setOnBluebellHit((actor) => thorScarf.trigger(actor));
+  const inventory = new InventorySystem(rabbits.map((r) => r.doll.config));
+  for (const r of rabbits) {
+    r.doll.applyEquipment(inventory.getEquipped(r.doll.config.id));
+  }
+  setOnBluebellHit((actor) => {
+    if (inventory.getEquipped(actor.doll.config.id).neckFace === 'neck_red_scarf') {
+      thorScarf.trigger(actor);
+    }
+  });
   const weddingCamera = new WeddingCameraProp(scene);
   const lampRepair = new LampRepairRoutine(
     rabbits.filter(
@@ -320,6 +336,13 @@ function init(): void {
   const ctrlOrbitEl = document.getElementById('ctrl-orbit') as HTMLElement;
   const ctrlZoomEl = document.getElementById('ctrl-zoom') as HTMLElement;
   const ctrlLockBackEl = document.getElementById('ctrl-lock-back') as HTMLElement;
+  const ctrlBackpackEl = document.getElementById('ctrl-backpack') as HTMLElement;
+  const ctrlEquipmentEl = document.getElementById('ctrl-equipment') as HTMLElement;
+  const backpackBtn = document.getElementById('backpack-btn') as HTMLButtonElement;
+  const backpackBtnLabelEl = document.getElementById('backpack-btn-label') as HTMLElement;
+  const backpackCountPillEl = document.getElementById('backpack-count-pill') as HTMLElement;
+  const equipmentBtn = document.getElementById('equipment-btn') as HTMLButtonElement;
+  const equipmentBtnLabelEl = document.getElementById('equipment-btn-label') as HTMLElement;
   const desktopZoomBarEl = document.getElementById('desktop-zoom-bar') as HTMLElement | null;
   const zoomInBtn = document.getElementById('zoom-in-btn') as HTMLButtonElement | null;
   const zoomOutBtn = document.getElementById('zoom-out-btn') as HTMLButtonElement | null;
@@ -919,6 +942,20 @@ function init(): void {
   }
 
   function startTalkingToNearest(): void {
+    if (nearTalkRabbit) {
+      const player = rabbits[activeIndex];
+      const chatRares = ['head_crown', 'hand_carrot_wand'];
+      const unowned = chatRares.filter((id) => !inventory.hasItemAnywhere(player.doll.config.id, id));
+      if (unowned.length > 0 && Math.random() < 0.22) {
+        const rewardId = unowned[Math.floor(Math.random() * unowned.length)];
+        inventory.addItem(player.doll.config.id, rewardId, 1);
+        const tr = t().inventory;
+        player.dialogueCloud.showTemporaryLine(
+          `${tr.rareFoundPrefix}${getItemName(rewardId, getLocale())}`,
+          4.0
+        );
+      }
+    }
     startTalkingTo(nearTalkRabbit);
   }
 
@@ -2642,6 +2679,19 @@ function init(): void {
       2.5
     );
     showPlayerPondBubble(`${tr.pond.statusCaughtPrefix}${fish.label} ✨`, 3.0);
+    inventory.addItem(actor.doll.config.id, 'food_fish_pond', 1);
+    const pondRares = ['head_duck_hat', 'head_crown', 'hand_carrot_wand'];
+    const unownedPondRares = pondRares.filter(
+      (id) => !inventory.hasItemAnywhere(actor.doll.config.id, id)
+    );
+    if (unownedPondRares.length > 0 && Math.random() < 0.28) {
+      const rareId = unownedPondRares[Math.floor(Math.random() * unownedPondRares.length)];
+      inventory.addItem(actor.doll.config.id, rareId, 1);
+      showPlayerPondBubble(
+        `${tr.inventory.rareFoundPrefix}${getItemName(rareId, getLocale())}`,
+        4.2
+      );
+    }
     updatePondHudText();
   }
 
@@ -3971,6 +4021,8 @@ function init(): void {
     if (isLockBackMode && !isWeddingPhotoActive) {
       followCamera.followBackYaw(getActiveFacingYaw(), 0, true);
     }
+    updateInventoryHud();
+    backpackModal.refresh();
   }
 
   rabbits.forEach((actor, idx) => {
@@ -4026,6 +4078,121 @@ function init(): void {
   }
 
   backLockBtn.addEventListener('click', () => setLockBackMode(!isLockBackMode));
+
+  function findNearestGiftTarget(): RabbitActor | null {
+    if (nearTalkRabbit && nearTalkRabbit !== rabbits[activeIndex]) {
+      return nearTalkRabbit;
+    }
+    const active = rabbits[activeIndex];
+    const pos = active.doll.root.position;
+    let best: RabbitActor | null = null;
+    let bestDist = 4.6;
+    for (const r of rabbits) {
+      if (r === active) continue;
+      const d = Math.hypot(r.doll.root.position.x - pos.x, r.doll.root.position.z - pos.z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = r;
+      }
+    }
+    return best;
+  }
+
+  function updateInventoryHud(): void {
+    const tr = t().inventory;
+    const active = rabbits[activeIndex];
+    backpackBtnLabelEl.textContent = tr.btnBackpack;
+    equipmentBtnLabelEl.textContent = tr.btnEquipment;
+    ctrlBackpackEl.textContent = tr.btnBackpack;
+    ctrlEquipmentEl.textContent = tr.btnEquipment;
+    backpackBtn.setAttribute('aria-label', tr.btnBackpack);
+    equipmentBtn.setAttribute('aria-label', tr.btnEquipment);
+    backpackCountPillEl.textContent = String(inventory.getTotalItemCount(active.doll.config.id));
+    const open = backpackModal.isOpen();
+    const tab = backpackModal.getActiveTab();
+    backpackBtn.classList.toggle('active', open && tab === 'backpack');
+    equipmentBtn.classList.toggle('active', open && tab === 'equipment');
+    backpackBtn.setAttribute('aria-expanded', String(open && tab === 'backpack'));
+    equipmentBtn.setAttribute('aria-expanded', String(open && tab === 'equipment'));
+  }
+
+  const backpackModal = new BackpackModal(inventory, {
+    getContext: () => {
+      const active = rabbits[activeIndex];
+      const tr = t();
+      const near = findNearestGiftTarget();
+      return {
+        id: active.doll.config.id,
+        name: tr.rabbitNames[active.doll.config.id] ?? active.doll.config.name,
+        swatchColor: active.doll.config.furColor,
+        nearbyRabbit: near
+          ? {
+              id: near.doll.config.id,
+              name: tr.rabbitNames[near.doll.config.id] ?? near.doll.config.name,
+            }
+          : null,
+      };
+    },
+    onUseConsumable: (rabbitId, itemId) => {
+      const used = inventory.useConsumable(rabbitId, itemId);
+      if (!used) return;
+      const actor = rabbits.find((r) => r.doll.config.id === rabbitId);
+      if (actor) {
+        if (actor.isGrounded) {
+          actor.verticalVelocity = 3.2;
+          actor.isGrounded = false;
+        }
+        const locale = getLocale();
+        const line = used.useLine?.[locale] ?? `${used.icon} ${getItemName(itemId, locale)} ✨`;
+        actor.dialogueCloud.showTemporaryLine(line, 3.6);
+      }
+    },
+    onGiftItem: (fromRabbitId, toRabbitId, itemId, fromSlot?: EquipmentSlot) => {
+      if (!inventory.giftItem(fromRabbitId, toRabbitId, itemId, fromSlot)) return;
+      const fromActor = rabbits.find((r) => r.doll.config.id === fromRabbitId);
+      const toActor = rabbits.find((r) => r.doll.config.id === toRabbitId);
+      const locale = getLocale();
+      const tr = t().inventory;
+      const def = getItemDef(itemId);
+      if (fromActor) {
+        fromActor.dialogueCloud.showTemporaryLine(
+          `${tr.giftedBubble} (${getItemName(itemId, locale)})`,
+          3.4
+        );
+      }
+      if (toActor) {
+        if (toActor.isGrounded) {
+          toActor.verticalVelocity = 3.5;
+          toActor.isGrounded = false;
+        }
+        const reaction =
+          def?.giftReaction?.[locale] ??
+          tr.receivedGiftLines[Math.floor(Math.random() * tr.receivedGiftLines.length)];
+        toActor.dialogueCloud.showTemporaryLine(reaction, 4.0);
+      }
+    },
+    onOpenChange: () => {
+      updateInventoryHud();
+    },
+  });
+
+  inventory.onChange((rabbitId) => {
+    const actor = rabbits.find((r) => r.doll.config.id === rabbitId);
+    if (actor) {
+      actor.doll.applyEquipment(inventory.getEquipped(rabbitId));
+    }
+    updateInventoryHud();
+  });
+
+  backpackBtn.addEventListener('click', () => {
+    if (isSettingsOpen()) closeSettingsModal();
+    backpackModal.toggleTab('backpack');
+  });
+
+  equipmentBtn.addEventListener('click', () => {
+    if (isSettingsOpen()) closeSettingsModal();
+    backpackModal.toggleTab('equipment');
+  });
 
   function updateSettingsHud(): void {
     const tr = t();
@@ -4229,6 +4396,8 @@ function init(): void {
     updateTalkHudText();
     updatePhotoHudText();
     updateSettingsHud();
+    updateInventoryHud();
+    backpackModal.refresh();
     dialogueBox.refreshLocale();
     dialogueLog.refreshLocale();
   }
@@ -4373,6 +4542,20 @@ function init(): void {
       return;
     }
 
+    if (backpackModal.isOpen()) {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        backpackModal.close();
+      } else if (e.code === 'KeyI' && !e.repeat) {
+        e.preventDefault();
+        backpackModal.toggleTab('backpack');
+      } else if (e.code === 'KeyC' && !e.repeat) {
+        e.preventDefault();
+        backpackModal.toggleTab('equipment');
+      }
+      return;
+    }
+
     if (dialogueBox.isOpen()) {
       if (e.code === 'Escape') {
         e.preventDefault();
@@ -4484,6 +4667,12 @@ function init(): void {
       triggerFeedDuck();
     } else if (e.code === 'KeyV' && !e.repeat) {
       setLockBackMode(!isLockBackMode);
+    } else if (e.code === 'KeyI' && !e.repeat) {
+      e.preventDefault();
+      backpackModal.toggleTab('backpack');
+    } else if (e.code === 'KeyC' && !e.repeat) {
+      e.preventDefault();
+      backpackModal.toggleTab('equipment');
     }
   });
 
@@ -5522,11 +5711,23 @@ function init(): void {
       if (playerMulledWinePourTimer <= 0) {
         playerMulledWineState = 'drinking';
         activeActor.doll.setMulledWineVisible(true);
-        const lines = t().mulledWine.playerDrinkLines;
-        activeActor.dialogueCloud.showTemporaryLine(
-          lines[Math.floor(Math.random() * lines.length)],
-          4.2
-        );
+        inventory.addItem(activeActor.doll.config.id, 'food_mulled_wine', 1);
+        if (
+          !inventory.hasItemAnywhere(activeActor.doll.config.id, 'head_santa_hat') &&
+          Math.random() < 0.3
+        ) {
+          inventory.addItem(activeActor.doll.config.id, 'head_santa_hat', 1);
+          activeActor.dialogueCloud.showTemporaryLine(
+            `${t().inventory.rareFoundPrefix}${getItemName('head_santa_hat', getLocale())}`,
+            4.2
+          );
+        } else {
+          const lines = t().mulledWine.playerDrinkLines;
+          activeActor.dialogueCloud.showTemporaryLine(
+            lines[Math.floor(Math.random() * lines.length)],
+            4.2
+          );
+        }
         updateMulledWineHudText();
       }
     } else {
@@ -6001,9 +6202,16 @@ function init(): void {
         roastElapsed += dt;
         if (roastElapsed >= 2.6 && !roastReadyShown) {
           roastReadyShown = true;
+          const food = BBQ_FOODS[bbqFoodIndex];
+          const bbqItemId = BBQ_FOOD_TO_ITEM_ID[food];
+          inventory.addItem(activeActor.doll.config.id, bbqItemId, 1);
+          activeActor.dialogueCloud.showTemporaryLine(
+            `${t().inventory.obtainedPrefix}${getItemName(bbqItemId, getLocale())} 🔥`,
+            3.4
+          );
           updateBbqHudText();
-    updateMulledWineHudText();
-    updatePondHudText();
+          updateMulledWineHudText();
+          updatePondHudText();
         }
       }
     }
@@ -6263,7 +6471,7 @@ function init(): void {
               actor.knockVelocity.set(hitDirX * launchSpeed, 0, hitDirZ * launchSpeed);
               actor.verticalVelocity = 12.5 + v.tier * 1.2;
               actor.isGrounded = false;
-              if (actor.doll.config.id === 'bluebell') {
+              if (inventory.getEquipped(actor.doll.config.id).neckFace === 'neck_red_scarf') {
                 thorScarf.trigger(actor);
               }
             } else if (actor.knockedDownTimer <= 0.4) {
@@ -6273,7 +6481,7 @@ function init(): void {
               actor.verticalVelocity = 12.0 + v.tier * 1.4;
               actor.isGrounded = false;
               actor.knockedDownTimer = actor.doll.config.id === 'bluebell' ? 3.8 : 2.8;
-              if (actor.doll.config.id === 'bluebell') {
+              if (inventory.getEquipped(actor.doll.config.id).neckFace === 'neck_red_scarf') {
                 thorScarf.trigger(actor);
               } else {
                 const lines = t().hitByVehicleLines;
