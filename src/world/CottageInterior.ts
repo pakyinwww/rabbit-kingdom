@@ -9,6 +9,7 @@ export interface CottageInterior {
   bedSleepPos: THREE.Vector3;
   roomHalfW: number;
   roomHalfD: number;
+  setHasBed: (hasBed: boolean) => void;
   setSleepingVisual: (sleeping: boolean) => void;
   update: (dt: number, elapsed: number, isSleeping: boolean) => void;
 }
@@ -267,6 +268,9 @@ export function buildCottageInterior(): CottageInterior {
     bedSleepPos,
     roomHalfW: roomW / 2 - 0.75,
     roomHalfD: roomD / 2 - 0.75,
+    setHasBed(hasBed: boolean) {
+      bedGroup.visible = hasBed;
+    },
     setSleepingVisual(sleeping: boolean) {
       lampLight.intensity = sleeping ? 1.45 : 2.4;
       roomAmbient.intensity = sleeping ? 0.55 : 0.9;

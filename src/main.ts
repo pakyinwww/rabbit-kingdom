@@ -988,6 +988,7 @@ function init(): void {
   talkSwitchBtn.addEventListener('click', switchToNearestRabbit);
 
   let isIndoors = false;
+  let currentCottageHasBed = false;
   let isSleeping = false;
   let nearDoor: CottageDoorSpot | null = null;
   let nearIndoorExit = false;
@@ -1007,7 +1008,7 @@ function init(): void {
   }
 
   function startSleeping(): void {
-    if (!isIndoors || isSleeping) return;
+    if (!isIndoors || !currentCottageHasBed || isSleeping) return;
     isSleeping = true;
     interior.setSleepingVisual(true);
     const actor = rabbits[activeIndex];
@@ -1030,11 +1031,12 @@ function init(): void {
     stopRoasting();
     stopFishing();
     isIndoors = true;
+    currentCottageHasBed = door.hasBed;
     isSleeping = false;
     returnDoorPos.copy(door.pos);
     returnDoorYaw = door.rotY;
 
-    // Hide exterior world, vehicles, and other bunnies; show cozy bedroom!
+    // Hide exterior world, vehicles, and other bunnies; show cozy cottage interior!
     village.root.visible = false;
     car.root.visible = false;
     bike.root.visible = false;
@@ -1043,6 +1045,7 @@ function init(): void {
       if (idx !== activeIndex) r.doll.root.visible = false;
     });
     interior.root.visible = true;
+    interior.setHasBed(door.hasBed);
     interior.setSleepingVisual(false);
     scene.fog = null;
     scene.background = indoorBg;
@@ -1064,6 +1067,9 @@ function init(): void {
     if (!isIndoors) return;
     wakeUp();
     isIndoors = false;
+    currentCottageHasBed = false;
+    nearBed = false;
+    nearIndoorExit = false;
 
     interior.root.visible = false;
     village.root.visible = true;
@@ -2799,17 +2805,52 @@ function init(): void {
     const pos = actor.doll.root.position;
     actor.doll.root.rotation.y = Math.atan2(POND_CENTER.x - pos.x, POND_CENTER.z - pos.z);
     playerFeedTimer = 0.65;
-    village.tossDuckFood(pos, undefined, () => {
-      const curTr = t();
-      pondToastText = curTr.pond.statusBirdSnatched;
-      pondToastTimer = 3.2;
-      updatePondHudText();
-      const lines = curTr.pond.playerBirdSnatchLines;
-      const line = lines[Math.floor(Math.random() * lines.length)];
-      showPlayerPondBubble(line, 2.8);
-    });
-    pondToastText = tr.pond.statusFedDuck;
-    pondToastTimer = 2.4;
+    const outcome = village.tossDuckFood(
+      pos,
+      undefined,
+      {
+        onPondBirdSnatch: () => {
+          const curTr = t();
+          pondToastText = curTr.pond.statusBirdSnatched;
+          pondToastTimer = 3.2;
+          updatePondHudText();
+          const lines = curTr.pond.playerBirdSnatchLines;
+          const line = lines[Math.floor(Math.random() * lines.length)];
+          showPlayerPondBubble(line, 2.8);
+        },
+        onHandBirdSnatch: () => {
+          actor.verticalVelocity = Math.max(actor.verticalVelocity, 2.6);
+          actor.isGrounded = false;
+          actor.doll.snapExpression('surprised', 2.6);
+          playerFeedTimer = 0;
+          const curTr = t();
+          pondToastText = curTr.pond.statusHandAndHeadAmbush;
+          pondToastTimer = 3.8;
+          updatePondHudText();
+        },
+        onHeadBirdPeck: () => {
+          actor.birdPeckedTimer = Math.max(actor.birdPeckedTimer, 1.65);
+          actor.verticalVelocity = Math.max(actor.verticalVelocity, 3.0);
+          actor.isGrounded = false;
+          const curTr = t();
+          pondToastText = curTr.pond.statusHandAndHeadAmbush;
+          pondToastTimer = 3.8;
+          updatePondHudText();
+          const lines = curTr.pond.playerHandAmbushLines;
+          const line = lines[Math.floor(Math.random() * lines.length)];
+          showPlayerPondBubble(line, 3.2);
+        },
+      },
+      () => actor.doll.root.rotation.y
+    );
+    if (outcome === 'hand_bird_ambush') {
+      // Bread hasn't even been tossed yet — keep toast clear until the bird strikes!
+      pondToastText = '';
+      pondToastTimer = 0;
+    } else {
+      pondToastText = tr.pond.statusFedDuck;
+      pondToastTimer = 2.4;
+    }
     updatePondHudText();
   }
 
@@ -4882,7 +4923,7 @@ function init(): void {
       const p = activeActor.doll.root.position;
       const prevNearBed = nearBed;
       const prevNearExit = nearIndoorExit;
-      nearBed = !isSleeping && p.distanceTo(interior.bedSpot) < 2.25;
+      nearBed = currentCottageHasBed && !isSleeping && p.distanceTo(interior.bedSpot) < 2.25;
       nearIndoorExit = !isSleeping && !nearBed && p.distanceTo(interior.doorPos) < 2.1;
       if (prevNearBed !== nearBed || prevNearExit !== nearIndoorExit) {
         updateCottageHudText();

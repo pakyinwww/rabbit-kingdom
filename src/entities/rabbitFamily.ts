@@ -12,6 +12,8 @@ import {
   resolveCircleCollisions,
   CHRISTMAS_STALL,
   type CircleCollider,
+  type DuckFoodCallbacks,
+  type DuckFoodOutcome,
   type ParkPlaySpot,
   type ParkSpotKind,
   type SlidePathData,
@@ -360,7 +362,12 @@ export type RingState = 'none' | 'walkingTo' | 'climbingIn' | 'fighting' | 'clim
 export type PondAiState = 'none' | 'walkingFish' | 'fishing' | 'walkingFeed' | 'feeding';
 
 export interface PondActivityCallbacks {
-  tossDuckFood: (fromPos: THREE.Vector3, targetPos?: THREE.Vector3, onBirdSnatch?: () => void) => boolean;
+  tossDuckFood: (
+    fromPos: THREE.Vector3,
+    targetPos?: THREE.Vector3,
+    callbacks?: DuckFoodCallbacks,
+    getFacingYaw?: () => number
+  ) => DuckFoodOutcome;
   spawnPondRipple: (x: number, z: number, color?: number, maxScale?: number) => void;
 }
 
@@ -404,6 +411,7 @@ export interface RabbitActor {
   pondBiteTimer: number;
   pondDidCatch: boolean;
   pondFeedTossTimer: number;
+  birdPeckedTimer: number;
   // Autonomous Christmas stall mulled wine drinking & 聖誕兔 pouring
   mulledWineState: 'none' | 'walking' | 'waiting' | 'drinking';
   mulledWineSpotTarget: THREE.Vector3;
@@ -545,6 +553,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       pondBiteTimer: 0,
       pondDidCatch: false,
       pondFeedTossTimer: 0,
+      birdPeckedTimer: 0,
       mulledWineState: 'none',
       mulledWineSpotTarget: new THREE.Vector3(),
       mulledWineSpotIndex: -1,
@@ -2438,13 +2447,34 @@ export function updateAutonomousRabbit(
     actor.pondFeedTossTimer -= dt;
     if (actor.pondFeedTossTimer <= 0) {
       actor.pondFeedTossTimer = 1.35 + Math.random() * 0.45;
-      pondCallbacks?.tossDuckFood(pos, undefined, () => {
-        if (actor.pondState === 'feeding') {
-          const lines = t().pond.npcBirdSnatchLines;
-          const line = lines[Math.floor(Math.random() * lines.length)];
-          actor.dialogueCloud.showTemporaryLine(line, 2.6);
-        }
-      });
+      pondCallbacks?.tossDuckFood(
+        pos,
+        undefined,
+        {
+          onPondBirdSnatch: () => {
+            if (actor.pondState === 'feeding') {
+              const lines = t().pond.npcBirdSnatchLines;
+              const line = lines[Math.floor(Math.random() * lines.length)];
+              actor.dialogueCloud.showTemporaryLine(line, 2.6);
+            }
+          },
+          onHandBirdSnatch: () => {
+            actor.verticalVelocity = Math.max(actor.verticalVelocity, 2.4);
+            actor.isGrounded = false;
+            actor.doll.snapExpression('surprised', 2.4);
+            actor.pondFeedTossTimer = Math.max(actor.pondFeedTossTimer, 2.4);
+          },
+          onHeadBirdPeck: () => {
+            actor.birdPeckedTimer = Math.max(actor.birdPeckedTimer, 1.55);
+            actor.verticalVelocity = Math.max(actor.verticalVelocity, 2.8);
+            actor.isGrounded = false;
+            const lines = t().pond.npcHandAmbushLines;
+            const line = lines[Math.floor(Math.random() * lines.length)];
+            actor.dialogueCloud.showTemporaryLine(line, 3.0);
+          },
+        },
+        () => actor.doll.root.rotation.y
+      );
     }
     actor.pondTimer -= dt;
     if (actor.pondTimer <= 0) {
@@ -2719,6 +2749,10 @@ export function updateAutonomousRabbit(
     pos.y = groundY;
   }
 
+  if (actor.birdPeckedTimer > 0) {
+    actor.birdPeckedTimer = Math.max(0, actor.birdPeckedTimer - dt);
+  }
+
   actor.doll.updateAnimation({
     dt,
     elapsed,
@@ -2738,6 +2772,7 @@ export function updateAutonomousRabbit(
     fishing: actor.pondState === 'fishing',
     fishingBite: actor.pondState === 'fishing' && actor.pondBiteTimer > 0,
     feedingDuck: actor.pondState === 'feeding',
+    birdPecked: actor.birdPeckedTimer > 0,
     drinkingMulledWine: actor.mulledWineState === 'drinking',
     helicopter: isFlying,
     kungfu: actor.kungfuPose,

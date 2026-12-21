@@ -137,6 +137,7 @@ export interface Translations {
     statusNoFish: string;
     statusFedDuck: string;
     statusBirdSnatched: string;
+    statusHandAndHeadAmbush: string;
     statusTooFar: string;
     catches: Array<{ label: string; color: string }>;
     npcFishLines: string[];
@@ -144,6 +145,8 @@ export interface Translations {
     npcFeedLines: string[];
     playerBirdSnatchLines: string[];
     npcBirdSnatchLines: string[];
+    playerHandAmbushLines: string[];
+    npcHandAmbushLines: string[];
   };
   spinner: {
     enterPrompt: string;
@@ -514,6 +517,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       statusNoFish: '收竿睇吓… 未有魚上釣呀，再放線等下！🎣',
       statusFedDuck: '鴨仔開開心心游緊過嚟食！🦆',
       statusBirdSnatched: '哎呀！啲麵包畀雀仔叼走晒，鴨仔冇得食呀！🐦💨',
+      statusHandAndHeadAmbush: '未掉出去就畀雀叼走手裏啲餌，仲有雀仔飛過嚟叼頭呀！！🐦💢',
       statusTooFar: '行近池塘邊先可以釣魚／餵鴨喔！',
       catches: [
         { label: '金色錦鯉 🐠', color: '#ff9a3c' },
@@ -552,6 +556,17 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '喂！雀仔搶咗鴨仔啲麵包呀！🐦',
         '哎呀！啲餌畀雀叼走晒，鴨仔冇得食添～',
         '啲雀仔快手過鴨仔好多呀！💨',
+      ],
+      playerHandAmbushLines: [
+        '哎呀！未掉出去就畀隻雀叼走咗，仲叼我個頭！！🐦💢',
+        '救命呀！搶我手裏啲餌仲啄我個頭！！😵🐦',
+        '走開呀啲衰雀！我個頭唔係麵包呀！！💢',
+        '嘩好痛呀！未餵到鴨就畀雀仔圍攻！！🐦💨',
+      ],
+      npcHandAmbushLines: [
+        '哎呀！未掉出去就畀雀叼走，仲啄我個頭呀！🐦💢',
+        '救命呀！啲雀仔叼我個頭呀！！😵',
+        '唔好啄我呀，啲麵包畀你同伴叼走晒啦！🐦',
       ],
     },
     spinner: {
@@ -1942,6 +1957,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       statusNoFish: 'Reeled in to check… no fish yet! Casting again~ 🎣',
       statusFedDuck: 'The ducks are swimming right over! 🦆',
       statusBirdSnatched: 'Oh no! Cheeky birds snatched the crumbs — none left for the ducks! 🐦💨',
+      statusHandAndHeadAmbush: 'A bird snatched the bait right out of your hand—and others are pecking your head!! 🐦💢',
       statusTooFar: 'Walk closer to the pond first!',
       catches: [
         { label: 'Golden Koi 🐠', color: '#ff9a3c' },
@@ -1980,6 +1996,17 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Hey! A bird just snatched the ducks’ bread! 🐦',
         'Oh no, the ducks didn’t get a single bite~',
         'Those sparrows are way too fast! 💨',
+      ],
+      playerHandAmbushLines: [
+        'Ow!! It stole the bait right out of my hand AND they’re pecking my head!! 🐦💢',
+        'Help! My head is NOT a bread crumb!! 😵🐦',
+        'Shoo! You already took my bread, leave my ears alone!! 💢',
+        'Whoa! Ambushed by birds before I could even toss it!! 🐦💨',
+      ],
+      npcHandAmbushLines: [
+        'Ow! They stole it from my hand AND pecked my head!! 🐦💢',
+        'Help! The birds are pecking my head!! 😵',
+        'Stop pecking me, your buddy already took the bread! 🐦',
       ],
     },
     spinner: {

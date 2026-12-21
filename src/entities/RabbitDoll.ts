@@ -95,6 +95,8 @@ export interface RabbitAnimationInput {
   fishingReeling?: boolean;
   /** True during the brief bread-tossing animation when feeding ducks. */
   feedingDuck?: boolean;
+  /** True when cheeky pond birds are pecking/tugging at the rabbit's head! */
+  birdPecked?: boolean;
   /** 0..1 dizziness intensity (e.g. from spinning rapidly on the merry-go-round). */
   dizzy?: number;
   /** True when carrying a scattered Christmas stall piece with both paws. */
@@ -2602,6 +2604,7 @@ export class RabbitDoll {
       fishingBite = false,
       fishingReeling = false,
       feedingDuck = false,
+      birdPecked = false,
       dizzy = 0,
       carrying = false,
       tidying = false,
@@ -2689,6 +2692,7 @@ export class RabbitDoll {
       roasting ||
       fishing ||
       feedingDuck ||
+      birdPecked ||
       carrying ||
       tidying ||
       sneaking ||
@@ -2942,6 +2946,17 @@ export class RabbitDoll {
       if (this.caughtFishGroup && this.caughtFishGroup.visible) {
         this.caughtFishGroup.rotation.z = Math.sin(elapsed * 16) * 0.35;
       }
+    } else if (birdPecked) {
+      // Frantic arms-overhead shooing pose while cheeky birds peck at the bunny's head!
+      const shoo = Math.sin(elapsed * 24.0);
+      leftArmX = -2.42 + shoo * 0.42;
+      rightArmX = -2.42 - shoo * 0.42;
+      leftArmZ = -0.32 + Math.cos(elapsed * 18.0) * 0.14;
+      rightArmZ = 0.32 - Math.cos(elapsed * 18.0) * 0.14;
+      bodyPitch = 0.16;
+      bodyRoll = shoo * 0.12;
+      headPitch = 0.24 + Math.abs(shoo) * 0.12;
+      headRoll = -shoo * 0.18;
     } else if (feedingDuck) {
       // Joyful bread-tossing pose scattering crumbs toward the swimming ducks!
       const toss = Math.sin(elapsed * 15);
@@ -3417,6 +3432,8 @@ export class RabbitDoll {
       expr = 'blush';
     } else if (interaction === 'fight') {
       expr = 'angry';
+    } else if (birdPecked) {
+      expr = 'surprised';
     } else if (fishingBite) {
       expr = 'surprised';
     } else if (

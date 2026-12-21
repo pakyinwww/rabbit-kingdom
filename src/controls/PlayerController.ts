@@ -314,6 +314,10 @@ export class PlayerController {
       }
     }
 
+    if (actor.birdPeckedTimer > 0) {
+      actor.birdPeckedTimer = Math.max(0, actor.birdPeckedTimer - dt);
+    }
+
     const horizontalSpeed = Math.hypot(actor.velocity.x, actor.velocity.z);
     actor.doll.updateAnimation({
       dt,
@@ -328,6 +332,7 @@ export class PlayerController {
       kungfu: this.kungfuPose,
       pushing,
       feedingDuck,
+      birdPecked: actor.birdPeckedTimer > 0,
       drinkingMulledWine,
       dizzy: actor.dizzy,
     });

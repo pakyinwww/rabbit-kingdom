@@ -154,6 +154,7 @@ interface PondCrumb {
   mesh: THREE.Mesh;
   active: boolean;
   flying: boolean;
+  heldInHand: boolean;
   claimedByBird: boolean;
   snatched: boolean;
   flightT: number;
@@ -166,6 +167,16 @@ interface PondCrumb {
   arcHeight: number;
   life: number;
   phase: number;
+  holderPos: THREE.Vector3 | null;
+  holderYawGetter: (() => number) | null;
+}
+
+export type DuckFoodOutcome = 'ducks' | 'pond_bird_snatch' | 'hand_bird_ambush';
+
+export interface DuckFoodCallbacks {
+  onPondBirdSnatch?: () => void;
+  onHandBirdSnatch?: () => void;
+  onHeadBirdPeck?: () => void;
 }
 
 interface PondBird {
@@ -174,7 +185,8 @@ interface PondBird {
   rightWing: THREE.Group;
   beakAnchor: THREE.Object3D;
   active: boolean;
-  phase: 'delay' | 'swoop' | 'escape';
+  role: 'pondSnatch' | 'handSnatch' | 'headPeck';
+  phase: 'delay' | 'swoop' | 'peck' | 'escape';
   delay: number;
   t: number;
   dur: number;
@@ -190,10 +202,15 @@ interface PondBird {
   escapeDirX: number;
   escapeDirZ: number;
   crumb: PondCrumb | null;
+  targetActorPos: THREE.Vector3 | null;
+  targetYawGetter: (() => number) | null;
+  peckSideAngle: number;
+  peckRadius: number;
   flapSpeed: number;
   flapPhase: number;
   baseScale: number;
   onSnatch: (() => void) | null;
+  onPeck: (() => void) | null;
 }
 
 interface PondRipple {
@@ -208,6 +225,7 @@ interface PondRipple {
 export interface CottageDoorSpot {
   pos: THREE.Vector3;
   rotY: number;
+  hasBed: boolean;
 }
 
 export type ParkSpotKind = 'trampoline' | 'swing' | 'seesaw' | 'slide' | 'spinner';
@@ -378,7 +396,12 @@ export interface VillageWorld {
   bbqSpot: THREE.Vector3;
   bbqSeats: THREE.Vector3[];
   pondSpots: THREE.Vector3[];
-  tossDuckFood: (fromPos: THREE.Vector3, targetPos?: THREE.Vector3, onBirdSnatch?: () => void) => boolean;
+  tossDuckFood: (
+    fromPos: THREE.Vector3,
+    targetPos?: THREE.Vector3,
+    callbacks?: DuckFoodCallbacks,
+    getFacingYaw?: () => number
+  ) => DuckFoodOutcome;
   spawnPondRipple: (x: number, z: number, color?: number, maxScale?: number) => void;
   boxingRingCenter: THREE.Vector3;
   trampolineSpot: THREE.Vector3;
@@ -462,6 +485,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       mesh,
       active: false,
       flying: false,
+      heldInHand: false,
       claimedByBird: false,
       snatched: false,
       flightT: 0,
@@ -474,6 +498,8 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       arcHeight: 1.0,
       life: 0,
       phase: i * 1.1,
+      holderPos: null,
+      holderYawGetter: null,
     });
   }
 
@@ -494,7 +520,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   const birdTailGeo = new THREE.BoxGeometry(0.095, 0.018, 0.14);
   const birdTmpWorldPos = new THREE.Vector3();
 
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 12; i++) {
     const pal = birdPalettes[i % birdPalettes.length];
     const bodyMat = new THREE.MeshStandardMaterial({ color: pal.body, roughness: 0.72 });
     const bellyMat = new THREE.MeshStandardMaterial({ color: pal.belly, roughness: 0.78 });
@@ -561,6 +587,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       rightWing,
       beakAnchor,
       active: false,
+      role: 'pondSnatch',
       phase: 'delay',
       delay: 0,
       t: 0,
@@ -577,10 +604,15 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       escapeDirX: 1,
       escapeDirZ: 0,
       crumb: null,
+      targetActorPos: null,
+      targetYawGetter: null,
+      peckSideAngle: 0,
+      peckRadius: 0.22,
       flapSpeed: 24,
       flapPhase: i * 1.7,
       baseScale: 0.95 + (i % 3) * 0.12,
       onSnatch: null,
+      onPeck: null,
     });
   }
 
@@ -624,11 +656,37 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     slot.mesh.visible = true;
   }
 
+  function computeFeederHandPos(
+    holderPos: THREE.Vector3,
+    yawGetter: (() => number) | null,
+    out: THREE.Vector3
+  ): THREE.Vector3 {
+    const yaw = yawGetter
+      ? yawGetter()
+      : Math.atan2(POND_CENTER.x - holderPos.x, POND_CENTER.z - holderPos.z);
+    // Outstretched right hand in front of the bunny (+Z forward, -X right in local bunny space)
+    out.set(
+      holderPos.x + Math.sin(yaw) * 0.36 - Math.cos(yaw) * 0.2,
+      holderPos.y + 0.68,
+      holderPos.z + Math.cos(yaw) * 0.36 + Math.sin(yaw) * 0.2
+    );
+    return out;
+  }
+
+  function allocateCrumbSlot(): PondCrumb {
+    const free = pondCrumbs.find((cr) => !cr.active);
+    if (free) return free;
+    const candidates = pondCrumbs.filter((cr) => !cr.claimedByBird && !cr.snatched && !cr.heldInHand);
+    const pool = candidates.length > 0 ? candidates : pondCrumbs;
+    return pool.reduce((best, cur) => (cur.life < best.life ? cur : best), pool[0]);
+  }
+
   function tossDuckFood(
     fromPos: THREE.Vector3,
     targetPos?: THREE.Vector3,
-    onBirdSnatch?: () => void
-  ): boolean {
+    callbacks?: DuckFoodCallbacks,
+    getFacingYaw?: () => number
+  ): DuckFoodOutcome {
     const baseDx = (targetPos ? targetPos.x : POND_CENTER.x) - fromPos.x;
     const baseDz = (targetPos ? targetPos.z : POND_CENTER.z) - fromPos.z;
     const baseLen = Math.max(0.01, Math.hypot(baseDx, baseDz));
@@ -636,20 +694,125 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     const dirZ = baseDz / baseLen;
     const count = 3;
 
-    // Randomly (35% chance) a cheeky mini-flock of birds swoops in to snatch all the crumbs!
     const freeBirds = pondBirds.filter((b) => !b.active);
-    const willBirdSnatch = freeBirds.length >= count && Math.random() < 0.35;
+    const roll = Math.random();
+
+    // Outcome A (~25%): Before the bread is even tossed, a bird snatches it straight from the hand
+    // while 2 other cheeky birds swoop in to peck at the bunny's head!
+    if (freeBirds.length >= 3 && roll < 0.25) {
+      const handCrumb = allocateCrumbSlot();
+      const handPos = computeFeederHandPos(fromPos, getFacingYaw ?? null, birdTmpWorldPos);
+      handCrumb.active = true;
+      handCrumb.flying = false;
+      handCrumb.heldInHand = true;
+      handCrumb.claimedByBird = true;
+      handCrumb.snatched = false;
+      handCrumb.life = 4.0;
+      handCrumb.holderPos = fromPos;
+      handCrumb.holderYawGetter = getFacingYaw ?? null;
+      handCrumb.mesh.position.copy(handPos);
+      handCrumb.mesh.scale.setScalar(1.22);
+      handCrumb.mesh.visible = true;
+
+      const baseApproach = Math.random() * Math.PI * 2;
+      let handNotified = false;
+      let peckNotified = false;
+
+      // Bird 0: Fast thief that snatches the bread right out of the bunny's hand!
+      const thief = freeBirds[0];
+      const tAng = baseApproach;
+      const tDist = 8.8 + Math.random() * 2.2;
+      const tsx = handPos.x + Math.cos(tAng) * tDist;
+      const tsz = handPos.z + Math.sin(tAng) * tDist;
+      const tsy = 5.4 + Math.random() * 1.4;
+      const tEscAng = tAng + Math.PI + (Math.random() - 0.5) * 0.5;
+      thief.active = true;
+      thief.role = 'handSnatch';
+      thief.phase = 'delay';
+      thief.delay = 0.03;
+      thief.t = 0;
+      thief.dur = 0.54;
+      thief.startX = tsx;
+      thief.startY = tsy;
+      thief.startZ = tsz;
+      thief.midX = THREE.MathUtils.lerp(tsx, handPos.x, 0.55);
+      thief.midY = 2.2 + Math.random() * 0.6;
+      thief.midZ = THREE.MathUtils.lerp(tsz, handPos.z, 0.55);
+      thief.endX = handPos.x;
+      thief.endY = handPos.y;
+      thief.endZ = handPos.z;
+      thief.escapeDirX = Math.cos(tEscAng);
+      thief.escapeDirZ = Math.sin(tEscAng);
+      thief.crumb = handCrumb;
+      thief.targetActorPos = fromPos;
+      thief.targetYawGetter = getFacingYaw ?? null;
+      thief.flapSpeed = 28;
+      thief.group.visible = false;
+      thief.group.scale.setScalar(thief.baseScale);
+      thief.onSnatch = () => {
+        if (!handNotified) {
+          handNotified = true;
+          callbacks?.onHandBirdSnatch?.();
+        }
+      };
+      thief.onPeck = null;
+
+      // Birds 1 & 2: Cheeky buddies that swoop down to peck at the bunny's head!
+      for (let p = 0; p < 2; p++) {
+        const pecker = freeBirds[1 + p];
+        const pAng = baseApproach + (p === 0 ? 1.15 : -1.15) + (Math.random() - 0.5) * 0.35;
+        const pDist = 9.5 + Math.random() * 2.5;
+        const headX = fromPos.x;
+        const headY = fromPos.y + 1.24;
+        const headZ = fromPos.z;
+        const psx = headX + Math.cos(pAng) * pDist;
+        const psz = headZ + Math.sin(pAng) * pDist;
+        const psy = 6.0 + Math.random() * 1.6;
+        const pEscAng = pAng + Math.PI + (Math.random() - 0.5) * 0.7;
+        pecker.active = true;
+        pecker.role = 'headPeck';
+        pecker.phase = 'delay';
+        pecker.delay = 0.14 + p * 0.15;
+        pecker.t = 0;
+        pecker.dur = 0.62 + Math.random() * 0.12;
+        pecker.startX = psx;
+        pecker.startY = psy;
+        pecker.startZ = psz;
+        pecker.midX = THREE.MathUtils.lerp(psx, headX, 0.55);
+        pecker.midY = 2.9 + Math.random() * 0.6;
+        pecker.midZ = THREE.MathUtils.lerp(psz, headZ, 0.55);
+        pecker.endX = headX;
+        pecker.endY = headY;
+        pecker.endZ = headZ;
+        pecker.escapeDirX = Math.cos(pEscAng);
+        pecker.escapeDirZ = Math.sin(pEscAng);
+        pecker.crumb = null;
+        pecker.targetActorPos = fromPos;
+        pecker.targetYawGetter = getFacingYaw ?? null;
+        pecker.peckSideAngle = p === 0 ? 0.6 : Math.PI + 0.6;
+        pecker.peckRadius = 0.2 + p * 0.06;
+        pecker.flapSpeed = 30 + p * 3;
+        pecker.group.visible = false;
+        pecker.group.scale.setScalar(pecker.baseScale);
+        pecker.onSnatch = null;
+        pecker.onPeck = () => {
+          if (!peckNotified) {
+            peckNotified = true;
+            callbacks?.onHeadBirdPeck?.();
+          }
+        };
+      }
+
+      return 'hand_bird_ambush';
+    }
+
+    // Outcome B (~25%): Crumbs land in the pond, then a cheeky mini-flock snatches them off the water!
+    const willPondBirdSnatch = freeBirds.length >= count && roll < 0.5;
     const approachBaseAngle = Math.random() * Math.PI * 2;
     let snatchNotified = false;
 
     for (let c = 0; c < count; c++) {
-      let slot = pondCrumbs.find((cr) => !cr.active);
-      if (!slot) {
-        // Prefer recycling an unclaimed floating crumb so active birds keep their targets
-        const candidates = pondCrumbs.filter((cr) => !cr.claimedByBird && !cr.snatched);
-        const pool = candidates.length > 0 ? candidates : pondCrumbs;
-        slot = pool.reduce((best, cur) => (cur.life < best.life ? cur : best), pool[0]);
-      }
+      const slot = allocateCrumbSlot();
       const spreadAng = (c - 1) * 0.28 + (Math.random() - 0.5) * 0.16;
       const cosA = Math.cos(spreadAng);
       const sinA = Math.sin(spreadAng);
@@ -669,8 +832,11 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       }
       slot.active = true;
       slot.flying = true;
-      slot.claimedByBird = willBirdSnatch;
+      slot.heldInHand = false;
+      slot.claimedByBird = willPondBirdSnatch;
       slot.snatched = false;
+      slot.holderPos = null;
+      slot.holderYawGetter = null;
       slot.flightT = 0;
       slot.flightDur = 0.52 + Math.random() * 0.22;
       slot.startX = fromPos.x;
@@ -684,7 +850,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       slot.mesh.scale.setScalar(0.85 + Math.random() * 0.35);
       slot.mesh.visible = true;
 
-      if (willBirdSnatch) {
+      if (willPondBirdSnatch) {
         const bird = freeBirds[c];
         const ang = approachBaseAngle + (c - 1) * 0.32 + (Math.random() - 0.5) * 0.18;
         const startDist = 11.5 + Math.random() * 3.0;
@@ -693,6 +859,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         const sy = 6.8 + Math.random() * 2.2;
         const escAng = ang + Math.PI + (Math.random() - 0.5) * 0.55;
         bird.active = true;
+        bird.role = 'pondSnatch';
         bird.phase = 'delay';
         bird.delay = 0.08 + c * 0.14 + Math.random() * 0.06;
         bird.t = 0;
@@ -709,18 +876,21 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         bird.escapeDirX = Math.cos(escAng);
         bird.escapeDirZ = Math.sin(escAng);
         bird.crumb = slot;
+        bird.targetActorPos = null;
+        bird.targetYawGetter = null;
         bird.flapSpeed = 23 + Math.random() * 5;
         bird.group.visible = false;
         bird.group.scale.setScalar(bird.baseScale);
         bird.onSnatch = () => {
           if (!snatchNotified) {
             snatchNotified = true;
-            onBirdSnatch?.();
+            callbacks?.onPondBirdSnatch?.();
           }
         };
+        bird.onPeck = null;
       }
     }
-    return willBirdSnatch;
+    return willPondBirdSnatch ? 'pond_bird_snatch' : 'ducks';
   }
   const cottageDoors: CottageDoorSpot[] = [];
   let fireLight: THREE.PointLight | null = null;
@@ -746,6 +916,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       doorColor: '#9b6b4c',
       shutterColor: '#8db9c9',
       seed: 11,
+      hasBed: true,
     },
     {
       x: 21.5,
@@ -757,6 +928,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       doorColor: '#a66e4e',
       shutterColor: '#e99ca9',
       seed: 22,
+      hasBed: false,
     },
     {
       x: -21.0,
@@ -768,6 +940,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       doorColor: '#8c6248',
       shutterColor: '#f2c97d',
       seed: 33,
+      hasBed: false,
     },
     {
       x: 21.0,
@@ -779,6 +952,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       doorColor: '#996c52',
       shutterColor: '#f4d38c',
       seed: 44,
+      hasBed: false,
     },
   ];
 
@@ -800,6 +974,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     cottageDoors.push({
       pos: new THREE.Vector3(dx, getTerrainHeight(dx, dz), dz),
       rotY: c.rotY,
+      hasBed: c.hasBed,
     });
   }
 
@@ -1180,6 +1355,24 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       const waterSurfaceY = -0.045 + Math.sin(elapsed * 1.8) * 0.018;
       for (const crumb of pondCrumbs) {
         if (!crumb.active || crumb.snatched) continue;
+        if (crumb.heldInHand) {
+          crumb.life -= dt;
+          if (crumb.life <= 0 || !crumb.holderPos) {
+            crumb.active = false;
+            crumb.heldInHand = false;
+            crumb.claimedByBird = false;
+            crumb.mesh.visible = false;
+            continue;
+          }
+          computeFeederHandPos(crumb.holderPos, crumb.holderYawGetter, birdTmpWorldPos);
+          crumb.mesh.position.set(
+            birdTmpWorldPos.x,
+            birdTmpWorldPos.y + Math.sin(elapsed * 10 + crumb.phase) * 0.02,
+            birdTmpWorldPos.z
+          );
+          crumb.mesh.rotation.y += dt * 3;
+          continue;
+        }
         if (crumb.flying) {
           crumb.flightT += dt / crumb.flightDur;
           if (crumb.flightT >= 1) {
@@ -1212,7 +1405,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         }
       }
 
-      // Update swooping cheeky birds snatching bread crumbs away from the ducks
+      // Update swooping cheeky birds (pond-snatch, hand-snatch, and head-pecking ambush!)
       for (const bird of pondBirds) {
         if (!bird.active) continue;
         if (bird.phase === 'delay') {
@@ -1231,12 +1424,22 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         const inv = 1 - u;
 
         if (bird.phase === 'swoop') {
-          // Track exact crumb landing position on the water surface
-          if (bird.crumb && bird.crumb.active) {
+          // Track live target position (pond crumb, bunny's outstretched hand, or bunny's head!)
+          if (bird.role === 'pondSnatch' && bird.crumb && bird.crumb.active) {
             bird.endX = bird.crumb.targetX;
             bird.endY = waterSurfaceY + 0.09;
             bird.endZ = bird.crumb.targetZ;
+          } else if (bird.role === 'handSnatch' && bird.targetActorPos) {
+            computeFeederHandPos(bird.targetActorPos, bird.targetYawGetter, birdTmpWorldPos);
+            bird.endX = birdTmpWorldPos.x;
+            bird.endY = birdTmpWorldPos.y;
+            bird.endZ = birdTmpWorldPos.z;
+          } else if (bird.role === 'headPeck' && bird.targetActorPos) {
+            bird.endX = bird.targetActorPos.x + Math.cos(bird.peckSideAngle) * bird.peckRadius;
+            bird.endY = bird.targetActorPos.y + 1.32;
+            bird.endZ = bird.targetActorPos.z + Math.sin(bird.peckSideAngle) * bird.peckRadius;
           }
+
           const bx = inv * inv * bird.startX + 2 * inv * u * bird.midX + u * u * bird.endX;
           const by = inv * inv * bird.startY + 2 * inv * u * bird.midY + u * u * bird.endY;
           const bz = inv * inv * bird.startZ + 2 * inv * u * bird.midZ + u * u * bird.endZ;
@@ -1257,37 +1460,91 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
           bird.rightWing.rotation.z = -flap;
 
           if (bird.t >= 1) {
-            // Snatch the crumb in the bird's beak!
-            if (bird.crumb && bird.crumb.active) {
-              bird.crumb.snatched = true;
-              bird.crumb.flying = false;
-              spawnPondRipple(bird.endX, bird.endZ, 0xdff6ff, 1.75);
+            if (bird.role === 'headPeck') {
+              // Begin hovering & pecking right on top of the bunny's head!
+              bird.phase = 'peck';
+              bird.t = 0;
+              bird.dur = 1.25 + Math.random() * 0.25;
+              if (bird.onPeck) {
+                const cb = bird.onPeck;
+                bird.onPeck = null;
+                cb();
+              }
+            } else {
+              // Snatch the crumb (either off the pond water or right out of the bunny's hand!)
+              if (bird.crumb && bird.crumb.active) {
+                bird.crumb.snatched = true;
+                bird.crumb.flying = false;
+                bird.crumb.heldInHand = false;
+                if (bird.role === 'pondSnatch') {
+                  spawnPondRipple(bird.endX, bird.endZ, 0xdff6ff, 1.75);
+                }
+              }
+              if (bird.onSnatch) {
+                const cb = bird.onSnatch;
+                bird.onSnatch = null;
+                cb();
+              }
+              if (bird.role === 'pondSnatch') {
+                for (const duck of ducks) {
+                  duck.disappointedTimer = Math.max(duck.disappointedTimer, 1.45);
+                }
+              }
+              // Climb rapidly up and away into the sky with the stolen crumb
+              const escDist = 13.5 + Math.random() * 3.5;
+              bird.phase = 'escape';
+              bird.t = 0;
+              bird.dur = 1.35 + Math.random() * 0.32;
+              bird.startX = bird.endX;
+              bird.startY = bird.endY;
+              bird.startZ = bird.endZ;
+              bird.midX = bird.endX + bird.escapeDirX * (escDist * 0.42);
+              bird.midY = bird.endY + 3.1 + Math.random() * 1.1;
+              bird.midZ = bird.endZ + bird.escapeDirZ * (escDist * 0.42);
+              bird.endX = bird.endX + bird.escapeDirX * escDist;
+              bird.endY = 9.5 + Math.random() * 2.5;
+              bird.endZ = bird.endZ + bird.escapeDirZ * escDist;
             }
-            if (bird.onSnatch) {
-              const cb = bird.onSnatch;
-              bird.onSnatch = null;
-              cb();
-            }
-            for (const duck of ducks) {
-              duck.disappointedTimer = Math.max(duck.disappointedTimer, 1.45);
-            }
-            // Climb rapidly up and away into the sky with the stolen crumb
-            const escDist = 13.5 + Math.random() * 3.5;
+          }
+        } else if (bird.phase === 'peck') {
+          // Hover aggressively right over the bunny's head and peck downward repeatedly!
+          const headX = bird.targetActorPos ? bird.targetActorPos.x : bird.endX;
+          const headY = bird.targetActorPos ? bird.targetActorPos.y + 1.24 : bird.endY;
+          const headZ = bird.targetActorPos ? bird.targetActorPos.z : bird.endZ;
+          const orbitAng = bird.peckSideAngle + u * Math.PI * 1.4;
+          const peckPulse = Math.max(0, Math.sin(u * Math.PI * 7.5));
+          const rad = bird.peckRadius * (1 - peckPulse * 0.55);
+          const bx = headX + Math.cos(orbitAng) * rad;
+          const bz = headZ + Math.sin(orbitAng) * rad;
+          const by = headY + 0.16 - peckPulse * 0.19;
+
+          bird.group.position.set(bx, by, bz);
+          // Face directly inward toward the bunny's head and jab beak sharply down on each peck
+          bird.group.rotation.y = Math.atan2(headX - bx, headZ - bz);
+          bird.group.rotation.x = 0.25 + peckPulse * 0.85;
+          bird.group.rotation.z = Math.sin(elapsed * 26 + bird.flapPhase) * 0.24;
+
+          const flap = Math.sin(elapsed * (bird.flapSpeed * 1.35) + bird.flapPhase) * 1.12;
+          bird.leftWing.rotation.z = flap;
+          bird.rightWing.rotation.z = -flap;
+
+          if (bird.t >= 1) {
+            const escDist = 13.0 + Math.random() * 3.0;
             bird.phase = 'escape';
             bird.t = 0;
-            bird.dur = 1.35 + Math.random() * 0.32;
-            bird.startX = bird.endX;
-            bird.startY = bird.endY;
-            bird.startZ = bird.endZ;
-            bird.midX = bird.endX + bird.escapeDirX * (escDist * 0.42);
-            bird.midY = 3.2 + Math.random() * 1.1;
-            bird.midZ = bird.endZ + bird.escapeDirZ * (escDist * 0.42);
-            bird.endX = bird.endX + bird.escapeDirX * escDist;
-            bird.endY = 9.5 + Math.random() * 2.5;
-            bird.endZ = bird.endZ + bird.escapeDirZ * escDist;
+            bird.dur = 1.25 + Math.random() * 0.28;
+            bird.startX = bx;
+            bird.startY = by;
+            bird.startZ = bz;
+            bird.midX = bx + bird.escapeDirX * (escDist * 0.4);
+            bird.midY = by + 3.4 + Math.random() * 1.0;
+            bird.midZ = bz + bird.escapeDirZ * (escDist * 0.4);
+            bird.endX = bx + bird.escapeDirX * escDist;
+            bird.endY = 9.8 + Math.random() * 2.2;
+            bird.endZ = bz + bird.escapeDirZ * escDist;
           }
         } else {
-          // Escape phase: fly high away carrying the crumb in beak
+          // Escape phase: fly high away carrying the crumb in beak (if any)
           const bx = inv * inv * bird.startX + 2 * inv * u * bird.midX + u * u * bird.endX;
           const by = inv * inv * bird.startY + 2 * inv * u * bird.midY + u * u * bird.endY;
           const bz = inv * inv * bird.startZ + 2 * inv * u * bird.midZ + u * u * bird.endZ;
@@ -1318,11 +1575,16 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
           if (bird.t >= 1) {
             if (bird.crumb) {
               bird.crumb.active = false;
+              bird.crumb.heldInHand = false;
               bird.crumb.claimedByBird = false;
               bird.crumb.snatched = false;
+              bird.crumb.holderPos = null;
+              bird.crumb.holderYawGetter = null;
               bird.crumb.mesh.visible = false;
               bird.crumb = null;
             }
+            bird.targetActorPos = null;
+            bird.targetYawGetter = null;
             bird.active = false;
             bird.group.visible = false;
           }
@@ -1348,7 +1610,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         let nearestCrumb: PondCrumb | null = null;
         let nearestDistSq = Infinity;
         for (const crumb of pondCrumbs) {
-          if (!crumb.active || crumb.flying || crumb.snatched) continue;
+          if (!crumb.active || crumb.flying || crumb.snatched || crumb.heldInHand) continue;
           const cdx = crumb.targetX - duck.x;
           const cdz = crumb.targetZ - duck.z;
           const dSq = cdx * cdx + cdz * cdz;
