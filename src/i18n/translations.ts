@@ -323,6 +323,11 @@ export interface Translations {
     velvetWatchLines: string[];
     velvetDoneLines: string[];
   };
+  redCarpetCatwalk: {
+    modelLines: Record<'chloe' | 'velvet' | 'poppy' | 'plum' | 'maple', string[]>;
+    brideScoldLines: string[];
+    modelReplyToBrideLines: string[];
+  };
   pushLines: Array<[string, string]>;
   ringKungfuLines: Array<[string, string]>;
   ringWeddingLines: Array<[string, string]>;
@@ -871,6 +876,47 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       velvetDoneLines: [
         '執完啦？散場，走先。🚬',
         '唔錯嘅表演，下次再睇。🚬',
+      ],
+    },
+    redCarpetCatwalk: {
+      modelLines: {
+        chloe: [
+          'Say my name! 呢條紅地毯係我嘅伸展台！😎✨',
+          '閃光燈準備好未？Say my name 行騷啦！📸💅',
+          '結B前面段紅地毯最啱我行 Catwalk！Say my name! ✨',
+        ],
+        velvet: [
+          '小黑裙行紅地毯，全場最型🖤✨',
+          '高冷台步，低調又搶鏡～🖤📸',
+          '呢條紅地毯加長咗，梗係要行返轉！🖤💃',
+        ],
+        poppy: [
+          '睇我個兔頭手袋配紅地毯幾襯！👜✨',
+          '拎住至愛手袋行 Catwalk，時尚滿分！💅👜',
+          '手袋一甩，紅地毯焦點即刻喺我度～📸✨',
+        ],
+        plum: [
+          '白雪雪配紅地毯，仙氣爆燈～🤍✨',
+          '轉個圈～白雪雪兔都要行時裝騷！🌸💃',
+          '純白兔配鮮紅地毯，影出嚟實超靚！📸🤍',
+        ],
+        maple: [
+          '復古花裙登場！影靚啲呀～🌺✨',
+          '紅地毯配花裙，氣質全開！💐💃',
+          '限量花裙梗係要喺紅地毯轉個大圈啦～✨🌸',
+        ],
+      },
+      brideScoldLines: [
+        '喂！！呢度係我結婚紅地毯！你哋咪再搶鏡啦！！😠💍',
+        '哈囉？！今日新娘係婚B呀，唔好喺度行 Catwalk 搶我風頭！！🤬💐',
+        '夠鐘落台啦！邊個准你哋喺結B前面搶鏡㗎！！😤👰',
+        '喂喂喂！唔准喺我紅地毯行騷搶我鏡頭呀！！💢📸',
+      ],
+      modelReplyToBrideLines: [
+        '哎呀借行一陣咋嘛婚B～😜✨',
+        '我哋幫你暖場啫～唔好嬲啦！💃💨',
+        '條紅地毯咁長唔行好嘥呀嘛～😎✨',
+        '影埋呢個 Pose 就走啦婚B～📸💨',
       ],
     },
     bike: {
@@ -2251,6 +2297,47 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       velvetDoneLines: [
         'All cleaned up? Show is over, bye. 🚬',
         'Solid entertainment. Catch you later. 🚬',
+      ],
+    },
+    redCarpetCatwalk: {
+      modelLines: {
+        chloe: [
+          'Say my name! This red carpet is MY runway! 😎✨',
+          'Cameras ready? Say my name is hitting the catwalk! 📸💅',
+          'Front of the red carpet = prime Say my name runway! ✨',
+        ],
+        velvet: [
+          'Little black dress on the red carpet, effortless icon 🖤✨',
+          'Cool runway stride, effortlessly stealing the show~ 🖤📸',
+          'They lengthened the red carpet just for my catwalk! 🖤💃',
+        ],
+        poppy: [
+          'Look how chic my bunny handbag looks on this red carpet! 👜✨',
+          'Strutting the catwalk with my favorite bag, 10/10 fashion! 💅👜',
+          'One handbag spin and all eyes are on me~ 📸✨',
+        ],
+        plum: [
+          'Snow-white fur on a red carpet, pure elegance~ 🤍✨',
+          'Twirl time~ Snowy Bunny is rocking the runway! 🌸💃',
+          'Red carpet + lavender pinafore = haute couture! 📸🤍',
+        ],
+        maple: [
+          'Vintage floral dress taking the runway! Get my good side~ 🌺✨',
+          'Floral elegance on the red carpet, main character energy! 💐💃',
+          'A limited-edition floral dress deserves a red-carpet spin~ ✨🌸',
+        ],
+      },
+      brideScoldLines: [
+        'HEY!! This is MY wedding red carpet! Stop stealing my spotlight!! 😠💍',
+        'Hello?! Bride B is the star today—no catwalks stealing my thunder!! 🤬💐',
+        'Get off the runway! Who let you hog the cameras in front of Groom B?! 😤👰',
+        'Excuse me!! Stop photobombing my wedding red carpet!! 💢📸',
+      ],
+      modelReplyToBrideLines: [
+        'Just borrowing it for a quick strut, Bride B~ 😜✨',
+        "We're just warming up the crowd for you~ don't be mad! 💃💨",
+        'The red carpet is so long, it would be a waste not to strut~ 😎✨',
+        'One last pose and we are out, Bride B~ 📸💨',
       ],
     },
     bike: {

@@ -24,6 +24,20 @@ export const CHRISTMAS_STALL = {
   halfDepth: 1.05,
 };
 
+/** World-space bounds of the lengthened Wedding Chapel red carpet & catwalk section in front of 結B & 婚B. */
+export const RED_CARPET_RUNWAY = {
+  z: 0.0,
+  halfWidth: 0.92,
+  /** Chapel doors end of the carpet (East) */
+  carpetMaxX: 27.2,
+  /** Extended plaza end of the carpet (West) */
+  carpetMinX: 6.4,
+  /** Catwalk runway start just in front of 結B & 婚B (at x ≈ 19.3) */
+  runwayStartX: 17.6,
+  /** Catwalk runway turnaround & pose spot near the west end */
+  runwayEndX: 7.4,
+};
+
 /** 5 cozy standing spots in front of the Christmas stall where bunnies drink mulled wine. */
 export function getChristmasStallDrinkSpots(): THREE.Vector3[] {
   const cos = Math.cos(CHRISTMAS_STALL.rotY);
@@ -3372,14 +3386,33 @@ function buildWeddingChapel(
     }
   }
 
-  // Red wedding carpet runner leading out from the chapel doors to the forward floral archway
+  // Lengthened red wedding carpet runner leading from chapel doors past the floral arch down the lane
+  const carpetLength = 20.8; // Local z: 3.3 (doors, world x=27.2) -> 24.1 (world x=6.4)
+  const carpetCenterZ = 13.7;
+  const carpetWidth = 1.84;
   const carpet = new THREE.Mesh(
-    new THREE.BoxGeometry(1.65, 0.06, 8.8),
-    new THREE.MeshStandardMaterial({ color: '#cc3d4d', roughness: 0.9 })
+    new THREE.BoxGeometry(carpetWidth, 0.06, carpetLength),
+    new THREE.MeshStandardMaterial({ color: '#cc3d4d', roughness: 0.88 })
   );
-  carpet.position.set(0, 0.14, 7.7);
+  carpet.position.set(0, 0.14, carpetCenterZ);
   carpet.receiveShadow = true;
   chapel.add(carpet);
+
+  // Elegant golden trim edges along both sides of the lengthened red carpet runway
+  const carpetTrimMat = new THREE.MeshStandardMaterial({
+    color: '#e8c468',
+    metalness: 0.35,
+    roughness: 0.45,
+  });
+  for (const side of [-1, 1]) {
+    const trim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.064, carpetLength),
+      carpetTrimMat
+    );
+    trim.position.set(side * (carpetWidth * 0.5 - 0.06), 0.14, carpetCenterZ);
+    trim.receiveShadow = true;
+    chapel.add(trim);
+  }
 
   // Romantic white floral wedding archway placed well forward of the chapel so rear camera views stay unobstructed!
   const archZ = 10.8;

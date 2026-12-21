@@ -30,6 +30,7 @@ import { ThorScarfEvent } from './entities/ThorScarfEvent';
 import { WeddingCameraProp } from './entities/WeddingCameraProp';
 import { LampRepairRoutine } from './entities/LampRepairRoutine';
 import { ChristmasStallEvent } from './entities/ChristmasStallEvent';
+import { RedCarpetCatwalkEvent } from './entities/RedCarpetCatwalkEvent';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
 import { MobileControls } from './controls/MobileControls';
@@ -220,6 +221,7 @@ function init(): void {
     village
   );
   const stallEvent = new ChristmasStallEvent(rabbits, village.christmasStall, village.colliders);
+  const catwalkEvent = new RedCarpetCatwalkEvent(rabbits, village.colliders);
   const mulledWineSpots = getChristmasStallDrinkSpots();
 
   let activeIndex = 0;
@@ -600,6 +602,9 @@ function init(): void {
     if (stallEvent.isActiveFor(actor)) {
       stallEvent.releaseActor(actor);
     }
+    if (catwalkEvent.isActiveFor(actor)) {
+      catwalkEvent.releaseActor(actor);
+    }
     if (actor.vehicleTransition) {
       actor.vehicleTransition = null;
     }
@@ -930,6 +935,9 @@ function init(): void {
     if (stallEvent.isActiveFor(target)) {
       stallEvent.releaseActor(target);
     }
+    if (catwalkEvent.isActiveFor(target)) {
+      catwalkEvent.releaseActor(target);
+    }
     cancelNpcBbq(target);
     cancelNpcPark(target);
     cancelNpcPond(target);
@@ -1244,6 +1252,7 @@ function init(): void {
       !actor.isOnBus &&
       !actor.isRepairingLamp &&
       !actor.isInStallEvent &&
+      !actor.isInCatwalkEvent &&
       actor.vehicleTransition === null &&
       actor.knockedDownTimer <= 0
     );
@@ -2146,6 +2155,7 @@ function init(): void {
         r.isOnBus ||
         r.isRepairingLamp ||
         r.isInStallEvent ||
+        r.isInCatwalkEvent ||
         r.vehicleTransition
       )
         continue;
@@ -2546,6 +2556,7 @@ function init(): void {
         r.isOnBus ||
         r.isRepairingLamp ||
         r.isInStallEvent ||
+        r.isInCatwalkEvent ||
         r.vehicleTransition !== null ||
         r.knockedDownTimer > 0
       ) {
@@ -2887,6 +2898,7 @@ function init(): void {
           !r.isOnBus &&
           !r.isRepairingLamp &&
           !r.isInStallEvent &&
+          !r.isInCatwalkEvent &&
           !r.vehicleTransition &&
           !r.inRingMatch &&
           !(r.parkState !== 'none' && r.parkSpotKind === kind)
@@ -3608,6 +3620,7 @@ function init(): void {
       !actor.isOnBus &&
       !actor.isRepairingLamp &&
       !actor.isInStallEvent &&
+      !actor.isInCatwalkEvent &&
       actor.vehicleTransition === null &&
       !actor.inRingMatch &&
       actor.knockedDownTimer <= 0 &&
@@ -3683,6 +3696,7 @@ function init(): void {
         !actor.isOnBus &&
         !actor.isRepairingLamp &&
       !actor.isInStallEvent &&
+        !actor.isInCatwalkEvent &&
         actor.vehicleTransition === null &&
         !actor.inRingMatch &&
         actor.knockedDownTimer <= 0 &&
@@ -3927,6 +3941,9 @@ function init(): void {
     }
     if (stallEvent.isActiveFor(targetActor)) {
       stallEvent.releaseActor(targetActor);
+    }
+    if (catwalkEvent.isActiveFor(targetActor)) {
+      catwalkEvent.releaseActor(targetActor);
     }
     if (targetActor.vehicleTransition) {
       targetActor.vehicleTransition = null;
@@ -5045,6 +5062,7 @@ function init(): void {
                 r.isOnBus ||
                 r.isRepairingLamp ||
         r.isInStallEvent ||
+        r.isInCatwalkEvent ||
                 r.vehicleTransition
               )
                 continue;
@@ -5154,6 +5172,7 @@ function init(): void {
                 r.isOnBus ||
                 r.isRepairingLamp ||
         r.isInStallEvent ||
+        r.isInCatwalkEvent ||
                 r.vehicleTransition
               )
                 continue;
@@ -5295,6 +5314,7 @@ function init(): void {
                 r.isOnBus ||
                 r.isRepairingLamp ||
         r.isInStallEvent ||
+        r.isInCatwalkEvent ||
                 r.vehicleTransition
               )
                 continue;
@@ -6280,6 +6300,8 @@ function init(): void {
           lampRepair.updateActor(actor, dt, elapsed);
         } else if (stallEvent.isActiveFor(actor)) {
           stallEvent.updateActor(actor, dt, elapsed);
+        } else if (catwalkEvent.isActiveFor(actor)) {
+          catwalkEvent.updateActor(actor, dt, elapsed);
         } else {
           updateAutonomousRabbit(
             actor,
@@ -6326,6 +6348,7 @@ function init(): void {
 
     thorScarf.update(dt, elapsed);
     stallEvent.update(dt, activeActor, (actor) => lampRepair.cancel(actor));
+    catwalkEvent.update(dt, activeActor, isWeddingPhotoActive, (actor) => lampRepair.cancel(actor));
     lampRepair.updateSchedule(dt, isActorFreeForLampRepair);
 
     // Soft plushie-to-plushie collision so bunnies don't clip through each other

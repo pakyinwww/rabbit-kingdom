@@ -111,6 +111,8 @@ export interface RabbitAnimationInput {
   drinkingMulledWine?: boolean;
   /** True when 聖誕兔 is pouring mulled wine from her copper pitcher for a customer. */
   pouringMulledWine?: boolean;
+  /** Red-carpet fashion catwalk animation ('strut' while walking runway, 'pose' while striking a pose). */
+  catwalk?: 'none' | 'strut' | 'pose';
 }
 
 /**
@@ -2608,6 +2610,7 @@ export class RabbitDoll {
       smoking = false,
       drinkingMulledWine = false,
       pouringMulledWine = false,
+      catwalk = 'none',
     } = input;
     const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 3.5);
     const sprintBoost = THREE.MathUtils.clamp((moveFactor - 1.15) / 1.5, 0, 1);
@@ -2713,7 +2716,8 @@ export class RabbitDoll {
       !pushing &&
       kungfu === 'none' &&
       !helicopter &&
-      interaction === 'none';
+      interaction === 'none' &&
+      catwalk === 'none';
 
     if (this.wrenchGroup && !repairing) {
       this.wrenchGroup.visible = !busyWithOtherProp && this.equippedHandId === 'hand_wrench';
@@ -3046,6 +3050,35 @@ export class RabbitDoll {
       bodyPitch = 0.16 + Math.abs(swing) * 0.06;
       bodyRoll = swing * 0.05;
       headPitch = -0.1 + swing * 0.04;
+    } else if (catwalk === 'strut') {
+      // Glamorous red-carpet runway strut: sassy hip sway, poised arms & chin-up attitude!
+      const runwayBeat = Math.sin(this.walkPhase);
+      const swayBeat = Math.cos(this.walkPhase);
+      leftLegTarget = runwayBeat * 0.62;
+      rightLegTarget = -runwayBeat * 0.62;
+      leftArmX = -0.22 - runwayBeat * 0.28;
+      leftArmZ = -0.44 - Math.max(0, swayBeat) * 0.12;
+      rightArmX = -0.22 + runwayBeat * 0.28;
+      rightArmZ = 0.44 + Math.max(0, -swayBeat) * 0.12;
+      bodyPitch = -0.05;
+      bodyRoll = swayBeat * 0.15;
+      headRoll = -swayBeat * 0.12;
+      headPitch = -0.05;
+      headYaw = swayBeat * 0.16;
+    } else if (catwalk === 'pose') {
+      // Dramatic fashion runway strike-a-pose at the end of the red carpet!
+      const poseWave = Math.sin(elapsed * 3.8 + this.idleOffset);
+      leftLegTarget = -0.22;
+      rightLegTarget = 0.14;
+      leftArmX = -0.34;
+      leftArmZ = -0.64;
+      rightArmX = -1.28 + poseWave * 0.14;
+      rightArmZ = 0.56 + poseWave * 0.1;
+      bodyPitch = -0.06;
+      bodyRoll = 0.15 + poseWave * 0.03;
+      headRoll = -0.18 - poseWave * 0.04;
+      headPitch = -0.07;
+      headYaw = 0.18 * Math.sin(elapsed * 2.1 + this.idleOffset);
     } else if (isHoldingSaber && isDefaultPose) {
       // Heroic Jedi guard pose for 巨B holding the glowing lightsaber!
       const sway = Math.sin(elapsed * 2.4 + this.idleOffset);

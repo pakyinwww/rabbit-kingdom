@@ -448,6 +448,7 @@ export interface RabbitActor {
   isOnBus: boolean;
   isRepairingLamp: boolean;
   isInStallEvent: boolean;
+  isInCatwalkEvent: boolean;
   talkingToPlayer: boolean;
   photoPoseActive: boolean;
   photoPoseTarget: THREE.Vector3;
@@ -589,6 +590,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isOnBus: false,
       isRepairingLamp: false,
       isInStallEvent: false,
+      isInCatwalkEvent: false,
       talkingToPlayer: false,
       photoPoseActive: false,
       photoPoseTarget: new THREE.Vector3(),
@@ -986,6 +988,7 @@ export function updateRabbitInteractions(
         r.isOnBus ||
         r.isRepairingLamp ||
         r.isInStallEvent ||
+        r.isInCatwalkEvent ||
         r.vehicleTransition !== null
       ) {
         clearInteraction(r);
@@ -1089,6 +1092,7 @@ export function updateRabbitInteractions(
         r.isOnBus ||
         r.isRepairingLamp ||
         r.isInStallEvent ||
+        r.isInCatwalkEvent ||
         r.vehicleTransition !== null ||
         r.inRingMatch ||
         r.interactionMode !== 'none' ||
@@ -1151,6 +1155,7 @@ export function updateRabbitInteractions(
         r.isOnBus ||
         r.isRepairingLamp ||
         r.isInStallEvent ||
+        r.isInCatwalkEvent ||
         r.vehicleTransition !== null ||
         r.inRingMatch ||
         r.interactionMode !== 'none' ||
@@ -1204,6 +1209,7 @@ export function updateRabbitInteractions(
         r.isOnBus ||
         r.isRepairingLamp ||
         r.isInStallEvent ||
+        r.isInCatwalkEvent ||
         r.vehicleTransition !== null ||
         r.inRingMatch ||
         r.interactionMode !== 'none' ||
@@ -1263,6 +1269,7 @@ export function updateRabbitInteractions(
         r.isOnBus ||
         r.isRepairingLamp ||
         r.isInStallEvent ||
+        r.isInCatwalkEvent ||
         r.vehicleTransition !== null ||
         r.inRingMatch ||
         r.interactionMode !== 'none' ||
@@ -1324,6 +1331,7 @@ export function updateRabbitInteractions(
   }
 
   // Pair up nearby idle/wandering non-controlled rabbits (and let 婚B / 結B ask for 人情利是!)
+  const catwalkActive = rabbits.some((r) => r.isInCatwalkEvent);
   for (let i = 0; i < rabbits.length; i++) {
     if (i === activeIndex) continue;
     const a = rabbits[i];
@@ -1331,11 +1339,21 @@ export function updateRabbitInteractions(
       a.laiseeCooldown = Math.max(0, a.laiseeCooldown - dt);
     }
     if (a.laiseeTimer > 0) {
-      a.laiseeTimer -= dt;
-      if (a.laiseeTimer <= 0) {
+      // Cancel 人情 chase if target entered catwalk or a catwalk show is happening right at the chapel
+      const targetIsCatwalking =
+        a.laiseeTargetPos !== null &&
+        rabbits.some((r) => r.isInCatwalkEvent && r.doll.root.position === a.laiseeTargetPos);
+      if (targetIsCatwalking) {
         a.laiseeTimer = 0;
         a.laiseeTargetPos = null;
-        a.laiseeCooldown = 6.5 + Math.random() * 5.0;
+        a.laiseeCooldown = 4.0;
+      } else {
+        a.laiseeTimer -= dt;
+        if (a.laiseeTimer <= 0) {
+          a.laiseeTimer = 0;
+          a.laiseeTargetPos = null;
+          a.laiseeCooldown = 6.5 + Math.random() * 5.0;
+        }
       }
     }
 
@@ -1347,8 +1365,12 @@ export function updateRabbitInteractions(
         a.doll.root.position.x - boxingRingCenter.x,
         a.doll.root.position.z - boxingRingCenter.z
       ) < 4.5;
+    const blockedByCatwalk =
+      catwalkActive &&
+      Math.hypot(a.doll.root.position.x - 19.3, a.doll.root.position.z) < 13.5;
     if (
       isNewlywed &&
+      !blockedByCatwalk &&
       !a.photoPoseActive &&
       !a.chapelDutyActive &&
       !nearBoxingRing &&
@@ -1369,7 +1391,14 @@ export function updateRabbitInteractions(
         if (k === i) continue;
         const other = rabbits[k];
         if (other.doll.config.id === 'bride' || other.doll.config.id === 'groom') continue;
-        if (other.isNpcDriving || other.isNpcBiking || other.isOnBus || other.inRingMatch) continue;
+        if (
+          other.isInCatwalkEvent ||
+          other.isNpcDriving ||
+          other.isNpcBiking ||
+          other.isOnBus ||
+          other.inRingMatch
+        )
+          continue;
         const d = a.doll.root.position.distanceTo(other.doll.root.position);
         if (d < bestDist) {
           bestDist = d;
@@ -1403,6 +1432,7 @@ export function updateRabbitInteractions(
       a.isOnBus ||
       a.isRepairingLamp ||
       a.isInStallEvent ||
+      a.isInCatwalkEvent ||
       a.vehicleTransition !== null ||
       a.inRingMatch ||
       a.bbqState !== 'none' ||
@@ -1429,6 +1459,7 @@ export function updateRabbitInteractions(
         b.isOnBus ||
         b.isRepairingLamp ||
         b.isInStallEvent ||
+        b.isInCatwalkEvent ||
         b.vehicleTransition !== null ||
         b.inRingMatch ||
         b.bbqState !== 'none' ||
