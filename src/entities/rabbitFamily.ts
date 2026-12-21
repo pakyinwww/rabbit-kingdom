@@ -2465,13 +2465,15 @@ export function updateAutonomousRabbit(
             actor.pondFeedTossTimer = Math.max(actor.pondFeedTossTimer, 2.4);
           },
           onHeadBirdPeck: () => {
-            actor.birdPeckedTimer = Math.max(actor.birdPeckedTimer, 1.55);
+            actor.birdPeckedTimer = Math.max(actor.birdPeckedTimer, 2.2);
             actor.verticalVelocity = Math.max(actor.verticalVelocity, 2.8);
             actor.isGrounded = false;
             const lines = t().pond.npcHandAmbushLines;
             const line = lines[Math.floor(Math.random() * lines.length)];
             actor.dialogueCloud.showTemporaryLine(line, 3.0);
           },
+          getHeadWorldPos: (out) => actor.doll.getHeadWorldPosition(out),
+          getHandWorldPos: (out) => actor.doll.getRightHandWorldPosition(out),
         },
         () => actor.doll.root.rotation.y
       );

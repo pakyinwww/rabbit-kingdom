@@ -72,6 +72,39 @@ body,
   pointer-events: auto;
 }
 
+.hud-row,
+.hud-top-actions {
+  display: contents;
+}
+
+.hud-left .title-card {
+  order: 1;
+}
+
+.hud-left .lang-toggle {
+  order: 2;
+}
+
+.hud-left #back-lock-btn {
+  order: 3;
+}
+
+.hud-left #backpack-btn {
+  order: 4;
+}
+
+.hud-left #equipment-btn {
+  order: 5;
+}
+
+.hud-left #settings-btn {
+  order: 6;
+}
+
+.hud-left #dialogue-log-mobile-btn {
+  order: 7;
+}
+
 .lang-toggle {
   display: inline-flex;
   padding: 4px;
@@ -2224,10 +2257,45 @@ body,
   }
 
   .hud-left {
-    justify-content: space-between;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
     width: 100%;
     gap: 6px;
+  }
+
+  .hud-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .hud-row-top {
+    justify-content: space-between;
+  }
+
+  .hud-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .hud-row-mid {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .hud-left .title-card,
+  .hud-left .lang-toggle,
+  .hud-left #back-lock-btn,
+  .hud-left #backpack-btn,
+  .hud-left #equipment-btn,
+  .hud-left #settings-btn,
+  .hud-left #dialogue-log-mobile-btn {
+    order: 0;
   }
 
   .title-card {
@@ -2395,8 +2463,16 @@ body,
   }
 
   .hud-left {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
     width: auto;
     flex-shrink: 0;
+  }
+
+  .hud-row,
+  .hud-top-actions {
+    display: contents;
   }
 
   .title-card .subtitle {

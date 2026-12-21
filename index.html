@@ -24,79 +24,85 @@
 
       <header class="hud-top">
         <div class="hud-left">
-          <div class="title-card">
-            <span class="title-dot"></span>
-            <div>
-              <h1 id="app-title">兔兔王國</h1>
-              <p class="subtitle" id="app-subtitle">陽光草地與小屋村莊</p>
+          <div class="hud-row hud-row-top">
+            <div class="title-card">
+              <span class="title-dot"></span>
+              <div>
+                <h1 id="app-title">兔兔王國</h1>
+                <p class="subtitle" id="app-subtitle">陽光草地與小屋村莊</p>
+              </div>
+            </div>
+
+            <div class="hud-top-actions">
+              <button
+                type="button"
+                class="cam-mode-btn"
+                id="back-lock-btn"
+                aria-pressed="false"
+                title="V"
+              >🎥 鎖定背脊</button>
+
+              <button
+                type="button"
+                class="settings-btn"
+                id="settings-btn"
+                aria-haspopup="dialog"
+                aria-expanded="false"
+                aria-label="設定"
+                title="設定"
+              >
+                <span aria-hidden="true">⚙️</span>
+                <span id="settings-btn-label">設定</span>
+              </button>
             </div>
           </div>
 
-          <div class="lang-toggle" role="group" aria-label="Language switcher">
-            <button type="button" class="lang-btn active" id="lang-zh" data-locale="zh-TW">繁中</button>
-            <button type="button" class="lang-btn" id="lang-en" data-locale="en">EN</button>
+          <div class="hud-row hud-row-mid">
+            <div class="lang-toggle" role="group" aria-label="Language switcher">
+              <button type="button" class="lang-btn active" id="lang-zh" data-locale="zh-TW">繁中</button>
+              <button type="button" class="lang-btn" id="lang-en" data-locale="en">EN</button>
+            </div>
+
+            <button
+              type="button"
+              class="settings-btn"
+              id="backpack-btn"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              aria-label="背包"
+              title="I"
+            >
+              <span aria-hidden="true">🎒</span>
+              <span id="backpack-btn-label">背包</span>
+              <span class="hud-count-pill" id="backpack-count-pill">0</span>
+            </button>
+
+            <button
+              type="button"
+              class="settings-btn"
+              id="equipment-btn"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              aria-label="裝備"
+              title="C"
+            >
+              <span aria-hidden="true">🎀</span>
+              <span id="equipment-btn-label">裝備</span>
+            </button>
+
+            <button
+              type="button"
+              class="dialogue-log-mobile-btn"
+              id="dialogue-log-mobile-btn"
+              aria-expanded="false"
+              aria-label="對話紀錄"
+              title="對話紀錄"
+            >
+              <span aria-hidden="true">💬</span>
+              <span id="dialogue-log-mobile-label">紀錄</span>
+              <span class="dialogue-log-unread-dot hidden" id="dialogue-log-unread-dot" aria-hidden="true"></span>
+            </button>
           </div>
-
-          <button
-            type="button"
-            class="cam-mode-btn"
-            id="back-lock-btn"
-            aria-pressed="false"
-            title="V"
-          >🎥 鎖定背脊</button>
-
-          <button
-            type="button"
-            class="settings-btn"
-            id="backpack-btn"
-            aria-haspopup="dialog"
-            aria-expanded="false"
-            aria-label="背包"
-            title="I"
-          >
-            <span aria-hidden="true">🎒</span>
-            <span id="backpack-btn-label">背包</span>
-            <span class="hud-count-pill" id="backpack-count-pill">0</span>
-          </button>
-
-          <button
-            type="button"
-            class="settings-btn"
-            id="equipment-btn"
-            aria-haspopup="dialog"
-            aria-expanded="false"
-            aria-label="裝備"
-            title="C"
-          >
-            <span aria-hidden="true">🎀</span>
-            <span id="equipment-btn-label">裝備</span>
-          </button>
-
-          <button
-            type="button"
-            class="settings-btn"
-            id="settings-btn"
-            aria-haspopup="dialog"
-            aria-expanded="false"
-            aria-label="設定"
-            title="設定"
-          >
-            <span aria-hidden="true">⚙️</span>
-            <span id="settings-btn-label">設定</span>
-          </button>
-
-          <button
-            type="button"
-            class="dialogue-log-mobile-btn"
-            id="dialogue-log-mobile-btn"
-            aria-expanded="false"
-            aria-label="對話紀錄"
-            title="對話紀錄"
-          >
-            <span aria-hidden="true">💬</span>
-            <span id="dialogue-log-mobile-label">紀錄</span>
-            <span class="dialogue-log-unread-dot hidden" id="dialogue-log-unread-dot" aria-hidden="true"></span>
-          </button>
         </div>
 
         <nav class="rabbit-switcher" id="rabbit-switcher" aria-label="Switch rabbit doll"></nav>

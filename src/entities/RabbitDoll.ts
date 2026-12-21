@@ -3453,6 +3453,18 @@ export class RabbitDoll {
     this.applyExpression(expr, dt);
   }
 
+  /** Returns the live world-space position of the upper head / crown (accounts for scale, jump & pitch). */
+  public getHeadWorldPosition(out: THREE.Vector3): THREE.Vector3 {
+    this.root.updateMatrixWorld(true);
+    return this.headGroup.localToWorld(out.set(0, 0.56, 0));
+  }
+
+  /** Returns the live world-space position of the rabbit's outstretched right paw. */
+  public getRightHandWorldPosition(out: THREE.Vector3): THREE.Vector3 {
+    this.root.updateMatrixWorld(true);
+    return this.rightArmPivot.localToWorld(out.set(0, -0.52, 0.08));
+  }
+
   /** Immediately snaps the facial expression (no lerp lag) and holds it for `holdDuration` seconds. */
   public snapExpression(expr: RabbitExpression, holdDuration = 5.0): void {
     this.autoExpression = expr;

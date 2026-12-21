@@ -2829,7 +2829,7 @@ function init(): void {
           updatePondHudText();
         },
         onHeadBirdPeck: () => {
-          actor.birdPeckedTimer = Math.max(actor.birdPeckedTimer, 1.65);
+          actor.birdPeckedTimer = Math.max(actor.birdPeckedTimer, 2.2);
           actor.verticalVelocity = Math.max(actor.verticalVelocity, 3.0);
           actor.isGrounded = false;
           const curTr = t();
@@ -2840,6 +2840,8 @@ function init(): void {
           const line = lines[Math.floor(Math.random() * lines.length)];
           showPlayerPondBubble(line, 3.2);
         },
+        getHeadWorldPos: (out) => actor.doll.getHeadWorldPosition(out),
+        getHandWorldPos: (out) => actor.doll.getRightHandWorldPosition(out),
       },
       () => actor.doll.root.rotation.y
     );
