@@ -2354,6 +2354,7 @@ function init(): void {
       !actor.isReplacingBbqFood &&
       !actor.isInStallEvent &&
       !actor.isInCatwalkEvent &&
+      !actor.clothingStallServingPlayer &&
       actor.vehicleTransition === null &&
       actor.knockedDownTimer <= 0
     );
@@ -2375,6 +2376,7 @@ function init(): void {
       !actor.isReplacingBbqFood &&
       !actor.isInStallEvent &&
       !actor.isInCatwalkEvent &&
+      !actor.clothingStallServingPlayer &&
       actor.vehicleTransition === null &&
       actor.knockedDownTimer <= 0
     );
@@ -3243,6 +3245,7 @@ function init(): void {
           !r.isOnBus &&
           !r.vehicleTransition &&
           !r.inRingMatch &&
+          !r.clothingStallServingPlayer &&
           r.bbqState === 'none'
       )
       .sort((a, b) => a.d - b.d);
@@ -3280,6 +3283,7 @@ function init(): void {
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
+        r.clothingStallServingPlayer ||
         r.vehicleTransition
       )
         continue;
@@ -4628,6 +4632,7 @@ function init(): void {
             !r.isReplacingBbqFood &&
             !r.isInStallEvent &&
             !r.isInCatwalkEvent &&
+            !r.clothingStallServingPlayer &&
             !r.vehicleTransition &&
             !r.inRingMatch &&
             r.bbqState === 'none' &&
@@ -7006,12 +7011,24 @@ function init(): void {
         buyer.isGrounded = false;
       }
     },
+    onOpenChange: (isOpen) => {
+      if (!isOpen) {
+        for (const r of rabbits) {
+          if (r.clothingStallServingPlayer) {
+            r.clothingStallServingPlayer = false;
+            r.clothingStallTimer = Math.max(r.clothingStallTimer, 6.0);
+          }
+        }
+      }
+    },
   });
 
   function openClothingShop(): void {
     const seller = getStationedClothingSeller();
     if (!nearClothingStall || !seller) return;
     activeClothingStallSeller = seller;
+    seller.clothingStallServingPlayer = true;
+    seller.clothingStallTimer = Math.max(seller.clothingStallTimer, 6.0);
     stopRoasting();
     stopFishing();
     stopMulledWine();
@@ -8694,6 +8711,7 @@ function init(): void {
                 r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
+        r.clothingStallServingPlayer ||
                 r.vehicleTransition
               )
                 continue;
@@ -8806,6 +8824,7 @@ function init(): void {
                 r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
+        r.clothingStallServingPlayer ||
                 r.vehicleTransition
               )
                 continue;
@@ -9588,9 +9607,10 @@ function init(): void {
     activeClothingStallSeller = getStationedClothingSeller();
     if (clothingShopModal.isOpen()) {
       if (activeClothingStallSeller && !isWeddingPhotoActive && !isTalking) {
+        activeClothingStallSeller.clothingStallServingPlayer = true;
         activeClothingStallSeller.clothingStallTimer = Math.max(
           activeClothingStallSeller.clothingStallTimer,
-          5.0
+          6.0
         );
       } else {
         clothingShopModal.close();

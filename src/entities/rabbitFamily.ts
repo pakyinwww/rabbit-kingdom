@@ -431,6 +431,7 @@ export interface RabbitActor {
   clothingStallTimer: number;
   clothingStallLineTimer: number;
   clothingStallCooldown: number;
+  clothingStallServingPlayer: boolean;
   seesawBounceY: number;
   seesawBounceVy: number;
   slidePhase: 'none' | 'climbing' | 'sliding';
@@ -587,6 +588,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       clothingStallTimer: startsAtClothingStall ? 52 : 0,
       clothingStallLineTimer: startsAtClothingStall ? 2.8 : 0,
       clothingStallCooldown: 6 + idx * 1.6,
+      clothingStallServingPlayer: false,
       seesawBounceY: 0,
       seesawBounceVy: 0,
       slidePhase: 'none',
@@ -706,6 +708,7 @@ export function cancelNpcClothingStall(actor: RabbitActor): void {
     actor.clothingStallTimer = 0;
     actor.clothingStallLineTimer = 0;
     actor.clothingStallCooldown = 14 + Math.random() * 14;
+    actor.clothingStallServingPlayer = false;
   }
 }
 
@@ -803,6 +806,7 @@ export function setOnBluebellHit(cb: (actor: RabbitActor) => void): void {
 
 /** Triggers a playful shove from `pusher` knocking `victim` flat onto the grass! */
 export function triggerBunnyShove(pusher: RabbitActor, victim: RabbitActor): void {
+  if (victim.clothingStallServingPlayer) return;
   cancelNpcBbq(victim);
   cancelNpcPond(victim);
   cancelNpcMulledWine(victim);
@@ -1117,11 +1121,13 @@ export function updateRabbitInteractions(
           !a.isOnBus &&
           !a.isOnFerrisWheel &&
           !a.vehicleTransition &&
+          !a.clothingStallServingPlayer &&
           !b.isNpcDriving &&
           !b.isNpcBiking &&
           !b.isOnBus &&
           !b.isOnFerrisWheel &&
-          !b.vehicleTransition
+          !b.vehicleTransition &&
+          !b.clothingStallServingPlayer
         ) {
           cancelNpcBbq(a);
           cancelNpcBbq(b);
@@ -2874,9 +2880,11 @@ export function updateAutonomousRabbit(
         4.5
       );
     }
-    actor.clothingStallTimer -= dt;
-    if (actor.clothingStallTimer <= 0) {
-      cancelNpcClothingStall(actor);
+    if (!actor.clothingStallServingPlayer) {
+      actor.clothingStallTimer -= dt;
+      if (actor.clothingStallTimer <= 0) {
+        cancelNpcClothingStall(actor);
+      }
     }
   } else if (actor.clothingStallState === 'walkingToBrowse') {
     const dx = actor.clothingStallSpotTarget.x - pos.x;
@@ -2912,9 +2920,11 @@ export function updateAutonomousRabbit(
       Math.cos(targetYaw - actor.doll.root.rotation.y)
     );
     actor.doll.root.rotation.y += diff * (1 - Math.exp(-7 * dt));
-    actor.clothingStallTimer -= dt;
-    if (actor.clothingStallTimer <= 0) {
-      cancelNpcClothingStall(actor);
+    if (!actor.clothingStallServingPlayer) {
+      actor.clothingStallTimer -= dt;
+      if (actor.clothingStallTimer <= 0) {
+        cancelNpcClothingStall(actor);
+      }
     }
   } else if (actor.interactionMode !== 'none' && actor.partner) {
     // Face partner and keep cozy hug distance or playful spar distance

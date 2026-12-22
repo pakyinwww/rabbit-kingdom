@@ -474,7 +474,8 @@ export class RedCarpetCatwalkEvent {
         actor.isOnBus ||
         actor.isOnFerrisWheel ||
         actor.vehicleTransition !== null ||
-        actor.isInStallEvent
+        actor.isInStallEvent ||
+        actor.clothingStallServingPlayer
       ) {
         continue;
       }
