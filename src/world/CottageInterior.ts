@@ -25,6 +25,10 @@ export interface CottageInterior {
   sofaSeatPlayer: THREE.Vector3;
   sofaSeatNpc: THREE.Vector3;
   tvSpot: THREE.Vector3;
+  macbookSpot: THREE.Vector3;
+  macbookSeatPos: THREE.Vector3;
+  macbookStandPos: THREE.Vector3;
+  macbookSeatYaw: number;
   diningTableCenter: THREE.Vector3;
   diningSeats: DiningSeatSpot[];
   kitchenCookSpot: THREE.Vector3;
@@ -41,6 +45,8 @@ export interface CottageInterior {
   setRoomStyle: (style: CottageInteriorStyle) => void;
   setTvOn: (on: boolean) => void;
   isTvOn: () => boolean;
+  setMacbookOpen: (open: boolean, instant?: boolean) => void;
+  isMacbookOpen: () => boolean;
   setTreadmillRunning: (running: boolean) => void;
   isTreadmillRunning: () => boolean;
   getColliders: () => CircleCollider[];
@@ -561,6 +567,157 @@ function createMiniPlush(
   return g;
 }
 
+interface MacbookScreenController {
+  texture: THREE.CanvasTexture;
+  drawOff: () => void;
+  drawActive: (t: number) => void;
+}
+
+function createMacbookKeyboardTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#1b1e24';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const rows = 5;
+  const cols = 13;
+  const padX = 10;
+  const padY = 10;
+  const gap = 4;
+  const keyW = (canvas.width - padX * 2 - gap * (cols - 1)) / cols;
+  const keyH = (canvas.height - padY * 2 - gap * (rows - 1)) / rows;
+
+  ctx.fillStyle = '#2d323b';
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (r === rows - 1 && c >= 4 && c <= 8) {
+        if (c === 4) {
+          ctx.fillRect(
+            padX + c * (keyW + gap),
+            padY + r * (keyH + gap),
+            keyW * 5 + gap * 4,
+            keyH
+          );
+        }
+        continue;
+      }
+      ctx.fillRect(padX + c * (keyW + gap), padY + r * (keyH + gap), keyW, keyH);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createMacbookScreenController(): MacbookScreenController {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d')!;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+
+  function drawOff(): void {
+    ctx.fillStyle = '#101218';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    texture.needsUpdate = true;
+  }
+
+  function drawActive(t: number): void {
+    const w = canvas.width;
+    const h = canvas.height;
+
+    // Cozy pastel macOS-style wallpaper gradient
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#ffd4e5');
+    bg.addColorStop(0.52, '#d8c8ff');
+    bg.addColorStop(1, '#b6e3ff');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Top macOS menu bar
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.fillRect(0, 0, w, 14);
+    ctx.fillStyle = '#3b3e47';
+    ctx.beginPath();
+    ctx.arc(10, 7, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(20, 5, 26, 4);
+    ctx.fillRect(54, 5, 20, 4);
+    ctx.fillRect(w - 30, 5, 22, 4);
+
+    // Main cozy window (Notes / Bunny Blog)
+    const wx = 22;
+    const wy = 24;
+    const ww = 152;
+    const wh = 98;
+    ctx.fillStyle = 'rgba(255, 252, 248, 0.94)';
+    ctx.fillRect(wx, wy, ww, wh);
+    ctx.fillStyle = '#eef0f5';
+    ctx.fillRect(wx, wy, ww, 14);
+
+    // Traffic light window buttons
+    const dots = ['#ff5f56', '#ffbd2e', '#27c93f'];
+    dots.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(wx + 10 + i * 10, wy + 7, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Animated typed text lines inside the window
+    const lineWidths = [88, 118, 96, 112, 74];
+    const progress = (t * 0.7) % 1;
+    lineWidths.forEach((lw, idx) => {
+      const ly = wy + 25 + idx * 13;
+      const isLast = idx === lineWidths.length - 1;
+      const drawW = isLast ? Math.max(12, lw * progress) : lw;
+      ctx.fillStyle = idx === 0 ? '#d9789d' : '#7b8394';
+      ctx.fillRect(wx + 12, ly, drawW, 5);
+      if (isLast && Math.floor(t * 2.6) % 2 === 0) {
+        ctx.fillStyle = '#3a82f6';
+        ctx.fillRect(wx + 12 + drawW + 2, ly - 1, 2.5, 7);
+      }
+    });
+
+    // Side photo/widget card on the right
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.fillRect(184, 32, 54, 68);
+    ctx.fillStyle = '#f8c6d8';
+    ctx.fillRect(189, 37, 44, 34);
+    // Tiny bunny silhouette in widget
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(211, 57, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(207, 46, 2.5, 6, -0.15, 0, Math.PI * 2);
+    ctx.ellipse(215, 46, 2.5, 6, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#9aa3b2';
+    ctx.fillRect(191, 78, 38, 4);
+    ctx.fillRect(191, 86, 28, 4);
+
+    // Bottom macOS Dock
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
+    ctx.fillRect(58, h - 20, 140, 15);
+    const dockColors = ['#4da6ff', '#ff7aa2', '#6bd994', '#ffbe55', '#a688fa', '#ff7676'];
+    dockColors.forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(67 + i * 21, h - 17, 13, 9);
+    });
+
+    texture.needsUpdate = true;
+  }
+
+  drawOff();
+  return { texture, drawOff, drawActive };
+}
+
 /**
  * Builds the cozy living room set (Sofa on left wall, TV + TV stand on right wall,
  * light-wood coffee table in the center on the colorful diamond rug, and modern
@@ -574,6 +731,8 @@ function buildLivingRoomFurniture(
   colliders: CircleCollider[];
   setTvOn: (on: boolean) => void;
   isTvOn: () => boolean;
+  setMacbookOpen: (open: boolean, instant?: boolean) => void;
+  isMacbookOpen: () => boolean;
   updateTv: (dt: number, elapsed: number) => void;
 } {
   const group = new THREE.Group();
@@ -1026,9 +1185,160 @@ function buildLivingRoomFurniture(
     new THREE.BoxGeometry(0.09, 0.05, 0.055),
     new THREE.MeshStandardMaterial({ color: '#f04a8c', roughness: 0.45 })
   );
-  hairClip.position.set(0.02, tableH + 0.025, 0.16);
+  hairClip.position.set(0.34, tableH + 0.025, 0.32);
   hairClip.rotation.y = 0.5;
   table.add(hairClip);
+
+  // Sleek aluminum MacBook on the coffee table (opens when in use, closes when idle!)
+  const macbookGroup = new THREE.Group();
+  macbookGroup.position.set(-0.34, tableH, 0.18);
+  macbookGroup.rotation.y = -Math.PI / 2; // local +Z faces -X (toward the sofa & rug floor seat)
+
+  const mbW = 0.5;
+  const mbD = 0.34;
+  const mbBaseH = 0.018;
+  const mbLidH = 0.012;
+  const macbookAluminumMat = new THREE.MeshStandardMaterial({
+    color: '#d2d7df',
+    roughness: 0.24,
+    metalness: 0.78,
+  });
+  const macbookBezelMat = new THREE.MeshStandardMaterial({
+    color: '#15171c',
+    roughness: 0.28,
+    metalness: 0.2,
+  });
+  const macbookTrackpadMat = new THREE.MeshStandardMaterial({
+    color: '#bcc2cc',
+    roughness: 0.2,
+    metalness: 0.65,
+  });
+  const macbookKeyboardMat = new THREE.MeshStandardMaterial({
+    map: createMacbookKeyboardTexture(),
+    roughness: 0.55,
+    metalness: 0.1,
+  });
+  const macbookLogoMat = new THREE.MeshStandardMaterial({
+    color: '#f4f7fb',
+    emissive: '#ffffff',
+    emissiveIntensity: 0.18,
+    roughness: 0.12,
+    metalness: 0.9,
+  });
+  const macbookScreenController = createMacbookScreenController();
+  const macbookScreenMat = new THREE.MeshStandardMaterial({
+    map: macbookScreenController.texture,
+    emissive: new THREE.Color('#ffffff'),
+    emissiveMap: macbookScreenController.texture,
+    emissiveIntensity: 0,
+    roughness: 0.14,
+    metalness: 0.1,
+  });
+
+  // Unibody base deck
+  const mbBase = new THREE.Mesh(new THREE.BoxGeometry(mbW, mbBaseH, mbD), macbookAluminumMat);
+  mbBase.position.y = mbBaseH / 2;
+  mbBase.castShadow = true;
+  mbBase.receiveShadow = true;
+  macbookGroup.add(mbBase);
+
+  // Recessed keyboard & glass trackpad
+  const mbKeyboard = new THREE.Mesh(
+    new THREE.PlaneGeometry(mbW - 0.07, 0.155),
+    macbookKeyboardMat
+  );
+  mbKeyboard.rotation.x = -Math.PI / 2;
+  mbKeyboard.position.set(0, mbBaseH + 0.0012, -0.045);
+  macbookGroup.add(mbKeyboard);
+
+  const mbTrackpad = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.165, 0.098),
+    macbookTrackpadMat
+  );
+  mbTrackpad.rotation.x = -Math.PI / 2;
+  mbTrackpad.position.set(0, mbBaseH + 0.0012, 0.1);
+  macbookGroup.add(mbTrackpad);
+
+  // Dark rear hinge bar
+  const mbHinge = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.008, 0.008, mbW - 0.11, 8),
+    macbookBezelMat
+  );
+  mbHinge.rotation.z = Math.PI / 2;
+  mbHinge.position.set(0, mbBaseH, -mbD / 2 + 0.012);
+  macbookGroup.add(mbHinge);
+
+  // Articulated lid pivot (rotation.x = 0 when closed flat; -Math.PI * 0.60 when open)
+  const macbookLidPivot = new THREE.Group();
+  macbookLidPivot.position.set(0, mbBaseH, -mbD / 2 + 0.012);
+  macbookGroup.add(macbookLidPivot);
+
+  const lidCenterZ = mbD / 2 - 0.012;
+  const mbLidShell = new THREE.Mesh(
+    new THREE.BoxGeometry(mbW, mbLidH, mbD),
+    macbookAluminumMat
+  );
+  mbLidShell.position.set(0, mbLidH / 2, lidCenterZ);
+  mbLidShell.castShadow = true;
+  mbLidShell.receiveShadow = true;
+  macbookLidPivot.add(mbLidShell);
+
+  // Inner black screen bezel (underside of lid, visible when opened)
+  const mbInnerBezel = new THREE.Mesh(
+    new THREE.PlaneGeometry(mbW - 0.016, mbD - 0.018),
+    macbookBezelMat
+  );
+  mbInnerBezel.rotation.x = Math.PI / 2;
+  mbInnerBezel.position.set(0, -0.0008, lidCenterZ);
+  macbookLidPivot.add(mbInnerBezel);
+
+  // Glowing Retina display panel
+  const mbScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(mbW - 0.044, mbD - 0.048),
+    macbookScreenMat
+  );
+  mbScreen.rotation.x = Math.PI / 2;
+  mbScreen.position.set(0, -0.0016, lidCenterZ);
+  macbookLidPivot.add(mbScreen);
+
+  // Cute minimal silver emblem on the outer lid (visible when closed & from behind when open)
+  const mbLogo = new THREE.Mesh(new THREE.CircleGeometry(0.032, 16), macbookLogoMat);
+  mbLogo.rotation.x = -Math.PI / 2;
+  mbLogo.position.set(0, mbLidH + 0.001, lidCenterZ);
+  macbookLidPivot.add(mbLogo);
+
+  table.add(macbookGroup);
+
+  const macbookGlowLight = new THREE.PointLight('#dcecff', 0, 2.8, 1.8);
+  macbookGlowLight.position.set(-0.38, tableH + 0.32, 0.18);
+  table.add(macbookGlowLight);
+
+  let macbookOpen = false;
+  let macbookOpenAmount = 0;
+  let macbookFrameAccum = 0;
+  const MACBOOK_OPEN_ANGLE = -Math.PI * 0.6;
+
+  function syncMacbookVisuals(): void {
+    macbookLidPivot.rotation.x = MACBOOK_OPEN_ANGLE * macbookOpenAmount;
+    const screenFactor = THREE.MathUtils.clamp((macbookOpenAmount - 0.22) / 0.78, 0, 1);
+    macbookScreenMat.emissiveIntensity = screenFactor * 0.92;
+    macbookGlowLight.intensity = screenFactor * 0.42;
+    if (screenFactor <= 0.01) {
+      macbookScreenController.drawOff();
+    }
+  }
+
+  function setMacbookOpen(open: boolean, instant = false): void {
+    macbookOpen = open;
+    macbookFrameAccum = 1;
+    if (instant) {
+      macbookOpenAmount = open ? 1 : 0;
+      if (open) {
+        macbookScreenController.drawActive(0);
+      }
+      syncMacbookVisuals();
+    }
+  }
 
   group.add(table);
   colliders.push({ x: 0.15, z: -0.25, radius: 0.86, height: 0.9 });
@@ -1144,17 +1454,47 @@ function buildLivingRoomFurniture(
   }
 
   function updateTv(dt: number, elapsed: number): void {
-    if (!tvOn) return;
-    tvFrameAccum += dt;
-    if (tvFrameAccum >= 0.085) {
-      tvFrameAccum = 0;
-      tvController.drawMakeupTutorial(elapsed);
-      tvGlowLight.intensity = 0.72 + Math.sin(elapsed * 4.5) * 0.08;
+    if (tvOn) {
+      tvFrameAccum += dt;
+      if (tvFrameAccum >= 0.085) {
+        tvFrameAccum = 0;
+        tvController.drawMakeupTutorial(elapsed);
+        tvGlowLight.intensity = 0.72 + Math.sin(elapsed * 4.5) * 0.08;
+      }
+    }
+
+    const targetOpen = macbookOpen ? 1 : 0;
+    if (Math.abs(macbookOpenAmount - targetOpen) > 0.001) {
+      macbookOpenAmount = THREE.MathUtils.lerp(
+        macbookOpenAmount,
+        targetOpen,
+        1 - Math.exp(-8.5 * dt)
+      );
+      if (Math.abs(macbookOpenAmount - targetOpen) <= 0.002) {
+        macbookOpenAmount = targetOpen;
+      }
+      syncMacbookVisuals();
+    }
+    if (macbookOpenAmount > 0.25) {
+      macbookFrameAccum += dt;
+      if (macbookFrameAccum >= 0.16) {
+        macbookFrameAccum = 0;
+        macbookScreenController.drawActive(elapsed);
+      }
     }
   }
 
   group.visible = false;
-  return { group, backWallGroup, colliders, setTvOn, isTvOn: () => tvOn, updateTv };
+  return {
+    group,
+    backWallGroup,
+    colliders,
+    setTvOn,
+    isTvOn: () => tvOn,
+    setMacbookOpen,
+    isMacbookOpen: () => macbookOpen,
+    updateTv,
+  };
 }
 
 function createWallClockTexture(): THREE.CanvasTexture {
@@ -3153,6 +3493,10 @@ export function buildCottageInterior(): CottageInterior {
   const sofaSeatPlayer = new THREE.Vector3(-3.62, 0.76, 1.05);
   const sofaSeatNpc = new THREE.Vector3(-3.62, 0.76, -0.65);
   const tvSpot = new THREE.Vector3(2.65, 0, -0.35);
+  const macbookSpot = new THREE.Vector3(-1.02, 0, -0.07);
+  const macbookSeatPos = new THREE.Vector3(-1.02, 0.08, -0.07);
+  const macbookStandPos = new THREE.Vector3(-1.26, 0, 0.56);
+  const macbookSeatYaw = Math.PI / 2;
 
   let currentStyle: CottageInteriorStyle = 'bedroom';
   const emptyColliders: CircleCollider[] = [];
@@ -3194,6 +3538,10 @@ export function buildCottageInterior(): CottageInterior {
     sofaSeatPlayer,
     sofaSeatNpc,
     tvSpot,
+    macbookSpot,
+    macbookSeatPos,
+    macbookStandPos,
+    macbookSeatYaw,
     diningTableCenter: kitchenRoom.diningTableCenter,
     diningSeats: kitchenRoom.diningSeats,
     kitchenCookSpot: kitchenRoom.kitchenCookSpot,
@@ -3217,6 +3565,12 @@ export function buildCottageInterior(): CottageInterior {
     },
     isTvOn() {
       return livingRoom.isTvOn();
+    },
+    setMacbookOpen(open: boolean, instant = false) {
+      livingRoom.setMacbookOpen(open, instant);
+    },
+    isMacbookOpen() {
+      return livingRoom.isMacbookOpen();
     },
     setTreadmillRunning(running: boolean) {
       bedroomTreadmill.setRunning(running);

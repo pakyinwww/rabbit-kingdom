@@ -12,6 +12,8 @@ export type Locale = 'zh-TW' | 'en';
 
 export type BbqFoodId = 'marshmallow' | 'sausage' | 'corn' | 'carrot' | 'sweetPotato';
 
+export type DojoRaidSpeaker = 'narrator' | 'blackDog' | 'whiteDog' | 'barnaby' | 'thickFoot';
+
 export interface Translations {
   pageTitle: string;
   appTitle: string;
@@ -214,6 +216,13 @@ export interface Translations {
     proposeStatusWaiting: string;
     proposeStatusRising: string;
     proposeStatusAccepted: string;
+    proposeStageTag: string;
+    proposeStageTitle: string;
+    proposeIntroNarrator: string;
+    proposeIntroLines: Array<{ speaker: 'narrator' | 'bigB'; text: string }>;
+    proposeIntroHint: string;
+    proposeIntroSkip: string;
+    proposeBigBBoardLine: string;
     proposeCallBigBLine: string;
     proposeChunChunComeLine: string;
     proposeChunChunHopInLine: string;
@@ -224,6 +233,40 @@ export interface Translations {
     proposeBottomForgetLines: string[];
     proposeBottomBigBShockLine: string;
     proposeBottomChunChunLeaveLine: string;
+  };
+  dojoRaid: {
+    triggerBtn: string;
+    statusHint: string;
+    stageTag: string;
+    stageTitle: string;
+    continueHint: string;
+    skipBtn: string;
+    speakerNames: Record<DojoRaidSpeaker, string>;
+    storyLines: Array<{ speaker: DojoRaidSpeaker; text: string }>;
+    bubbles: {
+      blackArrival: string;
+      whiteArrival: string;
+      twinAlert: string;
+      whitePlaque: string;
+      blackTaunt: string;
+      barnabyBrave: string;
+      blackStinkAttack: string;
+      barnabyKO: string;
+      heroEnter: string;
+      twinCheer: string;
+      heroSmash: string;
+      whiteShocked: string;
+      heroFlower: string;
+      heroFinish: string;
+      blackKO: string;
+      heroVictory: string;
+      barnabyRecover: string;
+      blackFlee: string;
+      whiteFlee: string;
+    };
+    crowdArriveLines: string[];
+    crowdGaspLines: string[];
+    crowdCheerLines: string[];
   };
   swing: {
     enterPrompt: string;
@@ -317,6 +360,10 @@ export interface Translations {
     tvTurnOnPrompt: string;
     tvTurnOffPrompt: string;
     giantBTvLines: string[];
+    useMacbookPrompt: string;
+    closeMacbookPrompt: string;
+    macbookStatus: string;
+    roseMacbookLines: string[];
     sitDiningPrompt: string;
     standDiningPrompt: string;
     diningStatus: string;
@@ -840,12 +887,23 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '落地啦～上面啲風景真係無得頂！✨',
       ],
       proposeBtn: '求婚 💍 (M)',
-      proposeWaitingBtn: '等蠢蠢趕緊上嚟… 💍',
+      proposeWaitingBtn: '等蠢蠢嚟一齊上… 💍',
       proposeRisingBtn: '準備上頂求婚… 💍✨',
       proposeSuccessBtn: '蠢蠢答應咗！💖💍',
-      proposeStatusWaiting: '蠢蠢跑緊過嚟同大B坐摩天輪 💍',
+      proposeStatusWaiting: '大B喺摩天輪下等緊蠢蠢一齊上 💍',
       proposeStatusRising: '等上到最高點就拎戒指出嚟… 💍✨',
       proposeStatusAccepted: '求婚成功！蠢蠢答應咗大B！💖💍',
+      proposeStageTag: 'SPECIAL EVENT · 人生大關卡',
+      proposeStageTitle: '命運的摩天輪',
+      proposeIntroNarrator: '旁白',
+      proposeIntroLines: [
+        { speaker: 'narrator', text: '這是大B一生中其中重要的一日。' },
+        { speaker: 'narrator', text: '微風輕輕吹過兔兔之眼摩天輪，大B深吸一口氣，悄悄握緊口袋裡準備已久的戒指……' },
+        { speaker: 'bigB', text: '深呼吸……唔好緊張！快啲叫蠢蠢嚟一齊上摩天輪啦！💍' },
+      ],
+      proposeIntroHint: '點擊 / 空白鍵 繼續 ▾',
+      proposeIntroSkip: '略過 (Esc)',
+      proposeBigBBoardLine: '蠢蠢嚟咗啦！我哋一齊上摩天輪！🎡💖',
       proposeCallBigBLine: '蠢蠢！快啲過嚟同我坐摩天輪呀！我有好重要嘅嘢想同你講… 💍',
       proposeChunChunComeLine: '大B叫我呀？嚟緊嚟緊～我即刻跑過嚟！🐾✨',
       proposeChunChunHopInLine: '跳上嚟啦！好險好險～同大B一齊坐摩天輪！🎡💖',
@@ -860,6 +918,101 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ],
       proposeBottomBigBShockLine: '吓？！唔係呀嘛蠢蠢！！你頭先先喺上面答應咗我求婚㗎喎！！😱💍💦',
       proposeBottomChunChunLeaveLine: '哈哈唔緊要啦～有啲肚餓，我去行下搵嘢食先！🐾',
+    },
+    dojoRaid: {
+      triggerBtn: '有人踢館 🥋 (E)',
+      statusHint: '擂台風雲再起！按下觀看電影故事 🎬',
+      stageTag: 'SPECIAL EVENT · 大場面過關',
+      stageTitle: '臭腳門踢館大決戰',
+      continueHint: '點擊 / 空白鍵 繼續 ▾',
+      skipBtn: '略過 (Esc)',
+      speakerNames: {
+        narrator: '旁白',
+        blackDog: '臭腳門·黑狗',
+        whiteDog: '臭腳門·白狗',
+        barnaby: '巨B',
+        thickFoot: '粗腳兔',
+      },
+      storyLines: [
+        {
+          speaker: 'narrator',
+          text: '擂台戰鼓驟響！臭腳門與粗腳門素有爭執——今日臭腳門竟然派出黑白雙犬殺到兔兔王國踢館，全村兔仔一窩蜂湧去擂台圍觀！',
+        },
+        {
+          speaker: 'whiteDog',
+          text: '哼！睇清楚我手上面呢塊牌匾——「兔亞病夫」！粗腳門班縮頭兔，夠膽就企出嚟應戰！',
+        },
+        {
+          speaker: 'blackDog',
+          text: '我係臭腳門主將黑狗！今日白狗負責舉牌，我一隻狗打晒你哋成條村！邊個唔服就上擂台食我臭腳神功！',
+        },
+        {
+          speaker: 'barnaby',
+          text: '本來完全唔關我事……但係為咗維持兔兔王國嘅秩序，我巨B絕對唔容許有人喺度搞事！上擂台迎戰！',
+        },
+        {
+          speaker: 'blackDog',
+          text: '多管閒事！接招啦——「百年老襪·臭腳旋風腿」！！（濃烈臭氣直衝巨B面門，巨B應聲被臭低！）',
+        },
+        {
+          speaker: 'thickFoot',
+          text: '放開巨B！！臭腳門同我哋粗腳門嘅恩怨，唔准搞無辜村民！呢塊「兔亞病夫」牌匾——我今日就一腳踢碎佢！',
+        },
+        {
+          speaker: 'narrator',
+          text: '粗腳兔凌空一記飛腳！「啪嚓」一聲，「兔亞病夫」牌匾當場碎成木屑，白狗嚇到彈開，全村歡聲雷動！',
+        },
+        {
+          speaker: 'thickFoot',
+          text: '想再用臭腳熏低我？早有準備！睇我將鮮花插上鼻哥——花香護體，百臭不侵！！🌸',
+        },
+        {
+          speaker: 'thickFoot',
+          text: '臭腳神功對我無效啦！食我粗腳門正宗絕學——「破臭無影連環腿」！！黑狗應聲倒地！',
+        },
+        {
+          speaker: 'narrator',
+          text: '大場面過關！！臭腳門黑白雙犬夾尾敗走，粗腳兔鼻插鮮花傲立擂台，全村兔仔歡呼慶祝！🎉🥋',
+        },
+      ],
+      bubbles: {
+        blackArrival: '臭腳門殺到！邊個夠膽出嚟！🐾💨',
+        whiteArrival: '快啲睇下我哋帶咗咩牌匾嚟！😏',
+        twinAlert: '唔好啦！係臭腳門啲狗嚟踢館呀！！😱',
+        whitePlaque: '「兔亞病夫」喺度！哈哈哈！🪧',
+        blackTaunt: '上擂台啦！感受下臭腳神功！💨',
+        barnabyBrave: '為咗兔國秩序，我巨B頂住先！💪',
+        blackStinkAttack: '臭腳旋風腿！！熏暈你！！🤢💨',
+        barnabyKO: '好……好臭呀……頂唔順……😵💫',
+        heroEnter: '唔准蝦巨B！粗腳門在此！！🔥',
+        twinCheer: '上呀！！踢爆佢哋塊牌！！🥋',
+        heroSmash: '凌空飛腳——踢碎「兔亞病夫」！！💥',
+        whiteShocked: '呀！！塊牌碎晒啦！！😱',
+        heroFlower: '鮮花插鼻！香噴噴完全唔覺臭～🌸✨',
+        heroFinish: '粗腳無影腳！！收你皮啦黑狗！！🥋💥',
+        blackKO: '嗚呀……臭腳竟然無效……😵',
+        heroVictory: '兔兔王國唔係你哋撒野嘅地方！🏆🌸',
+        barnabyRecover: '咳咳…粗腳兔好嘢！！多謝救場！👏',
+        blackFlee: '撤退撤退！！今次輸得好慘呀！🏃💨',
+        whiteFlee: '等等我呀黑狗！！走佬啦！！😱',
+      },
+      crowdArriveLines: [
+        '有人踢館呀！！快啲去擂台睇！🏃',
+        '係臭腳門啲狗呀！😱',
+        '嘩！全村都跑過嚟啦！👀',
+        '佢哋拎住「兔亞病夫」呀！😠',
+      ],
+      crowdGaspLines: [
+        '呀！！巨B俾佢臭暈咗啦！！😱',
+        '好臭呀隔咁遠都聞到！🤢',
+        '巨B撐住呀！！💦',
+      ],
+      crowdCheerLines: [
+        '粗腳兔好嘢！！踢得好！！🎉',
+        '塊牌碎晒啦！！超型呀！！🔥',
+        '插花落鼻好醒目呀哈哈！🌸',
+        '打低黑狗啦！！萬歲！！🏆',
+      ],
     },
     swing: {
       enterPrompt: '按 E 坐上千秋 🌤️',
@@ -1333,6 +1486,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '學識畫閃閃眼線，下次行紅地毯實贏晒！✨',
         '坐喺梳化一邊睇化粧教學一邊 hea 最寫意～🛋️📺',
         '拍粉底要輕手啲，唔好整亂我靚靚嘅毛毛呀！🐾',
+      ],
+      useMacbookPrompt: '按 E 坐喺地下用 MacBook 💻',
+      closeMacbookPrompt: '按 E 蓋埋 MacBook 起身 💻',
+      macbookStatus: '坐喺地下用緊 MacBook～ 💻✨',
+      roseMacbookLines: [
+        '坐喺地毯上用部 MacBook 最舒服啦～嗒嗒嗒 💻🌹',
+        '等我整理下兔仔王國啲旅行相先～📸✨',
+        '呢個鍵盤打字好順手，我隻垂耳都忍唔住跟住點頭～🐰🎵',
+        '寫緊今日嘅浪漫日記，一陣用完要記得蓋返部機呀！📝💻',
+        '邊坐喺地下上網邊揀下星期嘅蝴蝶結穿搭～🎀✨',
       ],
       sitDiningPrompt: '按 E 坐低一齊食嘢 🍽️',
       standDiningPrompt: '按 E 食飽起身 🍽️',
@@ -2588,9 +2751,20 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       proposeWaitingBtn: 'Waiting for ChunChun… 💍',
       proposeRisingBtn: 'Rising to the top… 💍✨',
       proposeSuccessBtn: 'She said YES! 💖💍',
-      proposeStatusWaiting: 'ChunChun is hurrying to join Big B 💍',
+      proposeStatusWaiting: 'Big B is waiting for ChunChun to board together 💍',
       proposeStatusRising: 'Holding the ring until the very top… 💍✨',
       proposeStatusAccepted: 'ChunChun said YES to Big B! 💖💍',
+      proposeStageTag: 'SPECIAL EVENT · MAJOR CHAPTER',
+      proposeStageTitle: 'The Ferris Wheel of Destiny',
+      proposeIntroNarrator: 'Narrator',
+      proposeIntroLines: [
+        { speaker: 'narrator', text: 'This is one of the most important days of Big B’s life.' },
+        { speaker: 'narrator', text: 'A gentle breeze brushes past the Rabbit Eye Ferris wheel. Big B takes a deep breath and quietly grips the ring tucked in his pocket…' },
+        { speaker: 'bigB', text: 'Deep breath… don’t be nervous! Let’s call ChunChun so we can ride the Ferris wheel together! 💍' },
+      ],
+      proposeIntroHint: 'Click / Space to continue ▾',
+      proposeIntroSkip: 'Skip (Esc)',
+      proposeBigBBoardLine: 'ChunChun’s here! Let’s board the Ferris wheel together! 🎡💖',
       proposeCallBigBLine: 'ChunChun! Come ride the Ferris wheel with me! I have something important to ask… 💍',
       proposeChunChunComeLine: 'Big B is calling me?! Coming right over! 🐾✨',
       proposeChunChunHopInLine: 'Made it! Riding the Ferris wheel with Big B~ 🎡💖',
@@ -2605,6 +2779,101 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ],
       proposeBottomBigBShockLine: 'WHAT?! No way ChunChun!! You JUST said yes to my proposal at the top!! 😱💍💦',
       proposeBottomChunChunLeaveLine: 'Haha never mind~ I’m kinda hungry, gonna go wander around! 🐾',
+    },
+    dojoRaid: {
+      triggerBtn: 'Dojo Raid! 🥋 (E)',
+      statusHint: 'Challengers at the ring! Press for cinematic story 🎬',
+      stageTag: 'SPECIAL EVENT · EPIC SHOWDOWN',
+      stageTitle: 'The Stinky-Foot Dojo Raid',
+      continueHint: 'Click / Space to continue ▾',
+      skipBtn: 'Skip (Esc)',
+      speakerNames: {
+        narrator: 'Narrator',
+        blackDog: 'Stinky-Foot Black Dog',
+        whiteDog: 'Stinky-Foot White Dog',
+        barnaby: 'Barnaby (巨B)',
+        thickFoot: 'Thick-Foot Rabbit',
+      },
+      storyLines: [
+        {
+          speaker: 'narrator',
+          text: 'War drums thunder at the ring! The Stinky-Foot Sect and Thick-Foot Sect have a bitter feud—today two Stinky-Foot dogs storm Rabbit Kingdom, and the entire village rushes to the arena!',
+        },
+        {
+          speaker: 'whiteDog',
+          text: 'Heh! Read this plaque loud and clear—"Sick Bunnies of Rabbit-Asia" (兔亞病夫)! Come out if you dare, Thick-Foot cowards!',
+        },
+        {
+          speaker: 'blackDog',
+          text: 'I am Black Dog of the Stinky-Foot Sect! White Dog holds the plaque while I take on your whole village alone—step up and taste my Stinky-Foot Kung Fu!',
+        },
+        {
+          speaker: 'barnaby',
+          text: 'This feud has nothing to do with me… but to keep order in Rabbit Kingdom, I, Barnaby, will not stand by! Stepping into the ring!',
+        },
+        {
+          speaker: 'blackDog',
+          text: 'Meddling giant! Taste my ultimate—"Century-Old Sock Cyclone Kick"!! (A toxic green stink cloud blasts Barnaby flat onto the mat!)',
+        },
+        {
+          speaker: 'thickFoot',
+          text: 'Leave Barnaby alone!! Settle your grudge with Thick-Foot Sect—and as for that insulting plaque, I am kicking it to splinters right now!',
+        },
+        {
+          speaker: 'narrator',
+          text: 'A blazing flying kick! CRACK! The "兔亞病夫" plaque explodes into wooden splinters! White Dog staggers back in horror as the village erupts in cheers!',
+        },
+        {
+          speaker: 'thickFoot',
+          text: 'Think your stinky feet can drop me too? I came prepared! Watch me plug fragrant flowers right onto my nose—100% stink-proof!! 🌸',
+        },
+        {
+          speaker: 'thickFoot',
+          text: 'Your stink has zero effect! Feel the true power of Thick-Foot Kung Fu—"Fragrant Shadowless Kick"!! Black Dog crashes down KO’d!',
+        },
+        {
+          speaker: 'narrator',
+          text: 'STAGE CLEAR!! The Stinky-Foot dogs flee in defeat while Thick-Foot Rabbit stands victorious with flowers on the nose, hailed by the cheering village! 🎉🥋',
+        },
+      ],
+      bubbles: {
+        blackArrival: 'Stinky-Foot Sect is here! Who dares?! 🐾💨',
+        whiteArrival: 'Look at the plaque we brought! 😏',
+        twinAlert: 'Oh no! The Stinky-Foot dogs are raiding us!! 😱',
+        whitePlaque: 'Behold: "兔亞病夫"! Hahaha! 🪧',
+        blackTaunt: 'Step into the ring and smell defeat! 💨',
+        barnabyBrave: 'For Rabbit Kingdom order, I step up! 💪',
+        blackStinkAttack: 'Stinky Cyclone Kick!! 🤢💨',
+        barnabyKO: 'Ugh… too stinky… can’t breathe… 😵💫',
+        heroEnter: 'Hands off Barnaby! Thick-Foot is here!! 🔥',
+        twinCheer: 'Go!! Smash that plaque!! 🥋',
+        heroSmash: 'Flying Kick—SHATTER THE PLAQUE!! 💥',
+        whiteShocked: 'Aah!! The plaque is in pieces!! 😱',
+        heroFlower: 'Flowers on my nose! Smells amazing~ 🌸✨',
+        heroFinish: 'Thick-Foot Shadowless Kick!! KO!! 🥋💥',
+        blackKO: 'Urgh… my stink attack failed… 😵',
+        heroVictory: 'Rabbit Kingdom stands proud! 🏆🌸',
+        barnabyRecover: 'Cough… way to go, Thick-Foot!! 👏',
+        blackFlee: 'Retreat!! Run for it!! 🏃💨',
+        whiteFlee: 'Wait for me Black Dog!! 😱',
+      },
+      crowdArriveLines: [
+        'Dojo raid!! Run to the ring! 🏃',
+        'It’s the Stinky-Foot dogs!! 😱',
+        'The whole village is gathering! 👀',
+        'How dare they bring that plaque! 😠',
+      ],
+      crowdGaspLines: [
+        'Oh no!! Barnaby got stink-KO’d!! 😱',
+        'Whoa, I can smell it from here! 🤢',
+        'Hang in there Barnaby!! 💦',
+      ],
+      crowdCheerLines: [
+        'Go Thick-Foot!! Awesome kick!! 🎉',
+        'The plaque shattered!! So cool!! 🔥',
+        'Flowers on the nose—pure genius! 🌸',
+        'Black Dog is down!! Hooray!! 🏆',
+      ],
     },
     swing: {
       enterPrompt: 'Press E to Swing 🌤️',
@@ -3067,6 +3336,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Once I master sparkly eyeliner, the red carpet is all mine! ✨',
         'Lounging on the sofa watching makeup tutorials is pure bliss~ 🛋️📺',
         'Gentle taps with the puff—keep my fabulous fur flawless! 🐾',
+      ],
+      useMacbookPrompt: 'Press E to Use MacBook on Floor 💻',
+      closeMacbookPrompt: 'Press E to Close MacBook & Stand 💻',
+      macbookStatus: 'Using the MacBook on the floor~ 💻✨',
+      roseMacbookLines: [
+        'Sitting on the rug with the MacBook is pure cozy bliss~ click-clack 💻🌹',
+        'Sorting through our Rabbit Kingdom travel photos right now~ 📸✨',
+        'This keyboard feels so smooth, even my floppy ear is bobbing along~ 🐰🎵',
+        'Typing up today’s journal—gotta remember to close the lid when I’m done! 📝💻',
+        'Browsing bow styles from the floor like a cozy pro~ 🎀✨',
       ],
       sitDiningPrompt: 'Press E to Sit & Eat 🍽️',
       standDiningPrompt: 'Press E to Stand Up 🍽️',

@@ -289,4 +289,26 @@ export class OrbitFollowCamera {
       this.camera.position.y += Math.cos(this.dizzyPhase * 1.15) * d * 0.08;
     }
   }
+
+  /**
+   * Smoothly guides the camera to a cinematic position and look-at target (e.g., story cutscene).
+   * Keeps internal target synced so returning to normal orbit follow is seamless.
+   */
+  public updateCinematic(
+    desiredCamPos: THREE.Vector3,
+    desiredLookTarget: THREE.Vector3,
+    dt: number,
+    smoothSpeed = 3.2
+  ): void {
+    const alpha = 1 - Math.exp(-smoothSpeed * dt);
+    if (!this.initialized) {
+      this.currentTarget.copy(desiredLookTarget);
+      this.camera.position.copy(desiredCamPos);
+      this.initialized = true;
+    } else {
+      this.currentTarget.lerp(desiredLookTarget, alpha);
+      this.camera.position.lerp(desiredCamPos, alpha);
+    }
+    this.camera.lookAt(this.currentTarget);
+  }
 }

@@ -123,6 +123,8 @@ export interface RabbitAnimationInput {
   cooking?: boolean;
   /** True when 大B is presenting a diamond ring box to propose on the Ferris wheel! */
   proposing?: boolean;
+  /** True when seated on the floor typing on the living room MacBook! */
+  typing?: boolean;
 }
 
 /**
@@ -249,6 +251,7 @@ export class RabbitDoll {
   private flashlightLight: THREE.PointLight | null = null;
   // Lazily created romantic velvet ring box + sparkling diamond ring for 大B's Ferris wheel proposal
   private proposalRingGroup: THREE.Group | null = null;
+  private noseFlowerGroup: THREE.Group | null = null;
   private proposalRingDiamondMat: THREE.MeshStandardMaterial | null = null;
   private proposalRingSparkle: THREE.Mesh | null = null;
   private proposalRingProp = false;
@@ -2460,6 +2463,76 @@ export class RabbitDoll {
     this.smokeGroup.visible = true;
   }
 
+  /** Shows or hides a fragrant flower tucked onto the rabbit's nose (used by 粗腳兔 to block stink!). */
+  public setNoseFlowerVisible(visible: boolean): void {
+    if (!visible) {
+      if (this.noseFlowerGroup) this.noseFlowerGroup.visible = false;
+      return;
+    }
+    if (!this.noseFlowerGroup) {
+      const group = new THREE.Group();
+      // Right on the front nose bridge / nostrils of the rabbit's head
+      group.position.set(0, 0.298, 0.365);
+
+      const stemMat = new THREE.MeshStandardMaterial({ color: '#4f9c4a', roughness: 0.78 });
+      const centerMat = new THREE.MeshStandardMaterial({
+        color: '#ffd94a',
+        emissive: '#5e4300',
+        emissiveIntensity: 0.22,
+        roughness: 0.5,
+      });
+
+      const buildBlossom = (
+        offsetX: number,
+        offsetY: number,
+        rotZ: number,
+        petalHex: string,
+        scale: number
+      ): THREE.Group => {
+        const f = new THREE.Group();
+        f.position.set(offsetX, offsetY, 0.02);
+        f.rotation.set(0.28, offsetX * 1.4, rotZ);
+        f.scale.setScalar(scale);
+
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.08, 6), stemMat);
+        stem.rotation.x = Math.PI / 2;
+        stem.position.z = -0.025;
+        f.add(stem);
+
+        const petalMat = new THREE.MeshStandardMaterial({
+          color: petalHex,
+          emissive: petalHex,
+          emissiveIntensity: 0.12,
+          roughness: 0.62,
+        });
+        const petalGeo = new THREE.SphereGeometry(0.032, 8, 8);
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2;
+          const petal = new THREE.Mesh(petalGeo, petalMat);
+          petal.scale.set(1.0, 1.35, 0.45);
+          petal.position.set(Math.cos(ang) * 0.036, Math.sin(ang) * 0.036, 0.015);
+          petal.rotation.z = ang - Math.PI / 2;
+          f.add(petal);
+        }
+
+        const center = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), centerMat);
+        center.position.z = 0.024;
+        f.add(center);
+        return f;
+      };
+
+      // Two cute fragrant blossoms tucked onto the nose (coral-pink & sunny-lavender)
+      group.add(
+        buildBlossom(-0.048, 0.005, 0.22, '#ff7799', 1.15),
+        buildBlossom(0.048, 0.005, -0.22, '#ffae52', 1.1)
+      );
+
+      this.headGroup.add(group);
+      this.noseFlowerGroup = group;
+    }
+    this.noseFlowerGroup.visible = true;
+  }
+
   /** Shows or hides a romantic open velvet ring box with a sparkling diamond ring in the right paw (lazily built). */
   public setProposalRingVisible(visible: boolean): void {
     this.proposalRingProp = visible;
@@ -3023,6 +3096,7 @@ export class RabbitDoll {
       eating = false,
       cooking = false,
       proposing = false,
+      typing = false,
     } = input;
     const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 3.5);
     const sprintBoost = THREE.MathUtils.clamp((moveFactor - 1.15) / 1.5, 0, 1);
@@ -3419,6 +3493,17 @@ export class RabbitDoll {
         bodyPitch = 0.14;
         headPitch = -0.06;
         headRoll = Math.sin(elapsed * 2.2) * 0.06;
+      } else if (typing) {
+        // Cozy floor-sitting typing pose: both paws tapping rhythmically on the MacBook keyboard!
+        const tapA = Math.sin(elapsed * 13 + this.idleOffset);
+        const tapB = Math.sin(elapsed * 13 + this.idleOffset + Math.PI);
+        leftArmX = -1.42 + tapA * 0.085;
+        rightArmX = -1.42 + tapB * 0.085;
+        leftArmZ = -0.14;
+        rightArmZ = 0.14;
+        bodyPitch = 0.12;
+        headPitch = 0.08 + Math.sin(elapsed * 2.2 + this.idleOffset) * 0.03;
+        headRoll = Math.sin(elapsed * 2.4 + this.idleOffset) * 0.055;
       } else {
         leftArmX = -1.15;
         rightArmX = -1.15;

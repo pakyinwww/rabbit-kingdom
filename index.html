@@ -175,6 +175,11 @@
           <span class="ferris-status" id="ferris-status"></span>
         </div>
 
+        <div class="dojo-raid-prompt hidden" id="dojo-raid-prompt">
+          <button type="button" class="dojo-raid-btn" id="dojo-raid-btn">有人踢館 🥋 (E)</button>
+          <span class="dojo-raid-status" id="dojo-raid-status">擂台風雲再起！按下觀看電影故事 🎬</span>
+        </div>
+
         <div class="cottage-prompt hidden" id="cottage-prompt">
           <button type="button" class="cottage-btn" id="cottage-action-btn">按 E 入屋休息 🏠</button>
           <span class="cottage-status" id="cottage-status"></span>
@@ -195,6 +200,35 @@
 
       <div class="camera-flash" id="camera-flash" aria-hidden="true"></div>
       <div class="dizzy-vignette" id="dizzy-vignette" aria-hidden="true"></div>
+
+      <div class="proposal-cinematic" id="proposal-cinematic" aria-hidden="true">
+        <div class="cinema-vignette"></div>
+        <div class="cinema-bar cinema-bar-top"></div>
+        <div class="cinema-bar cinema-bar-bottom"></div>
+
+        <div class="cinema-stage-banner" id="cinema-stage-banner">
+          <span class="cinema-stage-tag" id="cinema-stage-tag">SPECIAL EVENT · 人生大關卡</span>
+          <div class="cinema-stage-title-row">
+            <span class="cinema-stage-rule"></span>
+            <h2 class="cinema-stage-title" id="cinema-stage-title">命運的摩天輪</h2>
+            <span class="cinema-stage-rule"></span>
+          </div>
+        </div>
+
+        <div class="cinema-dialogue-wrap">
+          <div class="cinema-dialogue-card" id="cinema-dialogue-card" role="dialog" aria-live="polite">
+            <div class="cinema-dialogue-head">
+              <div class="cinema-speaker-badge">
+                <span class="cinema-speaker-icon" id="cinema-speaker-icon">✨</span>
+                <span class="cinema-speaker-name" id="cinema-speaker-name">旁白</span>
+              </div>
+              <button type="button" class="cinema-skip-btn" id="cinema-skip-btn">略過 (Esc)</button>
+            </div>
+            <p class="cinema-dialogue-text" id="cinema-dialogue-text"></p>
+            <div class="cinema-dialogue-hint" id="cinema-dialogue-hint">點擊 / 空白鍵 繼續 ▾</div>
+          </div>
+        </div>
+      </div>
 
       <div class="polaroid-modal hidden" id="polaroid-modal" role="dialog" aria-label="Wedding photo preview">
         <div class="polaroid-card">

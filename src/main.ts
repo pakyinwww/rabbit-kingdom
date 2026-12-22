@@ -41,6 +41,7 @@ import { LampRepairRoutine } from './entities/LampRepairRoutine';
 import { BbqFoodReplaceRoutine } from './entities/BbqFoodReplaceRoutine';
 import { ChristmasStallEvent } from './entities/ChristmasStallEvent';
 import { RedCarpetCatwalkEvent } from './entities/RedCarpetCatwalkEvent';
+import { DojoRaidEvent, type DojoRaidCameraDirective } from './entities/DojoRaidEvent';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
 import {
@@ -252,6 +253,17 @@ function init(): void {
   );
   const stallEvent = new ChristmasStallEvent(rabbits, village.christmasStall, village.colliders);
   const catwalkEvent = new RedCarpetCatwalkEvent(rabbits, village.colliders);
+  const dojoRaidEvent = new DojoRaidEvent(
+    scene,
+    village.boxingRingCenter,
+    village.boxingStageTopCenter,
+    rabbits,
+    village.colliders,
+    () => {
+      cameraFlashEl.classList.add('active');
+      window.setTimeout(() => cameraFlashEl.classList.remove('active'), 160);
+    }
+  );
   const mulledWineSpots = getChristmasStallDrinkSpots();
   const clothingStallSellerSpot = getClothingStallSellerSpot();
   const clothingStallBrowseSpots = getClothingStallBrowseSpots();
@@ -275,6 +287,7 @@ function init(): void {
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
       isPlayerOnFerrisWheel() ||
+      isPlayerInProposalGroundWait() ||
       player.vehicleTransition
     )
       return;
@@ -475,6 +488,9 @@ function init(): void {
   const ferrisBoardAllBtn = document.getElementById('ferris-board-all-btn') as HTMLButtonElement;
   const ferrisUnloadBtn = document.getElementById('ferris-unload-btn') as HTMLButtonElement;
   const ferrisStatusEl = document.getElementById('ferris-status') as HTMLElement;
+  const dojoRaidPromptEl = document.getElementById('dojo-raid-prompt') as HTMLElement;
+  const dojoRaidBtn = document.getElementById('dojo-raid-btn') as HTMLButtonElement;
+  const dojoRaidStatusEl = document.getElementById('dojo-raid-status') as HTMLElement;
   const cottagePromptEl = document.getElementById('cottage-prompt') as HTMLElement;
   const cottageActionBtn = document.getElementById('cottage-action-btn') as HTMLButtonElement;
   const cottageStatusEl = document.getElementById('cottage-status') as HTMLElement;
@@ -486,8 +502,18 @@ function init(): void {
   const photoSnapBtn = document.getElementById('photo-snap-btn') as HTMLButtonElement;
   const photoInviteBtn = document.getElementById('photo-invite-btn') as HTMLButtonElement;
   const photoStatusEl = document.getElementById('photo-status') as HTMLElement;
+  const appEl = document.getElementById('app') as HTMLElement;
   const cameraFlashEl = document.getElementById('camera-flash') as HTMLElement;
   const dizzyVignetteEl = document.getElementById('dizzy-vignette') as HTMLElement;
+  const proposalCinematicEl = document.getElementById('proposal-cinematic') as HTMLElement;
+  const cinemaStageTagEl = document.getElementById('cinema-stage-tag') as HTMLElement;
+  const cinemaStageTitleEl = document.getElementById('cinema-stage-title') as HTMLElement;
+  const cinemaDialogueCardEl = document.getElementById('cinema-dialogue-card') as HTMLElement;
+  const cinemaSpeakerIconEl = document.getElementById('cinema-speaker-icon') as HTMLElement;
+  const cinemaSpeakerNameEl = document.getElementById('cinema-speaker-name') as HTMLElement;
+  const cinemaDialogueTextEl = document.getElementById('cinema-dialogue-text') as HTMLElement;
+  const cinemaDialogueHintEl = document.getElementById('cinema-dialogue-hint') as HTMLElement;
+  const cinemaSkipBtn = document.getElementById('cinema-skip-btn') as HTMLButtonElement;
   const polaroidModalEl = document.getElementById('polaroid-modal') as HTMLElement;
   const polaroidImgEl = document.getElementById('polaroid-img') as HTMLImageElement;
   const polaroidCaptionEl = document.getElementById('polaroid-caption') as HTMLElement;
@@ -710,6 +736,7 @@ function init(): void {
       isRoasting ||
       isFishing ||
       isPlayerOnFerrisWheel() ||
+      isPlayerInProposalGroundWait() ||
       playerSlidePhase !== 'none' ||
       player.vehicleTransition
     ) {
@@ -988,6 +1015,7 @@ function init(): void {
       isRoasting ||
       isFishing ||
       isPlayerOnFerrisWheel() ||
+      isPlayerInProposalGroundWait() ||
       playerSlidePhase !== 'none' ||
       playerSpinnerSeatIndex >= 0 ||
       playerSwingSeatIndex >= 0 ||
@@ -1085,6 +1113,7 @@ function init(): void {
   let isSleeping = false;
   let isRunningTreadmill = false;
   let isSittingOnSofa = false;
+  let isUsingMacbook = false;
   let isSittingInChiefChair = false;
   let isSittingInLobbySofa = false;
   let isUsingToilet = false;
@@ -1100,6 +1129,7 @@ function init(): void {
   let nearTreadmill = false;
   let nearSofa = false;
   let nearTv = false;
+  let nearMacbook = false;
   let nearChiefDesk = false;
   let nearLobbyReception = false;
   let nearLobbySofa = false;
@@ -1137,6 +1167,12 @@ function init(): void {
   let sofaNpcLineIndex = 0;
   const sofaNpcSavedOutdoorPos = new THREE.Vector3();
   let sofaNpcSavedOutdoorYaw = 0;
+  const macbookNpcIndex = rabbits.findIndex((r) => r.doll.config.id === 'shaggy');
+  let macbookNpcUsing = false;
+  let macbookNpcLineTimer = 0;
+  let macbookNpcLineIndex = 0;
+  const macbookNpcSavedOutdoorPos = new THREE.Vector3();
+  let macbookNpcSavedOutdoorYaw = 0;
   const kitchenDinerIndices = ['heartie', 'willow', 'bluebell']
     .map((id) => rabbits.findIndex((r) => r.doll.config.id === id))
     .filter((idx) => idx >= 0);
@@ -1285,6 +1321,37 @@ function init(): void {
   function toggleLivingTv(): void {
     if (!isIndoors || !currentCottageIsLiving) return;
     interior.setTvOn(!interior.isTvOn());
+    updateCottageHudText();
+  }
+
+  function placeActorOnMacbookFloor(actor: RabbitActor): void {
+    const scale = actor.doll.config.scale ?? 1;
+    const seat = interior.macbookSeatPos;
+    actor.doll.root.position.set(seat.x, seat.y - 0.36 * scale, seat.z);
+    actor.doll.root.rotation.set(0, interior.macbookSeatYaw, 0);
+  }
+
+  function startUsingMacbook(): void {
+    if (!isIndoors || !currentCottageIsLiving || isUsingMacbook || macbookNpcUsing) return;
+    isUsingMacbook = true;
+    const actor = rabbits[activeIndex];
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    placeActorOnMacbookFloor(actor);
+    actor.doll.setSelected(false);
+    interior.setMacbookOpen(true);
+    updateCottageHudText();
+  }
+
+  function stopUsingMacbook(): void {
+    if (!isUsingMacbook) return;
+    isUsingMacbook = false;
+    const actor = rabbits[activeIndex];
+    actor.doll.root.position.copy(interior.macbookStandPos);
+    actor.doll.root.rotation.set(0, interior.macbookSeatYaw, 0);
+    actor.doll.setSelected(true);
+    interior.setMacbookOpen(false);
     updateCottageHudText();
   }
 
@@ -1561,6 +1628,7 @@ function init(): void {
     isRunningTreadmill = false;
     interior.setTreadmillRunning(false);
     isSittingOnSofa = false;
+    isUsingMacbook = false;
     isSittingInChiefChair = false;
     isSittingInLobbySofa = false;
     isUsingToilet = false;
@@ -1572,6 +1640,7 @@ function init(): void {
     nearBathtub = false;
     nearSofa = false;
     nearTv = false;
+    nearMacbook = false;
     nearChiefDesk = false;
     nearLobbyReception = false;
     nearLobbySofa = false;
@@ -1584,6 +1653,7 @@ function init(): void {
     playerGymCombo = 0;
     gymNpcTrainees = [];
     sofaNpcWatchingTv = false;
+    macbookNpcUsing = false;
     kitchenNpcDiners = [];
     kitchenChefCooking = false;
     chiefNpcAtDesk = false;
@@ -1674,8 +1744,23 @@ function init(): void {
           // Even when Say my name isn't here, the TV is sometimes already playing the Bunny Makeup Tutorial
           interior.setTvOn(Math.random() < 0.55);
         }
+        // Sometimes ROSE (shaggy) sits on the floor using the MacBook on the coffee table!
+        if (macbookNpcIndex >= 0 && activeIndex !== macbookNpcIndex && Math.random() < 0.6) {
+          const rose = rabbits[macbookNpcIndex];
+          macbookNpcUsing = true;
+          macbookNpcSavedOutdoorPos.copy(rose.doll.root.position);
+          macbookNpcSavedOutdoorYaw = rose.doll.root.rotation.y;
+          rose.doll.root.visible = true;
+          placeActorOnMacbookFloor(rose);
+          rose.doll.setSelected(false);
+          macbookNpcLineTimer = 2.6;
+          interior.setMacbookOpen(true, true);
+        } else {
+          interior.setMacbookOpen(false, true);
+        }
       } else if (currentCottageIsKitchen) {
         interior.setTvOn(false);
+        interior.setMacbookOpen(false, true);
         // Sometimes 大B (heartie), 蠢蠢 (willow), and/or 訓覺兔 (bluebell) are sitting at the dining table eating!
         const availableDiners = kitchenDinerIndices.filter((idx) => idx !== activeIndex);
         if (availableDiners.length > 0 && Math.random() < 0.78) {
@@ -1800,6 +1885,13 @@ function init(): void {
       chloe.doll.root.rotation.set(0, sofaNpcSavedOutdoorYaw, 0);
       sofaNpcWatchingTv = false;
     }
+    if (macbookNpcUsing && macbookNpcIndex >= 0) {
+      const rose = rabbits[macbookNpcIndex];
+      rose.doll.root.position.copy(macbookNpcSavedOutdoorPos);
+      rose.doll.root.rotation.set(0, macbookNpcSavedOutdoorYaw, 0);
+      macbookNpcUsing = false;
+    }
+    isUsingMacbook = false;
     if (chiefNpcAtDesk && chiefNpcIndex >= 0) {
       dialogueBox.close();
       const chief = rabbits[chiefNpcIndex];
@@ -1808,6 +1900,7 @@ function init(): void {
       chiefNpcAtDesk = false;
     }
     interior.setTvOn(false);
+    interior.setMacbookOpen(false, true);
     isIndoors = false;
     currentIndoorKind = 'cottage';
     currentCottageHasBed = false;
@@ -1822,6 +1915,7 @@ function init(): void {
     nearTreadmill = false;
     nearSofa = false;
     nearTv = false;
+    nearMacbook = false;
     nearChiefDesk = false;
     nearLobbyReception = false;
     nearLobbySofa = false;
@@ -1913,6 +2007,8 @@ function init(): void {
         stopTreadmill();
       } else if (isSittingOnSofa) {
         standFromSofa();
+      } else if (isUsingMacbook) {
+        stopUsingMacbook();
       } else if (playerDiningSeatIndex >= 0) {
         standFromDiningTable();
       } else if (isUsingToilet) {
@@ -1923,6 +2019,8 @@ function init(): void {
         startSleeping();
       } else if (nearTreadmill) {
         startTreadmill();
+      } else if (nearMacbook) {
+        startUsingMacbook();
       } else if (nearSofa) {
         sitOnSofa();
       } else if (nearClockDoor) {
@@ -2007,6 +2105,9 @@ function init(): void {
         cottageStatusEl.textContent = interior.isTvOn()
           ? tr.cottage.sofaWatchingStatus
           : tr.cottage.sofaRelaxStatus;
+      } else if (isUsingMacbook) {
+        cottageActionBtn.textContent = tr.cottage.closeMacbookPrompt;
+        cottageStatusEl.textContent = tr.cottage.macbookStatus;
       } else if (playerDiningSeatIndex >= 0) {
         cottageActionBtn.textContent = tr.cottage.standDiningPrompt;
         cottageStatusEl.textContent = tr.cottage.diningStatus;
@@ -2021,6 +2122,9 @@ function init(): void {
         cottageStatusEl.textContent = '';
       } else if (nearTreadmill) {
         cottageActionBtn.textContent = tr.cottage.runTreadmillPrompt;
+        cottageStatusEl.textContent = '';
+      } else if (nearMacbook) {
+        cottageActionBtn.textContent = tr.cottage.useMacbookPrompt;
         cottageStatusEl.textContent = '';
       } else if (nearSofa) {
         cottageActionBtn.textContent = tr.cottage.sitSofaPrompt;
@@ -3329,6 +3433,7 @@ function init(): void {
   // --- 大B (heartie) Romantic Ferris Wheel Proposal to 蠢蠢 (willow) ---
   type FerrisProposalPhase =
     | 'idle'
+    | 'intro'
     | 'calling'
     | 'boarding'
     | 'rising'
@@ -3343,6 +3448,10 @@ function init(): void {
     capsuleIndex: number;
     timer: number;
     subStage: number;
+    introLineIndex: number;
+    introRevealedChars: number;
+    introCharAccum: number;
+    introFullText: string;
   }
 
   const ferrisProposal: FerrisProposalState = {
@@ -3352,7 +3461,191 @@ function init(): void {
     capsuleIndex: -1,
     timer: 0,
     subStage: 0,
+    introLineIndex: 0,
+    introRevealedChars: 0,
+    introCharAccum: 0,
+    introFullText: '',
   };
+
+  const proposalCinemaCamPos = new THREE.Vector3();
+  const proposalCinemaLookAt = new THREE.Vector3();
+
+  function isPlayerInProposalGroundWait(): boolean {
+    return (
+      ferrisProposal.bigB === rabbits[activeIndex] &&
+      (ferrisProposal.phase === 'intro' || ferrisProposal.phase === 'calling')
+    );
+  }
+
+  function isProposalCinematicActive(): boolean {
+    return ferrisProposal.phase === 'intro';
+  }
+
+  function renderProposalIntroLine(instantReveal = false): void {
+    const tr = t();
+    const lines = tr.ferris.proposeIntroLines;
+    const idx = Math.min(ferrisProposal.introLineIndex, Math.max(0, lines.length - 1));
+    const line = lines[idx];
+    if (!line) return;
+
+    cinemaStageTagEl.textContent = tr.ferris.proposeStageTag;
+    cinemaStageTitleEl.textContent = tr.ferris.proposeStageTitle;
+    cinemaDialogueHintEl.textContent = tr.ferris.proposeIntroHint;
+    cinemaSkipBtn.textContent = tr.ferris.proposeIntroSkip;
+
+    const isBigBSpeaking = line.speaker === 'bigB';
+    cinemaDialogueCardEl.classList.toggle('bigb-speaking', isBigBSpeaking);
+    cinemaSpeakerIconEl.textContent = isBigBSpeaking ? '💍' : '✨';
+    cinemaSpeakerNameEl.textContent = isBigBSpeaking
+      ? (tr.rabbitNames['heartie'] ?? '大B')
+      : tr.ferris.proposeIntroNarrator;
+
+    ferrisProposal.introFullText = line.text;
+    if (instantReveal) {
+      ferrisProposal.introRevealedChars = line.text.length;
+      ferrisProposal.introCharAccum = line.text.length;
+      cinemaDialogueTextEl.textContent = line.text;
+    } else {
+      ferrisProposal.introRevealedChars = 0;
+      ferrisProposal.introCharAccum = 0;
+      cinemaDialogueTextEl.textContent = '';
+    }
+  }
+
+  function closeProposalCinematicOverlay(): void {
+    proposalCinematicEl.classList.remove('active');
+    proposalCinematicEl.setAttribute('aria-hidden', 'true');
+    appEl.classList.remove('cinematic-mode');
+  }
+
+  function finishProposalIntro(): void {
+    if (ferrisProposal.phase !== 'intro') return;
+    closeProposalCinematicOverlay();
+
+    const bigB = ferrisProposal.bigB;
+    const chunchun = ferrisProposal.chunchun;
+    if (!bigB || !chunchun) {
+      cancelFerrisProposal(false);
+      return;
+    }
+
+    const tr = t().ferris;
+    ferrisProposal.phase = 'calling';
+    ferrisProposal.timer = 0;
+    bigB.dialogueCloud.showTemporaryLine(tr.proposeCallBigBLine, 3.8);
+    chunchun.dialogueCloud.showTemporaryLine(tr.proposeChunChunComeLine, 3.6);
+    updateFerrisHudText();
+  }
+
+  function advanceProposalIntro(): void {
+    if (ferrisProposal.phase !== 'intro') return;
+    if (ferrisProposal.introRevealedChars < ferrisProposal.introFullText.length) {
+      ferrisProposal.introRevealedChars = ferrisProposal.introFullText.length;
+      cinemaDialogueTextEl.textContent = ferrisProposal.introFullText;
+      return;
+    }
+    const lines = t().ferris.proposeIntroLines;
+    if (ferrisProposal.introLineIndex + 1 < lines.length) {
+      ferrisProposal.introLineIndex++;
+      renderProposalIntroLine(false);
+    } else {
+      finishProposalIntro();
+    }
+  }
+
+  cinemaDialogueCardEl.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('.cinema-skip-btn')) return;
+    if (dojoRaidEvent.isActive()) {
+      advanceDojoRaid();
+      return;
+    }
+    advanceProposalIntro();
+  });
+  cinemaSkipBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (dojoRaidEvent.isActive()) {
+      closeDojoRaid();
+      return;
+    }
+    finishProposalIntro();
+  });
+
+  // --- Boxing Ring "有人踢館" (Stinky-Foot Sect Dojo Raid) Movie Event ---
+  let nearBoxingRingRaid = false;
+  let lastDojoRaidCam: DojoRaidCameraDirective | null = null;
+
+  function updateDojoRaidHudText(): void {
+    const tr = t().dojoRaid;
+    dojoRaidBtn.textContent = tr.triggerBtn;
+    dojoRaidStatusEl.textContent = tr.statusHint;
+  }
+
+  function syncDojoRaidOverlay(): void {
+    if (!dojoRaidEvent.isActive()) return;
+    const tr = t().dojoRaid;
+    const state = dojoRaidEvent.getDialogueState();
+
+    cinemaStageTagEl.textContent = tr.stageTag;
+    cinemaStageTitleEl.textContent = tr.stageTitle;
+    cinemaDialogueHintEl.textContent = tr.continueHint;
+    cinemaSkipBtn.textContent = tr.skipBtn;
+
+    const iconMap: Record<typeof state.speaker, string> = {
+      narrator: '🎬',
+      blackDog: '🐕‍🦺',
+      whiteDog: '🪧',
+      barnaby: '🐰',
+      thickFoot: '🥋',
+    };
+    cinemaDialogueCardEl.classList.toggle('bigb-speaking', state.speaker === 'thickFoot');
+    cinemaSpeakerIconEl.textContent = iconMap[state.speaker];
+    cinemaSpeakerNameEl.textContent = tr.speakerNames[state.speaker];
+    cinemaDialogueTextEl.textContent = state.text;
+  }
+
+  function startDojoRaid(): void {
+    if (dojoRaidEvent.isActive() || isProposalCinematicActive() || isIndoors) return;
+    if (dialogueBox.isOpen()) dialogueBox.close();
+    if (isWeddingPhotoActive) exitWeddingPhoto();
+    if (ferrisProposal.phase !== 'idle') cancelFerrisProposal(false);
+    catwalkEvent.cancelAll();
+
+    dojoRaidEvent.start(() => {
+      for (const r of rabbits) {
+        lampRepair.cancel(r);
+        bbqReplace.cancel(r);
+      }
+    });
+
+    proposalCinematicEl.classList.add('dojo-raid-theme', 'active');
+    proposalCinematicEl.setAttribute('aria-hidden', 'false');
+    appEl.classList.add('cinematic-mode');
+    syncDojoRaidOverlay();
+  }
+
+  function closeDojoRaid(): void {
+    if (!dojoRaidEvent.isActive()) return;
+    dojoRaidEvent.stop();
+    lastDojoRaidCam = null;
+    proposalCinematicEl.classList.remove('active', 'dojo-raid-theme');
+    proposalCinematicEl.setAttribute('aria-hidden', 'true');
+    appEl.classList.remove('cinematic-mode');
+  }
+
+  function advanceDojoRaid(): void {
+    if (!dojoRaidEvent.isActive()) return;
+    const stillActive = dojoRaidEvent.advance();
+    if (!stillActive) {
+      lastDojoRaidCam = null;
+      proposalCinematicEl.classList.remove('active', 'dojo-raid-theme');
+      proposalCinematicEl.setAttribute('aria-hidden', 'true');
+      appEl.classList.remove('cinematic-mode');
+      return;
+    }
+    syncDojoRaidOverlay();
+  }
+
+  dojoRaidBtn.addEventListener('click', startDojoRaid);
 
   function isCapsuleAtTop(capsuleIndex: number, toleranceRad = 0.34): boolean {
     const ang = village.londonEye.getCapsuleWorldAngle(capsuleIndex);
@@ -3364,14 +3657,16 @@ function init(): void {
 
   function cancelFerrisProposal(keepChunchunOnWheel = false): void {
     if (ferrisProposal.phase === 'idle') return;
+    closeProposalCinematicOverlay();
     if (ferrisProposal.bigB) {
       ferrisProposal.bigB.doll.setProposalRingVisible(false);
     }
+    const wasGroundPhase = ferrisProposal.phase === 'intro' || ferrisProposal.phase === 'calling';
     if (
       ferrisProposal.chunchun &&
-      (!keepChunchunOnWheel || ferrisProposal.phase === 'calling')
+      (!keepChunchunOnWheel || wasGroundPhase)
     ) {
-      if (ferrisProposal.phase === 'calling') {
+      if (wasGroundPhase) {
         ferrisProposal.chunchun.isOnFerrisWheel = false;
         ferrisProposal.chunchun.velocity.set(0, 0, 0);
         ferrisProposal.chunchun.pauseTimer = 0.6;
@@ -3385,6 +3680,10 @@ function init(): void {
     ferrisProposal.capsuleIndex = -1;
     ferrisProposal.timer = 0;
     ferrisProposal.subStage = 0;
+    ferrisProposal.introLineIndex = 0;
+    ferrisProposal.introRevealedChars = 0;
+    ferrisProposal.introCharAccum = 0;
+    ferrisProposal.introFullText = '';
     updateFerrisHudText();
   }
 
@@ -3392,99 +3691,78 @@ function init(): void {
     if (ferrisProposal.phase !== 'idle') return;
     const activeActor = rabbits[activeIndex];
     if (!activeActor || activeActor.doll.config.id !== 'heartie') return;
-    if (!isPlayerOnFerrisWheel()) return;
-    const bigBState = ferrisRiders.get(activeActor);
-    if (!bigBState || bigBState.capsuleIndex < 0) return;
+    if (
+      isPlayerOnFerrisWheel() ||
+      !nearFerrisWheel ||
+      isIndoors ||
+      isDriving ||
+      isBiking ||
+      playerBusRole !== 'none' ||
+      isWeddingPhotoActive ||
+      dialogueBox.isOpen()
+    ) {
+      return;
+    }
 
     const chunchun = rabbits.find((r) => r.doll.config.id === 'willow');
     if (!chunchun) return;
+
+    if (isRoasting) stopRoasting();
+    if (isFishing) stopFishing();
+    stopMulledWine();
+    playerSlidePhase = 'none';
 
     // Resume gentle rotation if the wheel was paused so they actually reach the top & bottom!
     if (village.londonEye.getSpeedMode() === 'paused') {
       village.londonEye.setSpeedMode('normal');
     }
 
-    const tr = t().ferris;
-    const targetCap = bigBState.capsuleIndex;
+    // Detach 蠢蠢 from whatever she was doing (place on exit deck if she was riding the wheel!)
     const existingChunchunState = ferrisRiders.get(chunchun);
-
-    // If another NPC is sharing 大B's capsule, politely relocate them so 蠢蠢 sits right beside 大B!
-    for (const [otherActor, otherSt] of ferrisRiders.entries()) {
-      if (
-        otherActor !== activeActor &&
-        otherActor !== chunchun &&
-        otherSt.capsuleIndex === targetCap &&
-        (otherSt.phase === 'riding' || otherSt.phase === 'boarding')
-      ) {
-        let altCap = village.londonEye.findClosestBottomCapsule(
-          (idx) => idx !== targetCap && countCapsuleRiders(idx) === 0
-        );
-        if (altCap < 0) {
-          altCap = village.londonEye.findClosestBottomCapsule(
-            (idx) => idx !== targetCap && findFreeSeatInCapsule(idx) >= 0
-          );
-        }
-        if (altCap >= 0) {
-          const altSeat = findFreeSeatInCapsule(altCap);
-          if (altSeat !== -1) {
-            otherSt.capsuleIndex = altCap;
-            otherSt.seatIndex = altSeat;
-          } else {
-            detachNpcFromFerrisWheel(otherActor, true);
-          }
-        } else {
-          detachNpcFromFerrisWheel(otherActor, true);
-        }
-      }
+    const chunchunWasAboard =
+      existingChunchunState !== undefined &&
+      (existingChunchunState.phase === 'riding' || existingChunchunState.phase === 'boarding');
+    detachNpcFromFerrisWheel(chunchun, chunchunWasAboard);
+    detachNpcForPhoto(chunchun);
+    cancelNpcBbq(chunchun);
+    cancelNpcPark(chunchun);
+    cancelNpcPond(chunchun);
+    cancelNpcMulledWine(chunchun);
+    cancelNpcClothingStall(chunchun);
+    if (chunchun.interactionMode !== 'none' || chunchun.inRingMatch) {
+      clearInteraction(chunchun, false);
     }
+    chunchun.inRingMatch = false;
+    chunchun.ringState = 'none';
+    chunchun.chapelDutyActive = false;
+    chunchun.knockedDownTimer = 0;
+    chunchun.kungfuPose = 'none';
+    chunchun.kungfuTimer = 0;
+    chunchun.laiseeTimer = 0;
+    chunchun.laiseeTargetPos = null;
+    chunchun.flyTimer = 0;
+    chunchun.pauseTimer = 0;
+    chunchun.velocity.set(0, 0, 0);
+    chunchun.verticalVelocity = 0;
+    chunchun.isGrounded = true;
+    chunchun.isOnFerrisWheel = true;
+
+    activeActor.velocity.set(0, 0, 0);
+    activeActor.verticalVelocity = 0;
+    activeActor.isGrounded = true;
 
     ferrisProposal.bigB = activeActor;
     ferrisProposal.chunchun = chunchun;
-    ferrisProposal.capsuleIndex = targetCap;
+    ferrisProposal.capsuleIndex = -1;
     ferrisProposal.timer = 0;
     ferrisProposal.subStage = 0;
+    ferrisProposal.phase = 'intro';
+    ferrisProposal.introLineIndex = 0;
 
-    if (
-      existingChunchunState &&
-      existingChunchunState.capsuleIndex === targetCap &&
-      (existingChunchunState.phase === 'riding' || existingChunchunState.phase === 'boarding')
-    ) {
-      // 蠢蠢 is already in 大B's capsule!
-      existingChunchunState.invitedByPlayer = true;
-      existingChunchunState.rideTimer = 999;
-      ferrisProposal.phase = existingChunchunState.phase === 'boarding' ? 'boarding' : 'rising';
-      activeActor.dialogueCloud.showTemporaryLine(tr.proposeCallBigBLine, 3.6);
-    } else {
-      // Detach 蠢蠢 from whatever she was doing (even another capsule or queue) and summon her over!
-      detachNpcFromFerrisWheel(chunchun, false);
-      detachNpcForPhoto(chunchun);
-      cancelNpcBbq(chunchun);
-      cancelNpcPark(chunchun);
-      cancelNpcPond(chunchun);
-      cancelNpcMulledWine(chunchun);
-      cancelNpcClothingStall(chunchun);
-      if (chunchun.interactionMode !== 'none' || chunchun.inRingMatch) {
-        clearInteraction(chunchun, false);
-      }
-      chunchun.inRingMatch = false;
-      chunchun.ringState = 'none';
-      chunchun.chapelDutyActive = false;
-      chunchun.knockedDownTimer = 0;
-      chunchun.kungfuPose = 'none';
-      chunchun.kungfuTimer = 0;
-      chunchun.laiseeTimer = 0;
-      chunchun.laiseeTargetPos = null;
-      chunchun.flyTimer = 0;
-      chunchun.pauseTimer = 0;
-      chunchun.velocity.set(0, 0, 0);
-      chunchun.verticalVelocity = 0;
-      chunchun.isGrounded = true;
-      chunchun.isOnFerrisWheel = true;
-
-      ferrisProposal.phase = 'calling';
-      activeActor.dialogueCloud.showTemporaryLine(tr.proposeCallBigBLine, 3.8);
-      chunchun.dialogueCloud.showTemporaryLine(tr.proposeChunChunComeLine, 3.6);
-    }
+    renderProposalIntroLine(false);
+    proposalCinematicEl.classList.add('active');
+    proposalCinematicEl.setAttribute('aria-hidden', 'false');
+    appEl.classList.add('cinematic-mode');
     updateFerrisHudText();
   }
 
@@ -3552,7 +3830,11 @@ function init(): void {
     ferrisToggleBtn.textContent = playerRiding ? tr.exitPrompt : tr.enterPrompt;
 
     const isBigB = activeActor.doll.config.id === 'heartie';
-    const showProposeBtn = playerRiding && isBigB;
+    const canStartProposal = isBigB && !playerRiding && nearFerrisWheel && ferrisProposal.phase === 'idle';
+    const proposalActiveOnHud =
+      isBigB && ferrisProposal.phase !== 'idle' && ferrisProposal.phase !== 'intro';
+    const showProposeBtn = canStartProposal || proposalActiveOnHud;
+    ferrisToggleBtn.disabled = isBigB && ferrisProposal.phase === 'calling';
     ferrisProposeBtn.classList.toggle('hidden', !showProposeBtn);
     if (showProposeBtn) {
       if (ferrisProposal.phase === 'idle') {
@@ -3625,6 +3907,8 @@ function init(): void {
             ? `${tr.heightLabel} ${h}m · ${tr.queueStatus} ${queuedCount}`
             : `${tr.heightLabel} ${h}m ✨`;
       }
+    } else if (isBigB && ferrisProposal.phase === 'calling') {
+      ferrisStatusEl.textContent = tr.proposeStatusWaiting;
     } else if (queuedCount > 0) {
       ferrisStatusEl.textContent = `${tr.queueStatus} ${queuedCount} 🎡`;
     } else {
@@ -3635,6 +3919,7 @@ function init(): void {
   function enterFerrisWheelAsPlayer(): void {
     if (
       isPlayerOnFerrisWheel() ||
+      isPlayerInProposalGroundWait() ||
       playerSpinnerSeatIndex >= 0 ||
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
@@ -3912,28 +4197,174 @@ function init(): void {
       }
     }
 
-    // Handle 大B's Ferris wheel proposal: 蠢蠢 hurries over and leaps right into 大B's capsule!
-    if (ferrisProposal.phase === 'calling' && ferrisProposal.chunchun && ferrisProposal.bigB) {
+    // Handle 大B's Ferris wheel proposal intro ("大關卡" cutscene) & ground wait-to-board-together!
+    if (
+      (ferrisProposal.phase === 'intro' || ferrisProposal.phase === 'calling') &&
+      ferrisProposal.chunchun &&
+      ferrisProposal.bigB
+    ) {
+      const bigB = ferrisProposal.bigB;
       const chunchun = ferrisProposal.chunchun;
-      const bigBState = ferrisRiders.get(ferrisProposal.bigB);
-      if (!bigBState || bigBState.capsuleIndex < 0) {
-        cancelFerrisProposal(false);
-      } else {
-        const spot = village.londonEye.boardingSpot;
-        const pos = chunchun.doll.root.position;
-        const dx = spot.x - pos.x;
-        const dz = spot.z - pos.z;
-        const dist = Math.hypot(dx, dz);
+      const spot = village.londonEye.boardingSpot;
 
-        if (dist > 2.3) {
-          const runSpeed = dist > 8 ? 7.4 : 5.6;
-          const step = Math.min(dist, runSpeed * dt);
-          const nx = dx / dist;
-          const nz = dz / dist;
-          pos.x += nx * step;
-          pos.z += nz * step;
-          const floorY = Math.max(getTerrainHeight(pos.x, pos.z), getLondonEyeFloorHeight(pos.x, pos.z));
-          pos.y += (floorY - pos.y) * (1 - Math.exp(-12 * dt));
+      if (ferrisProposal.phase === 'intro') {
+        ferrisProposal.timer += dt;
+        // Typewriter reveal for the cinematic dialogue box
+        if (ferrisProposal.introRevealedChars < ferrisProposal.introFullText.length) {
+          ferrisProposal.introCharAccum += dt * 32;
+          const nextCount = Math.min(
+            ferrisProposal.introFullText.length,
+            Math.floor(ferrisProposal.introCharAccum)
+          );
+          if (nextCount > ferrisProposal.introRevealedChars) {
+            ferrisProposal.introRevealedChars = nextCount;
+            cinemaDialogueTextEl.textContent = ferrisProposal.introFullText.slice(
+              0,
+              ferrisProposal.introRevealedChars
+            );
+          }
+        }
+
+        // Big B strikes a determined, blushing pose near the Ferris wheel during the cutscene
+        const toWheelX = village.londonEye.center.x - bigB.doll.root.position.x;
+        const toWheelZ = village.londonEye.center.z - bigB.doll.root.position.z;
+        const heroYaw = Math.atan2(toWheelX, toWheelZ) + 0.35;
+        const yawDiff = Math.atan2(
+          Math.sin(heroYaw - bigB.doll.root.rotation.y),
+          Math.cos(heroYaw - bigB.doll.root.rotation.y)
+        );
+        bigB.doll.root.rotation.y += yawDiff * (1 - Math.exp(-5 * dt));
+        bigB.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          expression: 'blush',
+        });
+
+        // Chuen Chuen begins jogging toward the Ferris wheel area in the background, holding ~3.5m out until intro ends
+        const cPos = chunchun.doll.root.position;
+        const cdx = spot.x + 1.2 - cPos.x;
+        const cdz = spot.z - 2.6 - cPos.z;
+        const cDist = Math.hypot(cdx, cdz);
+        if (cDist > 1.4) {
+          const runSpeed = cDist > 9 ? 6.8 : 4.2;
+          const step = Math.min(cDist - 1.2, runSpeed * dt);
+          if (step > 0) {
+            const nx = cdx / cDist;
+            const nz = cdz / cDist;
+            cPos.x += nx * step;
+            cPos.z += nz * step;
+            const floorY = Math.max(getTerrainHeight(cPos.x, cPos.z), getLondonEyeFloorHeight(cPos.x, cPos.z));
+            cPos.y += (floorY - cPos.y) * (1 - Math.exp(-12 * dt));
+            const targetYaw = Math.atan2(nx, nz);
+            const diff = Math.atan2(
+              Math.sin(targetYaw - chunchun.doll.root.rotation.y),
+              Math.cos(targetYaw - chunchun.doll.root.rotation.y)
+            );
+            chunchun.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+            chunchun.doll.updateAnimation({
+              dt,
+              elapsed,
+              speed: runSpeed,
+              maxSpeed: 6.8,
+              verticalVelocity: 0,
+              isGrounded: true,
+              justLanded: false,
+              expression: 'happy',
+            });
+          }
+        } else {
+          chunchun.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            expression: 'happy',
+          });
+        }
+      } else {
+        // Phase 'calling': Big B waits on the boarding deck for Chuen Chuen, then they board together!
+        const bigBWaitX = spot.x - 0.72;
+        const bigBWaitZ = spot.z;
+        const bPos = bigB.doll.root.position;
+        const bdx = bigBWaitX - bPos.x;
+        const bdz = bigBWaitZ - bPos.z;
+        const bDist = Math.hypot(bdx, bdz);
+
+        if (bDist > 0.35) {
+          const walkSpeed = bDist > 4 ? 5.2 : 3.6;
+          const step = Math.min(bDist, walkSpeed * dt);
+          const nx = bdx / bDist;
+          const nz = bdz / bDist;
+          bPos.x += nx * step;
+          bPos.z += nz * step;
+          const floorY = Math.max(getTerrainHeight(bPos.x, bPos.z), getLondonEyeFloorHeight(bPos.x, bPos.z));
+          bPos.y += (floorY - bPos.y) * (1 - Math.exp(-12 * dt));
+          const targetYaw = Math.atan2(nx, nz);
+          const diff = Math.atan2(
+            Math.sin(targetYaw - bigB.doll.root.rotation.y),
+            Math.cos(targetYaw - bigB.doll.root.rotation.y)
+          );
+          bigB.doll.root.rotation.y += diff * (1 - Math.exp(-12 * dt));
+          bigB.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: walkSpeed,
+            maxSpeed: 5.2,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            expression: 'blush',
+          });
+        } else {
+          // Big B is in position on the boarding deck — face Chuen Chuen excitedly while waiting!
+          const floorY = Math.max(getTerrainHeight(bPos.x, bPos.z), getLondonEyeFloorHeight(bPos.x, bPos.z));
+          bPos.y += (floorY - bPos.y) * (1 - Math.exp(-12 * dt));
+          const lookX = chunchun.doll.root.position.x - bPos.x;
+          const lookZ = chunchun.doll.root.position.z - bPos.z;
+          if (Math.hypot(lookX, lookZ) > 0.05) {
+            const targetYaw = Math.atan2(lookX, lookZ);
+            const diff = Math.atan2(
+              Math.sin(targetYaw - bigB.doll.root.rotation.y),
+              Math.cos(targetYaw - bigB.doll.root.rotation.y)
+            );
+            bigB.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+          }
+          bigB.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            expression: 'blush',
+          });
+        }
+
+        const ccWaitX = spot.x + 0.72;
+        const ccWaitZ = spot.z;
+        const cPos = chunchun.doll.root.position;
+        const cdx = ccWaitX - cPos.x;
+        const cdz = ccWaitZ - cPos.z;
+        const cDist = Math.hypot(cdx, cdz);
+
+        if (cDist > 0.75) {
+          const runSpeed = cDist > 8 ? 7.4 : 5.4;
+          const step = Math.min(cDist, runSpeed * dt);
+          const nx = cdx / cDist;
+          const nz = cdz / cDist;
+          cPos.x += nx * step;
+          cPos.z += nz * step;
+          const floorY = Math.max(getTerrainHeight(cPos.x, cPos.z), getLondonEyeFloorHeight(cPos.x, cPos.z));
+          cPos.y += (floorY - cPos.y) * (1 - Math.exp(-12 * dt));
 
           const targetYaw = Math.atan2(nx, nz);
           const diff = Math.atan2(
@@ -3952,23 +4383,99 @@ function init(): void {
             expression: 'happy',
           });
         } else {
-          // Arrived at the Ferris wheel deck — leap right into the free seat beside 大B!
-          const seatIdx = findFreeSeatInCapsule(bigBState.capsuleIndex);
-          const assignedSeat: 0 | 1 = seatIdx !== -1 ? seatIdx : bigBState.seatIndex === 0 ? 1 : 0;
-          ferrisRiders.set(chunchun, {
-            phase: 'boarding',
-            capsuleIndex: bigBState.capsuleIndex,
-            seatIndex: assignedSeat,
-            hopProgress: 0,
-            hopStartPos: pos.clone(),
-            lineCooldown: 99,
-            invitedByPlayer: true,
-            rideTimer: 999,
+          chunchun.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            expression: 'happy',
           });
-          ferrisProposal.capsuleIndex = bigBState.capsuleIndex;
-          ferrisProposal.phase = 'boarding';
-          chunchun.dialogueCloud.showTemporaryLine(t().ferris.proposeChunChunHopInLine, 3.2);
-          updateFerrisHudText();
+        }
+
+        // Once both Big B and Chuen Chuen have arrived at the boarding deck, board a private capsule TOGETHER!
+        if (bDist <= 0.85 && cDist <= 1.05) {
+          village.londonEye.updateMatrixWorld();
+          let targetCap = village.londonEye.findClosestBottomCapsule(
+            (idx) => countCapsuleRiders(idx) === 0
+          );
+          if (targetCap < 0) {
+            targetCap = village.londonEye.findClosestBottomCapsule(() => true);
+          }
+          if (targetCap >= 0) {
+            // Politely relocate any NPCs in this capsule so Big B and Chuen Chuen share it privately
+            for (const [otherActor, otherSt] of ferrisRiders.entries()) {
+              if (
+                otherActor !== bigB &&
+                otherActor !== chunchun &&
+                otherSt.capsuleIndex === targetCap &&
+                (otherSt.phase === 'riding' || otherSt.phase === 'boarding')
+              ) {
+                let altCap = village.londonEye.findClosestBottomCapsule(
+                  (idx) => idx !== targetCap && countCapsuleRiders(idx) === 0
+                );
+                if (altCap < 0) {
+                  altCap = village.londonEye.findClosestBottomCapsule(
+                    (idx) => idx !== targetCap && findFreeSeatInCapsule(idx) >= 0
+                  );
+                }
+                if (altCap >= 0) {
+                  const altSeat = findFreeSeatInCapsule(altCap);
+                  if (altSeat !== -1) {
+                    otherSt.capsuleIndex = altCap;
+                    otherSt.seatIndex = altSeat;
+                  } else {
+                    detachNpcFromFerrisWheel(otherActor, true);
+                  }
+                } else {
+                  detachNpcFromFerrisWheel(otherActor, true);
+                }
+              }
+            }
+
+            const qIdxB = ferrisQueue.indexOf(bigB);
+            if (qIdxB >= 0) ferrisQueue.splice(qIdxB, 1);
+
+            bigB.isOnFerrisWheel = true;
+            bigB.velocity.set(0, 0, 0);
+            bigB.verticalVelocity = 0;
+            bigB.isGrounded = true;
+            ferrisRiders.set(bigB, {
+              phase: 'boarding',
+              capsuleIndex: targetCap,
+              seatIndex: 0,
+              hopProgress: 0,
+              hopStartPos: bPos.clone(),
+              lineCooldown: 99,
+              invitedByPlayer: true,
+              rideTimer: 999,
+            });
+
+            chunchun.isOnFerrisWheel = true;
+            chunchun.velocity.set(0, 0, 0);
+            chunchun.verticalVelocity = 0;
+            chunchun.isGrounded = true;
+            ferrisRiders.set(chunchun, {
+              phase: 'boarding',
+              capsuleIndex: targetCap,
+              seatIndex: 1,
+              hopProgress: 0,
+              hopStartPos: cPos.clone(),
+              lineCooldown: 99,
+              invitedByPlayer: true,
+              rideTimer: 999,
+            });
+
+            ferrisProposal.capsuleIndex = targetCap;
+            ferrisProposal.phase = 'boarding';
+            ferrisProposal.timer = 0;
+            const tr = t().ferris;
+            bigB.dialogueCloud.showTemporaryLine(tr.proposeBigBBoardLine, 3.4);
+            chunchun.dialogueCloud.showTemporaryLine(tr.proposeChunChunHopInLine, 3.4);
+            updateFerrisHudText();
+          }
         }
       }
     }
@@ -4275,7 +4782,11 @@ function init(): void {
     }
 
     // Advance 大B & 蠢蠢 Ferris wheel proposal story beats (top ring reveal -> YES! -> bottom amnesia!)
-    if (ferrisProposal.phase !== 'idle' && ferrisProposal.phase !== 'calling') {
+    if (
+      ferrisProposal.phase !== 'idle' &&
+      ferrisProposal.phase !== 'intro' &&
+      ferrisProposal.phase !== 'calling'
+    ) {
       const bigB = ferrisProposal.bigB;
       const chunchun = ferrisProposal.chunchun;
       const bigBSt = bigB ? ferrisRiders.get(bigB) : undefined;
@@ -4283,7 +4794,7 @@ function init(): void {
       if (!bigB || !chunchun || !bigBSt || !ccSt) {
         cancelFerrisProposal(true);
       } else if (ferrisProposal.phase === 'boarding') {
-        if (ccSt.phase === 'riding') {
+        if (bigBSt.phase === 'riding' && ccSt.phase === 'riding') {
           ferrisProposal.phase = 'rising';
           ferrisProposal.timer = 0;
           updateFerrisHudText();
@@ -4371,6 +4882,13 @@ function init(): void {
     updateBikeHudText();
     updateBusHudText();
     updateFerrisHudText();
+    updateDojoRaidHudText();
+    if (dojoRaidEvent.isActive()) {
+      syncDojoRaidOverlay();
+    }
+    if (ferrisProposal.phase === 'intro') {
+      renderProposalIntroLine(true);
+    }
     updateCottageHudText();
     updateTalkHudText();
     updatePhotoHudText();
@@ -4433,6 +4951,13 @@ function init(): void {
     updateBikeHudText();
     updateBusHudText();
     updateFerrisHudText();
+    updateDojoRaidHudText();
+    if (dojoRaidEvent.isActive()) {
+      syncDojoRaidOverlay();
+    }
+    if (ferrisProposal.phase === 'intro') {
+      renderProposalIntroLine(true);
+    }
     updateCottageHudText();
     updateTalkHudText();
     updatePhotoHudText();
@@ -6620,6 +7145,13 @@ function init(): void {
     updateBikeHudText();
     updateBusHudText();
     updateFerrisHudText();
+    updateDojoRaidHudText();
+    if (dojoRaidEvent.isActive()) {
+      syncDojoRaidOverlay();
+    }
+    if (ferrisProposal.phase === 'intro') {
+      renderProposalIntroLine(true);
+    }
     updateCottageHudText();
     updateTalkHudText();
     updatePhotoHudText();
@@ -6642,6 +7174,7 @@ function init(): void {
       !isPolaroidOpen() &&
       !isSettingsOpen() &&
       !isWeddingPhotoActive &&
+      !isPlayerInProposalGroundWait() &&
       !isSleeping &&
       !isRunningTreadmill &&
       !isDriving &&
@@ -6786,6 +7319,40 @@ function init(): void {
       return;
     }
 
+    if (dojoRaidEvent.isActive()) {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        closeDojoRaid();
+      } else if (
+        !e.repeat &&
+        (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE')
+      ) {
+        e.preventDefault();
+        advanceDojoRaid();
+      }
+      return;
+    }
+
+    if (isProposalCinematicActive()) {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        finishProposalIntro();
+      } else if (
+        !e.repeat &&
+        (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE' || e.code === 'KeyM')
+      ) {
+        e.preventDefault();
+        advanceProposalIntro();
+      }
+      return;
+    }
+
+    if (ferrisProposal.phase === 'calling' && e.code === 'Escape' && !e.repeat) {
+      e.preventDefault();
+      cancelFerrisProposal(false);
+      return;
+    }
+
     if (dialogueBox.isOpen()) {
       if (e.code === 'Escape') {
         e.preventDefault();
@@ -6856,6 +7423,8 @@ function init(): void {
         toggleSeesaw();
       } else if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
         toggleFerrisWheel();
+      } else if (nearBoxingRingRaid) {
+        startDojoRaid();
       } else if (nearWeddingPhoto) {
         enterWeddingPhoto();
       } else if (nearTalkRabbit) {
@@ -6894,7 +7463,11 @@ function init(): void {
       e.preventDefault();
       pumpSeesaw();
     } else if (e.code === 'KeyM' && !e.repeat) {
-      if (isPlayerOnFerrisWheel() && rabbits[activeIndex].doll.config.id === 'heartie') {
+      if (
+        !isPlayerOnFerrisWheel() &&
+        nearFerrisWheel &&
+        rabbits[activeIndex].doll.config.id === 'heartie'
+      ) {
         startFerrisProposal();
       }
     } else if (e.code === 'KeyP' && !e.repeat) {
@@ -7123,6 +7696,18 @@ function init(): void {
           isGrounded: true,
           justLanded: false,
           sitting: true,
+        });
+      } else if (isUsingMacbook) {
+        activeActor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+          typing: true,
         });
       } else if (playerDiningSeatIndex >= 0) {
         activeActor.doll.updateAnimation({
@@ -7463,6 +8048,7 @@ function init(): void {
         const prevNearTreadmill = nearTreadmill;
         const prevNearSofa = nearSofa;
         const prevNearTv = nearTv;
+        const prevNearMacbook = nearMacbook;
         const prevNearDining = nearDiningSeatIndex;
         const prevNearClockDoor = nearClockDoor;
         const prevNearToilet = nearToilet;
@@ -7480,15 +8066,25 @@ function init(): void {
           !isRunningTreadmill &&
           !nearBed &&
           p.distanceTo(interior.treadmillSpot) < 1.85;
+        nearMacbook =
+          currentCottageIsLiving &&
+          !isSittingOnSofa &&
+          !isUsingMacbook &&
+          !macbookNpcUsing &&
+          Math.hypot(p.x - interior.macbookSpot.x, p.z - interior.macbookSpot.z) < 1.35;
         nearSofa =
           currentCottageIsLiving &&
           !isSittingOnSofa &&
+          !isUsingMacbook &&
+          !nearMacbook &&
           p.x < -1.15 &&
           p.z > -2.35 &&
           p.z < 2.85;
         nearTv =
           currentCottageIsLiving &&
           !isSittingOnSofa &&
+          !isUsingMacbook &&
+          !nearMacbook &&
           !nearSofa &&
           p.distanceTo(interior.tvSpot) < 1.95;
         nearClockDoor =
@@ -7523,11 +8119,13 @@ function init(): void {
           !isSleeping &&
           !isRunningTreadmill &&
           !isSittingOnSofa &&
+          !isUsingMacbook &&
           playerDiningSeatIndex < 0 &&
           !isUsingToilet &&
           !isTakingBath &&
           !nearBed &&
           !nearTreadmill &&
+          !nearMacbook &&
           !nearSofa &&
           !nearTv &&
           !nearClockDoor &&
@@ -7538,6 +8136,7 @@ function init(): void {
         if (
           prevNearBed !== nearBed ||
           prevNearTreadmill !== nearTreadmill ||
+          prevNearMacbook !== nearMacbook ||
           prevNearSofa !== nearSofa ||
           prevNearTv !== nearTv ||
           prevNearDining !== nearDiningSeatIndex ||
@@ -7554,11 +8153,13 @@ function init(): void {
             isSleeping ||
             isRunningTreadmill ||
             isSittingOnSofa ||
+            isUsingMacbook ||
             playerDiningSeatIndex >= 0 ||
             isUsingToilet ||
             isTakingBath ||
             nearBed ||
             nearTreadmill ||
+            nearMacbook ||
             nearSofa ||
             nearTv ||
             nearClockDoor ||
@@ -7590,6 +8191,32 @@ function init(): void {
             sofaNpcLineTimer = 6.5 + Math.random() * 3.5;
           }
           chloe.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+        }
+
+        if (macbookNpcUsing && macbookNpcIndex >= 0) {
+          const rose = rabbits[macbookNpcIndex];
+          rose.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            sitting: true,
+            typing: true,
+          });
+          macbookNpcLineTimer -= dt;
+          if (macbookNpcLineTimer <= 0) {
+            const mbLines = t().cottage.roseMacbookLines;
+            if (mbLines.length > 0) {
+              const line = mbLines[macbookNpcLineIndex % mbLines.length];
+              macbookNpcLineIndex = (macbookNpcLineIndex + 1) % mbLines.length;
+              rose.dialogueCloud.showTemporaryLine(line, 4.4);
+            }
+            macbookNpcLineTimer = 6.8 + Math.random() * 3.8;
+          }
+          rose.dialogueCloud.update(dt, elapsed, false, 0, false, false);
         }
 
         if (currentCottageIsKitchen && kitchenNpcDiners.length > 0) {
@@ -8362,8 +8989,8 @@ function init(): void {
         justLanded: false,
         sitting: true,
       });
-    } else if (isPlayerOnFerrisWheel()) {
-      // Riding smoothly inside a London Eye glass capsule (synced after village.update)
+    } else if (isPlayerOnFerrisWheel() || isPlayerInProposalGroundWait() || dojoRaidEvent.isActive()) {
+      // Riding smoothly inside a London Eye glass capsule or participating in a story cutscene
     } else if (isDriving) {
       activeActor.doll.updateAnimation({
         dt,
@@ -8919,6 +9546,26 @@ function init(): void {
     }
     ferrisPromptEl.classList.toggle('hidden', !showFerrisPrompt);
 
+    // Outdoor Boxing Ring (擂台) "有人踢館" cinematic story button proximity
+    const distToBoxingRing = Math.hypot(
+      activePos.x - village.boxingRingCenter.x,
+      activePos.z - village.boxingRingCenter.z
+    );
+    nearBoxingRingRaid =
+      !isIndoors &&
+      !dojoRaidEvent.isActive() &&
+      !isProposalCinematicActive() &&
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !onPlaygroundRide &&
+      !playerOnFerris &&
+      distToBoxingRing < 7.2;
+    dojoRaidPromptEl.classList.toggle('hidden', !nearBoxingRingRaid);
+
     // Cottage front-door proximity (hidden while riding or near vehicle/BBQ)
     let closestDoor: CottageDoorSpot | null = null;
     if (
@@ -9076,10 +9723,17 @@ function init(): void {
       clothingStallBrowseSpots
     );
 
+    if (dojoRaidEvent.isActive()) {
+      lastDojoRaidCam = dojoRaidEvent.update(dt, elapsed);
+      syncDojoRaidOverlay();
+    }
+
     for (let i = 0; i < rabbits.length; i++) {
       const isPlayer = i === activeIndex;
       const actor = rabbits[i];
-      if (!isPlayer) {
+      if (dojoRaidEvent.isActiveFor(actor)) {
+        dojoRaidEvent.updateActor(actor, dt, elapsed);
+      } else if (!isPlayer) {
         if (actor.vehicleTransition) {
           updateVehicleTransition(actor, dt, elapsed);
         } else if (actor.isNpcDriving) {
@@ -9152,9 +9806,10 @@ function init(): void {
             ? bike.root.position
             : actor.doll.root.position;
       const distToPlayer = isPlayer ? 0 : actorWorldPos.distanceTo(activePos);
-      // Keep dialogue cloud visible for player during Thor Shawl chant, wedding photo, or spinner dizziness!
+      // Keep dialogue cloud visible for player during Thor Shawl chant, wedding photo, dojo raid, or spinner dizziness!
       const hideCloud =
         (isPlayer &&
+          !dojoRaidEvent.isActiveFor(actor) &&
           !thorScarf.isActiveFor(actor) &&
           !actor.photoPoseActive &&
           playerSpinnerCloudTimer <= 0 &&
@@ -9166,7 +9821,7 @@ function init(): void {
         elapsed,
         hideCloud,
         distToPlayer,
-        actor.photoPoseActive,
+        actor.photoPoseActive || dojoRaidEvent.isActiveFor(actor),
         isNight
       );
     }
@@ -9592,7 +10247,71 @@ function init(): void {
       seesawCamTarget.set(village.seesaw.center.x, village.seesaw.center.y + lift, village.seesaw.center.z);
       cameraTargetPos = seesawCamTarget;
     }
-    followCamera.update(cameraTargetPos, dt);
+    if (dojoRaidEvent.isActive() && lastDojoRaidCam) {
+      const targetFov = getResponsiveFov() * lastDojoRaidCam.fovScale;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-3.8 * dt));
+        camera.updateProjectionMatrix();
+      }
+      followCamera.updateCinematic(
+        lastDojoRaidCam.camPos,
+        lastDojoRaidCam.lookAt,
+        dt,
+        lastDojoRaidCam.smoothSpeed
+      );
+    } else if (isProposalCinematicActive() && ferrisProposal.bigB) {
+      const targetFov = getResponsiveFov() * 0.78;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-3.5 * dt));
+        camera.updateProjectionMatrix();
+      }
+
+      const bigBPos = ferrisProposal.bigB.doll.root.position;
+      const hubPos = village.londonEye.hubWorldPos;
+      let dirX = bigBPos.x - hubPos.x;
+      let dirZ = bigBPos.z - hubPos.z;
+      const dirLen = Math.hypot(dirX, dirZ);
+      if (dirLen < 0.8) {
+        dirX = 0;
+        dirZ = -1;
+      } else {
+        dirX /= dirLen;
+        dirZ /= dirLen;
+      }
+      const sideX = -dirZ;
+      const sideZ = dirX;
+      const tCinema = ferrisProposal.timer;
+      const dollyDist = 4.65 - Math.min(tCinema * 0.1, 0.75);
+      const sideOffset = 1.45 + Math.sin(tCinema * 0.42) * 0.75;
+
+      proposalCinemaCamPos.set(
+        bigBPos.x + dirX * dollyDist + sideX * sideOffset,
+        bigBPos.y + 1.12,
+        bigBPos.z + dirZ * dollyDist + sideZ * sideOffset
+      );
+      const minCamY =
+        Math.max(
+          getTerrainHeight(proposalCinemaCamPos.x, proposalCinemaCamPos.z),
+          getLondonEyeFloorHeight(proposalCinemaCamPos.x, proposalCinemaCamPos.z)
+        ) + 0.75;
+      if (proposalCinemaCamPos.y < minCamY) {
+        proposalCinemaCamPos.y = minCamY;
+      }
+
+      proposalCinemaLookAt.set(
+        bigBPos.x * 0.76 + hubPos.x * 0.24,
+        bigBPos.y + 2.25,
+        bigBPos.z * 0.76 + hubPos.z * 0.24
+      );
+      followCamera.updateCinematic(proposalCinemaCamPos, proposalCinemaLookAt, dt, 2.8);
+    } else {
+      const baseFov = getResponsiveFov();
+      if (Math.abs(camera.fov - baseFov) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, baseFov, 1 - Math.exp(-5.0 * dt));
+        camera.updateProjectionMatrix();
+      }
+      followCamera.update(cameraTargetPos, dt);
+    }
 
     renderer.render(scene, camera);
 

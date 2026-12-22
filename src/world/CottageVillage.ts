@@ -479,6 +479,7 @@ export interface VillageWorld {
   ) => DuckFoodOutcome;
   spawnPondRipple: (x: number, z: number, color?: number, maxScale?: number) => void;
   boxingRingCenter: THREE.Vector3;
+  boxingStageTopCenter: THREE.Vector3;
   trampolineSpot: THREE.Vector3;
   parkPlaySpots: ParkPlaySpot[];
   slidePath: SlidePathData;
@@ -1391,6 +1392,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     tossDuckFood,
     spawnPondRipple,
     boxingRingCenter: park.boxingRingCenter,
+    boxingStageTopCenter: park.boxingStageTopCenter,
     trampolineSpot: park.trampolineSpot,
     parkPlaySpots: park.playSpots,
     slidePath: park.slidePath,
@@ -4468,6 +4470,7 @@ function buildPlaygroundPark(
   _colliders: CircleCollider[]
 ): {
   boxingRingCenter: THREE.Vector3;
+  boxingStageTopCenter: THREE.Vector3;
   trampolineSpot: THREE.Vector3;
   playSpots: ParkPlaySpot[];
   slidePath: SlidePathData;
@@ -4826,6 +4829,140 @@ function buildPlaygroundPark(
   park.add(ring);
   const boxingRingCenter = new THREE.Vector3(px + ringLocal.x, py + 0.4, pz + ringLocal.z);
 
+  // --- 6b. TALL WOODEN CHALLENGE PLATFORM (高木台 — Right beside the ring, higher than the ring!) ---
+  const stageLocal = new THREE.Vector3(ringLocal.x + 3.85, 0, ringLocal.z);
+  const stageHeight = 1.75;
+  const stageW = 2.6;
+  const stageD = 3.6;
+  const stageGroup = new THREE.Group();
+  stageGroup.position.copy(stageLocal);
+
+  const stagePlankMat = new THREE.MeshStandardMaterial({ color: '#b5804d', roughness: 0.84 });
+  const stageBeamMat = new THREE.MeshStandardMaterial({ color: '#7d522f', roughness: 0.88 });
+  const stageRailMat = new THREE.MeshStandardMaterial({ color: '#9c683b', roughness: 0.82 });
+  const stageLanternMat = new THREE.MeshStandardMaterial({
+    color: '#d9362b',
+    emissive: '#6e140c',
+    emissiveIntensity: 0.35,
+    roughness: 0.5,
+  });
+  const stageGoldMat = new THREE.MeshStandardMaterial({
+    color: '#e6be5a',
+    roughness: 0.42,
+    metalness: 0.35,
+  });
+
+  // Main elevated wooden deck
+  const stageDeck = new THREE.Mesh(new THREE.BoxGeometry(stageW, 0.18, stageD), stagePlankMat);
+  stageDeck.position.y = stageHeight - 0.09;
+  stageDeck.castShadow = true;
+  stageDeck.receiveShadow = true;
+  stageGroup.add(stageDeck);
+
+  // Decorative wooden plank trim strips across the deck top
+  for (let i = -3; i <= 3; i++) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(stageW + 0.04, 0.025, 0.05), stageBeamMat);
+    strip.position.set(0, stageHeight + 0.005, i * 0.46);
+    stageGroup.add(strip);
+  }
+
+  // 4 sturdy timber support legs + cross-bracing beams
+  const legPositions: Array<[number, number]> = [
+    [-stageW * 0.42, -stageD * 0.43],
+    [stageW * 0.42, -stageD * 0.43],
+    [stageW * 0.42, stageD * 0.43],
+    [-stageW * 0.42, stageD * 0.43],
+  ];
+  for (const [lx, lz] of legPositions) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, stageHeight, 0.18), stageBeamMat);
+    leg.position.set(lx, stageHeight * 0.5, lz);
+    leg.castShadow = true;
+    leg.receiveShadow = true;
+    stageGroup.add(leg);
+  }
+
+  // Horizontal structural stringers under the deck
+  const frontStr = new THREE.Mesh(new THREE.BoxGeometry(stageW - 0.1, 0.12, 0.12), stageBeamMat);
+  frontStr.position.set(0, stageHeight * 0.48, stageD * 0.43);
+  const backStr = frontStr.clone();
+  backStr.position.z = -stageD * 0.43;
+  const leftStr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, stageD - 0.1), stageBeamMat);
+  leftStr.position.set(-stageW * 0.42, stageHeight * 0.48, 0);
+  const rightStr = leftStr.clone();
+  rightStr.position.x = stageW * 0.42;
+  stageGroup.add(frontStr, backStr, leftStr, rightStr);
+
+  // Diagonal X-bracing on the ring-facing side so the tall platform looks authentic & sturdy
+  for (const dir of [-1, 1]) {
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 3.1), stageBeamMat);
+    brace.position.set(-stageW * 0.42, stageHeight * 0.48, 0);
+    brace.rotation.x = dir * 0.44;
+    stageGroup.add(brace);
+  }
+
+  // Traditional wooden railings on North, South, and East (back) sides — West side faces the ring open!
+  const railH = 0.68;
+  const railPosts: Array<[number, number, boolean]> = [
+    [stageW * 0.45, -stageD * 0.45, true],
+    [stageW * 0.45, stageD * 0.45, true],
+    [-stageW * 0.45, -stageD * 0.45, false],
+    [-stageW * 0.45, stageD * 0.45, false],
+  ];
+  for (const [rx, rz, tallLanternPost] of railPosts) {
+    const pH = tallLanternPost ? 1.38 : railH;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, pH, 0.11), stageBeamMat);
+    post.position.set(rx, stageHeight + pH * 0.5, rz);
+    post.castShadow = true;
+    stageGroup.add(post);
+
+    if (tallLanternPost) {
+      // Gold finial + hanging martial-arts red lantern on the two tall back posts
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.16), stageGoldMat);
+      cap.position.set(rx, stageHeight + pH + 0.03, rz);
+      const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), stageLanternMat);
+      lantern.scale.set(1.0, 1.25, 1.0);
+      lantern.position.set(rx - 0.18, stageHeight + pH - 0.24, rz);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.04), stageBeamMat);
+      arm.position.set(rx - 0.1, stageHeight + pH - 0.08, rz);
+      stageGroup.add(cap, lantern, arm);
+    }
+  }
+
+  for (const ry of [stageHeight + 0.34, stageHeight + railH - 0.05]) {
+    // East back rail
+    const backRail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, stageD * 0.9), stageRailMat);
+    backRail.position.set(stageW * 0.45, ry, 0);
+    // North & South side rails
+    const northRail = new THREE.Mesh(new THREE.BoxGeometry(stageW * 0.9, 0.07, 0.07), stageRailMat);
+    northRail.position.set(0, ry, -stageD * 0.45);
+    const southRail = northRail.clone();
+    southRail.position.z = stageD * 0.45;
+    stageGroup.add(backRail, northRail, southRail);
+  }
+
+  // Wooden ladder steps on the back-east side (+X) for climbing up onto the tall wooden platform
+  for (const sideZ of [-0.36, 0.36]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.05, 0.07), stageBeamMat);
+    rail.position.set(stageW * 0.5 + 0.32, stageHeight * 0.5, sideZ);
+    rail.rotation.z = 0.32;
+    stageGroup.add(rail);
+  }
+  for (let step = 0; step < 5; step++) {
+    const frac = (step + 0.5) / 5;
+    const rung = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.72), stagePlankMat);
+    rung.position.set(stageW * 0.5 + 0.62 - frac * 0.58, frac * stageHeight, 0);
+    rung.castShadow = true;
+    stageGroup.add(rung);
+  }
+
+  park.add(stageGroup);
+  const boxingStageTopCenter = new THREE.Vector3(
+    px + stageLocal.x,
+    py + stageHeight,
+    pz + stageLocal.z
+  );
+  _colliders.push({ x: boxingStageTopCenter.x, z: boxingStageTopCenter.z, radius: 1.85 });
+
   parent.add(park);
   park.updateMatrixWorld(true);
 
@@ -5082,6 +5219,7 @@ function buildPlaygroundPark(
 
   return {
     boxingRingCenter,
+    boxingStageTopCenter,
     trampolineSpot,
     playSpots,
     slidePath,

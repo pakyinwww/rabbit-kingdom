@@ -3326,3 +3326,361 @@ body,
     justify-content: flex-end;
   }
 }
+
+/* --- Cinematic Proposal Stage Intro ("大關卡" Cutscene Overlay) --- */
+#app.cinematic-mode .hud-top,
+#app.cinematic-mode .prompt-stack,
+#app.cinematic-mode .hud-controls,
+#app.cinematic-mode .desktop-zoom-bar,
+#app.cinematic-mode .dialogue-log,
+#app.cinematic-mode .mobile-controls {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.4s ease;
+}
+
+.proposal-cinematic {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.proposal-cinematic.active {
+  pointer-events: auto;
+}
+
+.cinema-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(20, 12, 26, 0) 42%,
+    rgba(20, 10, 24, 0.52) 100%
+  );
+  opacity: 0;
+  transition: opacity 0.7s ease;
+  pointer-events: none;
+}
+
+.proposal-cinematic.active .cinema-vignette {
+  opacity: 1;
+}
+
+.cinema-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: clamp(46px, 10.5vh, 92px);
+  background: linear-gradient(180deg, #09070d 0%, #120d17 100%);
+  box-shadow: 0 0 28px rgba(0, 0, 0, 0.55);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.cinema-bar-top {
+  top: 0;
+  transform: translateY(-102%);
+  border-bottom: 1px solid rgba(255, 214, 150, 0.22);
+}
+
+.cinema-bar-bottom {
+  bottom: 0;
+  transform: translateY(102%);
+  border-top: 1px solid rgba(255, 214, 150, 0.22);
+}
+
+.proposal-cinematic.active .cinema-bar-top,
+.proposal-cinematic.active .cinema-bar-bottom {
+  transform: translateY(0);
+}
+
+.cinema-stage-banner {
+  position: absolute;
+  top: calc(clamp(46px, 10.5vh, 92px) + 20px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-14px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 26px 12px;
+  border-radius: 16px;
+  background: linear-gradient(
+    180deg,
+    rgba(16, 11, 24, 0.72) 0%,
+    rgba(24, 15, 34, 0.45) 100%
+  );
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 222, 168, 0.28);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.32);
+  opacity: 0;
+  transition: opacity 0.75s ease 0.15s, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.15s;
+  pointer-events: none;
+  max-width: calc(100vw - 32px);
+}
+
+.proposal-cinematic.active .cinema-stage-banner {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.cinema-stage-tag {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #ffd996;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  text-align: center;
+}
+
+.cinema-stage-title-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.cinema-stage-rule {
+  width: clamp(22px, 5vw, 54px);
+  height: 1.5px;
+  background: linear-gradient(90deg, rgba(255, 217, 150, 0), rgba(255, 217, 150, 0.85), rgba(255, 217, 150, 0));
+}
+
+.cinema-stage-title {
+  margin: 0;
+  font-size: clamp(20px, 3vw, 28px);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #fff8ec;
+  text-shadow:
+    0 2px 14px rgba(255, 180, 198, 0.45),
+    0 2px 8px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+}
+
+.cinema-dialogue-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: calc(clamp(46px, 10.5vh, 92px) + 18px);
+  transform: translateX(-50%) translateY(18px);
+  width: min(680px, calc(100vw - 32px));
+  opacity: 0;
+  transition: opacity 0.55s ease 0.25s, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.25s;
+  pointer-events: none;
+}
+
+.proposal-cinematic.active .cinema-dialogue-wrap {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+}
+
+.cinema-dialogue-card {
+  background: linear-gradient(
+    165deg,
+    rgba(22, 15, 32, 0.9) 0%,
+    rgba(32, 20, 42, 0.88) 100%
+  );
+  border: 1.5px solid rgba(255, 214, 158, 0.55);
+  border-radius: 20px;
+  padding: 16px 22px 14px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 240, 215, 0.16);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cinema-dialogue-card.bigb-speaking {
+  border-color: rgba(255, 166, 198, 0.72);
+}
+
+.cinema-dialogue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.cinema-speaker-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 12px 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 222, 168, 0.14);
+  border: 1px solid rgba(255, 217, 150, 0.32);
+}
+
+.cinema-dialogue-card.bigb-speaking .cinema-speaker-badge {
+  background: rgba(255, 148, 186, 0.18);
+  border-color: rgba(255, 168, 200, 0.45);
+}
+
+.cinema-speaker-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.cinema-speaker-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #ffe4b3;
+}
+
+.cinema-dialogue-card.bigb-speaking .cinema-speaker-name {
+  color: #ffd3e3;
+}
+
+.cinema-skip-btn {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 244, 232, 0.78);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.cinema-skip-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.cinema-dialogue-text {
+  margin: 0;
+  min-height: 2.8em;
+  font-size: clamp(15.5px, 2vw, 18px);
+  font-weight: 700;
+  line-height: 1.65;
+  letter-spacing: 0.03em;
+  color: #fff9f0;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+
+.cinema-dialogue-hint {
+  margin-top: 8px;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 224, 178, 0.85);
+  animation: cinemaHintPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes cinemaHintPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+}
+
+@media (max-width: 640px) {
+  .cinema-stage-banner {
+    padding: 8px 16px 10px;
+    top: calc(clamp(46px, 10.5vh, 92px) + 12px);
+  }
+
+  .cinema-stage-title {
+    font-size: 19px;
+  }
+
+  .cinema-dialogue-card {
+    padding: 13px 16px 12px;
+  }
+}
+
+/* --- Boxing Ring "有人踢館" Dojo Raid Prompt & Martial-Arts Cinema Theme --- */
+.dojo-raid-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 250, 242, 0.92);
+  border: 1.5px solid rgba(196, 52, 42, 0.38);
+  box-shadow: 0 10px 26px rgba(102, 24, 18, 0.22);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+
+.dojo-raid-prompt.hidden {
+  display: none;
+}
+
+.dojo-raid-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 9px 18px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fff9f0;
+  background: linear-gradient(135deg, #d93829 0%, #9e1c14 100%);
+  box-shadow: 0 4px 14px rgba(176, 30, 22, 0.36);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+
+.dojo-raid-btn:hover {
+  transform: translateY(-1px) scale(1.02);
+  filter: brightness(1.07);
+  box-shadow: 0 6px 18px rgba(176, 30, 22, 0.45);
+}
+
+.dojo-raid-btn:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.dojo-raid-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: #7c2d23;
+  padding-right: 6px;
+}
+
+.proposal-cinematic.dojo-raid-theme .cinema-stage-banner {
+  background: linear-gradient(
+    180deg,
+    rgba(36, 10, 12, 0.84) 0%,
+    rgba(58, 16, 16, 0.58) 100%
+  );
+  border-color: rgba(255, 198, 92, 0.5);
+}
+
+.proposal-cinematic.dojo-raid-theme .cinema-stage-tag {
+  color: #ffcf6e;
+}
+
+.proposal-cinematic.dojo-raid-theme .cinema-stage-title {
+  text-shadow:
+    0 2px 16px rgba(255, 92, 64, 0.6),
+    0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+.proposal-cinematic.dojo-raid-theme .cinema-dialogue-card {
+  background: linear-gradient(
+    165deg,
+    rgba(32, 12, 14, 0.92) 0%,
+    rgba(48, 18, 18, 0.9) 100%
+  );
+  border-color: rgba(255, 194, 96, 0.65);
+}

@@ -468,6 +468,7 @@ export interface RabbitActor {
   isReplacingBbqFood: boolean;
   isInStallEvent: boolean;
   isInCatwalkEvent: boolean;
+  isInDojoRaidEvent: boolean;
   talkingToPlayer: boolean;
   photoPoseActive: boolean;
   photoPoseTarget: THREE.Vector3;
@@ -619,6 +620,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isReplacingBbqFood: false,
       isInStallEvent: false,
       isInCatwalkEvent: false,
+      isInDojoRaidEvent: false,
       talkingToPlayer: false,
       photoPoseActive: false,
       photoPoseTarget: new THREE.Vector3(),
@@ -1081,7 +1083,7 @@ export function updateRabbitInteractions(
   }
 
   // Schedule periodic Boxing Ring bouts: either (白色粗腳兔 vs 啡色粗腳兔) or (結B vs 婚B)!
-  if (boxingRingCenter) {
+  if (boxingRingCenter && !rabbits.some((r) => r.isInDojoRaidEvent)) {
     const anyInRing = rabbits.some((r) => r.inRingMatch);
     if (!anyInRing) {
       ringMatchCooldown -= dt;
