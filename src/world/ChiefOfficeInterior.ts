@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createFabricMaterial, IS_MOBILE } from '../config/performance';
 import type { CircleCollider } from './CottageVillage';
-import foundersPhotoUrl from '../assets/founders-couple.jpg';
+import foundersPhotoUrl from '../assets/founders-couple-autumn.png';
 
 export interface ChiefOfficeInterior {
   root: THREE.Group;
@@ -365,7 +365,7 @@ export function buildChiefOfficeInterior(): ChiefOfficeInterior {
   portraitGroup.position.set(0, 2.78, -roomD / 2 + 0.16);
   backWallGroup.add(portraitGroup);
 
-  // Exact 3:2 landscape aspect ratio matching the uploaded 2000x1333 photo
+  // Match the founders' 3:2 landscape illustration.
   const photoW = 2.34;
   const photoH = 1.56;
   const matW = photoW + 0.22;
