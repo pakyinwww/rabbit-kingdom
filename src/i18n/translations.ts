@@ -12,7 +12,14 @@ export type Locale = 'zh-TW' | 'en';
 
 export type BbqFoodId = 'marshmallow' | 'sausage' | 'corn' | 'carrot' | 'sweetPotato';
 
-export type DojoRaidSpeaker = 'narrator' | 'blackDog' | 'whiteDog' | 'barnaby' | 'thickFoot';
+export type DojoRaidSpeaker =
+  | 'narrator'
+  | 'blackDog'
+  | 'whiteDog'
+  | 'barnaby'
+  | 'thickFoot'
+  | 'sleepyTraitor'
+  | 'thickFootTwin';
 
 export interface Translations {
   pageTitle: string;
@@ -142,6 +149,23 @@ export interface Translations {
     inviteLines: string[];
   };
   clothingStall: {
+    promptBuy: string;
+    staffingSuffix: string;
+    shopTitle: string;
+    shopkeeperPrefix: string;
+    featuredBadge: string;
+    exclusiveBadge: string;
+    wearingBadge: string;
+    ownedBadge: string;
+    buyAndWearBtn: string;
+    buyToBagBtn: string;
+    wearNowBtn: string;
+    footerHint: string;
+    boughtAndWoreToast: string;
+    boughtToBagToast: string;
+    equippedToast: string;
+    buyerHappyLines: string[];
+    sellerThanksLines: string[];
     chloeOpenLines: string[];
     chloeSellLines: string[];
     mapleOpenLines: string[];
@@ -244,6 +268,9 @@ export interface Translations {
     speakerNames: Record<DojoRaidSpeaker, string>;
     storyLines: Array<{ speaker: DojoRaidSpeaker; text: string }>;
     bubbles: {
+      sleepyLead: string;
+      sleepyDanceStudio: string;
+      sleepyFlee: string;
       blackArrival: string;
       whiteArrival: string;
       twinAlert: string;
@@ -252,11 +279,19 @@ export interface Translations {
       barnabyBrave: string;
       blackStinkAttack: string;
       barnabyKO: string;
+      bigBCarry: string;
+      bigB2Carry: string;
       heroEnter: string;
       twinCheer: string;
       heroSmash: string;
       whiteShocked: string;
+      heroStruggle: string;
+      twinTossFlower: string;
       heroFlower: string;
+      blackFlowerScold: string;
+      heroKiai1: string;
+      heroKiai2: string;
+      heroKiai3: string;
       heroFinish: string;
       blackKO: string;
       heroVictory: string;
@@ -266,6 +301,7 @@ export interface Translations {
     };
     crowdArriveLines: string[];
     crowdGaspLines: string[];
+    crowdFlowerGuiltLines: string[];
     crowdCheerLines: string[];
   };
   swing: {
@@ -690,6 +726,31 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ],
     },
     clothingStall: {
+      promptBuy: '按 E 買衫 👗',
+      staffingSuffix: '駐檔中 ✨',
+      shopTitle: '👗 兔兔服飾檔',
+      shopkeeperPrefix: '駐檔店長：',
+      featuredBadge: '⭐ 店長推介',
+      exclusiveBadge: '🛍️ 檔口限定',
+      wearingBadge: '穿著中 ✓',
+      ownedBadge: '已擁有',
+      buyAndWearBtn: '買入並換上',
+      buyToBagBtn: '放入背包',
+      wearNowBtn: '即刻換上',
+      footerHint: '所有買入嘅衫都會自動存入呢隻兔仔嘅背包 (I) 🎒',
+      boughtAndWoreToast: '已買入並換上「{name}」！✨',
+      boughtToBagToast: '已買入「{name}」並放入背包！🛍️',
+      equippedToast: '已換上「{name}」！👗',
+      buyerHappyLines: [
+        '買咗新衫「{name}」好開心呀！👗✨',
+        '哇～呢件「{name}」好靚，多謝老闆！🛍️💖',
+        '新衫到手！「{name}」超啱我著呀！🎀✨',
+      ],
+      sellerThanksLines: [
+        '多謝惠顧！呢件超襯你呀～🛍️💖',
+        '好眼光呀！著起上嚟一定迷倒全村兔仔～✨👗',
+        '歡迎再嚟行街買新衫呀！🎀🛍️',
+      ],
       chloeOpenLines: [
         'Say my name 潮流服飾檔開張啦～快啲嚟揀新衫！👗✨',
         '今日輪到我開檔賣衫！叫得出我個名就俾折頭你～😉🛍️',
@@ -931,81 +992,113 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         blackDog: '臭腳門·黑狗',
         whiteDog: '臭腳門·白狗',
         barnaby: '巨B',
-        thickFoot: '粗腳兔',
+        thickFoot: '粗腳門弟子·兔真',
+        sleepyTraitor: '兔奸·訓覺兔',
+        thickFootTwin: '啡色粗腳兔',
       },
       storyLines: [
         {
           speaker: 'narrator',
-          text: '擂台戰鼓驟響！臭腳門與粗腳門素有爭執——今日臭腳門竟然派出黑白雙犬殺到兔兔王國踢館，全村兔仔一窩蜂湧去擂台圍觀！',
+          text: '擂台戰鼓驟響！訓覺兔竟然做起「兔奸」，鬼鬼祟祟由台下帶住臭腳門黑白雙犬一步步走上高台踢館，全村兔仔陸續從四方八面行過嚟圍觀！',
         },
         {
           speaker: 'whiteDog',
-          text: '哼！睇清楚我手上面呢塊牌匾——「兔亞病夫」！粗腳門班縮頭兔，夠膽就企出嚟應戰！',
+          text: '哼！睇清楚我身側提住呢塊牌匾——「兔村病夫」！粗腳門班縮頭兔，夠膽就企出嚟應戰！',
         },
         {
           speaker: 'blackDog',
-          text: '我係臭腳門主將黑狗！今日白狗負責舉牌，我一隻狗打晒你哋成條村！邊個唔服就上擂台食我臭腳神功！',
+          text: '我係臭腳門主將黑狗！今日白狗負責提牌、訓覺兔幫我睇位，我一隻狗打晒你哋成條村！邊個唔服就上擂台食我臭腳神功！',
         },
         {
           speaker: 'barnaby',
           text: '本來完全唔關我事……但係為咗維持兔兔王國嘅秩序，我巨B絕對唔容許有人喺度搞事！上擂台迎戰！',
         },
         {
+          speaker: 'narrator',
+          text: '點知黑狗連手都未出，單靠陣百年臭腳氣已經攻埋嚟——巨B未被打就掩住個鼻當場被臭低！大B同大B 2號即刻抬住長擔架衝上台，將巨B一路抬到老遠頭都唔回！',
+        },
+        {
+          speaker: 'thickFoot',
+          text: '放開巨B！！我係粗腳門弟子・兔真！（帥氣一掃鼻尖）臭腳門同我哋粗腳門嘅恩怨，唔准搞無辜村民！黑狗，等我上台會一會你！',
+        },
+        {
+          speaker: 'thickFoot',
+          text: '唔好！黑狗陣臭腳味實在太攻鼻，我一邊掩鼻一邊打完全分晒心……一開始竟然唔夠佢打！！',
+        },
+        {
+          speaker: 'thickFootTwin',
+          text: '兔真！接住我拋過嚟呢朵鮮花呀！！塞住個鼻隔走陣臭味，你就可以專心使出粗腳門真功夫打低佢啦！！🌸',
+        },
+        {
           speaker: 'blackDog',
-          text: '多管閒事！接招啦——「百年老襪·臭腳旋風腿」！！（濃烈臭氣直衝巨B面門，巨B應聲被臭低！）',
+          text: '隨處採摘野生花卉，可恥！！😠🌸 就算你鼻哥插住朵花，我黑狗都唔會輸俾你——嚟呀，接招！！',
+        },
+        {
+          speaker: 'blackDog',
+          text: '唔好啦我節節敗退處於下風啦！！住手！你們不要再打了啦！要打，去排舞室打！！💃😱',
         },
         {
           speaker: 'thickFoot',
-          text: '放開巨B！！臭腳門同我哋粗腳門嘅恩怨，唔准搞無辜村民！呢塊「兔亞病夫」牌匾——我今日就一腳踢碎佢！',
+          text: '呀——打！！花香護體百臭不侵，食我最後一記「破臭無影飛腳」——一腳踢你飛出兔兔王國！！💥',
+        },
+        {
+          speaker: 'thickFoot',
+          text: '呀——打！！記住啦，「兔村兔唔係兔村病夫！！」——凌空飛腳上高台，一腳將牌匾踢成木屑！！💥',
         },
         {
           speaker: 'narrator',
-          text: '粗腳兔凌空一記飛腳！「啪嚓」一聲，「兔亞病夫」牌匾當場碎成木屑，白狗嚇到彈開，全村歡聲雷動！',
-        },
-        {
-          speaker: 'thickFoot',
-          text: '想再用臭腳熏低我？早有準備！睇我將鮮花插上鼻哥——花香護體，百臭不侵！！🌸',
-        },
-        {
-          speaker: 'thickFoot',
-          text: '臭腳神功對我無效啦！食我粗腳門正宗絕學——「破臭無影連環腿」！！黑狗應聲倒地！',
-        },
-        {
-          speaker: 'narrator',
-          text: '大場面過關！！臭腳門黑白雙犬夾尾敗走，粗腳兔鼻插鮮花傲立擂台，全村兔仔歡呼慶祝！🎉🥋',
+          text: '大場面過關！！白狗同訓覺兔嚇到急急腳跑落樓梯——白狗逃出城外消失無蹤，訓覺兔逃入城內，兔真鼻插鮮花帥氣掃鼻傲立擂台，全村歡呼慶祝！🎉🥋',
         },
       ],
       bubbles: {
-        blackArrival: '臭腳門殺到！邊個夠膽出嚟！🐾💨',
+        sleepyLead: '嘿嘿～臭腳門大哥請上台！呢邊請！😏🐾',
+        sleepyDanceStudio: '住手！不要打了啦！要打，去排舞室打！！💃😱',
+        sleepyFlee: '大鑊啦！走為上著呀！！🏃💦',
+        blackArrival: '臭腳門殺到！多謝訓覺兔帶路！🐾💨',
         whiteArrival: '快啲睇下我哋帶咗咩牌匾嚟！😏',
-        twinAlert: '唔好啦！係臭腳門啲狗嚟踢館呀！！😱',
-        whitePlaque: '「兔亞病夫」喺度！哈哈哈！🪧',
+        twinAlert: '唔好啦！訓覺兔做兔奸帶臭腳門啲狗上台呀！！😱',
+        whitePlaque: '「兔村病夫」喺度！哈哈哈！🪧',
         blackTaunt: '上擂台啦！感受下臭腳神功！💨',
         barnabyBrave: '為咗兔國秩序，我巨B頂住先！💪',
-        blackStinkAttack: '臭腳旋風腿！！熏暈你！！🤢💨',
-        barnabyKO: '好……好臭呀……頂唔順……😵💫',
-        heroEnter: '唔准蝦巨B！粗腳門在此！！🔥',
-        twinCheer: '上呀！！踢爆佢哋塊牌！！🥋',
-        heroSmash: '凌空飛腳——踢碎「兔亞病夫」！！💥',
+        blackStinkAttack: '哈哈！未出招你已經聞到我陣臭腳味啦？🤢💨',
+        barnabyKO: '未打已經臭到頂唔順…捂住鼻都暈啦……🤢😵',
+        bigBCarry: '頂住呀巨B！大B 2號拎擔架幫手抬佢出場！🚑💦',
+        bigB2Carry: '擔架到！一二三起！抬巨B落台抖下！💪',
+        heroEnter: '粗腳門弟子・兔真在此！唔准蝦巨B！！🔥',
+        twinCheer: '兔真上呀！！踢爆佢哋塊牌！！🥋',
+        heroSmash: '呀——打！！兔村兔唔係兔村病夫！！💥',
         whiteShocked: '呀！！塊牌碎晒啦！！😱',
-        heroFlower: '鮮花插鼻！香噴噴完全唔覺臭～🌸✨',
-        heroFinish: '粗腳無影腳！！收你皮啦黑狗！！🥋💥',
-        blackKO: '嗚呀……臭腳竟然無效……😵',
-        heroVictory: '兔兔王國唔係你哋撒野嘅地方！🏆🌸',
-        barnabyRecover: '咳咳…粗腳兔好嘢！！多謝救場！👏',
+        heroStruggle: '唔得呀…太臭分晒心，唔夠打！！🤢💦',
+        twinTossFlower: '接住鮮花！塞住個鼻專心打佢！！🌸✨',
+        heroFlower: '收到！鮮花插鼻好香，依家專心收你皮！🌸🔥',
+        blackFlowerScold: '隨處採摘野生花卉，可恥！！😠🌸',
+        heroKiai1: '呀呀呀呀——！！🥋🔥',
+        heroKiai2: '阿打——呀！！💥',
+        heroKiai3: '呀呀呀——睇招！！⚡',
+        heroFinish: '呀——打！！破臭無影飛腳！！💥🔥',
+        blackKO: '嗚呀——我被踢飛出城市啦！！💫🚀',
+        heroVictory: '記住啦！兔村兔唔係兔村病夫！🏆🌸',
+        barnabyRecover: '咳咳…多謝大B同大B 2號抬我落台…粗腳兔好嘢！👏',
         blackFlee: '撤退撤退！！今次輸得好慘呀！🏃💨',
-        whiteFlee: '等等我呀黑狗！！走佬啦！！😱',
+        whiteFlee: '黑狗飛走咗啦！！我都快啲逃出城呀！！😱🏃',
       },
       crowdArriveLines: [
         '有人踢館呀！！快啲去擂台睇！🏃',
         '係臭腳門啲狗呀！😱',
         '嘩！全村都跑過嚟啦！👀',
-        '佢哋拎住「兔亞病夫」呀！😠',
+        '佢哋拎住「兔村病夫」呀！😠',
       ],
       crowdGaspLines: [
         '呀！！巨B俾佢臭暈咗啦！！😱',
         '好臭呀隔咁遠都聞到！🤢',
         '巨B撐住呀！！💦',
+      ],
+      crowdFlowerGuiltLines: [
+        '亂摘花卉好似有啲唔好……😅🌸',
+        '花王好俾心機種啲花㗎，唉……🥀',
+        '雖然好型，但唔好亂摘花呀～💦',
+        '花王睇到實心痛死，唉… 😮‍💨🌷',
+        '支持兔真！但下次唔好再摘花啦 😅',
       ],
       crowdCheerLines: [
         '粗腳兔好嘢！！踢得好！！🎉',
@@ -2551,6 +2644,31 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ],
     },
     clothingStall: {
+      promptBuy: 'Press E to Buy Clothes 👗',
+      staffingSuffix: 'is staffing the stall ✨',
+      shopTitle: '👗 Bunny Boutique Stall',
+      shopkeeperPrefix: 'Shopkeeper: ',
+      featuredBadge: '⭐ Shopkeeper’s Pick',
+      exclusiveBadge: '🛍️ Stall Exclusive',
+      wearingBadge: 'Wearing ✓',
+      ownedBadge: 'Owned',
+      buyAndWearBtn: 'Buy & Wear',
+      buyToBagBtn: 'To Backpack',
+      wearNowBtn: 'Wear Now',
+      footerHint: 'All purchased outfits are saved in this bunny’s backpack (I) 🎒',
+      boughtAndWoreToast: 'Bought & equipped “{name}”! ✨',
+      boughtToBagToast: 'Bought “{name}” and placed it in your backpack! 🛍️',
+      equippedToast: 'Equipped “{name}”! 👗',
+      buyerHappyLines: [
+        'Yay! Love my new “{name}” outfit! 👗✨',
+        'Ooh~ “{name}” looks so cute! Thank you! 🛍️💖',
+        'Fresh outfit acquired! “{name}” suits me so well! 🎀✨',
+      ],
+      sellerThanksLines: [
+        'Thank you for shopping! That looks amazing on you~ 🛍️💖',
+        'Great taste! You’re going to turn heads all over the village~ ✨👗',
+        'Come back anytime for more fresh styles! 🎀🛍️',
+      ],
       chloeOpenLines: [
         'Say my name’s boutique stall is open! Come pick a fresh outfit~ 👗✨',
         'My shift at the clothing stall! Say my name for a special discount~ 😉🛍️',
@@ -2792,70 +2910,95 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         blackDog: 'Stinky-Foot Black Dog',
         whiteDog: 'Stinky-Foot White Dog',
         barnaby: 'Barnaby (巨B)',
-        thickFoot: 'Thick-Foot Rabbit',
+        thickFoot: 'Thick-Foot Disciple · Bunny Zhen',
+        sleepyTraitor: 'Traitor Sleepy Bunny',
+        thickFootTwin: 'Tan Thick-Foot Rabbit',
       },
       storyLines: [
         {
           speaker: 'narrator',
-          text: 'War drums thunder at the ring! The Stinky-Foot Sect and Thick-Foot Sect have a bitter feud—today two Stinky-Foot dogs storm Rabbit Kingdom, and the entire village rushes to the arena!',
+          text: 'War drums thunder at the ring! Turning traitor, Sleepy Bunny slowly leads the two Stinky-Foot dogs up the staircase onto the stage while villagers walk over from all across town to watch!',
         },
         {
           speaker: 'whiteDog',
-          text: 'Heh! Read this plaque loud and clear—"Sick Bunnies of Rabbit-Asia" (兔亞病夫)! Come out if you dare, Thick-Foot cowards!',
+          text: 'Heh! Read this vertical plaque at my side—"Sick Bunnies of Rabbit Village" (兔村病夫)! Come out if you dare, Thick-Foot cowards!',
         },
         {
           speaker: 'blackDog',
-          text: 'I am Black Dog of the Stinky-Foot Sect! White Dog holds the plaque while I take on your whole village alone—step up and taste my Stinky-Foot Kung Fu!',
+          text: 'I am Black Dog of the Stinky-Foot Sect! White Dog holds the plaque and Sleepy Bunny holds my spot while I take on your whole village alone—step up and taste my Stinky-Foot Kung Fu!',
         },
         {
           speaker: 'barnaby',
           text: 'This feud has nothing to do with me… but to keep order in Rabbit Kingdom, I, Barnaby, will not stand by! Stepping into the ring!',
         },
         {
+          speaker: 'narrator',
+          text: 'Black Dog hasn’t even thrown a punch—just his stinky aura knocks Barnaby out while he clutches his nose! Big B and Big B #2 rush in with a long stretcher and carry Barnaby far, far away without looking back!',
+        },
+        {
+          speaker: 'thickFoot',
+          text: 'Leave Barnaby alone!! I am Bunny Zhen, disciple of the Thick-Foot Sect! (Cool nose-flick) Settle your grudge with us—Black Dog, face me in the ring right now!',
+        },
+        {
+          speaker: 'thickFoot',
+          text: 'Urgh! The stench is too overwhelming—holding my nose while fighting is throwing me off, I can’t beat him like this!!',
+        },
+        {
+          speaker: 'thickFootTwin',
+          text: 'Bunny Zhen! Catch this flower I’m tossing you!! Plug your nose to block the stink so you can focus and beat him with true Thick-Foot Kung Fu!! 🌸',
+        },
+        {
           speaker: 'blackDog',
-          text: 'Meddling giant! Taste my ultimate—"Century-Old Sock Cyclone Kick"!! (A toxic green stink cloud blasts Barnaby flat onto the mat!)',
+          text: 'Picking wild flowers anywhere—shameful!! 😠🌸 Even with a flower on your nose, you’re still no match for me—bring it on!!',
+        },
+        {
+          speaker: 'blackDog',
+          text: 'Oh no, I’m losing ground!! Stop! Don’t fight anymore! If you wanna fight, go fight in the dance studio!! 💃😱',
         },
         {
           speaker: 'thickFoot',
-          text: 'Leave Barnaby alone!! Settle your grudge with Thick-Foot Sect—and as for that insulting plaque, I am kicking it to splinters right now!',
+          text: 'WAAA-TAAH!! Flower-powered and fully focused—take my finishing "Fragrant Shadowless Flying Kick" and blast right out of Rabbit Kingdom!! 💥',
+        },
+        {
+          speaker: 'thickFoot',
+          text: 'WAA-TAAH!! Remember this—"Rabbit Villagers are NOT Sick Bunnies!!" (Soars onto the terrace and shatters the plaque into splinters!)',
         },
         {
           speaker: 'narrator',
-          text: 'A blazing flying kick! CRACK! The "兔亞病夫" plaque explodes into wooden splinters! White Dog staggers back in horror as the village erupts in cheers!',
-        },
-        {
-          speaker: 'thickFoot',
-          text: 'Think your stinky feet can drop me too? I came prepared! Watch me plug fragrant flowers right onto my nose—100% stink-proof!! 🌸',
-        },
-        {
-          speaker: 'thickFoot',
-          text: 'Your stink has zero effect! Feel the true power of Thick-Foot Kung Fu—"Fragrant Shadowless Kick"!! Black Dog crashes down KO’d!',
-        },
-        {
-          speaker: 'narrator',
-          text: 'STAGE CLEAR!! The Stinky-Foot dogs flee in defeat while Thick-Foot Rabbit stands victorious with flowers on the nose, hailed by the cheering village! 🎉🥋',
+          text: 'STAGE CLEAR!! White Dog and Sleepy Bunny scramble down the stairs in terror—White Dog flees out of town and vanishes while Sleepy Bunny bolts back into town, and Bunny Zhen stands proud with a cool nose-flick! 🎉🥋',
         },
       ],
       bubbles: {
-        blackArrival: 'Stinky-Foot Sect is here! Who dares?! 🐾💨',
+        sleepyLead: 'Hehe~ Right this way onto the stage, Stinky-Foot bosses! 😏🐾',
+        sleepyDanceStudio: 'Stop fighting!! If you wanna fight, go fight in the dance studio!! 💃😱',
+        sleepyFlee: 'Uh-oh! Time to bail!! 🏃💦',
+        blackArrival: 'Stinky-Foot Sect is here! Thanks for leading us up, Sleepy! 🐾💨',
         whiteArrival: 'Look at the plaque we brought! 😏',
-        twinAlert: 'Oh no! The Stinky-Foot dogs are raiding us!! 😱',
-        whitePlaque: 'Behold: "兔亞病夫"! Hahaha! 🪧',
+        twinAlert: 'Oh no! Sleepy Bunny turned traitor and led the dogs onstage!! 😱',
+        whitePlaque: 'Behold: "兔村病夫"! Hahaha! 🪧',
         blackTaunt: 'Step into the ring and smell defeat! 💨',
         barnabyBrave: 'For Rabbit Kingdom order, I step up! 💪',
-        blackStinkAttack: 'Stinky Cyclone Kick!! 🤢💨',
-        barnabyKO: 'Ugh… too stinky… can’t breathe… 😵💫',
-        heroEnter: 'Hands off Barnaby! Thick-Foot is here!! 🔥',
-        twinCheer: 'Go!! Smash that plaque!! 🥋',
-        heroSmash: 'Flying Kick—SHATTER THE PLAQUE!! 💥',
+        blackStinkAttack: 'Haha! Knocked out by the smell before I even swing?! 🤢💨',
+        barnabyKO: 'Not even hit yet… clutching my nose… too stinky… 🤢😵',
+        bigBCarry: 'Hang on Barnaby! Big B #2, grab the stretcher! 🚑💦',
+        bigB2Carry: 'Stretcher ready! One, two, lift! Carrying Barnaby off! 💪',
+        heroEnter: 'Bunny Zhen of Thick-Foot Sect is here!! 🔥',
+        twinCheer: 'Go Bunny Zhen!! Smash that plaque!! 🥋',
+        heroSmash: 'Waa-TAAH!! Rabbit Villagers are NOT Sick Bunnies!! 💥',
         whiteShocked: 'Aah!! The plaque is in pieces!! 😱',
-        heroFlower: 'Flowers on my nose! Smells amazing~ 🌸✨',
-        heroFinish: 'Thick-Foot Shadowless Kick!! KO!! 🥋💥',
-        blackKO: 'Urgh… my stink attack failed… 😵',
-        heroVictory: 'Rabbit Kingdom stands proud! 🏆🌸',
-        barnabyRecover: 'Cough… way to go, Thick-Foot!! 👏',
+        heroStruggle: 'Ugh… the stink is distracting me, I’m losing!! 🤢💦',
+        twinTossFlower: 'Catch this flower! Plug your nose and focus!! 🌸✨',
+        heroFlower: 'Got it! Smells amazing—now I can focus!! 🌸🔥',
+        blackFlowerScold: 'Picking wild flowers anywhere—shameful!! 😠🌸',
+        heroKiai1: 'Waaa-yaaa-yaaa!! 🥋🔥',
+        heroKiai2: 'Wa-TAAH!! Yaaa!! 💥',
+        heroKiai3: 'Yaaa-yaaa-yaaa!! Take this!! ⚡',
+        heroFinish: 'WAAA-TAAH!! Shadowless Flying Kick!! 💥🔥',
+        blackKO: 'Waaah!! I’m blasting off out of the city!! 💫🚀',
+        heroVictory: 'Remember this! Rabbit Villagers are NOT Sick Bunnies! 🏆🌸',
+        barnabyRecover: 'Cough… thanks Big B & Big B #2… way to go, Thick-Foot!! 👏',
         blackFlee: 'Retreat!! Run for it!! 🏃💨',
-        whiteFlee: 'Wait for me Black Dog!! 😱',
+        whiteFlee: 'Black Dog got launched away!! I’m fleeing out of town!! 😱🏃',
       },
       crowdArriveLines: [
         'Dojo raid!! Run to the ring! 🏃',
@@ -2867,6 +3010,13 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Oh no!! Barnaby got stink-KO’d!! 😱',
         'Whoa, I can smell it from here! 🤢',
         'Hang in there Barnaby!! 💦',
+      ],
+      crowdFlowerGuiltLines: [
+        'Picking wild flowers feels kinda wrong… 😅🌸',
+        'The gardener worked so hard growing those flowers, sigh… 🥀',
+        'Cool move, but please don’t pick the flowers~ 💦',
+        'The gardener is gonna be heartbroken, sigh… 😮‍💨🌷',
+        'Go Bunny Zhen! Just don’t pick the flowers next time 😅',
       ],
       crowdCheerLines: [
         'Go Thick-Foot!! Awesome kick!! 🎉',

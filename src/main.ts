@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {
   buildCottageVillage,
   CHRISTMAS_STALL,
+  CLOTHING_STALL,
   getChristmasStallDrinkSpots,
   getClothingStallBrowseSpots,
   getClothingStallSellerSpot,
@@ -56,6 +57,7 @@ import {
 import { DialogueBox } from './ui/DialogueBox';
 import { DialogueLog, type DialogueLogKind } from './ui/DialogueLog';
 import { BackpackModal } from './ui/BackpackModal';
+import { ClothingShopModal } from './ui/ClothingShopModal';
 import { InventorySystem } from './systems/InventorySystem';
 import {
   BBQ_FOOD_TO_ITEM_ID,
@@ -450,6 +452,9 @@ function init(): void {
   const mulledWineToggleBtn = document.getElementById('mulled-wine-toggle-btn') as HTMLButtonElement;
   const mulledWineInviteBtn = document.getElementById('mulled-wine-invite-btn') as HTMLButtonElement;
   const mulledWineStatusEl = document.getElementById('mulled-wine-status') as HTMLElement;
+  const clothingStallPromptEl = document.getElementById('clothing-stall-prompt') as HTMLElement;
+  const clothingStallBuyBtn = document.getElementById('clothing-stall-buy-btn') as HTMLButtonElement;
+  const clothingStallStatusEl = document.getElementById('clothing-stall-status') as HTMLElement;
   const pondPromptEl = document.getElementById('pond-prompt') as HTMLElement;
   const pondFishBtn = document.getElementById('pond-fish-btn') as HTMLButtonElement;
   const pondLeaveBtn = document.getElementById('pond-leave-btn') as HTMLButtonElement;
@@ -970,6 +975,46 @@ function init(): void {
     });
   }
 
+  function recordVisibleDialogueClouds(): void {
+    for (let i = 0; i < rabbits.length; i++) {
+      const actor = rabbits[i];
+      if (!actor.doll.root.visible) continue;
+      if (!actor.dialogueCloud.isVisiblyShowing()) continue;
+      actor.dialogueCloud.sprite.getWorldPosition(cloudWorldPos);
+      if (cloudWorldPos.distanceToSquared(camera.position) > 45 * 45) continue;
+      cloudNdc.copy(cloudWorldPos).project(camera);
+      if (
+        cloudNdc.x >= -1.02 &&
+        cloudNdc.x <= 1.02 &&
+        cloudNdc.y >= -1.02 &&
+        cloudNdc.y <= 1.02 &&
+        cloudNdc.z >= -1 &&
+        cloudNdc.z <= 1
+      ) {
+        const line = actor.dialogueCloud.consumeUnloggedLine();
+        if (line) {
+          logRabbitSpeech(actor, line, 'cloud');
+        }
+      }
+    }
+    if (dojoRaidEvent.isActive()) {
+      for (const dog of dojoRaidEvent.getDogDialogueClouds()) {
+        if (!dog.visible || !dog.cloud.isVisiblyShowing()) continue;
+        const line = dog.cloud.consumeUnloggedLine();
+        if (line) {
+          dialogueLog.addEntry({
+            rabbitId: dog.id,
+            fallbackName: dog.name,
+            furColor: dog.furColor,
+            shirtColor: dog.shirtColor,
+            text: line,
+            kind: 'cloud',
+          });
+        }
+      }
+    }
+  }
+
   const dialogueBox = new DialogueBox({
     onNpcReact: (npc) => {
       if (!isIndoors && npc.isGrounded) {
@@ -1134,6 +1179,7 @@ function init(): void {
   let nearLobbyReception = false;
   let nearLobbySofa = false;
   let lobbyBellLineIndex = 0;
+  let lobbyBellTimer = 0;
   let nearAngelStatue = false;
   let angelBlessingTimer = 0;
   let angelBlessingIndex = 0;
@@ -1282,6 +1328,7 @@ function init(): void {
     const lines = t().cottage.lobbyConciergeLines;
     const line = lines[lobbyBellLineIndex % lines.length];
     lobbyBellLineIndex = (lobbyBellLineIndex + 1) % lines.length;
+    lobbyBellTimer = 4.5;
     rabbits[activeIndex].dialogueCloud.showTemporaryLine(line, 4.4);
   }
 
@@ -1648,6 +1695,7 @@ function init(): void {
     nearIndoorExit = false;
     cottagePromptEl.classList.add('hidden');
     angelBlessingTimer = 0;
+    lobbyBellTimer = 0;
     nearGymDummyIndex = -1;
     playerGymDummyIndex = -1;
     playerGymCombo = 0;
@@ -1923,6 +1971,7 @@ function init(): void {
     nearIndoorExit = false;
     cottagePromptEl.classList.add('hidden');
     angelBlessingTimer = 0;
+    lobbyBellTimer = 0;
     nearGymDummyIndex = -1;
     nearIndoorExit = false;
 
@@ -2200,6 +2249,11 @@ function init(): void {
   let playerMulledWineState: 'none' | 'waiting' | 'drinking' = 'none';
   let playerMulledWinePourTimer = 0;
   let mulledWineHudRefreshTimer = 0;
+
+  // Boutique clothing stall state (buy clothes when a rabbit is staffing the stall)
+  let nearClothingStall = false;
+  let activeClothingStallSeller: RabbitActor | null = null;
+  let clothingStallHudRefreshTimer = 0;
 
   // Village pond fishing & duck feeding state
   let isFishing = false;
@@ -3501,6 +3555,16 @@ function init(): void {
       : tr.ferris.proposeIntroNarrator;
 
     ferrisProposal.introFullText = line.text;
+    if (!instantReveal) {
+      dialogueLog.addEntry({
+        rabbitId: isBigBSpeaking ? 'heartie' : 'cinemaNarrator',
+        fallbackName: isBigBSpeaking ? (tr.rabbitNames['heartie'] ?? '大B') : tr.ferris.proposeIntroNarrator,
+        furColor: isBigBSpeaking ? '#f5efe6' : '#3a2c44',
+        shirtColor: isBigBSpeaking ? '#e88a9a' : '#ffd996',
+        text: line.text,
+        kind: 'dialogue',
+      });
+    }
     if (instantReveal) {
       ferrisProposal.introRevealedChars = line.text.length;
       ferrisProposal.introCharAccum = line.text.length;
@@ -3512,7 +3576,34 @@ function init(): void {
     }
   }
 
+  let cinemaBannerShrinkTimer: number | null = null;
+
+  function startCinemaBannerTimer(): void {
+    if (cinemaBannerShrinkTimer !== null) {
+      window.clearTimeout(cinemaBannerShrinkTimer);
+      cinemaBannerShrinkTimer = null;
+    }
+    proposalCinematicEl.classList.remove('banner-compact');
+    cinemaBannerShrinkTimer = window.setTimeout(() => {
+      cinemaBannerShrinkTimer = null;
+      if (proposalCinematicEl.classList.contains('active')) {
+        proposalCinematicEl.classList.add('banner-compact');
+      }
+    }, 5000);
+  }
+
+  function clearCinemaBannerTimer(): void {
+    if (cinemaBannerShrinkTimer !== null) {
+      window.clearTimeout(cinemaBannerShrinkTimer);
+      cinemaBannerShrinkTimer = null;
+    }
+    proposalCinematicEl.classList.remove('banner-compact');
+  }
+
   function closeProposalCinematicOverlay(): void {
+    clearCinemaBannerTimer();
+    ferrisProposal.bigB?.dialogueCloud.setSideMode('top');
+    ferrisProposal.chunchun?.dialogueCloud.setSideMode('top');
     proposalCinematicEl.classList.remove('active');
     proposalCinematicEl.setAttribute('aria-hidden', 'true');
     appEl.classList.remove('cinematic-mode');
@@ -3573,6 +3664,7 @@ function init(): void {
   // --- Boxing Ring "有人踢館" (Stinky-Foot Sect Dojo Raid) Movie Event ---
   let nearBoxingRingRaid = false;
   let lastDojoRaidCam: DojoRaidCameraDirective | null = null;
+  let lastLoggedDojoBeat = -1;
 
   function updateDojoRaidHudText(): void {
     const tr = t().dojoRaid;
@@ -3596,11 +3688,35 @@ function init(): void {
       whiteDog: '🪧',
       barnaby: '🐰',
       thickFoot: '🥋',
+      sleepyTraitor: '😴',
+      thickFootTwin: '🌸',
     };
     cinemaDialogueCardEl.classList.toggle('bigb-speaking', state.speaker === 'thickFoot');
     cinemaSpeakerIconEl.textContent = iconMap[state.speaker];
     cinemaSpeakerNameEl.textContent = tr.speakerNames[state.speaker];
     cinemaDialogueTextEl.textContent = state.text;
+
+    if (state.beatIndex !== lastLoggedDojoBeat && state.fullText.length > 0) {
+      lastLoggedDojoBeat = state.beatIndex;
+      const swatchMap: Record<typeof state.speaker, { id: string; fur: string; shirt: string }> = {
+        narrator: { id: 'cinemaNarrator', fur: '#3a2c44', shirt: '#ffcf6e' },
+        blackDog: { id: 'stinkyBlackDog', fur: '#1f2128', shirt: '#387ab8' },
+        whiteDog: { id: 'stinkyWhiteDog', fur: '#f3f0e8', shirt: '#a81c2b' },
+        barnaby: { id: 'barnaby', fur: '#b68964', shirt: '#313742' },
+        thickFoot: { id: 'ribbonWhite', fur: '#f6f1e7', shirt: '#d94d4d' },
+        sleepyTraitor: { id: 'bluebell', fur: '#9bb5d6', shirt: '#6c87b0' },
+        thickFootTwin: { id: 'ribbonTan', fur: '#c79b70', shirt: '#d98c4d' },
+      };
+      const sw = swatchMap[state.speaker];
+      dialogueLog.addEntry({
+        rabbitId: sw.id,
+        fallbackName: tr.speakerNames[state.speaker],
+        furColor: sw.fur,
+        shirtColor: sw.shirt,
+        text: state.fullText,
+        kind: 'dialogue',
+      });
+    }
   }
 
   function startDojoRaid(): void {
@@ -3609,6 +3725,7 @@ function init(): void {
     if (isWeddingPhotoActive) exitWeddingPhoto();
     if (ferrisProposal.phase !== 'idle') cancelFerrisProposal(false);
     catwalkEvent.cancelAll();
+    lastLoggedDojoBeat = -1;
 
     dojoRaidEvent.start(() => {
       for (const r of rabbits) {
@@ -3620,6 +3737,7 @@ function init(): void {
     proposalCinematicEl.classList.add('dojo-raid-theme', 'active');
     proposalCinematicEl.setAttribute('aria-hidden', 'false');
     appEl.classList.add('cinematic-mode');
+    startCinemaBannerTimer();
     syncDojoRaidOverlay();
   }
 
@@ -3627,6 +3745,7 @@ function init(): void {
     if (!dojoRaidEvent.isActive()) return;
     dojoRaidEvent.stop();
     lastDojoRaidCam = null;
+    clearCinemaBannerTimer();
     proposalCinematicEl.classList.remove('active', 'dojo-raid-theme');
     proposalCinematicEl.setAttribute('aria-hidden', 'true');
     appEl.classList.remove('cinematic-mode');
@@ -3637,6 +3756,7 @@ function init(): void {
     const stillActive = dojoRaidEvent.advance();
     if (!stillActive) {
       lastDojoRaidCam = null;
+      clearCinemaBannerTimer();
       proposalCinematicEl.classList.remove('active', 'dojo-raid-theme');
       proposalCinematicEl.setAttribute('aria-hidden', 'true');
       appEl.classList.remove('cinematic-mode');
@@ -3760,8 +3880,11 @@ function init(): void {
     ferrisProposal.introLineIndex = 0;
 
     renderProposalIntroLine(false);
+    ferrisProposal.bigB?.dialogueCloud.setSideMode('right');
+    ferrisProposal.chunchun?.dialogueCloud.setSideMode('left');
     proposalCinematicEl.classList.add('active');
     proposalCinematicEl.setAttribute('aria-hidden', 'false');
+    startCinemaBannerTimer();
     appEl.classList.add('cinematic-mode');
     updateFerrisHudText();
   }
@@ -6641,6 +6764,7 @@ function init(): void {
     updateFerrisHudText();
     updateInventoryHud();
     backpackModal.refresh();
+    clothingShopModal.close();
   }
 
   rabbits.forEach((actor, idx) => {
@@ -6804,13 +6928,100 @@ function init(): void {
 
   backpackBtn.addEventListener('click', () => {
     if (isSettingsOpen()) closeSettingsModal();
+    clothingShopModal.close();
     backpackModal.toggleTab('backpack');
   });
 
   equipmentBtn.addEventListener('click', () => {
     if (isSettingsOpen()) closeSettingsModal();
+    clothingShopModal.close();
     backpackModal.toggleTab('equipment');
   });
+
+  function getStationedClothingSeller(): RabbitActor | null {
+    const active = rabbits[activeIndex];
+    return (
+      rabbits.find((r) => r !== active && r.clothingStallState === 'selling') ?? null
+    );
+  }
+
+  function updateClothingStallHudText(): void {
+    const tr = t();
+    clothingStallBuyBtn.textContent = tr.clothingStall.promptBuy;
+    const seller = activeClothingStallSeller ?? getStationedClothingSeller();
+    if (seller) {
+      const sellerName = tr.rabbitNames[seller.doll.config.id] ?? seller.doll.config.name;
+      clothingStallStatusEl.textContent = `${sellerName} ${tr.clothingStall.staffingSuffix}`;
+    } else {
+      clothingStallStatusEl.textContent = '';
+    }
+    clothingShopModal.refresh();
+  }
+
+  const clothingShopModal = new ClothingShopModal(inventory, {
+    getContext: () => {
+      const seller = activeClothingStallSeller ?? getStationedClothingSeller();
+      if (!seller) return null;
+      const buyer = rabbits[activeIndex];
+      const tr = t();
+      return {
+        buyerId: buyer.doll.config.id,
+        buyerName: tr.rabbitNames[buyer.doll.config.id] ?? buyer.doll.config.name,
+        sellerId: seller.doll.config.id,
+        sellerName: tr.rabbitNames[seller.doll.config.id] ?? seller.doll.config.name,
+        sellerSwatchColor: seller.doll.config.furColor,
+      };
+    },
+    onBuyOutfit: (buyerId, sellerId, itemId, equipImmediately) => {
+      if (!inventory.addItem(buyerId, itemId, 1)) return;
+      if (equipImmediately) {
+        inventory.equipItem(buyerId, itemId);
+      }
+      const buyer = rabbits.find((r) => r.doll.config.id === buyerId);
+      const seller = rabbits.find((r) => r.doll.config.id === sellerId);
+      const locale = getLocale();
+      const cs = t().clothingStall;
+      const itemName = getItemName(itemId, locale);
+      if (buyer) {
+        if (buyer.isGrounded) {
+          buyer.verticalVelocity = 3.2;
+          buyer.isGrounded = false;
+        }
+        const happyLine =
+          cs.buyerHappyLines[Math.floor(Math.random() * cs.buyerHappyLines.length)];
+        buyer.dialogueCloud.showTemporaryLine(happyLine.replace('{name}', itemName), 4.0);
+      }
+      if (seller && seller.clothingStallState === 'selling') {
+        seller.clothingStallTimer = Math.max(seller.clothingStallTimer, 10.0);
+        const thanksLine =
+          cs.sellerThanksLines[Math.floor(Math.random() * cs.sellerThanksLines.length)];
+        seller.dialogueCloud.showTemporaryLine(thanksLine, 4.0);
+      }
+    },
+    onEquipOwned: (buyerId, itemId) => {
+      if (!inventory.equipItem(buyerId, itemId)) return;
+      const buyer = rabbits.find((r) => r.doll.config.id === buyerId);
+      if (buyer && buyer.isGrounded) {
+        buyer.verticalVelocity = 3.0;
+        buyer.isGrounded = false;
+      }
+    },
+  });
+
+  function openClothingShop(): void {
+    const seller = getStationedClothingSeller();
+    if (!nearClothingStall || !seller) return;
+    activeClothingStallSeller = seller;
+    stopRoasting();
+    stopFishing();
+    stopMulledWine();
+    if (isSettingsOpen()) closeSettingsModal();
+    backpackModal.close();
+    rabbits[activeIndex].velocity.set(0, 0, 0);
+    clothingShopModal.openShop();
+  }
+
+  clothingStallBuyBtn.addEventListener('click', openClothingShop);
 
   function updateSettingsHud(): void {
     const tr = t();
@@ -7157,6 +7368,7 @@ function init(): void {
     updatePhotoHudText();
     updateSettingsHud();
     updateInventoryHud();
+    updateClothingStallHudText();
     backpackModal.refresh();
     dialogueBox.refreshLocale();
     dialogueLog.refreshLocale();
@@ -7173,6 +7385,7 @@ function init(): void {
       !dialogueBox.isOpen() &&
       !isPolaroidOpen() &&
       !isSettingsOpen() &&
+      !clothingShopModal.isOpen() &&
       !isWeddingPhotoActive &&
       !isPlayerInProposalGroundWait() &&
       !isSleeping &&
@@ -7319,6 +7532,14 @@ function init(): void {
       return;
     }
 
+    if (clothingShopModal.isOpen()) {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        clothingShopModal.close();
+      }
+      return;
+    }
+
     if (dojoRaidEvent.isActive()) {
       if (e.code === 'Escape') {
         e.preventDefault();
@@ -7415,6 +7636,8 @@ function init(): void {
         toggleRoasting();
       } else if (nearMulledWineStall || playerMulledWineState !== 'none') {
         toggleMulledWine();
+      } else if (nearClothingStall) {
+        openClothingShop();
       } else if (playerSpinnerSeatIndex >= 0 || nearSpinner) {
         toggleSpinner();
       } else if (playerSwingSeatIndex >= 0 || nearSitSwingIndex >= 0 || nearPushSwingIndex >= 0) {
@@ -7653,6 +7876,8 @@ function init(): void {
       const isIndoorTalking = dialogueBox.isOpen();
       bbqPromptEl.classList.add('hidden');
       mulledWinePromptEl.classList.add('hidden');
+      clothingStallPromptEl.classList.add('hidden');
+      clothingShopModal.close();
       pondPromptEl.classList.add('hidden');
       spinnerPromptEl.classList.add('hidden');
       swingPromptEl.classList.add('hidden');
@@ -7905,7 +8130,17 @@ function init(): void {
           'hidden',
           !(isSittingInLobbySofa || nearLobbyReception || nearLobbySofa || nearIndoorExit)
         );
-        activeActor.dialogueCloud.update(dt, elapsed, !isSittingInLobbySofa, 0, false, false);
+        if (lobbyBellTimer > 0) {
+          lobbyBellTimer = Math.max(0, lobbyBellTimer - dt);
+        }
+        activeActor.dialogueCloud.update(
+          dt,
+          elapsed,
+          !isSittingInLobbySofa && lobbyBellTimer <= 0,
+          0,
+          false,
+          false
+        );
         lobby256Interior.update(dt, elapsed, camera.position);
       } else if (currentIndoorKind === 'office') {
         const prevNearDesk = nearChiefDesk;
@@ -8277,6 +8512,7 @@ function init(): void {
         followCamera.update(p, dt, true);
         interior.update(dt, elapsed, isSleeping, camera.position);
         renderer.render(scene, camera);
+        recordVisibleDialogueClouds();
         return;
       }
       if (isLockBackMode) {
@@ -8284,6 +8520,7 @@ function init(): void {
       }
       followCamera.update(p, dt, true);
       renderer.render(scene, camera);
+      recordVisibleDialogueClouds();
       return;
     }
 
@@ -9347,6 +9584,47 @@ function init(): void {
       }
     }
 
+    // Boutique clothing stall proximity & buy-clothes prompt (only when a rabbit is stationed!)
+    activeClothingStallSeller = getStationedClothingSeller();
+    if (clothingShopModal.isOpen()) {
+      if (activeClothingStallSeller && !isWeddingPhotoActive && !isTalking) {
+        activeClothingStallSeller.clothingStallTimer = Math.max(
+          activeClothingStallSeller.clothingStallTimer,
+          5.0
+        );
+      } else {
+        clothingShopModal.close();
+      }
+    }
+    const distToClothingStallFront = Math.hypot(
+      activePos.x - CLOTHING_STALL.x,
+      activePos.z - (CLOTHING_STALL.z - 2.6)
+    );
+    nearClothingStall =
+      activeClothingStallSeller !== null &&
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !onPlaygroundRide &&
+      !playerBusyTransition &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq &&
+      !nearMulledWineStall &&
+      distToClothingStallFront < 4.8;
+    const showClothingStallPrompt = nearClothingStall && !clothingShopModal.isOpen();
+    clothingStallPromptEl.classList.toggle('hidden', !showClothingStallPrompt);
+    if (showClothingStallPrompt) {
+      clothingStallHudRefreshTimer -= dt;
+      if (clothingStallHudRefreshTimer <= 0) {
+        clothingStallHudRefreshTimer = 0.35;
+        updateClothingStallHudText();
+      }
+    }
+
     // Village pond proximity & fishing / duck-feeding prompt
     if (pondToastTimer > 0) {
       pondToastTimer = Math.max(0, pondToastTimer - dt);
@@ -9563,7 +9841,7 @@ function init(): void {
       !playerBusyTransition &&
       !onPlaygroundRide &&
       !playerOnFerris &&
-      distToBoxingRing < 7.2;
+      distToBoxingRing < 11.2;
     dojoRaidPromptEl.classList.toggle('hidden', !nearBoxingRingRaid);
 
     // Cottage front-door proximity (hidden while riding or near vehicle/BBQ)
@@ -10316,26 +10594,7 @@ function init(): void {
     renderer.render(scene, camera);
 
     // Record any rabbit speech clouds that are visibly on-screen in this frame
-    for (let i = 0; i < rabbits.length; i++) {
-      const actor = rabbits[i];
-      if (!actor.dialogueCloud.isVisiblyShowing()) continue;
-      actor.dialogueCloud.sprite.getWorldPosition(cloudWorldPos);
-      if (cloudWorldPos.distanceToSquared(camera.position) > 45 * 45) continue;
-      cloudNdc.copy(cloudWorldPos).project(camera);
-      if (
-        cloudNdc.x >= -1.02 &&
-        cloudNdc.x <= 1.02 &&
-        cloudNdc.y >= -1.02 &&
-        cloudNdc.y <= 1.02 &&
-        cloudNdc.z >= -1 &&
-        cloudNdc.z <= 1
-      ) {
-        const line = actor.dialogueCloud.consumeUnloggedLine();
-        if (line) {
-          logRabbitSpeech(actor, line, 'cloud');
-        }
-      }
-    }
+    recordVisibleDialogueClouds();
   }
 
   animate();

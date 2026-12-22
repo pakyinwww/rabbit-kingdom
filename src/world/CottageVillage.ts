@@ -4703,8 +4703,8 @@ function buildPlaygroundPark(
   seesawGroup.add(seesawPlankPivot);
   park.add(seesawGroup);
 
-  // --- 4. SUPER-BOUNCY BUNNY TRAMPOLINE (超級彈床 — Wide back-left clearing) ---
-  const trampLocal = new THREE.Vector3(-7.8, 0, -8.8);
+  // --- 4. SUPER-BOUNCY BUNNY TRAMPOLINE (超級彈床 — Spacious north-center clearing, clear of ring, slide, spinner & road) ---
+  const trampLocal = new THREE.Vector3(-1.5, 0, -11.2);
   const trampGroup = new THREE.Group();
   trampGroup.position.copy(trampLocal);
 
@@ -4770,8 +4770,8 @@ function buildPlaygroundPark(
   }
   park.add(spinnerGroup);
 
-  // --- 6. OUTDOOR MINI BOXING RING (擂台 — Far west clearing next to the Boxing Gym!) ---
-  const ringLocal = new THREE.Vector3(-11.2, 0, 2.5);
+  // --- 6. OUTDOOR BOXING RING (大型擂台 — West edge of the playground clearing!) ---
+  const ringLocal = new THREE.Vector3(-14.5, 0, -2.2);
   const ring = new THREE.Group();
   ring.position.copy(ringLocal);
 
@@ -4781,59 +4781,59 @@ function buildPlaygroundPark(
   const redPostMat = new THREE.MeshStandardMaterial({ color: '#d43b3b', roughness: 0.55 });
   const bluePostMat = new THREE.MeshStandardMaterial({ color: '#3a6fb0', roughness: 0.55 });
 
-  const matBase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.34, 4.2), skirtMat);
-  matBase.position.y = 0.17;
+  const matBase = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.48, 10.0), skirtMat);
+  matBase.position.y = 0.24;
   matBase.castShadow = true;
   matBase.receiveShadow = true;
   ring.add(matBase);
 
-  const matTop = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.08, 4.0), canvasMat);
-  matTop.position.y = 0.36;
+  const matTop = new THREE.Mesh(new THREE.BoxGeometry(9.68, 0.1, 9.68), canvasMat);
+  matTop.position.y = 0.5;
   matTop.receiveShadow = true;
   ring.add(matTop);
 
   const corners: Array<[number, number, boolean]> = [
-    [-1.9, -1.9, true],
-    [1.9, -1.9, false],
-    [1.9, 1.9, true],
-    [-1.9, 1.9, false],
+    [-4.65, -4.65, true],
+    [4.65, -4.65, false],
+    [4.65, 4.65, true],
+    [-4.65, 4.65, false],
   ];
   for (const [cx, cz, isRed] of corners) {
     const post = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.11, 0.11, 1.45, 10),
+      new THREE.CylinderGeometry(0.17, 0.17, 1.95, 10),
       isRed ? redPostMat : bluePostMat
     );
-    post.position.set(cx, 0.85, cz);
+    post.position.set(cx, 1.1, cz);
     post.castShadow = true;
     ring.add(post);
   }
 
-  for (const ropeY of [0.68, 1.02, 1.36]) {
-    const ropeX = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.8, 6), ringRopeMat);
+  for (const ropeY of [0.9, 1.34, 1.78]) {
+    const ropeX = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 9.3, 6), ringRopeMat);
     ropeX.rotation.z = Math.PI / 2;
     const rFront = ropeX.clone();
-    rFront.position.set(0, ropeY, 1.9);
+    rFront.position.set(0, ropeY, 4.65);
     const rBack = ropeX.clone();
-    rBack.position.set(0, ropeY, -1.9);
+    rBack.position.set(0, ropeY, -4.65);
 
-    const ropeZ = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 3.8, 6), ringRopeMat);
+    const ropeZ = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 9.3, 6), ringRopeMat);
     ropeZ.rotation.x = Math.PI / 2;
     const rLeft = ropeZ.clone();
-    rLeft.position.set(-1.9, ropeY, 0);
+    rLeft.position.set(-4.65, ropeY, 0);
     const rRight = ropeZ.clone();
-    rRight.position.set(1.9, ropeY, 0);
+    rRight.position.set(4.65, ropeY, 0);
 
     ring.add(rFront, rBack, rLeft, rRight);
   }
 
   park.add(ring);
-  const boxingRingCenter = new THREE.Vector3(px + ringLocal.x, py + 0.4, pz + ringLocal.z);
+  const boxingRingCenter = new THREE.Vector3(px + ringLocal.x, py + 0.55, pz + ringLocal.z);
 
-  // --- 6b. STORYBOOK CHAMPIONSHIP TERRACE (冠軍高台 — West side of the ring, higher than the ring!) ---
-  const stageLocal = new THREE.Vector3(ringLocal.x - 3.85, 0, ringLocal.z);
-  const stageHeight = 1.75;
-  const stageW = 2.6;
-  const stageD = 3.6;
+  // --- 6b. STORYBOOK CHAMPIONSHIP TERRACE (大型冠軍高台 — West side of the ring, higher than the ring!) ---
+  const stageLocal = new THREE.Vector3(ringLocal.x - 7.75, 0, ringLocal.z);
+  const stageHeight = 2.15;
+  const stageW = 4.4;
+  const stageD = 6.4;
   const stageGroup = new THREE.Group();
   stageGroup.position.copy(stageLocal);
 
@@ -5009,37 +5009,31 @@ function buildPlaygroundPark(
   deckCenterMat.receiveShadow = true;
   stageGroup.add(deckCenterMat);
 
-  // Elegant ivory-and-gold balustrades on West (back), North & South sides — East side faces the ring wide open!
-  const railH = 0.7;
-  const tallColH = 1.64;
-  const railPosts: Array<[number, number, boolean]> = [
-    [-stageW * 0.44, -stageD * 0.45, true],
-    [-stageW * 0.44, stageD * 0.45, true],
-    [stageW * 0.44, -stageD * 0.45, false],
-    [stageW * 0.44, stageD * 0.45, false],
+  // Two tall West back columns supporting the championship header arch & lanterns (clear above Black & White dogs!)
+  const tallColH = 3.0;
+  const railPosts: Array<[number, number]> = [
+    [-stageW * 0.44, -stageD * 0.45],
+    [-stageW * 0.44, stageD * 0.45],
   ];
-  for (const [rx, rz, tallBackPost] of railPosts) {
-    const pH = tallBackPost ? tallColH : railH;
+  for (const [rx, rz] of railPosts) {
     const post = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.068, 0.08, pH, 10),
+      new THREE.CylinderGeometry(0.068, 0.08, tallColH, 10),
       terraceStoneMat
     );
-    post.position.set(rx, stageHeight + pH * 0.5, rz);
+    post.position.set(rx, stageHeight + tallColH * 0.5, rz);
     post.castShadow = true;
     stageGroup.add(post);
 
     const finial = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), terraceGoldMat);
-    finial.position.set(rx, stageHeight + pH + 0.06, rz);
+    finial.position.set(rx, stageHeight + tallColH + 0.06, rz);
     stageGroup.add(finial);
 
-    if (tallBackPost) {
-      const postCollar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.092, 0.092, 0.06, 10),
-        terraceGoldMat
-      );
-      postCollar.position.set(rx, stageHeight + pH - 0.06, rz);
-      stageGroup.add(postCollar);
-    }
+    const postCollar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.092, 0.092, 0.06, 10),
+      terraceGoldMat
+    );
+    postCollar.position.set(rx, stageHeight + tallColH - 0.06, rz);
+    stageGroup.add(postCollar);
   }
 
   // Ornamental championship header arch & hanging warm festival lanterns on the West back columns
@@ -5099,58 +5093,10 @@ function buildPlaygroundPark(
     stageGroup.add(bracket, lanternCap, lanternGlobe, lanternTassel);
   }
 
-  // Champagne-gold top & bottom rails + slim ivory balusters on North, South, and West (with stair entry gap)
-  const balusterGeo = new THREE.CylinderGeometry(0.028, 0.032, railH - 0.14, 8);
-  for (const ry of [stageHeight + 0.14, stageHeight + railH - 0.04]) {
-    // North & South side rails
-    const northRail = new THREE.Mesh(
-      new THREE.BoxGeometry(stageW * 0.88, 0.055, 0.055),
-      terraceGoldMat
-    );
-    northRail.position.set(0, ry, -stageD * 0.45);
-    const southRail = northRail.clone();
-    southRail.position.z = stageD * 0.45;
-    stageGroup.add(northRail, southRail);
-
-    // West back rails split cleanly around the central staircase opening
-    for (const sideZ of [-1, 1]) {
-      const backSeg = new THREE.Mesh(
-        new THREE.BoxGeometry(0.055, 0.055, 1.06),
-        terraceGoldMat
-      );
-      backSeg.position.set(-stageW * 0.44, ry, sideZ * 1.08);
-      stageGroup.add(backSeg);
-    }
-  }
-
-  for (const sideZ of [-1, 1]) {
-    // North & South balusters
-    for (let i = -3; i <= 3; i++) {
-      const bal = new THREE.Mesh(balusterGeo, terraceStoneMat);
-      bal.position.set(i * 0.28, stageHeight + railH * 0.5, sideZ * stageD * 0.45);
-      stageGroup.add(bal);
-    }
-    // West back balusters flanking the stair entry
-    for (const bz of [0.68, 0.96, 1.24]) {
-      const bal = new THREE.Mesh(balusterGeo, terraceStoneMat);
-      bal.position.set(-stageW * 0.44, stageHeight + railH * 0.5, sideZ * bz);
-      stageGroup.add(bal);
-    }
-    // Stair-entry newel posts on West edge
-    const entryPost = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055, 0.065, railH, 10),
-      terraceStoneMat
-    );
-    entryPost.position.set(-stageW * 0.44, stageHeight + railH * 0.5, sideZ * 0.54);
-    const entryFinial = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), terraceGoldMat);
-    entryFinial.position.set(-stageW * 0.44, stageHeight + railH + 0.05, sideZ * 0.54);
-    stageGroup.add(entryPost, entryFinial);
-  }
-
   // Graceful stepped stone staircase with royal-navy runner & gold handrails on the West (-X) side
-  const stairSteps = 5;
-  const stairWidthZ = 1.04;
-  const stairRunX = 0.92;
+  const stairSteps = 6;
+  const stairWidthZ = 1.36;
+  const stairRunX = 1.25;
   for (let s = 0; s < stairSteps; s++) {
     const frac = (s + 1) / stairSteps;
     const stepH = frac * (stageHeight - 0.14);
@@ -5200,7 +5146,7 @@ function buildPlaygroundPark(
     py + stageHeight,
     pz + stageLocal.z
   );
-  _colliders.push({ x: boxingStageTopCenter.x, z: boxingStageTopCenter.z, radius: 1.85 });
+  _colliders.push({ x: boxingStageTopCenter.x, z: boxingStageTopCenter.z, radius: 3.0 });
 
   parent.add(park);
   park.updateMatrixWorld(true);

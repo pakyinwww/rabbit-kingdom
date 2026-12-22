@@ -789,6 +789,86 @@ export const ITEMS: Record<string, ItemDefinition> = {
       bowColor: '#bf1031',
     },
   },
+  outfit_boutique_rose_coat: {
+    id: 'outfit_boutique_rose_coat',
+    icon: '🌹',
+    category: 'equipment',
+    slot: 'outfit',
+    rarity: 'rare',
+    name: { 'zh-TW': '玫瑰奶油毛絨大褸', en: 'Rose Cream Wool Coat' },
+    description: {
+      'zh-TW': '衣服檔限定！煙燻玫瑰毛絨大褸配奶油白底衫同珍珠鈕。',
+      en: 'Boutique exclusive! Dusty-rose wool coat layered over a cream top with pearl buttons.',
+    },
+    outfitSpec: {
+      outfitStyle: 'coat',
+      shirtColor: '#c96f86',
+      shirtAccentColor: '#e08fa4',
+      shirtPattern: 'wool',
+      bowColor: '#f7e6c4',
+      shortsColor: '#6b4c57',
+      underShirtColor: '#fff7ee',
+      buttonColor: '#f7e6c4',
+    },
+  },
+  outfit_boutique_sakura: {
+    id: 'outfit_boutique_sakura',
+    icon: '🌸',
+    category: 'equipment',
+    slot: 'outfit',
+    rarity: 'rare',
+    name: { 'zh-TW': '櫻花田園碎花裙', en: 'Sakura Meadow Floral Dress' },
+    description: {
+      'zh-TW': '衣服檔限定！柔嫩櫻花粉碎花連身裙配白毛絨小領邊。',
+      en: 'Boutique exclusive! Pastel sakura-pink floral dress with a fluffy white collar.',
+    },
+    outfitSpec: {
+      outfitStyle: 'dress',
+      shirtColor: '#f7dce5',
+      shirtAccentColor: '#e58aa8',
+      shirtPattern: 'floral',
+      bowColor: '#e58aa8',
+      shortsColor: '#f7dce5',
+      furCollarColor: '#fffaf7',
+      skirtColor: '#f7dce5',
+      skirtPattern: 'floral',
+    },
+  },
+  outfit_boutique_midnight: {
+    id: 'outfit_boutique_midnight',
+    icon: '🌙',
+    category: 'equipment',
+    slot: 'outfit',
+    rarity: 'rare',
+    name: { 'zh-TW': '星夜暗黑絲絨裙', en: 'Midnight Velvet Dress' },
+    description: {
+      'zh-TW': '衣服檔限定！深邃午夜藍黑修身禮裙配星月銀兔吊墜。',
+      en: 'Boutique exclusive! Deep midnight-indigo sleeveless dress with a silver-gold bunny charm.',
+    },
+    outfitSpec: {
+      outfitStyle: 'sleevelessDress',
+      shirtColor: '#1b2036',
+      shirtAccentColor: '#2c3454',
+      shirtPattern: 'corduroy',
+      shortsColor: '#1b2036',
+      bowColor: '#e6c97a',
+      bunnyCharmColor: '#f3d98b',
+    },
+  },
+};
+
+/** Boutique-exclusive outfits sold at the village clothing stall. */
+export const BOUTIQUE_OUTFIT_IDS: string[] = [
+  'outfit_boutique_rose_coat',
+  'outfit_boutique_sakura',
+  'outfit_boutique_midnight',
+];
+
+/** Featured outfit picks highlighted by each rotating clothing stall shopkeeper. */
+export const SHOPKEEPER_FEATURED_OUTFITS: Record<string, string[]> = {
+  chloe: ['outfit_boutique_rose_coat', 'outfit_chloe'],
+  maple: ['outfit_boutique_sakura', 'outfit_maple'],
+  velvet: ['outfit_boutique_midnight', 'outfit_velvet'],
 };
 
 export const BBQ_FOOD_TO_ITEM_ID: Record<BbqFoodId, string> = {

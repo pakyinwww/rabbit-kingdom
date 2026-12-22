@@ -248,9 +248,9 @@ export class StinkyDogDoll {
     this.rightArmPivot = buildArm(1);
     this.bodyGroup.add(this.leftArmPivot, this.rightArmPivot);
 
-    // Plaque anchor in front of the dog's raised paws (used by White Dog)
+    // Plaque anchor at the dog's left (-X) side so White Dog carries the vertical plaque by hand
     this.plaqueAnchor = new THREE.Group();
-    this.plaqueAnchor.position.set(0, 0.46, 0.42);
+    this.plaqueAnchor.position.set(-0.66, 0.04, 0.14);
     this.bodyGroup.add(this.plaqueAnchor);
 
     // --- SLENDER PLUSH LEGS ---
@@ -342,6 +342,8 @@ export class StinkyDogDoll {
     let rightLegX = 0;
     let tailWag = Math.sin(this.animTime * 4.5) * 0.22;
 
+    const carryingPlaque = this.plaqueAnchor.children.some((c) => c.visible);
+
     if (pose === 'walk' || pose === 'flee') {
       const rate = pose === 'flee' ? 14 : Math.max(6, moveSpeed * 3.4);
       this.walkPhase += dt * rate;
@@ -351,7 +353,12 @@ export class StinkyDogDoll {
       bodyRotX = pose === 'flee' ? 0.22 : 0.06;
       leftLegX = swing * (pose === 'flee' ? 0.85 : 0.55);
       rightLegX = -swing * (pose === 'flee' ? 0.85 : 0.55);
-      leftArmX = pose === 'flee' ? -2.2 + swing * 0.4 : -swing * 0.45;
+      if (pose === 'walk' && carryingPlaque) {
+        leftArmX = -0.38;
+        leftArmZ = -0.36;
+      } else {
+        leftArmX = pose === 'flee' ? -2.2 + swing * 0.4 : -swing * 0.45;
+      }
       rightArmX = pose === 'flee' ? -2.2 - swing * 0.4 : swing * 0.45;
       tailWag = Math.sin(this.walkPhase * 1.4) * 0.45;
     } else if (pose === 'taunt') {
@@ -382,10 +389,11 @@ export class StinkyDogDoll {
       const bob = Math.sin(this.animTime * 3.2) * 0.025;
       bodyY = 0.72 + bob;
       headRotY = Math.sin(this.animTime * 2.1) * 0.12;
-      leftArmX = -1.55;
-      rightArmX = -1.55;
-      leftArmZ = 0.12;
-      rightArmZ = -0.12;
+      // Left paw holds the vertical plaque at the dog's side; right arm rests smugly
+      leftArmX = -0.38;
+      leftArmZ = -0.36;
+      rightArmX = -0.25 + Math.sin(this.animTime * 3.2) * 0.1;
+      rightArmZ = 0.28;
     } else if (pose === 'shocked') {
       const shake = Math.sin(this.animTime * 26);
       bodyY = 0.76 + Math.abs(shake) * 0.06;

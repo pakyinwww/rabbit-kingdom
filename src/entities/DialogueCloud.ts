@@ -1,10 +1,18 @@
 import * as THREE from 'three';
 import { t } from '../i18n/translations';
 
+export type DialogueCloudSide = 'top' | 'left' | 'right';
+
 /**
  * Draws a fluffy storybook dialogue cloud onto a high-DPI canvas and returns a CanvasTexture.
+ * When `side` is `'right'` or `'left'`, draws a crisp speech-bubble pointer arrow on the edge
+ * pointing directly toward the rabbit/dog!
  */
-function renderCloudTexture(text: string, accentHex: string): THREE.CanvasTexture {
+function renderCloudTexture(
+  text: string,
+  accentHex: string,
+  side: DialogueCloudSide = 'top'
+): THREE.CanvasTexture {
   const width = 512;
   const height = 220;
   const canvas = document.createElement('canvas');
@@ -14,23 +22,45 @@ function renderCloudTexture(text: string, accentHex: string): THREE.CanvasTextur
 
   ctx.clearRect(0, 0, width, height);
 
+  const ox = side === 'right' ? 28 : side === 'left' ? -28 : 0;
+  const oy = side === 'top' ? 0 : 12;
+
   // Soft drop shadow
   ctx.save();
   ctx.shadowColor = 'rgba(84, 62, 46, 0.18)';
   ctx.shadowBlur = 16;
   ctx.shadowOffsetY = 6;
 
+  // Side pointer arrow pointing directly at the rabbit/dog
+  if (side === 'right') {
+    ctx.fillStyle = 'rgba(255, 253, 248, 0.98)';
+    ctx.beginPath();
+    ctx.moveTo(96, 86 + oy);
+    ctx.lineTo(14, 108 + oy);
+    ctx.lineTo(96, 130 + oy);
+    ctx.closePath();
+    ctx.fill();
+  } else if (side === 'left') {
+    ctx.fillStyle = 'rgba(255, 253, 248, 0.98)';
+    ctx.beginPath();
+    ctx.moveTo(width - 96, 86 + oy);
+    ctx.lineTo(width - 14, 108 + oy);
+    ctx.lineTo(width - 96, 130 + oy);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   // Fluffy cloud silhouette built from overlapping soft circles + rounded center
   const drawCloudPath = () => {
     ctx.beginPath();
-    ctx.arc(105, 96, 46, 0, Math.PI * 2);
-    ctx.arc(168, 66, 52, 0, Math.PI * 2);
-    ctx.arc(256, 58, 56, 0, Math.PI * 2);
-    ctx.arc(344, 66, 52, 0, Math.PI * 2);
-    ctx.arc(407, 96, 46, 0, Math.PI * 2);
-    ctx.arc(364, 128, 42, 0, Math.PI * 2);
-    ctx.arc(256, 134, 46, 0, Math.PI * 2);
-    ctx.arc(148, 128, 42, 0, Math.PI * 2);
+    ctx.arc(105 + ox, 96 + oy, 46, 0, Math.PI * 2);
+    ctx.arc(168 + ox, 66 + oy, 52, 0, Math.PI * 2);
+    ctx.arc(256 + ox, 58 + oy, 56, 0, Math.PI * 2);
+    ctx.arc(344 + ox, 66 + oy, 52, 0, Math.PI * 2);
+    ctx.arc(407 + ox, 96 + oy, 46, 0, Math.PI * 2);
+    ctx.arc(364 + ox, 128 + oy, 42, 0, Math.PI * 2);
+    ctx.arc(256 + ox, 134 + oy, 46, 0, Math.PI * 2);
+    ctx.arc(148 + ox, 128 + oy, 42, 0, Math.PI * 2);
     ctx.closePath();
   };
 
@@ -44,28 +74,30 @@ function renderCloudTexture(text: string, accentHex: string): THREE.CanvasTextur
   ctx.save();
   ctx.fillStyle = 'rgba(255, 253, 248, 0.98)';
   ctx.beginPath();
-  ctx.roundRect(74, 52, 364, 96, 48);
+  ctx.roundRect(74 + ox, 52 + oy, 364, 96, 48);
   ctx.fill();
 
-  // Little trailing cloud/thought puffs pointing down to the rabbit
-  ctx.shadowColor = 'rgba(84, 62, 46, 0.14)';
-  ctx.shadowBlur = 8;
-  ctx.shadowOffsetY = 3;
-  ctx.fillStyle = 'rgba(255, 253, 248, 0.96)';
-  ctx.beginPath();
-  ctx.arc(246, 178, 13, 0, Math.PI * 2);
-  ctx.fill();
+  if (side === 'top') {
+    // Little trailing cloud/thought puffs pointing down to the rabbit
+    ctx.shadowColor = 'rgba(84, 62, 46, 0.14)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = 'rgba(255, 253, 248, 0.96)';
+    ctx.beginPath();
+    ctx.arc(246, 178, 13, 0, Math.PI * 2);
+    ctx.fill();
 
-  ctx.beginPath();
-  ctx.arc(234, 202, 7.5, 0, Math.PI * 2);
-  ctx.fill();
+    ctx.beginPath();
+    ctx.arc(234, 202, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
   // Tiny decorative pastel dot accent on left of text
   ctx.save();
   ctx.fillStyle = accentHex;
   ctx.beginPath();
-  ctx.arc(96, 100, 6.5, 0, Math.PI * 2);
+  ctx.arc(96 + ox, 100 + oy, 6.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
@@ -74,17 +106,18 @@ function renderCloudTexture(text: string, accentHex: string): THREE.CanvasTextur
   ctx.fillStyle = '#4b3a32';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  const textX = width / 2 + 6 + ox;
   if (text.length > 26) {
     ctx.font = '800 18px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
     const words = text.split(' ');
     const mid = Math.ceil(words.length / 2);
     const line1 = words.slice(0, mid).join(' ');
     const line2 = words.slice(mid).join(' ');
-    ctx.fillText(line1, width / 2 + 6, 86, 338);
-    ctx.fillText(line2, width / 2 + 6, 114, 338);
+    ctx.fillText(line1, textX, 86 + oy, 326);
+    ctx.fillText(line2, textX, 114 + oy, 326);
   } else {
     ctx.font = '800 28px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
-    ctx.fillText(text, width / 2 + 6, 101, 330);
+    ctx.fillText(text, textX, 101 + oy, 318);
   }
   ctx.restore();
 
@@ -120,6 +153,7 @@ export class DialogueCloud {
   private inHearingRange = true;
   private inPhotoMode = false;
   private isNight = false;
+  private sideMode: DialogueCloudSide = 'top';
 
   constructor(rabbitId: string, accentHex: string, scale = 1, seed = 1) {
     this.rabbitId = rabbitId;
@@ -163,13 +197,36 @@ export class DialogueCloud {
     return tr.rabbitLines[this.rabbitId] ?? tr.defaultLines;
   }
 
+  /**
+   * Switches between normal overhead `'top'` placement and cinematic side placement
+   * (`'left'` / `'right'`) with a pointer arrow pointing directly at the rabbit/dog so
+   * close-up movie cameras never crop the cloud!
+   */
+  public setSideMode(mode: DialogueCloudSide): void {
+    if (this.sideMode === mode) return;
+    this.sideMode = mode;
+    if (mode === 'right') {
+      this.sprite.center.set(-0.22, 0.5);
+    } else if (mode === 'left') {
+      this.sprite.center.set(1.22, 0.5);
+    } else {
+      this.sprite.center.set(0.5, 0.5);
+    }
+    if (this.currentText.length > 0) {
+      const oldMap = this.material.map;
+      this.material.map = renderCloudTexture(this.currentText, this.accentHex, this.sideMode);
+      this.material.needsUpdate = true;
+      oldMap?.dispose();
+    }
+  }
+
   private setText(text: string, bumpSeq = true): void {
     this.currentText = text;
     if (bumpSeq) {
       this.displaySeq++;
     }
     const oldMap = this.material.map;
-    this.material.map = renderCloudTexture(text, this.accentHex);
+    this.material.map = renderCloudTexture(text, this.accentHex, this.sideMode);
     this.material.needsUpdate = true;
     oldMap?.dispose();
   }
@@ -347,10 +404,11 @@ export class DialogueCloud {
 
   private applyTransform(elapsed: number): void {
     const aspect = 512 / 220;
-    const baseHeight = 0.92;
+    const baseHeight = this.sideMode === 'top' ? 0.92 : 0.84;
     const s = this.currentScale;
     this.sprite.scale.set(baseHeight * aspect * s, baseHeight * s, 1);
-    this.sprite.position.y = this.baseY + Math.sin(elapsed * 2.4 + this.lineIndex) * 0.07;
+    const yBase = this.sideMode === 'top' ? this.baseY : this.baseY * 0.52;
+    this.sprite.position.y = yBase + Math.sin(elapsed * 2.4 + this.lineIndex) * 0.05;
     this.material.opacity = THREE.MathUtils.clamp(s * 1.15, 0, 1);
   }
 }

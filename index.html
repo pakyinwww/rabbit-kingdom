@@ -121,6 +121,11 @@
           <span class="mulled-wine-status" id="mulled-wine-status"></span>
         </div>
 
+        <div class="clothing-stall-prompt hidden" id="clothing-stall-prompt">
+          <button type="button" class="clothing-stall-btn primary" id="clothing-stall-buy-btn">按 E 買衫 👗</button>
+          <span class="clothing-stall-status" id="clothing-stall-status"></span>
+        </div>
+
         <div class="pond-prompt hidden" id="pond-prompt">
           <button type="button" class="pond-btn primary" id="pond-fish-btn">按 H 釣魚 🎣</button>
           <button type="button" class="pond-btn secondary hidden" id="pond-leave-btn">離開</button>
@@ -320,6 +325,23 @@
           </div>
           <div class="backpack-body" id="backpack-body"></div>
           <p class="backpack-footer-hint" id="backpack-footer-hint">行近其他兔仔就可以送禮 🎁</p>
+        </div>
+      </div>
+
+      <div class="clothing-shop-modal hidden" id="clothing-shop-modal" role="dialog" aria-modal="true" aria-labelledby="clothing-shop-title">
+        <div class="clothing-shop-card-shell">
+          <div class="clothing-shop-header">
+            <div class="clothing-shop-header-left">
+              <h2 class="clothing-shop-title" id="clothing-shop-title">👗 兔兔服飾檔</h2>
+              <div class="clothing-shop-seller-pill">
+                <span class="rabbit-swatch" id="clothing-shop-seller-swatch"></span>
+                <span id="clothing-shop-seller-label">駐檔店長：花裙兔</span>
+              </div>
+            </div>
+            <button type="button" class="settings-close-btn" id="clothing-shop-close-btn" aria-label="Close">✕</button>
+          </div>
+          <div class="clothing-shop-body" id="clothing-shop-body"></div>
+          <p class="clothing-shop-footer-hint" id="clothing-shop-footer-hint">所有買入嘅衫都會自動存入呢隻兔仔嘅背包 (I) 🎒</p>
         </div>
       </div>
 

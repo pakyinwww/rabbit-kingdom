@@ -120,7 +120,12 @@ export function getTerrainHeight(x: number, z: number): number {
   const eyeDz = Math.max(0, Math.abs(z - LONDON_EYE_CENTER.z) - (LONDON_EYE_CENTER.halfDepth + 2.4));
   const eyeDist = Math.hypot(eyeDx, eyeDz);
   const eyeFlat = 1 - THREE.MathUtils.smoothstep(eyeDist, 0.5, 6.5);
-  const flatBlend = Math.max(roadFlat, parkFlat, b256Flat, eyeFlat);
+  // Level the ground under the oversized Boxing Ring & West Championship Terrace so grass never pokes through
+  const arenaDx = Math.max(0, Math.abs(x - -17.5) - 9.8);
+  const arenaDz = Math.max(0, Math.abs(z - -41.7) - 6.8);
+  const arenaDist = Math.hypot(arenaDx, arenaDz);
+  const arenaFlat = 1 - THREE.MathUtils.smoothstep(arenaDist, 0.5, 6.0);
+  const flatBlend = Math.max(roadFlat, parkFlat, b256Flat, eyeFlat, arenaFlat);
   h *= 1 - flatBlend;
 
   // Smoothly dip terrain to form the village pond basin

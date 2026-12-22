@@ -13,6 +13,7 @@ import {
   resolveCircleCollisions,
   CHRISTMAS_STALL,
   CLOTHING_STALL,
+  getClothingStallSellerSpot,
   type CircleCollider,
   type DuckFoodCallbacks,
   type DuckFoodOutcome,
@@ -513,20 +514,26 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
     doll.root.add(dialogueCloud.sprite);
 
     const staysAtHome = config.id === 'noel';
+    const startsAtClothingStall = config.id === 'maple';
+    const clothingSellerSpot = startsAtClothingStall ? getClothingStallSellerSpot() : null;
     const [x, , z] = staysAtHome
       ? [
           CHRISTMAS_STALL.x + Math.sin(CHRISTMAS_STALL.rotY) * 1.45,
           0,
           CHRISTMAS_STALL.z + Math.cos(CHRISTMAS_STALL.rotY) * 1.45,
         ]
-      : SPAWN_POINTS[idx] ?? [idx * 2, 0, 0];
+      : clothingSellerSpot
+        ? [clothingSellerSpot.x, 0, clothingSellerSpot.z]
+        : SPAWN_POINTS[idx] ?? [idx * 2, 0, 0];
     const y = getTerrainHeight(x, z);
     doll.root.position.set(x, y, z);
     doll.root.rotation.y = staysAtHome
       ? CHRISTMAS_STALL.rotY
-      : config.id === 'bride' || config.id === 'groom'
-        ? -Math.PI / 2
-        : idx * 1.1;
+      : startsAtClothingStall
+        ? CLOTHING_STALL.rotY
+        : config.id === 'bride' || config.id === 'groom'
+          ? -Math.PI / 2
+          : idx * 1.1;
     scene.add(doll.root);
 
     return {
@@ -574,11 +581,11 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       mulledWineInvited: false,
       noelPourTimer: 0,
       noelPourTargetPos: null,
-      clothingStallState: 'none',
-      clothingStallSpotTarget: new THREE.Vector3(),
+      clothingStallState: startsAtClothingStall ? 'selling' : 'none',
+      clothingStallSpotTarget: clothingSellerSpot ? clothingSellerSpot.clone() : new THREE.Vector3(),
       clothingStallSpotIndex: -1,
-      clothingStallTimer: 0,
-      clothingStallLineTimer: 0,
+      clothingStallTimer: startsAtClothingStall ? 52 : 0,
+      clothingStallLineTimer: startsAtClothingStall ? 2.8 : 0,
       clothingStallCooldown: 6 + idx * 1.6,
       seesawBounceY: 0,
       seesawBounceVy: 0,
@@ -703,8 +710,8 @@ export function cancelNpcClothingStall(actor: RabbitActor): void {
 }
 
 const CLOTHING_STALL_SELLER_IDS = new Set(['chloe', 'maple', 'velvet']);
-let clothingStallNextShiftTimer = 3.0;
-let lastClothingSellerId: string | null = null;
+let clothingStallNextShiftTimer = 14.0;
+let lastClothingSellerId: string | null = 'maple';
 
 export function prepareRabbitForPhoto(
   actor: RabbitActor,
@@ -1147,11 +1154,11 @@ export function updateRabbitInteractions(
           a.laiseeTargetPos = null;
           b.laiseeTargetPos = null;
 
-          a.ringCornerPos.set(boxingRingCenter.x - 0.85, boxingRingCenter.y, boxingRingCenter.z);
-          b.ringCornerPos.set(boxingRingCenter.x + 0.85, boxingRingCenter.y, boxingRingCenter.z);
-          const entryX = boxingRingCenter.x + 2.65;
-          const entryZA = boxingRingCenter.z - 0.85;
-          const entryZB = boxingRingCenter.z + 0.85;
+          a.ringCornerPos.set(boxingRingCenter.x - 1.85, boxingRingCenter.y, boxingRingCenter.z);
+          b.ringCornerPos.set(boxingRingCenter.x + 1.85, boxingRingCenter.y, boxingRingCenter.z);
+          const entryX = boxingRingCenter.x + 5.65;
+          const entryZA = boxingRingCenter.z - 1.5;
+          const entryZB = boxingRingCenter.z + 1.5;
           a.ringEntryPos.set(entryX, getTerrainHeight(entryX, entryZA), entryZA);
           b.ringEntryPos.set(entryX, getTerrainHeight(entryX, entryZB), entryZB);
         } else {
@@ -1471,17 +1478,25 @@ export function updateRabbitInteractions(
           candidates.push(r);
         }
         if (candidates.length > 0) {
+          const mapleCandidate = candidates.find((c) => c.doll.config.id === 'maple') ?? null;
           const nonRepeat = candidates.filter((c) => c.doll.config.id !== lastClothingSellerId);
           const pool = nonRepeat.length > 0 ? nonRepeat : candidates;
-          const chosen = pool[Math.floor(Math.random() * pool.length)];
+          // Give 花裙兔 (maple) priority whenever she wasn't the last seller so she spends ~50% of her time at the stall
+          const chosen =
+            mapleCandidate && lastClothingSellerId !== 'maple' && Math.random() < 0.78
+              ? mapleCandidate
+              : pool[Math.floor(Math.random() * pool.length)];
           chosen.clothingStallState = 'walkingToSell';
           chosen.clothingStallSpotTarget.copy(clothingStallSellerSpot);
           chosen.clothingStallSpotIndex = -1;
-          chosen.clothingStallTimer = 42 + Math.random() * 20;
+          chosen.clothingStallTimer =
+            chosen.doll.config.id === 'maple'
+              ? 48 + Math.random() * 14
+              : 32 + Math.random() * 12;
           chosen.clothingStallLineTimer = 0;
           lastClothingSellerId = chosen.doll.config.id;
           activeClothingSeller = chosen;
-          clothingStallNextShiftTimer = 15 + Math.random() * 13;
+          clothingStallNextShiftTimer = 6 + Math.random() * 6;
         } else {
           clothingStallNextShiftTimer = 5.0;
         }

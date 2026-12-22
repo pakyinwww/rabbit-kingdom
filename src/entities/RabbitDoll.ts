@@ -101,6 +101,10 @@ export interface RabbitAnimationInput {
   dizzy?: number;
   /** True when carrying a scattered Christmas stall piece with both paws. */
   carrying?: boolean;
+  /** True when covering the nose with both paws against a terrible smell (掩鼻). */
+  holdingNose?: boolean;
+  /** True when doing the iconic Bruce Lee kung-fu nose-flick gesture (招牌掃鼻). */
+  noseFlick?: boolean;
   /** True when crouched and frantically picking up scattered items. */
   tidying?: boolean;
   /** True when tiptoeing/sneaking (e.g. 訓覺兔 stealing gifts). */
@@ -3085,6 +3089,8 @@ export class RabbitDoll {
       birdPecked = false,
       dizzy = 0,
       carrying = false,
+      holdingNose = false,
+      noseFlick = false,
       tidying = false,
       sneaking = false,
       tripping = false,
@@ -3188,6 +3194,8 @@ export class RabbitDoll {
       feedingDuck ||
       birdPecked ||
       carrying ||
+      holdingNose ||
+      noseFlick ||
       tidying ||
       sneaking ||
       tripping ||
@@ -3595,6 +3603,29 @@ export class RabbitDoll {
       rightArmZ = -0.16;
       bodyPitch = 0.44 + Math.abs(scoop) * 0.08;
       headPitch = 0.22;
+    } else if (holdingNose) {
+      // Covering the nose with both paws while recoiling from a terrible smell!
+      const shudder = Math.sin(elapsed * 16.0);
+      leftArmX = -2.12 + shudder * 0.05;
+      rightArmX = -2.12 - shudder * 0.05;
+      leftArmZ = 0.56;
+      rightArmZ = -0.56;
+      bodyPitch = -0.14;
+      bodyRoll = shudder * 0.08;
+      headPitch = -0.16;
+    } else if (noseFlick) {
+      // Iconic Bruce Lee kung-fu thumb-flick across the nose (招牌掃鼻)!
+      const flick = Math.sin(elapsed * 10.5);
+      rightArmX = -2.06 + flick * 0.08;
+      rightArmZ = -0.52 + flick * 0.22;
+      leftArmX = -0.72;
+      leftArmZ = -0.34;
+      leftLegTarget = -0.22;
+      rightLegTarget = 0.22;
+      bodyPitch = 0.06;
+      headPitch = -0.08;
+      headYaw = -0.14;
+      headRoll = 0.08;
     } else if (carrying) {
       // Holding a scattered stall piece or parcel out in front with both paws
       const bob = isMoving ? Math.sin(this.walkPhase * 2) * 0.05 : Math.sin(elapsed * 3.0) * 0.025;
