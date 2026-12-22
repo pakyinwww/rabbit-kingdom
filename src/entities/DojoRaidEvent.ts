@@ -419,7 +419,7 @@ export class DojoRaidEvent {
       }
     }
 
-    // Place ALL spectators strictly on the West side (-X), directly opposite the East tall wooden platform,
+    // Place ALL spectators strictly on the East side (+X), directly opposite the West championship terrace,
     // arranged in neat staggered rows so they never block the South (+Z) cinematic camera sightline!
     const rows = 3;
     const perRow = Math.max(1, Math.ceil(spectatorRabbits.length / rows));
@@ -429,17 +429,17 @@ export class DojoRaidEvent {
       const rowCount = Math.min(perRow, spectatorRabbits.length - row * perRow);
       const colFrac = rowCount <= 1 ? 0.5 : col / (rowCount - 1);
 
-      // Opposite side of the wooden platform (-X): 3 neat staggered rows facing East (+X)
-      const tx = rc.x - 3.65 - row * 1.15 - (col % 2) * 0.22;
+      // Opposite side of the championship terrace (+X): 3 neat staggered rows facing West (-X)
+      const tx = rc.x + 3.65 + row * 1.15 + (col % 2) * 0.22;
       const tz = rc.z + (colFrac - 0.5) * (4.6 + row * 1.1) - 0.25;
       const ty = getTerrainHeight(tx, tz);
 
-      // Bring distant villagers or anyone sitting in front of the South camera lane to the West approach
+      // Bring distant villagers or anyone sitting in front of the South camera lane to the East approach
       const dx = r.doll.root.position.x - rc.x;
       const dz = r.doll.root.position.z - rc.z;
       const distSq = dx * dx + dz * dz;
-      if (distSq > 14 * 14 || (dx > -2.0 && dz > 1.0)) {
-        const sx = tx - 3.2 - (specIdx % 3) * 1.1;
+      if (distSq > 14 * 14 || (dx < 2.0 && dz > 1.0)) {
+        const sx = tx + 3.2 + (specIdx % 3) * 1.1;
         const sz = tz + (Math.random() - 0.5) * 1.4;
         r.doll.root.position.set(sx, getTerrainHeight(sx, sz), sz);
       }
@@ -453,17 +453,17 @@ export class DojoRaidEvent {
       specIdx++;
     }
 
-    // Position 巨B (Barnaby) near the west-south ringside ready to step up
+    // Position 巨B (Barnaby) near the east-south ringside ready to step up
     if (this.barnaby) {
-      const bx = rc.x - 3.6;
+      const bx = rc.x + 3.6;
       const bz = rc.z + 1.8;
       this.barnaby.doll.root.position.set(bx, getTerrainHeight(bx, bz), bz);
       this.barnaby.doll.root.rotation.y = yawToward(this.barnaby.doll.root.position, rc.x, rc.z);
     }
 
-    // Position 白色粗腳兔 (Hero) near the north-west corner ready to charge in
+    // Position 白色粗腳兔 (Hero) near the north-east corner ready to charge in
     if (this.thickFootHero) {
-      const hx = rc.x - 4.4;
+      const hx = rc.x + 4.4;
       const hz = rc.z - 2.6;
       this.thickFootHero.doll.root.position.set(hx, getTerrainHeight(hx, hz), hz);
       this.thickFootHero.doll.root.rotation.y = yawToward(
@@ -473,13 +473,13 @@ export class DojoRaidEvent {
       );
     }
 
-    // Spawn the two Stinky-Foot Sect dogs high up on the tall wooden platform beside the ring!
+    // Spawn the two Stinky-Foot Sect dogs high up on the West championship terrace beside the ring!
     const st = this.stageTopCenter;
-    this.blackDog.root.position.set(st.x - 0.15, st.y, st.z - 0.72);
+    this.blackDog.root.position.set(st.x + 0.15, st.y, st.z - 0.72);
     this.blackDog.root.rotation.y = yawToward(this.blackDog.root.position, rc.x, rc.z);
     this.blackDog.root.visible = true;
 
-    this.whiteDog.root.position.set(st.x - 0.05, st.y, st.z + 0.72);
+    this.whiteDog.root.position.set(st.x + 0.05, st.y, st.z + 0.72);
     this.whiteDog.root.rotation.y = yawToward(this.whiteDog.root.position, rc.x, rc.z);
     this.whiteDog.root.visible = true;
 
@@ -526,7 +526,7 @@ export class DojoRaidEvent {
       const dx = r.doll.root.position.x - this.ringCenter.x;
       const dz = r.doll.root.position.z - this.ringCenter.z;
       if (Math.abs(dx) < 2.25 && Math.abs(dz) < 2.25) {
-        const outX = this.ringCenter.x - 3.1 + (Math.random() - 0.5) * 1.2;
+        const outX = this.ringCenter.x + 3.1 + (Math.random() - 0.5) * 1.2;
         const outZ = this.ringCenter.z + 2.6 + (Math.random() - 0.5) * 1.2;
         r.doll.root.position.set(outX, getTerrainHeight(outX, outZ), outZ);
       }
@@ -599,16 +599,16 @@ export class DojoRaidEvent {
       }
       this.blackDog.dialogueCloud.showTemporaryLine(tr.bubbles.blackFlee, 3.6);
       this.whiteDog.dialogueCloud.showTemporaryLine(tr.bubbles.whiteFlee, 3.6);
-      // Place defeated dogs stepping down to flee eastward
-      const fleeStartX = this.stageTopCenter.x + 1.8;
+      // Place defeated dogs stepping down to flee westward
+      const fleeStartX = this.stageTopCenter.x - 1.8;
       this.blackDog.root.position.set(
         fleeStartX,
         getTerrainHeight(fleeStartX, rc.z - 0.8),
         rc.z - 0.8
       );
       this.whiteDog.root.position.set(
-        fleeStartX + 0.6,
-        getTerrainHeight(fleeStartX + 0.6, rc.z + 0.8),
+        fleeStartX - 0.6,
+        getTerrainHeight(fleeStartX - 0.6, rc.z + 0.8),
         rc.z + 0.8
       );
     }
@@ -623,7 +623,7 @@ export class DojoRaidEvent {
     const target = this.barnaby ? this.barnaby.doll.root.position : this.ringCenter;
     const dir = new THREE.Vector3().subVectors(target, origin);
     dir.y = 0;
-    if (dir.lengthSq() < 0.01) dir.set(-1, 0, 0);
+    if (dir.lengthSq() < 0.01) dir.set(1, 0, 0);
     dir.normalize();
 
     for (let i = 0; i < this.stinkBurstPuffs.length; i++) {
@@ -668,7 +668,7 @@ export class DojoRaidEvent {
       s.mesh.position.z += (Math.random() - 0.5) * 0.25;
       const angle = (i / this.shards.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
       const speed = 2.4 + Math.random() * 3.2;
-      s.vel.set(Math.cos(angle) * speed + 1.2, 2.8 + Math.random() * 3.0, Math.sin(angle) * speed);
+      s.vel.set(Math.cos(angle) * speed - 1.2, 2.8 + Math.random() * 3.0, Math.sin(angle) * speed);
       s.rotVel.set(
         (Math.random() - 0.5) * 14,
         (Math.random() - 0.5) * 14,
@@ -708,24 +708,24 @@ export class DojoRaidEvent {
     let whitePose: StinkyDogPose = this.plaqueShattered ? 'idle' : 'holdPlaque';
     let blackStink = 0;
 
-    // Target spots on the tall wooden platform & inside the boxing ring
+    // Target spots on the West championship terrace & inside the boxing ring
     const st = this.stageTopCenter;
-    const blackStageX = st.x - 0.28;
+    const blackStageX = st.x + 0.28;
     const blackStageZ = st.z - 0.68;
-    const whiteStageX = st.x - 0.15;
+    const whiteStageX = st.x + 0.15;
     const whiteStageZ = st.z + 0.68;
-    const blackRingSpotX = rc.x + 0.9;
+    const blackRingSpotX = rc.x - 0.9;
     const blackRingSpotZ = rc.z - 0.15;
 
     if (beat === 'arrival') {
-      // Both dogs stride proudly to the front edge of the tall wooden platform looking down at the ring!
+      // Both dogs stride proudly to the front edge of the championship terrace looking down at the ring!
       this.blackDog.root.position.set(
-        THREE.MathUtils.lerp(st.x + 0.45, blackStageX, Math.min(1, this.beatTimer / 1.0)),
+        THREE.MathUtils.lerp(st.x - 0.45, blackStageX, Math.min(1, this.beatTimer / 1.0)),
         st.y,
         blackStageZ
       );
       this.whiteDog.root.position.set(
-        THREE.MathUtils.lerp(st.x + 0.55, whiteStageX, Math.min(1, this.beatTimer / 1.0)),
+        THREE.MathUtils.lerp(st.x - 0.55, whiteStageX, Math.min(1, this.beatTimer / 1.0)),
         st.y,
         whiteStageZ
       );
@@ -743,11 +743,11 @@ export class DojoRaidEvent {
       whitePose = this.beatTimer < 1.0 ? 'walk' : 'holdPlaque';
       blackStink = this.beatTimer < 1.0 ? 0.25 : 0.6;
     } else if (beat === 'plaque') {
-      // White Dog hoists "兔亞病夫" high on the tall wooden platform while Black Dog taunts beside it!
+      // White Dog hoists "兔亞病夫" high on the championship terrace while Black Dog taunts beside it!
       this.whiteDog.root.position.set(whiteStageX, st.y, whiteStageZ);
       this.whiteDog.root.rotation.y = lerpAngle(
         this.whiteDog.root.rotation.y,
-        yawToward(this.whiteDog.root.position, rc.x - 1.5, rc.z + 0.2),
+        yawToward(this.whiteDog.root.position, rc.x + 1.5, rc.z + 0.2),
         1 - Math.exp(-8 * dt)
       );
       whitePose = 'holdPlaque';
@@ -761,7 +761,7 @@ export class DojoRaidEvent {
       blackPose = 'taunt';
       blackStink = 0.7;
     } else if (beat === 'blackDogEnter') {
-      // Black Dog speaks from the tall wooden platform, then leaps dramatically down into the ring!
+      // Black Dog speaks from the championship terrace, then leaps dramatically down into the ring!
       const p = Math.min(1, Math.max(0, (this.beatTimer - 0.25) / 0.85));
       this.blackDog.root.position.set(
         THREE.MathUtils.lerp(blackStageX, blackRingSpotX, p),
@@ -770,18 +770,18 @@ export class DojoRaidEvent {
       );
       this.blackDog.root.rotation.y = lerpAngle(
         this.blackDog.root.rotation.y,
-        yawToward(this.blackDog.root.position, rc.x - 1.2, rc.z),
+        yawToward(this.blackDog.root.position, rc.x + 1.2, rc.z),
         1 - Math.exp(-10 * dt)
       );
       blackPose = p > 0 && p < 1 ? 'stinkyKick' : 'taunt';
       blackStink = 1.0;
 
-      // White Dog stays up high on the tall wooden platform holding the plaque!
+      // White Dog stays up high on the championship terrace holding the plaque!
       this.whiteDog.root.position.set(whiteStageX, st.y, whiteStageZ);
       whitePose = 'holdPlaque';
     } else if (beat === 'barnabyStepUp') {
       this.blackDog.root.position.set(blackRingSpotX, rc.y, blackRingSpotZ);
-      this.blackDog.root.rotation.y = yawToward(this.blackDog.root.position, rc.x - 0.9, rc.z);
+      this.blackDog.root.rotation.y = yawToward(this.blackDog.root.position, rc.x + 0.9, rc.z);
       blackPose = 'taunt';
       blackStink = 0.95;
       this.whiteDog.root.position.set(whiteStageX, st.y, whiteStageZ);
@@ -789,8 +789,8 @@ export class DojoRaidEvent {
     } else if (beat === 'barnabyStinkKO') {
       // Black Dog lunges forward slightly & unleashes stinky kick!
       const lunge = Math.sin(Math.min(1, this.beatTimer / 0.9) * Math.PI) * 0.45;
-      this.blackDog.root.position.set(blackRingSpotX - lunge, rc.y, blackRingSpotZ);
-      this.blackDog.root.rotation.y = yawToward(this.blackDog.root.position, rc.x - 0.9, rc.z);
+      this.blackDog.root.position.set(blackRingSpotX + lunge, rc.y, blackRingSpotZ);
+      this.blackDog.root.rotation.y = yawToward(this.blackDog.root.position, rc.x + 0.9, rc.z);
       if (this.beatTimer < 1.15) {
         blackPose = 'stinkyKick';
         blackStink = 1.5;
@@ -805,7 +805,7 @@ export class DojoRaidEvent {
       whitePose = 'holdPlaque';
     } else if (beat === 'thickFootEnter') {
       this.blackDog.root.position.set(blackRingSpotX, rc.y, blackRingSpotZ);
-      this.blackDog.root.rotation.y = yawToward(this.blackDog.root.position, rc.x - 1.0, rc.z);
+      this.blackDog.root.rotation.y = yawToward(this.blackDog.root.position, rc.x + 1.0, rc.z);
       blackPose = 'taunt';
       blackStink = 0.7;
       this.whiteDog.root.position.set(whiteStageX, st.y, whiteStageZ);
@@ -824,9 +824,9 @@ export class DojoRaidEvent {
         this.triggerPlaqueSmash();
       }
       if (this.plaqueShattered) {
-        // White Dog stumbles backward on the tall wooden platform in shock!
+        // White Dog stumbles backward on the championship terrace in shock!
         const recoil = Math.min(1, (this.beatTimer - 0.55) / 0.5);
-        this.whiteDog.root.position.set(whiteStageX + recoil * 0.75, st.y, whiteStageZ);
+        this.whiteDog.root.position.set(whiteStageX - recoil * 0.75, st.y, whiteStageZ);
         whitePose = 'shocked';
       } else {
         this.whiteDog.root.position.set(whiteStageX, st.y, whiteStageZ);
@@ -835,7 +835,7 @@ export class DojoRaidEvent {
     } else if (beat === 'noseFlower') {
       // Black Dog tries a stinky kick in vain, while White Dog watches nervously
       this.blackDog.root.position.set(blackRingSpotX, rc.y, blackRingSpotZ);
-      this.blackDog.root.rotation.y = yawToward(this.blackDog.root.position, rc.x - 0.9, rc.z);
+      this.blackDog.root.rotation.y = yawToward(this.blackDog.root.position, rc.x + 0.9, rc.z);
       blackPose = this.beatTimer > 1.1 && this.beatTimer < 2.2 ? 'stinkyKick' : 'taunt';
       blackStink = 1.25;
       whitePose = 'shocked';
@@ -845,22 +845,22 @@ export class DojoRaidEvent {
       }
       if (this.triggeredFinalImpact) {
         const fly = Math.min(1, (this.beatTimer - 1.1) / 0.5);
-        const bx = blackRingSpotX + fly * 0.65;
+        const bx = blackRingSpotX - fly * 0.65;
         const by = rc.y + Math.sin(fly * Math.PI) * 0.55;
         this.blackDog.root.position.set(bx, by, blackRingSpotZ + fly * 0.25);
         blackPose = 'knockedDown';
         blackStink = 0.0;
       } else {
         this.blackDog.root.position.set(blackRingSpotX, rc.y, blackRingSpotZ);
-        this.blackDog.root.rotation.y = yawToward(this.blackDog.root.position, rc.x - 0.85, rc.z);
+        this.blackDog.root.rotation.y = yawToward(this.blackDog.root.position, rc.x + 0.85, rc.z);
         blackPose = 'stinkyKick';
         blackStink = 1.0;
       }
       whitePose = 'shocked';
     } else if (beat === 'victory') {
-      // Both dogs scramble away fleeing eastward!
-      this.stepDogToward(this.blackDog, rc.x + 15.5, rc.z - 2.0, dt, 4.8);
-      this.stepDogToward(this.whiteDog, rc.x + 16.5, rc.z + 1.5, dt, 4.9);
+      // Both dogs scramble away fleeing westward!
+      this.stepDogToward(this.blackDog, rc.x - 15.5, rc.z - 2.0, dt, 4.8);
+      this.stepDogToward(this.whiteDog, rc.x - 16.5, rc.z + 1.5, dt, 4.9);
       blackPose = 'flee';
       whitePose = 'flee';
       blackStink = 0;
@@ -944,11 +944,11 @@ export class DojoRaidEvent {
       let dizzy = 0;
       let expression: RabbitExpression = 'neutral';
 
-      const ringBarnabyX = rc.x - 0.9;
+      const ringBarnabyX = rc.x + 0.9;
       const ringBarnabyZ = rc.z + 0.1;
 
       if (beat === 'arrival' || beat === 'plaque' || beat === 'blackDogEnter') {
-        const waitX = rc.x - 3.3;
+        const waitX = rc.x + 3.3;
         const waitZ = rc.z + 1.5;
         const arrived = this.stepRabbitSpot(actor, waitX, waitZ, dt, 3.2);
         speed = arrived ? 0 : 3.2;
@@ -963,7 +963,7 @@ export class DojoRaidEvent {
       } else if (beat === 'barnabyStepUp') {
         // Leap heroically into the boxing ring!
         const p = Math.min(1, this.beatTimer / 0.95);
-        const startX = rc.x - 3.3;
+        const startX = rc.x + 3.3;
         const startZ = rc.z + 1.5;
         const startY = getTerrainHeight(startX, startZ);
         actor.doll.root.position.set(
@@ -971,20 +971,20 @@ export class DojoRaidEvent {
           THREE.MathUtils.lerp(startY, rc.y, p) + Math.sin(p * Math.PI) * 1.15,
           THREE.MathUtils.lerp(startZ, ringBarnabyZ, p)
         );
-        actor.doll.root.rotation.y = yawToward(actor.doll.root.position, rc.x + 0.9, rc.z);
+        actor.doll.root.rotation.y = yawToward(actor.doll.root.position, rc.x - 0.9, rc.z);
         kungfu = p < 1 ? 'stance' : 'punch';
         expression = 'angry';
       } else if (beat === 'barnabyStinkKO') {
         if (this.beatTimer < 0.72) {
           actor.doll.root.position.set(ringBarnabyX, rc.y, ringBarnabyZ);
-          actor.doll.root.rotation.y = yawToward(actor.doll.root.position, rc.x + 0.9, rc.z);
+          actor.doll.root.rotation.y = yawToward(actor.doll.root.position, rc.x - 0.9, rc.z);
           kungfu = 'stance';
           dizzy = this.beatTimer > 0.42 ? 0.7 : 0;
           expression = this.beatTimer > 0.42 ? 'surprised' : 'angry';
         } else {
           // Stagger back and flop down knocked out by the stink!
           const fall = Math.min(1, (this.beatTimer - 0.72) / 0.45);
-          actor.doll.root.position.set(ringBarnabyX - fall * 0.45, rc.y, ringBarnabyZ + fall * 0.25);
+          actor.doll.root.position.set(ringBarnabyX + fall * 0.45, rc.y, ringBarnabyZ + fall * 0.25);
           knockedDown = true;
           dizzy = 1.0;
           expression = 'sleepy';
@@ -995,14 +995,14 @@ export class DojoRaidEvent {
         beat === 'noseFlower' ||
         beat === 'finalKO'
       ) {
-        // Still KO'd at the west edge of the ring until victory
-        actor.doll.root.position.set(ringBarnabyX - 0.55, rc.y, ringBarnabyZ + 0.55);
+        // Still KO'd at the east edge of the ring until victory
+        actor.doll.root.position.set(ringBarnabyX + 0.55, rc.y, ringBarnabyZ + 0.55);
         knockedDown = true;
         dizzy = 0.85;
         expression = 'sleepy';
       } else if (beat === 'victory') {
         // Wakes up groggily and cheers for 粗腳兔!
-        actor.doll.root.position.set(ringBarnabyX - 0.55, rc.y, ringBarnabyZ + 0.55);
+        actor.doll.root.position.set(ringBarnabyX + 0.55, rc.y, ringBarnabyZ + 0.55);
         actor.doll.root.rotation.y = lerpAngle(
           actor.doll.root.rotation.y,
           yawToward(actor.doll.root.position, rc.x, rc.z),
@@ -1036,7 +1036,7 @@ export class DojoRaidEvent {
       let kungfu: KungFuPose = 'none';
       let expression: RabbitExpression = 'angry';
 
-      const heroRingSpotX = rc.x - 0.65;
+      const heroRingSpotX = rc.x + 0.65;
       const heroRingSpotZ = rc.z - 0.15;
 
       if (
@@ -1046,21 +1046,21 @@ export class DojoRaidEvent {
         beat === 'barnabyStepUp' ||
         beat === 'barnabyStinkKO'
       ) {
-        const waitX = rc.x - 3.6;
+        const waitX = rc.x + 3.6;
         const waitZ = rc.z - 2.3;
         const arrived = this.stepRabbitSpot(actor, waitX, waitZ, dt, 3.6);
         speed = arrived ? 0 : 3.6;
         if (arrived) {
           actor.doll.root.rotation.y = lerpAngle(
             actor.doll.root.rotation.y,
-            yawToward(actor.doll.root.position, rc.x + 1.0, rc.z),
+            yawToward(actor.doll.root.position, rc.x - 1.0, rc.z),
             1 - Math.exp(-8 * dt)
           );
           kungfu = 'stance';
         }
       } else if (beat === 'thickFootEnter') {
         // Charge around to face White Dog & the "兔亞病夫" plaque!
-        const chargeX = rc.x + 1.25;
+        const chargeX = rc.x - 1.25;
         const chargeZ = rc.z + 2.55;
         const arrived = this.stepRabbitSpot(actor, chargeX, chargeZ, dt, 4.8);
         speed = arrived ? 0 : 4.8;
@@ -1071,11 +1071,11 @@ export class DojoRaidEvent {
         );
         kungfu = arrived ? 'stance' : 'none';
       } else if (beat === 'smashPlaque') {
-        // EPIC SOARING FLYING KICK UP TO THE TALL WOODEN PLATFORM to shatter "兔亞病夫"!
+        // EPIC SOARING FLYING KICK UP TO THE CHAMPIONSHIP TERRACE to shatter "兔亞病夫"!
         const st = this.stageTopCenter;
-        const startX = rc.x + 1.25;
+        const startX = rc.x - 1.25;
         const startZ = rc.z + 2.55;
-        const strikeX = st.x - 0.95;
+        const strikeX = st.x + 0.95;
         const strikeZ = st.z + 0.72;
         const startY = getTerrainHeight(startX, startZ);
         const strikeY = st.y + 0.35;
@@ -1095,16 +1095,16 @@ export class DojoRaidEvent {
           kungfu = 'flyingKick';
         } else {
           // Graceful martial-arts landing down beside the ring
-          const landX = rc.x + 2.05;
+          const landX = rc.x - 2.05;
           const landZ = rc.z + 1.95;
           actor.doll.root.position.set(landX, getTerrainHeight(landX, landZ), landZ);
-          actor.doll.root.rotation.y = yawToward(actor.doll.root.position, rc.x + 0.9, rc.z);
+          actor.doll.root.rotation.y = yawToward(actor.doll.root.position, rc.x - 0.9, rc.z);
           kungfu = 'stance';
         }
       } else if (beat === 'noseFlower') {
         // Vault onto the ring with the fragrant flower proudly on the nose!
         const p = Math.min(1, this.beatTimer / 0.8);
-        const startX = rc.x + 2.1;
+        const startX = rc.x - 2.1;
         const startZ = rc.z + 1.85;
         const startY = getTerrainHeight(startX, startZ);
         actor.doll.root.position.set(
@@ -1112,7 +1112,7 @@ export class DojoRaidEvent {
           THREE.MathUtils.lerp(startY, rc.y, p) + Math.sin(p * Math.PI) * 1.1,
           THREE.MathUtils.lerp(startZ, heroRingSpotZ, p)
         );
-        actor.doll.root.rotation.y = yawToward(actor.doll.root.position, rc.x + 0.9, rc.z);
+        actor.doll.root.rotation.y = yawToward(actor.doll.root.position, rc.x - 0.9, rc.z);
         kungfu = 'stance';
         expression = 'happy';
       } else if (beat === 'finalKO') {
@@ -1123,7 +1123,7 @@ export class DojoRaidEvent {
         if (this.beatTimer < 0.7) {
           const rush = Math.min(1, this.beatTimer / 0.55);
           actor.doll.root.position.set(
-            THREE.MathUtils.lerp(heroRingSpotX, rc.x + 0.1, rush),
+            THREE.MathUtils.lerp(heroRingSpotX, rc.x - 0.1, rush),
             rc.y,
             heroRingSpotZ
           );
@@ -1131,13 +1131,13 @@ export class DojoRaidEvent {
         } else if (this.beatTimer < 1.35) {
           const p = (this.beatTimer - 0.7) / 0.65;
           actor.doll.root.position.set(
-            THREE.MathUtils.lerp(rc.x + 0.1, rc.x + 0.45, Math.sin(p * Math.PI)),
+            THREE.MathUtils.lerp(rc.x - 0.1, rc.x - 0.45, Math.sin(p * Math.PI)),
             rc.y + Math.sin(p * Math.PI) * 0.95,
             heroRingSpotZ
           );
           kungfu = 'flyingKick';
         } else {
-          actor.doll.root.position.set(rc.x - 0.15, rc.y, heroRingSpotZ);
+          actor.doll.root.position.set(rc.x + 0.15, rc.y, heroRingSpotZ);
           kungfu = 'stance';
           expression = 'happy';
         }
@@ -1291,64 +1291,64 @@ export class DojoRaidEvent {
     let smoothSpeed = 3.2;
 
     if (beat === 'arrival') {
-      // Wide epic sweeping crane shot showing whole village rushing to surround the ring & tall platform!
-      const orbit = -0.25 + Math.sin(this.beatTimer * 0.25) * 0.28;
-      this.camPos.set(rc.x + 1.2 + Math.sin(orbit) * 11.2, rc.y + 5.2, rc.z + Math.cos(orbit) * 11.2);
-      this.camLookAt.set(rc.x + 1.8, rc.y + 1.6, rc.z);
+      // Wide epic sweeping crane shot showing whole village rushing to surround the ring & championship terrace!
+      const orbit = 0.25 + Math.sin(this.beatTimer * 0.25) * 0.28;
+      this.camPos.set(rc.x - 1.2 + Math.sin(orbit) * 11.2, rc.y + 5.2, rc.z + Math.cos(orbit) * 11.2);
+      this.camLookAt.set(rc.x - 1.8, rc.y + 1.6, rc.z);
       fovScale = 1.12;
       smoothSpeed = 2.4;
     } else if (beat === 'plaque') {
-      // Dramatic low-angle close-up looking UP at Black & White dogs on the tall wooden platform holding "兔亞病夫"!
+      // Dramatic low-angle close-up looking UP at Black & White dogs on the West championship terrace holding "兔亞病夫"!
       const st = this.stageTopCenter;
-      this.camPos.set(st.x - 3.4, st.y - 0.15, st.z + 2.9);
+      this.camPos.set(st.x + 3.4, st.y - 0.15, st.z + 2.9);
       this.camLookAt.set(st.x, st.y + 1.15, st.z + 0.25);
       fovScale = 0.68;
       smoothSpeed = 3.6;
     } else if (beat === 'blackDogEnter') {
-      // Dramatic low-angle shot tracking Black Dog speaking on the high platform & leaping down into the ring!
-      this.camPos.set(rc.x - 3.6, rc.y + 1.35, rc.z + 5.2);
-      this.camLookAt.set(rc.x + 1.8, rc.y + 1.65, rc.z - 0.1);
+      // Dramatic low-angle shot tracking Black Dog speaking on the high terrace & leaping down into the ring!
+      this.camPos.set(rc.x + 3.6, rc.y + 1.35, rc.z + 5.2);
+      this.camLookAt.set(rc.x - 1.8, rc.y + 1.65, rc.z - 0.1);
       fovScale = 0.78;
       smoothSpeed = 3.4;
     } else if (beat === 'barnabyStepUp') {
       // Heroic two-shot framing 巨B squaring off against Black Dog
-      this.camPos.set(rc.x - 0.5, rc.y + 1.75, rc.z + 5.6);
-      this.camLookAt.set(rc.x - 0.1, rc.y + 1.0, rc.z);
+      this.camPos.set(rc.x + 0.5, rc.y + 1.75, rc.z + 5.6);
+      this.camLookAt.set(rc.x + 0.1, rc.y + 1.0, rc.z);
       fovScale = 0.78;
       smoothSpeed = 3.2;
     } else if (beat === 'barnabyStinkKO') {
       // Punchy zoom-in on the stinky-foot blast & 巨B getting KO'd!
       const zoom = Math.min(1, this.beatTimer / 1.2) * 0.9;
-      this.camPos.set(rc.x - 1.2 + zoom * 0.4, rc.y + 1.65, rc.z + 5.0 - zoom);
-      this.camLookAt.set(rc.x - 0.35, rc.y + 0.85, rc.z + 0.1);
+      this.camPos.set(rc.x + 1.2 - zoom * 0.4, rc.y + 1.65, rc.z + 5.0 - zoom);
+      this.camLookAt.set(rc.x + 0.35, rc.y + 0.85, rc.z + 0.1);
       fovScale = 0.68;
       smoothSpeed = 4.2;
     } else if (beat === 'thickFootEnter') {
       // Hero entrance tracking 白色粗腳兔 charging in!
       const hp = this.thickFootHero ? this.thickFootHero.doll.root.position : rc;
-      this.camPos.set(hp.x - 2.4, hp.y + 1.65, hp.z + 4.6);
-      this.camLookAt.set(hp.x + 0.8, hp.y + 0.9, hp.z - 0.2);
+      this.camPos.set(hp.x + 2.4, hp.y + 1.65, hp.z + 4.6);
+      this.camLookAt.set(hp.x - 0.8, hp.y + 0.9, hp.z - 0.2);
       fovScale = 0.8;
       smoothSpeed = 3.6;
     } else if (beat === 'smashPlaque') {
-      // EPIC low-angle impact FOV looking up at the soaring flying kick shattering "兔亞病夫" on the tall wooden platform!
+      // EPIC low-angle impact FOV looking up at the soaring flying kick shattering "兔亞病夫" on the championship terrace!
       const st = this.stageTopCenter;
-      this.camPos.set(st.x - 3.1, st.y - 0.2, st.z + 4.0);
-      this.camLookAt.set(st.x - 0.35, st.y + 1.1, st.z + 0.55);
+      this.camPos.set(st.x + 3.1, st.y - 0.2, st.z + 4.0);
+      this.camLookAt.set(st.x + 0.35, st.y + 1.1, st.z + 0.55);
       fovScale = 0.66;
       smoothSpeed = 5.0;
     } else if (beat === 'noseFlower') {
       // Comedic-heroic tight close-up on 粗腳兔's flower-plugged nose!
       const hp = this.thickFootHero ? this.thickFootHero.doll.root.position : rc;
-      this.camPos.set(hp.x + 1.55, hp.y + 1.32, hp.z + 2.35);
+      this.camPos.set(hp.x - 1.55, hp.y + 1.32, hp.z + 2.35);
       this.camLookAt.set(hp.x, hp.y + 1.05, hp.z);
       fovScale = 0.6;
       smoothSpeed = 4.0;
     } else if (beat === 'finalKO') {
       // Dynamic orbiting kung-fu showdown FOV!
-      const ang = 0.2 + this.beatTimer * 0.42;
+      const ang = -0.2 - this.beatTimer * 0.42;
       this.camPos.set(rc.x + Math.sin(ang) * 4.8, rc.y + 1.55, rc.z + Math.cos(ang) * 4.8);
-      this.camLookAt.set(rc.x + 0.2, rc.y + 0.95, rc.z);
+      this.camLookAt.set(rc.x - 0.2, rc.y + 0.95, rc.z);
       fovScale = 0.72;
       smoothSpeed = 4.4;
     } else {

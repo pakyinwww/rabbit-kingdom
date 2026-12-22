@@ -4829,130 +4829,369 @@ function buildPlaygroundPark(
   park.add(ring);
   const boxingRingCenter = new THREE.Vector3(px + ringLocal.x, py + 0.4, pz + ringLocal.z);
 
-  // --- 6b. TALL WOODEN CHALLENGE PLATFORM (高木台 — Right beside the ring, higher than the ring!) ---
-  const stageLocal = new THREE.Vector3(ringLocal.x + 3.85, 0, ringLocal.z);
+  // --- 6b. STORYBOOK CHAMPIONSHIP TERRACE (冠軍高台 — West side of the ring, higher than the ring!) ---
+  const stageLocal = new THREE.Vector3(ringLocal.x - 3.85, 0, ringLocal.z);
   const stageHeight = 1.75;
   const stageW = 2.6;
   const stageD = 3.6;
   const stageGroup = new THREE.Group();
   stageGroup.position.copy(stageLocal);
 
-  const stagePlankMat = new THREE.MeshStandardMaterial({ color: '#b5804d', roughness: 0.84 });
-  const stageBeamMat = new THREE.MeshStandardMaterial({ color: '#7d522f', roughness: 0.88 });
-  const stageRailMat = new THREE.MeshStandardMaterial({ color: '#9c683b', roughness: 0.82 });
-  const stageLanternMat = new THREE.MeshStandardMaterial({
-    color: '#d9362b',
-    emissive: '#6e140c',
-    emissiveIntensity: 0.35,
-    roughness: 0.5,
+  const terraceStoneMat = new THREE.MeshStandardMaterial({ color: '#f4ede0', roughness: 0.78 });
+  const terracePlinthMat = new THREE.MeshStandardMaterial({ color: '#ddd4c5', roughness: 0.85 });
+  const terraceNavyMat = new THREE.MeshStandardMaterial({ color: '#355480', roughness: 0.62 });
+  const terraceCrimsonMat = new THREE.MeshStandardMaterial({ color: '#d23b3b', roughness: 0.56 });
+  const terraceGoldMat = new THREE.MeshStandardMaterial({
+    color: '#e8c15a',
+    roughness: 0.34,
+    metalness: 0.48,
   });
-  const stageGoldMat = new THREE.MeshStandardMaterial({
-    color: '#e6be5a',
-    roughness: 0.42,
-    metalness: 0.35,
+  const terraceLanternMat = new THREE.MeshStandardMaterial({
+    color: '#fff4d8',
+    emissive: '#ffbc5e',
+    emissiveIntensity: 0.78,
+    roughness: 0.38,
   });
 
-  // Main elevated wooden deck
-  const stageDeck = new THREE.Mesh(new THREE.BoxGeometry(stageW, 0.18, stageD), stagePlankMat);
-  stageDeck.position.y = stageHeight - 0.09;
+  // Two-tier stepped stone plinth grounding the terrace cleanly on the playground sand pad
+  const lowerPlinth = new THREE.Mesh(
+    new THREE.BoxGeometry(stageW + 0.34, 0.16, stageD + 0.34),
+    terracePlinthMat
+  );
+  lowerPlinth.position.y = 0.08;
+  lowerPlinth.castShadow = true;
+  lowerPlinth.receiveShadow = true;
+  stageGroup.add(lowerPlinth);
+
+  const upperPlinth = new THREE.Mesh(
+    new THREE.BoxGeometry(stageW + 0.16, 0.14, stageD + 0.16),
+    terraceStoneMat
+  );
+  upperPlinth.position.y = 0.23;
+  upperPlinth.castShadow = true;
+  upperPlinth.receiveShadow = true;
+  stageGroup.add(upperPlinth);
+
+  // Solid sculpted ivory-stone podium body (replaces rustic timber stilts)
+  const podiumH = stageHeight - 0.46;
+  const podiumCenterY = 0.3 + podiumH * 0.5;
+  const podiumCore = new THREE.Mesh(
+    new THREE.BoxGeometry(stageW - 0.16, podiumH, stageD - 0.16),
+    terraceStoneMat
+  );
+  podiumCore.position.y = podiumCenterY;
+  podiumCore.castShadow = true;
+  podiumCore.receiveShadow = true;
+  stageGroup.add(podiumCore);
+
+  // Recessed royal-navy decorative panels framed with champagne-gold trim on East (ring-facing), North & South sides
+  const eastPanel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.05, podiumH - 0.28, stageD - 0.82),
+    terraceNavyMat
+  );
+  eastPanel.position.set((stageW - 0.16) * 0.5 + 0.01, podiumCenterY, 0);
+  stageGroup.add(eastPanel);
+
+  // Gold horizontal trim bars + crimson-and-gold centerpiece crest on the ring-facing East facade
+  for (const ty of [-0.46, 0.46]) {
+    const eastTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.07, 0.045, stageD - 0.72),
+      terraceGoldMat
+    );
+    eastTrim.position.set((stageW - 0.16) * 0.5 + 0.018, podiumCenterY + ty, 0);
+    stageGroup.add(eastTrim);
+  }
+  const crestOuter = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.28, 0.05, 16),
+    terraceGoldMat
+  );
+  crestOuter.rotation.z = Math.PI / 2;
+  crestOuter.position.set((stageW - 0.16) * 0.5 + 0.035, podiumCenterY, 0);
+  const crestInner = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.2, 0.2, 0.055, 16),
+    terraceCrimsonMat
+  );
+  crestInner.rotation.z = Math.PI / 2;
+  crestInner.position.set((stageW - 0.16) * 0.5 + 0.04, podiumCenterY, 0);
+  const crestDiamond = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.11, 0),
+    terraceGoldMat
+  );
+  crestDiamond.scale.set(0.45, 1.0, 1.0);
+  crestDiamond.position.set((stageW - 0.16) * 0.5 + 0.068, podiumCenterY, 0);
+  stageGroup.add(crestOuter, crestInner, crestDiamond);
+
+  for (const sideZ of [-1, 1]) {
+    const sidePanel = new THREE.Mesh(
+      new THREE.BoxGeometry(stageW - 0.82, podiumH - 0.28, 0.05),
+      terraceNavyMat
+    );
+    sidePanel.position.set(0, podiumCenterY, sideZ * ((stageD - 0.16) * 0.5 + 0.01));
+    stageGroup.add(sidePanel);
+
+    for (const ty of [-0.46, 0.46]) {
+      const sideTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(stageW - 0.72, 0.045, 0.07),
+        terraceGoldMat
+      );
+      sideTrim.position.set(0, podiumCenterY + ty, sideZ * ((stageD - 0.16) * 0.5 + 0.018));
+      stageGroup.add(sideTrim);
+    }
+  }
+
+  // 4 fluted-style ivory corner pilasters with champagne-gold capital & base collars
+  const cornerPilasters: Array<[number, number]> = [
+    [-stageW * 0.44, -stageD * 0.45],
+    [stageW * 0.44, -stageD * 0.45],
+    [stageW * 0.44, stageD * 0.45],
+    [-stageW * 0.44, stageD * 0.45],
+  ];
+  for (const [cx, cz] of cornerPilasters) {
+    const col = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.135, 0.155, podiumH + 0.04, 12),
+      terraceStoneMat
+    );
+    col.position.set(cx, podiumCenterY, cz);
+    col.castShadow = true;
+    col.receiveShadow = true;
+    stageGroup.add(col);
+
+    for (const cy of [0.34, stageHeight - 0.22]) {
+      const ringCollar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.165, 0.165, 0.06, 12),
+        terraceGoldMat
+      );
+      ringCollar.position.set(cx, cy, cz);
+      stageGroup.add(ringCollar);
+    }
+  }
+
+  // Molded stone cornice + elevated terrace deck slab
+  const cornice = new THREE.Mesh(
+    new THREE.BoxGeometry(stageW + 0.18, 0.1, stageD + 0.18),
+    terraceStoneMat
+  );
+  cornice.position.y = stageHeight - 0.13;
+  cornice.castShadow = true;
+  cornice.receiveShadow = true;
+  stageGroup.add(cornice);
+
+  const stageDeck = new THREE.Mesh(
+    new THREE.BoxGeometry(stageW, 0.1, stageD),
+    terraceStoneMat
+  );
+  stageDeck.position.y = stageHeight - 0.05;
   stageDeck.castShadow = true;
   stageDeck.receiveShadow = true;
   stageGroup.add(stageDeck);
 
-  // Decorative wooden plank trim strips across the deck top
-  for (let i = -3; i <= 3; i++) {
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(stageW + 0.04, 0.025, 0.05), stageBeamMat);
-    strip.position.set(0, stageHeight + 0.005, i * 0.46);
-    stageGroup.add(strip);
-  }
+  // Plush royal-navy arena carpet & gold/crimson border trim on the terrace floor
+  const deckCarpet = new THREE.Mesh(
+    new THREE.BoxGeometry(stageW - 0.26, 0.022, stageD - 0.26),
+    terraceNavyMat
+  );
+  deckCarpet.position.y = stageHeight + 0.011;
+  deckCarpet.receiveShadow = true;
+  stageGroup.add(deckCarpet);
 
-  // 4 sturdy timber support legs + cross-bracing beams
-  const legPositions: Array<[number, number]> = [
-    [-stageW * 0.42, -stageD * 0.43],
-    [stageW * 0.42, -stageD * 0.43],
-    [stageW * 0.42, stageD * 0.43],
-    [-stageW * 0.42, stageD * 0.43],
-  ];
-  for (const [lx, lz] of legPositions) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, stageHeight, 0.18), stageBeamMat);
-    leg.position.set(lx, stageHeight * 0.5, lz);
-    leg.castShadow = true;
-    leg.receiveShadow = true;
-    stageGroup.add(leg);
-  }
+  const deckInnerTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(stageW - 0.44, 0.025, stageD - 0.44),
+    terraceGoldMat
+  );
+  deckInnerTrim.position.y = stageHeight + 0.0125;
+  stageGroup.add(deckInnerTrim);
 
-  // Horizontal structural stringers under the deck
-  const frontStr = new THREE.Mesh(new THREE.BoxGeometry(stageW - 0.1, 0.12, 0.12), stageBeamMat);
-  frontStr.position.set(0, stageHeight * 0.48, stageD * 0.43);
-  const backStr = frontStr.clone();
-  backStr.position.z = -stageD * 0.43;
-  const leftStr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, stageD - 0.1), stageBeamMat);
-  leftStr.position.set(-stageW * 0.42, stageHeight * 0.48, 0);
-  const rightStr = leftStr.clone();
-  rightStr.position.x = stageW * 0.42;
-  stageGroup.add(frontStr, backStr, leftStr, rightStr);
+  const deckCenterMat = new THREE.Mesh(
+    new THREE.BoxGeometry(stageW - 0.56, 0.028, stageD - 0.56),
+    terraceCrimsonMat
+  );
+  deckCenterMat.position.y = stageHeight + 0.014;
+  deckCenterMat.receiveShadow = true;
+  stageGroup.add(deckCenterMat);
 
-  // Diagonal X-bracing on the ring-facing side so the tall platform looks authentic & sturdy
-  for (const dir of [-1, 1]) {
-    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 3.1), stageBeamMat);
-    brace.position.set(-stageW * 0.42, stageHeight * 0.48, 0);
-    brace.rotation.x = dir * 0.44;
-    stageGroup.add(brace);
-  }
-
-  // Traditional wooden railings on North, South, and East (back) sides — West side faces the ring open!
-  const railH = 0.68;
+  // Elegant ivory-and-gold balustrades on West (back), North & South sides — East side faces the ring wide open!
+  const railH = 0.7;
+  const tallColH = 1.64;
   const railPosts: Array<[number, number, boolean]> = [
-    [stageW * 0.45, -stageD * 0.45, true],
-    [stageW * 0.45, stageD * 0.45, true],
-    [-stageW * 0.45, -stageD * 0.45, false],
-    [-stageW * 0.45, stageD * 0.45, false],
+    [-stageW * 0.44, -stageD * 0.45, true],
+    [-stageW * 0.44, stageD * 0.45, true],
+    [stageW * 0.44, -stageD * 0.45, false],
+    [stageW * 0.44, stageD * 0.45, false],
   ];
-  for (const [rx, rz, tallLanternPost] of railPosts) {
-    const pH = tallLanternPost ? 1.38 : railH;
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, pH, 0.11), stageBeamMat);
+  for (const [rx, rz, tallBackPost] of railPosts) {
+    const pH = tallBackPost ? tallColH : railH;
+    const post = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.068, 0.08, pH, 10),
+      terraceStoneMat
+    );
     post.position.set(rx, stageHeight + pH * 0.5, rz);
     post.castShadow = true;
     stageGroup.add(post);
 
-    if (tallLanternPost) {
-      // Gold finial + hanging martial-arts red lantern on the two tall back posts
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.16), stageGoldMat);
-      cap.position.set(rx, stageHeight + pH + 0.03, rz);
-      const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), stageLanternMat);
-      lantern.scale.set(1.0, 1.25, 1.0);
-      lantern.position.set(rx - 0.18, stageHeight + pH - 0.24, rz);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.04), stageBeamMat);
-      arm.position.set(rx - 0.1, stageHeight + pH - 0.08, rz);
-      stageGroup.add(cap, lantern, arm);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), terraceGoldMat);
+    finial.position.set(rx, stageHeight + pH + 0.06, rz);
+    stageGroup.add(finial);
+
+    if (tallBackPost) {
+      const postCollar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.092, 0.092, 0.06, 10),
+        terraceGoldMat
+      );
+      postCollar.position.set(rx, stageHeight + pH - 0.06, rz);
+      stageGroup.add(postCollar);
     }
   }
 
-  for (const ry of [stageHeight + 0.34, stageHeight + railH - 0.05]) {
-    // East back rail
-    const backRail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, stageD * 0.9), stageRailMat);
-    backRail.position.set(stageW * 0.45, ry, 0);
+  // Ornamental championship header arch & hanging warm festival lanterns on the West back columns
+  const backHeader = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.22, stageD * 0.92),
+    terraceNavyMat
+  );
+  backHeader.position.set(-stageW * 0.44, stageHeight + tallColH - 0.12, 0);
+  backHeader.castShadow = true;
+  stageGroup.add(backHeader);
+
+  for (const hy of [-0.11, 0.11]) {
+    const headerTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.036, stageD * 0.94),
+      terraceGoldMat
+    );
+    headerTrim.position.set(-stageW * 0.44, stageHeight + tallColH - 0.12 + hy, 0);
+    stageGroup.add(headerTrim);
+  }
+
+  // Center golden star crest on top of the West header beam
+  const topCrestDisk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.24, 0.06, 16),
+    terraceGoldMat
+  );
+  topCrestDisk.rotation.z = Math.PI / 2;
+  topCrestDisk.position.set(-stageW * 0.44, stageHeight + tallColH + 0.08, 0);
+  const topCrestGem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.16, 0.075, 16),
+    terraceCrimsonMat
+  );
+  topCrestGem.rotation.z = Math.PI / 2;
+  topCrestGem.position.set(-stageW * 0.44, stageHeight + tallColH + 0.08, 0);
+  stageGroup.add(topCrestDisk, topCrestGem);
+
+  // Two glowing warm cream-gold lanterns suspended inward (East-facing) under the header beam
+  for (const lz of [-stageD * 0.34, stageD * 0.34]) {
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.035, 0.035), terraceGoldMat);
+    bracket.position.set(-stageW * 0.44 + 0.14, stageHeight + tallColH - 0.16, lz);
+    const lanternCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.1, 0.05, 10),
+      terraceCrimsonMat
+    );
+    lanternCap.position.set(-stageW * 0.44 + 0.24, stageHeight + tallColH - 0.26, lz);
+    const lanternGlobe = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 12, 10),
+      terraceLanternMat
+    );
+    lanternGlobe.scale.set(1.0, 1.2, 1.0);
+    lanternGlobe.position.set(-stageW * 0.44 + 0.24, stageHeight + tallColH - 0.42, lz);
+    const lanternTassel = new THREE.Mesh(
+      new THREE.ConeGeometry(0.04, 0.12, 8),
+      terraceCrimsonMat
+    );
+    lanternTassel.rotation.x = Math.PI;
+    lanternTassel.position.set(-stageW * 0.44 + 0.24, stageHeight + tallColH - 0.62, lz);
+    stageGroup.add(bracket, lanternCap, lanternGlobe, lanternTassel);
+  }
+
+  // Champagne-gold top & bottom rails + slim ivory balusters on North, South, and West (with stair entry gap)
+  const balusterGeo = new THREE.CylinderGeometry(0.028, 0.032, railH - 0.14, 8);
+  for (const ry of [stageHeight + 0.14, stageHeight + railH - 0.04]) {
     // North & South side rails
-    const northRail = new THREE.Mesh(new THREE.BoxGeometry(stageW * 0.9, 0.07, 0.07), stageRailMat);
+    const northRail = new THREE.Mesh(
+      new THREE.BoxGeometry(stageW * 0.88, 0.055, 0.055),
+      terraceGoldMat
+    );
     northRail.position.set(0, ry, -stageD * 0.45);
     const southRail = northRail.clone();
     southRail.position.z = stageD * 0.45;
-    stageGroup.add(backRail, northRail, southRail);
+    stageGroup.add(northRail, southRail);
+
+    // West back rails split cleanly around the central staircase opening
+    for (const sideZ of [-1, 1]) {
+      const backSeg = new THREE.Mesh(
+        new THREE.BoxGeometry(0.055, 0.055, 1.06),
+        terraceGoldMat
+      );
+      backSeg.position.set(-stageW * 0.44, ry, sideZ * 1.08);
+      stageGroup.add(backSeg);
+    }
   }
 
-  // Wooden ladder steps on the back-east side (+X) for climbing up onto the tall wooden platform
-  for (const sideZ of [-0.36, 0.36]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.05, 0.07), stageBeamMat);
-    rail.position.set(stageW * 0.5 + 0.32, stageHeight * 0.5, sideZ);
-    rail.rotation.z = 0.32;
-    stageGroup.add(rail);
+  for (const sideZ of [-1, 1]) {
+    // North & South balusters
+    for (let i = -3; i <= 3; i++) {
+      const bal = new THREE.Mesh(balusterGeo, terraceStoneMat);
+      bal.position.set(i * 0.28, stageHeight + railH * 0.5, sideZ * stageD * 0.45);
+      stageGroup.add(bal);
+    }
+    // West back balusters flanking the stair entry
+    for (const bz of [0.68, 0.96, 1.24]) {
+      const bal = new THREE.Mesh(balusterGeo, terraceStoneMat);
+      bal.position.set(-stageW * 0.44, stageHeight + railH * 0.5, sideZ * bz);
+      stageGroup.add(bal);
+    }
+    // Stair-entry newel posts on West edge
+    const entryPost = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.065, railH, 10),
+      terraceStoneMat
+    );
+    entryPost.position.set(-stageW * 0.44, stageHeight + railH * 0.5, sideZ * 0.54);
+    const entryFinial = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), terraceGoldMat);
+    entryFinial.position.set(-stageW * 0.44, stageHeight + railH + 0.05, sideZ * 0.54);
+    stageGroup.add(entryPost, entryFinial);
   }
-  for (let step = 0; step < 5; step++) {
-    const frac = (step + 0.5) / 5;
-    const rung = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.72), stagePlankMat);
-    rung.position.set(stageW * 0.5 + 0.62 - frac * 0.58, frac * stageHeight, 0);
-    rung.castShadow = true;
-    stageGroup.add(rung);
+
+  // Graceful stepped stone staircase with royal-navy runner & gold handrails on the West (-X) side
+  const stairSteps = 5;
+  const stairWidthZ = 1.04;
+  const stairRunX = 0.92;
+  for (let s = 0; s < stairSteps; s++) {
+    const frac = (s + 1) / stairSteps;
+    const stepH = frac * (stageHeight - 0.14);
+    const treadDepth = stairRunX / stairSteps + 0.05;
+    const stepX = -stageW * 0.5 - stairRunX + (s + 0.5) * (stairRunX / stairSteps);
+
+    const stepStone = new THREE.Mesh(
+      new THREE.BoxGeometry(treadDepth, stepH, stairWidthZ),
+      s % 2 === 0 ? terraceStoneMat : terracePlinthMat
+    );
+    stepStone.position.set(stepX, stepH * 0.5, 0);
+    stepStone.castShadow = true;
+    stepStone.receiveShadow = true;
+    stageGroup.add(stepStone);
+
+    const stepRunner = new THREE.Mesh(
+      new THREE.BoxGeometry(treadDepth + 0.015, 0.025, stairWidthZ * 0.62),
+      terraceNavyMat
+    );
+    stepRunner.position.set(stepX, stepH + 0.012, 0);
+    stageGroup.add(stepRunner);
+  }
+
+  // Sloped champagne-gold handrails flanking the West stone staircase
+  for (const sideZ of [-0.52, 0.52]) {
+    const stairRail = new THREE.Mesh(
+      new THREE.BoxGeometry(1.62, 0.05, 0.05),
+      terraceGoldMat
+    );
+    stairRail.position.set(-stageW * 0.5 - 0.46, stageHeight * 0.5 + 0.46, sideZ);
+    stairRail.rotation.z = 0.88;
+    stageGroup.add(stairRail);
+
+    const footPost = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.048, 0.056, 0.72, 10),
+      terraceStoneMat
+    );
+    footPost.position.set(-stageW * 0.5 - stairRunX, 0.36, sideZ);
+    const footFinial = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), terraceGoldMat);
+    footFinial.position.set(-stageW * 0.5 - stairRunX, 0.76, sideZ);
+    stageGroup.add(footPost, footFinial);
   }
 
   park.add(stageGroup);
