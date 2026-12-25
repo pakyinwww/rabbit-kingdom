@@ -368,8 +368,8 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
   const bedL = isGiantBed || isSharedBed ? 2.75 : 2.55;
   const bedTopY = isTatamiBed ? 0.22 : isCloudBed ? 0.62 : 0.52;
   const duvetTopY = bedTopY + (isCloudBed ? 0.2 : 0.11);
-  // Headboard sits at bedZ - bedL / 2; pillow rests cleanly in front of headboard with plenty of wall clearance
-  const bedHeadZ = bedZ - bedL / 2 + 0.34;
+  // Headboard sits at bedZ - bedL / 2; pillow rests cleanly in front of headboard with plenty of clearance even for giant 巨B!
+  const bedHeadZ = bedZ - bedL / 2 + 0.56;
 
   const bedGroup = new THREE.Group();
   bedGroup.position.set(bedX, 0, bedZ);
@@ -502,7 +502,8 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
       const chairBase = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 0.45, 10), darkMat);
       chairBase.position.set(0, 0.22, 0.85);
       hobbyGroup.add(desk, screen, mug, chairBase, chairSeat, chairBack);
-      hobbyActorPos.set(hx, 0.52, hz + 0.82);
+      // Top surface of giant chairSeat: position.y (0.52) + half-height (0.11) = 0.63
+      hobbyActorPos.set(hx, 0.63, hz + 0.82);
       hobbyActorYaw = Math.PI;
       hobbyIsSeated = true;
       break;
@@ -627,7 +628,8 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
       const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.56, 0.18, 14), roofTintMat);
       cushion.position.set(0, 0.09, 0.88);
       hobbyGroup.add(lowTable, jar, note, cushion);
-      hobbyActorPos.set(hx, 0.2, hz + 0.88);
+      // Top surface of floor cushion: position.y (0.09) + half-height (0.09) = 0.18
+      hobbyActorPos.set(hx, 0.18, hz + 0.88);
       hobbyActorYaw = Math.PI;
       hobbyIsSeated = true;
       break;

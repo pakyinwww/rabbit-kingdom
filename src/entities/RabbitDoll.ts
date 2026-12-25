@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createFabricMaterial } from '../config/performance';
 import { getItemDef, type OutfitSpec } from '../data/items';
 import type { BbqFoodId } from '../i18n/translations';
+import { RABBIT_HOME_SPEC_BY_ID } from '../world/rabbitHomesData';
 import {
   createClothingTexture,
   createPlushFurTexture,
@@ -224,6 +225,8 @@ export class RabbitDoll {
 
   // Lazily created props for the Christmas stall crash event
   private sleepTimer = 0;
+  private sleepBlanketGroup: THREE.Group | null = null;
+  private sleepBlanketProgress = 0;
   private footRubFlakesGroup: THREE.Group | null = null;
   private footRubFlakes: Array<{
     mesh: THREE.Mesh;
@@ -1284,6 +1287,131 @@ export class RabbitDoll {
 
   public setSelected(selected: boolean): void {
     this.selectionRing.visible = selected;
+  }
+
+  private ensureSleepBlanket(): THREE.Group {
+    if (this.sleepBlanketGroup) return this.sleepBlanketGroup;
+
+    const group = new THREE.Group();
+    group.visible = false;
+
+    const homeBedHex = RABBIT_HOME_SPEC_BY_ID[this.config.id]?.bedColor;
+    const baseHex = homeBedHex ?? this.config.shirtColor ?? '#7ea4d1';
+
+    // Procedural quilted diamond-stitch texture for a soft plush duvet look
+    const texSize = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = texSize;
+    canvas.height = texSize;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, texSize, texSize);
+
+    // Subtle soft diagonal diamond quilt stitching
+    const baseCol = new THREE.Color(baseHex);
+    const isLight = baseCol.r * 0.299 + baseCol.g * 0.587 + baseCol.b * 0.114 > 0.72;
+    ctx.strokeStyle = isLight ? 'rgba(130, 110, 102, 0.24)' : 'rgba(255, 250, 242, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    const step = 32;
+    for (let i = -texSize; i < texSize * 2; i += step) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + texSize, texSize);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(i + texSize, 0);
+      ctx.lineTo(i, texSize);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // Tiny quilted tuft dots at intersections
+    ctx.fillStyle = isLight ? 'rgba(120, 100, 92, 0.22)' : 'rgba(255, 252, 246, 0.34)';
+    for (let y = 0; y <= texSize; y += step) {
+      for (let x = 0; x <= texSize; x += step) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    const quiltTex = new THREE.CanvasTexture(canvas);
+    quiltTex.wrapS = THREE.RepeatWrapping;
+    quiltTex.wrapT = THREE.RepeatWrapping;
+    quiltTex.repeat.set(2.4, 2.8);
+    quiltTex.colorSpace = THREE.SRGBColorSpace;
+
+    const duvetMat = createFabricMaterial({
+      map: quiltTex,
+      roughness: 0.92,
+      sheen: 0.45,
+      sheenColor: new THREE.Color('#fff9f2'),
+    });
+    const cuffMat = createFabricMaterial({
+      color: '#fffaf2',
+      roughness: 0.9,
+      sheen: 0.5,
+      sheenColor: new THREE.Color('#ffffff'),
+    });
+
+    // Helper: creates a thick pillowy arched blanket shell along local Y (from yMin to yMax),
+    // curving smoothly from mattress level (z = -0.24) over the rabbit's body (z = +peakZ).
+    const buildArchGeo = (
+      halfW: number,
+      peakZ: number,
+      thickness: number,
+      yMin: number,
+      yMax: number
+    ): THREE.ExtrudeGeometry => {
+      const zBase = -0.24;
+      const shape = new THREE.Shape();
+      shape.moveTo(-halfW, zBase);
+      shape.bezierCurveTo(-halfW, peakZ * 0.72, -halfW * 0.55, peakZ, 0, peakZ);
+      shape.bezierCurveTo(halfW * 0.55, peakZ, halfW, peakZ * 0.72, halfW, zBase);
+      const innerW = halfW - thickness;
+      const innerPeak = peakZ - thickness;
+      shape.lineTo(innerW, zBase);
+      shape.bezierCurveTo(innerW, innerPeak * 0.65, innerW * 0.52, innerPeak, 0, innerPeak);
+      shape.bezierCurveTo(-innerW * 0.52, innerPeak, -innerW, innerPeak * 0.65, -innerW, zBase);
+      shape.closePath();
+
+      const length = yMax - yMin;
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: length,
+        bevelEnabled: true,
+        bevelThickness: 0.028,
+        bevelSize: 0.024,
+        bevelSegments: 2,
+      });
+      // Translate so extrude z spans [-yMax, -yMin], then rotateX(+PI/2) maps:
+      // x -> x, y_shape -> +z (height above mattress), -z_extrude -> +y (foot-to-chin)!
+      geo.translate(0, 0, -yMax);
+      geo.rotateX(Math.PI / 2);
+      return geo;
+    };
+
+    // Main quilted blanket covering feet (-0.10) up to chest/shoulders (1.06)
+    const bodyMesh = new THREE.Mesh(buildArchGeo(0.49, 0.43, 0.085, -0.1, 1.06), duvetMat);
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    group.add(bodyMesh);
+
+    // Puffy cream folded top cuff (翻邊被頭) snugly right under the rabbit's chin (y: 0.96 .. 1.15)
+    const cuffMesh = new THREE.Mesh(buildArchGeo(0.515, 0.465, 0.09, 0.96, 1.15), cuffMat);
+    cuffMesh.castShadow = true;
+    cuffMesh.receiveShadow = true;
+    group.add(cuffMesh);
+
+    // Soft rounded foot-end tuck cap so feet are completely enclosed & cozy from every angle
+    const footCap = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 10), duvetMat);
+    footCap.scale.set(1.06, 0.34, 0.72);
+    footCap.position.set(0, -0.09, 0.07);
+    footCap.castShadow = true;
+    footCap.receiveShadow = true;
+    group.add(footCap);
+
+    this.visualRoot.add(group);
+    this.sleepBlanketGroup = group;
+    return group;
   }
 
   /** Enables or disables night-time special props & poses (extra glow for lightsaber/flashlight). */
@@ -3610,9 +3738,9 @@ export class RabbitDoll {
       bodyPitch = -0.32;
       headRoll = Math.sin(elapsed * 8) * 0.08;
     } else if (sitting) {
-      // Cozy seated pose (swings / sofa / dining table): legs bent forward!
-      leftLegTarget = -1.3;
-      rightLegTarget = -1.3;
+      // Cozy seated pose (swings / sofa / dining table / floor typing): legs bent forward!
+      leftLegTarget = typing ? -1.55 : -1.46;
+      rightLegTarget = typing ? -1.55 : -1.46;
       if (eating) {
         // Happily scooping food from the bowl & munching at the kitchen dining table!
         const eatCycle = (elapsed * 0.62 + this.idleOffset * 0.23) % 1;
@@ -4362,6 +4490,34 @@ export class RabbitDoll {
       targetVisualY,
       1 - Math.exp(-14 * dt)
     );
+
+    // Cozy tucked-in quilted blanket whenever ANY rabbit is sleeping (beds, futons, bench, yard)!
+    const wantBlanket = sleeping && !knockedDown;
+    if (wantBlanket || this.sleepBlanketProgress > 0.01) {
+      const blanket = this.ensureSleepBlanket();
+      const targetProgress = wantBlanket ? 1 : 0;
+      this.sleepBlanketProgress = THREE.MathUtils.lerp(
+        this.sleepBlanketProgress,
+        targetProgress,
+        1 - Math.exp(-(wantBlanket ? 7.5 : 13) * dt)
+      );
+      if (this.sleepBlanketProgress <= 0.015 && !wantBlanket) {
+        this.sleepBlanketProgress = 0;
+        blanket.visible = false;
+      } else {
+        blanket.visible = true;
+        const p = this.sleepBlanketProgress;
+        const breatheLift = Math.sin(elapsed * 1.9 + this.idleOffset) * 0.028 * p;
+        const footRustle = isRubbingFeet ? Math.sin(elapsed * 18) * 0.018 * p : 0;
+        blanket.scale.set(
+          0.86 + 0.14 * p + footRustle,
+          Math.max(0.08, p),
+          0.84 + 0.16 * p + breatheLift
+        );
+        // Anchor gently from the foot end as the duvet smoothly pulls up over the rabbit's body
+        blanket.position.y = -0.08 * (1 - p);
+      }
+    }
 
     // Subtle pulse on selection ring
     if (this.selectionRing.visible) {
