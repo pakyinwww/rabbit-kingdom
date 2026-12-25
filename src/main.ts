@@ -58,6 +58,7 @@ import {
 import { DialogueBox } from './ui/DialogueBox';
 import { DialogueLog, type DialogueLogKind } from './ui/DialogueLog';
 import { BackpackModal } from './ui/BackpackModal';
+import { SeatedChatterSystem, type SeatedGroup } from './systems/SeatedChatterSystem';
 import { ClothingShopModal } from './ui/ClothingShopModal';
 import { InventorySystem } from './systems/InventorySystem';
 import {
@@ -1253,6 +1254,11 @@ function init(): void {
   let chiefNpcLineIndex = 0;
   const chiefNpcSavedOutdoorPos = new THREE.Vector3();
   let chiefNpcSavedOutdoorYaw = 0;
+  let lobbyNpcIndex = -1;
+  let lobbyNpcSitting = false;
+  const lobbyNpcSavedOutdoorPos = new THREE.Vector3();
+  let lobbyNpcSavedOutdoorYaw = 0;
+  const seatedChatter = new SeatedChatterSystem();
   let returnDoorPos = new THREE.Vector3(0, 0, 3);
   let returnDoorYaw = 0;
 
@@ -1715,6 +1721,9 @@ function init(): void {
     kitchenNpcDiners = [];
     kitchenChefCooking = false;
     chiefNpcAtDesk = false;
+    lobbyNpcSitting = false;
+    lobbyNpcIndex = -1;
+    seatedChatter.resetAll();
     returnDoorPos.copy(door.pos);
     returnDoorYaw = door.rotY;
 
@@ -1736,7 +1745,24 @@ function init(): void {
     officeInterior.root.visible = isOffice;
     lobby256Interior.root.visible = isLobby256;
     if (isLobby256) {
-      // Bright luxury lobby interior
+      // Bright luxury lobby interior — sometimes a fellow bunny is lounging on the opposite cream sofa!
+      const lobbyCandidates = rabbits
+        .map((_, idx) => idx)
+        .filter((idx) => idx !== activeIndex && !rabbits[idx].staysAtHome);
+      if (lobbyCandidates.length > 0 && Math.random() < 0.78) {
+        const chosenIdx = lobbyCandidates[Math.floor(Math.random() * lobbyCandidates.length)];
+        const lounger = rabbits[chosenIdx];
+        lobbyNpcIndex = chosenIdx;
+        lobbyNpcSitting = true;
+        lobbyNpcSavedOutdoorPos.copy(lounger.doll.root.position);
+        lobbyNpcSavedOutdoorYaw = lounger.doll.root.rotation.y;
+        lounger.doll.root.visible = true;
+        const scale = lounger.doll.config.scale ?? 1;
+        const npcSeat = lobby256Interior.loungeNpcSeatSurface;
+        lounger.doll.root.position.set(npcSeat.x, npcSeat.y - 0.36 * scale, npcSeat.z);
+        lounger.doll.root.rotation.set(0, lobby256Interior.loungeNpcSeatYaw, 0);
+        lounger.doll.setSelected(false);
+      }
     } else if (isOffice) {
       // 吊頸兔 (bean) is the Village Chief on duty behind the desk!
       if (chiefNpcIndex >= 0 && activeIndex !== chiefNpcIndex) {
@@ -1957,6 +1983,14 @@ function init(): void {
       chief.doll.root.rotation.set(0, chiefNpcSavedOutdoorYaw, 0);
       chiefNpcAtDesk = false;
     }
+    if (lobbyNpcSitting && lobbyNpcIndex >= 0) {
+      const lounger = rabbits[lobbyNpcIndex];
+      lounger.doll.root.position.copy(lobbyNpcSavedOutdoorPos);
+      lounger.doll.root.rotation.set(0, lobbyNpcSavedOutdoorYaw, 0);
+      lobbyNpcSitting = false;
+      lobbyNpcIndex = -1;
+    }
+    seatedChatter.resetAll();
     interior.setTvOn(false);
     interior.setMacbookOpen(false, true);
     isIndoors = false;
@@ -4907,8 +4941,8 @@ function init(): void {
           }
         }
 
-        // Occasional cheerful sightseeing speech bubble near the top of the wheel (when not dizzy or mid-proposal)!
-        if (!isTurboSpinning && !isProposalBigB && !isProposalChunchun) {
+        // Occasional cheerful sightseeing speech bubble near the top of the wheel (when not dizzy, mid-proposal, or chatting with pod-mate)!
+        if (!isTurboSpinning && !isProposalBigB && !isProposalChunchun && !seatedChatter.isInSeatedGroup(actor)) {
           st.lineCooldown -= dt;
           if (st.lineCooldown <= 0) {
             const height = village.londonEye.getCapsuleHeight(st.capsuleIndex);
@@ -8532,10 +8566,33 @@ function init(): void {
         if (lobbyBellTimer > 0) {
           lobbyBellTimer = Math.max(0, lobbyBellTimer - dt);
         }
+        const lobbyGroups: SeatedGroup[] = [];
+        if (isSittingInLobbySofa && lobbyNpcSitting && lobbyNpcIndex >= 0) {
+          lobbyGroups.push({
+            groupId: 'lobbySofa',
+            kind: 'lobbySofa',
+            members: [activeActor, rabbits[lobbyNpcIndex]],
+          });
+        }
+        seatedChatter.update(dt, lobbyGroups, activeActor, isIndoorTalking);
+        if (lobbyNpcSitting && lobbyNpcIndex >= 0) {
+          const lounger = rabbits[lobbyNpcIndex];
+          lounger.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            sitting: true,
+          });
+          lounger.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+        }
         activeActor.dialogueCloud.update(
           dt,
           elapsed,
-          !isSittingInLobbySofa && lobbyBellTimer <= 0,
+          !seatedChatter.isPlayerSpeaking(activeActor) && lobbyBellTimer <= 0,
           0,
           false,
           false
@@ -8804,6 +8861,36 @@ function init(): void {
           )
         );
 
+        // Coordinate seated back-and-forth chatter whenever 2+ bunnies sit together indoors (living room sofa / kitchen dining table)!
+        const indoorSeatedGroups: SeatedGroup[] = [];
+        if (currentCottageIsLiving) {
+          const livingSeated: RabbitActor[] = [];
+          if (isSittingOnSofa || isUsingMacbook) livingSeated.push(activeActor);
+          if (sofaNpcWatchingTv && sofaNpcIndex >= 0) livingSeated.push(rabbits[sofaNpcIndex]);
+          if (macbookNpcUsing && macbookNpcIndex >= 0) livingSeated.push(rabbits[macbookNpcIndex]);
+          if (livingSeated.length >= 2) {
+            indoorSeatedGroups.push({
+              groupId: 'cottageSofa',
+              kind: 'cottageSofa',
+              members: livingSeated,
+            });
+          }
+        } else if (currentCottageIsKitchen) {
+          const diningSeated: RabbitActor[] = [];
+          if (playerDiningSeatIndex >= 0) diningSeated.push(activeActor);
+          for (const diner of kitchenNpcDiners) {
+            diningSeated.push(rabbits[diner.rabbitIndex]);
+          }
+          if (diningSeated.length >= 2) {
+            indoorSeatedGroups.push({
+              groupId: 'cottageDining',
+              kind: 'cottageDining',
+              members: diningSeated,
+            });
+          }
+        }
+        seatedChatter.update(dt, indoorSeatedGroups, activeActor, isIndoorTalking);
+
         if (sofaNpcWatchingTv && sofaNpcIndex >= 0) {
           const chloe = rabbits[sofaNpcIndex];
           chloe.doll.updateAnimation({
@@ -8816,13 +8903,15 @@ function init(): void {
             justLanded: false,
             sitting: true,
           });
-          sofaNpcLineTimer -= dt;
-          if (sofaNpcLineTimer <= 0 && interior.isTvOn()) {
-            const tvLines = t().cottage.giantBTvLines;
-            const line = tvLines[sofaNpcLineIndex % tvLines.length];
-            sofaNpcLineIndex = (sofaNpcLineIndex + 1) % tvLines.length;
-            chloe.dialogueCloud.showTemporaryLine(line, 4.4);
-            sofaNpcLineTimer = 6.5 + Math.random() * 3.5;
+          if (!seatedChatter.isInSeatedGroup(chloe)) {
+            sofaNpcLineTimer -= dt;
+            if (sofaNpcLineTimer <= 0 && interior.isTvOn()) {
+              const tvLines = t().cottage.giantBTvLines;
+              const line = tvLines[sofaNpcLineIndex % tvLines.length];
+              sofaNpcLineIndex = (sofaNpcLineIndex + 1) % tvLines.length;
+              chloe.dialogueCloud.showTemporaryLine(line, 4.4);
+              sofaNpcLineTimer = 6.5 + Math.random() * 3.5;
+            }
           }
           chloe.dialogueCloud.update(dt, elapsed, false, 0, false, false);
         }
@@ -8840,15 +8929,17 @@ function init(): void {
             sitting: true,
             typing: true,
           });
-          macbookNpcLineTimer -= dt;
-          if (macbookNpcLineTimer <= 0) {
-            const mbLines = t().cottage.roseMacbookLines;
-            if (mbLines.length > 0) {
-              const line = mbLines[macbookNpcLineIndex % mbLines.length];
-              macbookNpcLineIndex = (macbookNpcLineIndex + 1) % mbLines.length;
-              rose.dialogueCloud.showTemporaryLine(line, 4.4);
+          if (!seatedChatter.isInSeatedGroup(rose)) {
+            macbookNpcLineTimer -= dt;
+            if (macbookNpcLineTimer <= 0) {
+              const mbLines = t().cottage.roseMacbookLines;
+              if (mbLines.length > 0) {
+                const line = mbLines[macbookNpcLineIndex % mbLines.length];
+                macbookNpcLineIndex = (macbookNpcLineIndex + 1) % mbLines.length;
+                rose.dialogueCloud.showTemporaryLine(line, 4.4);
+              }
+              macbookNpcLineTimer = 6.8 + Math.random() * 3.8;
             }
-            macbookNpcLineTimer = 6.8 + Math.random() * 3.8;
           }
           rose.dialogueCloud.update(dt, elapsed, false, 0, false, false);
         }
@@ -8868,19 +8959,30 @@ function init(): void {
               sitting: true,
               eating: true,
             });
-            diner.lineTimer -= dt;
-            if (diner.lineTimer <= 0) {
-              const lines = dinerLineMap[bunny.doll.config.id] ?? dinerLineMap.heartie ?? [];
-              if (lines.length > 0) {
-                const line = lines[diner.lineIndex % lines.length];
-                diner.lineIndex = (diner.lineIndex + 1) % lines.length;
-                bunny.dialogueCloud.showTemporaryLine(line, 4.2);
+            if (!seatedChatter.isInSeatedGroup(bunny)) {
+              diner.lineTimer -= dt;
+              if (diner.lineTimer <= 0) {
+                const lines = dinerLineMap[bunny.doll.config.id] ?? dinerLineMap.heartie ?? [];
+                if (lines.length > 0) {
+                  const line = lines[diner.lineIndex % lines.length];
+                  diner.lineIndex = (diner.lineIndex + 1) % lines.length;
+                  bunny.dialogueCloud.showTemporaryLine(line, 4.2);
+                }
+                diner.lineTimer = 6.2 + Math.random() * 4.2;
               }
-              diner.lineTimer = 6.2 + Math.random() * 4.2;
             }
             bunny.dialogueCloud.update(dt, elapsed, false, 0, false, false);
           }
         }
+
+        activeActor.dialogueCloud.update(
+          dt,
+          elapsed,
+          !seatedChatter.isPlayerSpeaking(activeActor),
+          0,
+          false,
+          false
+        );
 
         if (currentCottageIsKitchen && kitchenChefCooking && kitchenChefIndex >= 0) {
           const chef = rabbits[kitchenChefIndex];
@@ -10477,6 +10579,88 @@ function init(): void {
       syncDojoRaidOverlay();
     }
 
+    // Coordinate turn-by-turn seated conversations across ALL outdoor sitting spots!
+    const outdoorSeatedGroups: SeatedGroup[] = [];
+    const benchSitters: RabbitActor[] = [];
+    const bbqSitters: RabbitActor[] = [];
+    const swingSitters: RabbitActor[] = [];
+    const seesawSitters: RabbitActor[] = [];
+    const spinnerSitters: RabbitActor[] = [];
+    const busSitters: RabbitActor[] = [];
+    if (playerPlazaBenchSeatIndex >= 0 && !playerPlazaBenchSleeping) benchSitters.push(activeActor);
+    if (isRoasting) bbqSitters.push(activeActor);
+    if (playerSwingSeatIndex >= 0) swingSitters.push(activeActor);
+    if (playerSeesawSeatIndex >= 0) seesawSitters.push(activeActor);
+    if (playerSpinnerSeatIndex >= 0) spinnerSitters.push(activeActor);
+    if (onBusAsPlayer) busSitters.push(activeActor);
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (r.plazaBenchState === 'sitting') benchSitters.push(r);
+      if (r.bbqState === 'roasting') bbqSitters.push(r);
+      if (r.parkState === 'playing' && r.parkSeatObject !== null) {
+        if (r.parkSpotKind === 'swing') swingSitters.push(r);
+        else if (r.parkSpotKind === 'seesaw') seesawSitters.push(r);
+        else if (r.parkSpotKind === 'spinner') spinnerSitters.push(r);
+      }
+      if (r.isOnBus && !r.vehicleTransition) busSitters.push(r);
+    }
+    if (benchSitters.length >= 2) {
+      outdoorSeatedGroups.push({ groupId: 'plazaBench', kind: 'plazaBench', members: benchSitters });
+    }
+    if (bbqSitters.length >= 2) {
+      outdoorSeatedGroups.push({ groupId: 'bbq', kind: 'bbq', members: bbqSitters });
+    }
+    if (swingSitters.length >= 2) {
+      outdoorSeatedGroups.push({ groupId: 'swing', kind: 'swing', members: swingSitters });
+    }
+    if (seesawSitters.length >= 2) {
+      outdoorSeatedGroups.push({ groupId: 'seesaw', kind: 'seesaw', members: seesawSitters });
+    }
+    if (spinnerSitters.length >= 2) {
+      outdoorSeatedGroups.push({
+        groupId: 'spinner',
+        kind: 'spinner',
+        members: spinnerSitters,
+        paused: village.spinner.getSpeed() >= SPINNER_DIZZY_START_SPEED,
+      });
+    }
+    if (busSitters.length >= 2) {
+      outdoorSeatedGroups.push({ groupId: 'bus', kind: 'bus', members: busSitters });
+    }
+    if (ferrisRiders.size >= 2) {
+      const ferrisByCap = new Map<number, RabbitActor[]>();
+      for (const [rider, st] of ferrisRiders.entries()) {
+        if (st.phase !== 'riding') continue;
+        let list = ferrisByCap.get(st.capsuleIndex);
+        if (!list) {
+          list = [];
+          ferrisByCap.set(st.capsuleIndex, list);
+        }
+        list.push(rider);
+      }
+      const ferrisTurbo = village.londonEye.getSpeedMode() === 'turbo';
+      for (const [capIdx, members] of ferrisByCap.entries()) {
+        if (members.length < 2) continue;
+        const hasProposalPair =
+          ferrisProposal.phase !== 'idle' &&
+          ((ferrisProposal.bigB !== null && members.includes(ferrisProposal.bigB)) ||
+            (ferrisProposal.chunchun !== null && members.includes(ferrisProposal.chunchun)));
+        outdoorSeatedGroups.push({
+          groupId: `ferris-cap-${capIdx}`,
+          kind: 'ferris',
+          members,
+          paused: ferrisTurbo || hasProposalPair,
+        });
+      }
+    }
+    seatedChatter.update(
+      dt,
+      outdoorSeatedGroups,
+      activeActor,
+      isTalking || isWeddingPhotoActive || dojoRaidEvent.isActive()
+    );
+
     for (let i = 0; i < rabbits.length; i++) {
       const isPlayer = i === activeIndex;
       const actor = rabbits[i];
@@ -10556,7 +10740,7 @@ function init(): void {
             ? bike.root.position
             : actor.doll.root.position;
       const distToPlayer = isPlayer ? 0 : actorWorldPos.distanceTo(activePos);
-      // Keep dialogue cloud visible for player during Thor Shawl chant, wedding photo, dojo raid, or spinner dizziness!
+      // Keep dialogue cloud visible for player during Thor Shawl chant, wedding photo, dojo raid, seated chats, or spinner dizziness!
       const hideCloud =
         (isPlayer &&
           !dojoRaidEvent.isActiveFor(actor) &&
@@ -10564,7 +10748,8 @@ function init(): void {
           !actor.photoPoseActive &&
           playerSpinnerCloudTimer <= 0 &&
           playerPondCloudTimer <= 0 &&
-          playerBenchCloudTimer <= 0) ||
+          playerBenchCloudTimer <= 0 &&
+          !seatedChatter.isPlayerSpeaking(actor)) ||
         actor.talkingToPlayer ||
         isPolaroidOpen();
       actor.dialogueCloud.update(

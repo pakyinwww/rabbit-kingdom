@@ -11,6 +11,8 @@ export interface Apartment256LobbyInterior {
   loungeSofaSpot: THREE.Vector3;
   loungeSeatSurface: THREE.Vector3;
   loungeSeatYaw: number;
+  loungeNpcSeatSurface: THREE.Vector3;
+  loungeNpcSeatYaw: number;
   roomHalfW: number;
   roomHalfD: number;
   colliders: CircleCollider[];
@@ -896,7 +898,10 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   addModernSofa(primarySofaX, primarySofaZ, primarySofaRotY, 2.25, false);
 
   // Second Cream Sofa opposite it (Photo 2 & 3)
-  addModernSofa(4.85, 1.35, -Math.PI * 0.72, 2.15, false);
+  const secondSofaX = 4.85;
+  const secondSofaZ = 1.35;
+  const secondSofaRotY = -Math.PI * 0.72;
+  addModernSofa(secondSofaX, secondSofaZ, secondSofaRotY, 2.15, false);
 
   // Pair of Cream Swivel Armchairs near the back artwork (Photo 3)
   addModernSofa(2.45, -3.55, 0.18, 0.96, false);
@@ -1083,6 +1088,12 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   const loungeSofaSpot = new THREE.Vector3(2.85, 0, 0.15);
   const loungeSeatSurface = new THREE.Vector3(primarySofaX + 0.12, 0.45, primarySofaZ + 0.05);
   const loungeSeatYaw = primarySofaRotY;
+  const loungeNpcSeatSurface = new THREE.Vector3(
+    secondSofaX + Math.sin(secondSofaRotY) * 0.12,
+    0.45,
+    secondSofaZ + Math.cos(secondSofaRotY) * 0.12
+  );
+  const loungeNpcSeatYaw = secondSofaRotY;
 
   let bellRingTimer = 0;
 
@@ -1100,6 +1111,8 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
     loungeSofaSpot,
     loungeSeatSurface,
     loungeSeatYaw,
+    loungeNpcSeatSurface,
+    loungeNpcSeatYaw,
     roomHalfW: roomW / 2 - 0.72,
     roomHalfD: roomD / 2 - 0.72,
     colliders,

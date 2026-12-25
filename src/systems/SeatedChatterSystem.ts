@@ -1,0 +1,291 @@
+import type { RabbitActor } from '../entities/rabbitFamily';
+import {
+  SEATED_CHAT_DIALOGUES,
+  type SeatedChatExchange,
+  type SeatedSpotKind,
+} from '../i18n/seatedChatDialogues';
+import { getLocale, t } from '../i18n/translations';
+
+export interface SeatedGroup {
+  /** Stable unique identifier for this sitting location (e.g. 'plazaBench', 'ferris-cap-2'). */
+  groupId: string;
+  /** Dialogue theme for this sitting spot. */
+  kind: SeatedSpotKind;
+  /** Rabbits currently sitting together at this spot. */
+  members: RabbitActor[];
+  /** When true, pauses starting/continuing chatter (e.g. during turbo dizziness or proposal). */
+  paused?: boolean;
+}
+
+interface ActiveExchange {
+  source: 'spot' | 'shared';
+  index: number;
+  participants: [RabbitActor, RabbitActor] | [RabbitActor, RabbitActor, RabbitActor];
+  turnIndex: number;
+  turnTimer: number;
+}
+
+interface GroupChatState {
+  kind: SeatedSpotKind;
+  idleTimer: number;
+  active: ActiveExchange | null;
+  lastExchangeKey: string;
+  lastSpeakerId: string;
+}
+
+const LINE_DISPLAY_SECONDS = 3.15;
+const TURN_GAP_SECONDS = 3.3;
+
+function getDisplayName(actor: RabbitActor): string {
+  const tr = t();
+  return tr.rabbitNames[actor.doll.config.id] ?? actor.doll.config.name;
+}
+
+/**
+ * Coordinates natural turn-by-turn speech-bubble conversations whenever 2 or more rabbits
+ * sit together at ANY sitting spot in Rabbit Kingdom (outdoors, rides, bus, and indoors).
+ */
+export class SeatedChatterSystem {
+  private readonly groups = new Map<string, GroupChatState>();
+  private readonly activeMembersSet = new Set<RabbitActor>();
+  private playerSpeakingTimer = 0;
+  private currentPlayerRef: RabbitActor | null = null;
+
+  /** True while the player-controlled rabbit is currently displaying a seated-chat bubble. */
+  public isPlayerSpeaking(player: RabbitActor): boolean {
+    return this.currentPlayerRef === player && this.playerSpeakingTimer > 0;
+  }
+
+  /** True if this rabbit is currently part of any 2+ seated group (suppresses solo monologues). */
+  public isInSeatedGroup(actor: RabbitActor): boolean {
+    return this.activeMembersSet.has(actor);
+  }
+
+  /** Clears all active seated conversations (e.g. when entering/exiting interiors or cinematics). */
+  public resetAll(): void {
+    this.groups.clear();
+    this.activeMembersSet.clear();
+    this.playerSpeakingTimer = 0;
+    this.currentPlayerRef = null;
+  }
+
+  public update(
+    dt: number,
+    activeGroups: readonly SeatedGroup[],
+    playerActor: RabbitActor,
+    globallyPaused = false
+  ): void {
+    if (this.currentPlayerRef !== playerActor) {
+      this.currentPlayerRef = playerActor;
+      this.playerSpeakingTimer = 0;
+    } else if (this.playerSpeakingTimer > 0) {
+      this.playerSpeakingTimer = Math.max(0, this.playerSpeakingTimer - dt);
+    }
+
+    this.activeMembersSet.clear();
+
+    if (globallyPaused) {
+      for (const st of this.groups.values()) {
+        if (st.active) {
+          st.active = null;
+          st.idleTimer = 1.6 + Math.random() * 1.4;
+        }
+      }
+      this.playerSpeakingTimer = 0;
+      return;
+    }
+
+    const seenGroupIds = new Set<string>();
+
+    for (const group of activeGroups) {
+      if (group.paused || group.members.length < 2) continue;
+      seenGroupIds.add(group.groupId);
+      for (const m of group.members) {
+        this.activeMembersSet.add(m);
+      }
+
+      let state = this.groups.get(group.groupId);
+      if (!state) {
+        state = {
+          kind: group.kind,
+          // Start chatting quickly after bunnies sit together so it feels lively right away!
+          idleTimer: 1.0 + Math.random() * 1.3,
+          active: null,
+          lastExchangeKey: '',
+          lastSpeakerId: '',
+        };
+        this.groups.set(group.groupId, state);
+      } else {
+        state.kind = group.kind;
+      }
+
+      // Prevent non-speaking seated companions from blurting out unrelated solo lines
+      for (const m of group.members) {
+        m.dialogueCloud.deferRandomLine(2.2);
+      }
+
+      if (state.active) {
+        const ex = state.active;
+        // Cancel smoothly if either main conversationalist stood up
+        const p0Here = group.members.includes(ex.participants[0]);
+        const p1Here = group.members.includes(ex.participants[1]);
+        if (!p0Here || !p1Here) {
+          state.active = null;
+          state.idleTimer = 1.4 + Math.random() * 1.2;
+          continue;
+        }
+
+        ex.turnTimer -= dt;
+        if (ex.turnTimer <= 0) {
+          const exchange = this.resolveExchange(state.kind, ex.source, ex.index);
+          ex.turnIndex++;
+          if (!exchange || ex.turnIndex >= exchange.length) {
+            state.active = null;
+            state.idleTimer = 2.6 + Math.random() * 3.0;
+          } else {
+            this.speakTurn(ex, exchange[ex.turnIndex], group.members, playerActor);
+            ex.turnTimer = TURN_GAP_SECONDS;
+          }
+        }
+      } else {
+        state.idleTimer -= dt;
+        if (state.idleTimer <= 0) {
+          this.startExchange(state, group, playerActor);
+        }
+      }
+    }
+
+    // Prune groups that no longer have 2+ seated bunnies
+    for (const [groupId] of this.groups) {
+      if (!seenGroupIds.has(groupId)) {
+        this.groups.delete(groupId);
+      }
+    }
+
+    // If the player is no longer seated with anyone, hide player's seated-chat bubble immediately
+    if (!this.activeMembersSet.has(playerActor)) {
+      this.playerSpeakingTimer = 0;
+    }
+  }
+
+  private resolveExchange(
+    kind: SeatedSpotKind,
+    source: 'spot' | 'shared',
+    index: number
+  ): SeatedChatExchange | null {
+    const pack = SEATED_CHAT_DIALOGUES[getLocale()];
+    const pool = source === 'spot' ? pack.spots[kind] : pack.shared;
+    if (!pool || pool.length === 0) return null;
+    return pool[index % pool.length] ?? null;
+  }
+
+  private startExchange(
+    state: GroupChatState,
+    group: SeatedGroup,
+    playerActor: RabbitActor
+  ): void {
+    const members = group.members;
+    if (members.length < 2) return;
+
+    const pack = SEATED_CHAT_DIALOGUES[getLocale()];
+    const spotPool = pack.spots[group.kind];
+    const sharedPool = pack.shared;
+
+    // 76% location-specific conversation, 24% cozy shared village chatter
+    const useShared = sharedPool.length > 0 && (spotPool.length === 0 || Math.random() < 0.24);
+    const source: 'spot' | 'shared' = useShared ? 'shared' : 'spot';
+    const pool = useShared ? sharedPool : spotPool;
+    if (pool.length === 0) return;
+
+    let chosenIdx = Math.floor(Math.random() * pool.length);
+    if (pool.length > 1 && `${source}:${chosenIdx}` === state.lastExchangeKey) {
+      chosenIdx = (chosenIdx + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length;
+    }
+    state.lastExchangeKey = `${source}:${chosenIdx}`;
+
+    // Pick 2 (or 3) participants, favoring the player when seated so the player joins right in!
+    const shuffled = [...members];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+
+    let first = shuffled[0];
+    let second = shuffled[1];
+
+    const playerIdx = shuffled.indexOf(playerActor);
+    if (playerIdx >= 2 && Math.random() < 0.72) {
+      // Bring player into the pair
+      second = playerActor;
+      shuffled[playerIdx] = shuffled[1];
+      shuffled[1] = playerActor;
+    }
+
+    // Rotate who opens so the same bunny doesn't always speak first
+    if (first.doll.config.id === state.lastSpeakerId && Math.random() < 0.8) {
+      const tmp = first;
+      first = second;
+      second = tmp;
+    }
+    state.lastSpeakerId = first.doll.config.id;
+
+    const third = shuffled.find((m) => m !== first && m !== second);
+    const participants: ActiveExchange['participants'] = third
+      ? [first, second, third]
+      : [first, second];
+
+    const ex: ActiveExchange = {
+      source,
+      index: chosenIdx,
+      participants,
+      turnIndex: 0,
+      turnTimer: TURN_GAP_SECONDS,
+    };
+    state.active = ex;
+
+    const exchange = pool[chosenIdx];
+    this.speakTurn(ex, exchange[0], members, playerActor);
+  }
+
+  private speakTurn(
+    ex: ActiveExchange,
+    template: string,
+    groupMembers: RabbitActor[],
+    playerActor: RabbitActor
+  ): void {
+    const [p0, p1, p2] = ex.participants;
+    let speaker: RabbitActor;
+    let listener: RabbitActor;
+
+    if (ex.turnIndex === 0) {
+      speaker = p0;
+      listener = p1;
+    } else if (ex.turnIndex === 1) {
+      speaker = p1;
+      listener = p0;
+    } else {
+      // Turn 2: 3rd seated companion chimes in if still seated, otherwise p0 wraps up!
+      if (p2 && groupMembers.includes(p2)) {
+        speaker = p2;
+        listener = p1;
+      } else {
+        speaker = p0;
+        listener = p1;
+      }
+    }
+
+    const line = template.replace(/\{other\}/g, getDisplayName(listener));
+    speaker.dialogueCloud.showTemporaryLine(line, LINE_DISPLAY_SECONDS);
+
+    // Keep companions quiet while this speaker talks so nearby clouds never overlap
+    for (const m of groupMembers) {
+      if (m !== speaker) {
+        m.dialogueCloud.deferRandomLine(TURN_GAP_SECONDS + 0.4);
+      }
+    }
+
+    if (speaker === playerActor) {
+      this.playerSpeakingTimer = LINE_DISPLAY_SECONDS + 0.25;
+    }
+  }
+}

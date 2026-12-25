@@ -298,6 +298,16 @@ export class DialogueCloud {
   }
 
   /**
+   * Keeps the cloud from spontaneously popping up a random solo idle line while this rabbit
+   * is listening in an active seated conversation (without cutting off an already-visible line).
+   */
+  public deferRandomLine(minQuietSeconds = 2.0): void {
+    if (!this.visiblePhase) {
+      this.phaseTimer = Math.max(this.phaseTimer, minQuietSeconds);
+    }
+  }
+
+  /**
    * Updates visibility, pop-in/out animation, gentle float, and proximity greetings.
    * When `isPlayerControlled` is true, the cloud smoothly hides.
    */
