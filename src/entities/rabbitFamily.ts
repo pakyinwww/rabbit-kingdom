@@ -406,12 +406,17 @@ export interface RabbitActor {
   bbqSpotTarget: THREE.Vector3;
   bbqSeatIndex: number;
   bbqTimer: number;
+  bbqEatDuration: number;
   bbqCooldown: number;
   bbqFood: BbqFoodId | null;
   bbqFishColor: string | null;
   bbqFishLabel: string | null;
   bbqRoastElapsed: number;
   pendingFishBbq: boolean;
+  // Multi-second handheld snack eating state (from backpack or food gifts)
+  snackEatTimer: number;
+  snackEatDuration: number;
+  snackEatIsDrink: boolean;
   // Autonomous sunny plaza wooden bench (sit for normal bunnies, nap for 訓覺兔!)
   plazaBenchState: 'none' | 'walking' | 'sitting' | 'sleeping';
   plazaBenchSeatIndex: number;
@@ -590,12 +595,16 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       bbqSpotTarget: new THREE.Vector3(),
       bbqSeatIndex: -1,
       bbqTimer: 0,
+      bbqEatDuration: 0,
       bbqCooldown: 2.5 + idx * 2.2,
       bbqFood: null,
       bbqFishColor: null,
       bbqFishLabel: null,
       bbqRoastElapsed: 0,
       pendingFishBbq: false,
+      snackEatTimer: 0,
+      snackEatDuration: 0,
+      snackEatIsDrink: false,
       plazaBenchState: 'none',
       plazaBenchSeatIndex: -1,
       plazaBenchTimer: 0,
@@ -840,11 +849,41 @@ export function applyHomeActivityAnimation(
   });
 }
 
+export function startRabbitSnackEat(
+  actor: RabbitActor,
+  itemId: string,
+  duration = 3.8,
+  fishColor?: string | null
+): void {
+  const isDrink = itemId === 'food_mulled_wine';
+  actor.snackEatTimer = duration;
+  actor.snackEatDuration = duration;
+  actor.snackEatIsDrink = isDrink;
+  if (isDrink) {
+    actor.doll.setEatingSnack(null);
+    actor.doll.setMulledWineVisible(true);
+  } else {
+    actor.doll.setEatingSnack(itemId, fishColor);
+  }
+}
+
+export function cancelRabbitSnackEat(actor: RabbitActor): void {
+  if (actor.snackEatTimer <= 0 && !actor.snackEatIsDrink) return;
+  if (actor.snackEatIsDrink) {
+    actor.doll.setMulledWineVisible(false);
+  }
+  actor.snackEatTimer = 0;
+  actor.snackEatDuration = 0;
+  actor.snackEatIsDrink = false;
+  actor.doll.setEatingSnack(null);
+}
+
 export function cancelNpcBbq(actor: RabbitActor): void {
   if (actor.bbqState !== 'none' || actor.pendingFishBbq || actor.bbqFood !== null) {
     actor.bbqState = 'none';
     actor.bbqSeatIndex = -1;
     actor.bbqTimer = 0;
+    actor.bbqEatDuration = 0;
     actor.bbqCooldown = 14 + Math.random() * 10;
     actor.bbqFood = null;
     actor.bbqFishColor = null;
@@ -3434,17 +3473,26 @@ export function updateAutonomousRabbit(
     }
     actor.bbqTimer -= dt;
     if (actor.bbqTimer <= 0) {
+      actor.bbqState = 'eating';
+      const eatDur =
+        actor.bbqFood === 'fish'
+          ? 4.2 + Math.random() * 1.0
+          : 3.6 + Math.random() * 1.0;
+      actor.bbqEatDuration = eatDur;
+      actor.bbqTimer = eatDur;
       if (actor.bbqFood === 'fish') {
-        actor.bbqState = 'eating';
-        actor.bbqTimer = 3.8 + Math.random() * 1.4;
         actor.doll.setRoastDoneness(1);
         const eatLines = t().bbq.fishEatLines;
         actor.dialogueCloud.showTemporaryLine(
           eatLines[Math.floor(Math.random() * eatLines.length)],
-          4.2
+          4.4
         );
       } else {
-        cancelNpcBbq(actor);
+        const eatLines = t().bbq.eatLines;
+        actor.dialogueCloud.showTemporaryLine(
+          eatLines[Math.floor(Math.random() * eatLines.length)],
+          3.8
+        );
       }
     }
   } else if (actor.bbqState === 'eating') {
@@ -3886,6 +3934,24 @@ export function updateAutonomousRabbit(
         }
       }
     }
+  } else if (actor.snackEatTimer > 0) {
+    // Pause strolling for a few seconds so you can clearly watch the bunny happily munching!
+    if (playerPos && pos.distanceTo(playerPos) < 9) {
+      const targetYaw = Math.atan2(playerPos.x - pos.x, playerPos.z - pos.z);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-6 * dt));
+    }
+    actor.snackEatTimer = Math.max(0, actor.snackEatTimer - dt);
+    if (actor.snackEatTimer === 0) {
+      cancelRabbitSnackEat(actor);
+      if (actor.isGrounded) {
+        actor.verticalVelocity = 3.0;
+        actor.isGrounded = false;
+      }
+    }
   } else if (actor.pauseTimer > 0) {
     actor.pauseTimer -= dt;
     if (actor.pauseTimer <= 0) {
@@ -4030,6 +4096,30 @@ export function updateAutonomousRabbit(
   if (actor.birdPeckedTimer > 0) {
     actor.birdPeckedTimer = Math.max(0, actor.birdPeckedTimer - dt);
   }
+  if (
+    actor.snackEatTimer > 0 &&
+    (actor.bbqState !== 'none' ||
+      actor.pondState !== 'none' ||
+      actor.parkState !== 'none' ||
+      actor.mulledWineState !== 'none' ||
+      actor.plazaBenchState !== 'none' ||
+      actor.inRingMatch ||
+      actor.knockedDownTimer > 0 ||
+      isFlying)
+  ) {
+    cancelRabbitSnackEat(actor);
+  }
+
+  const isBbqEating = actor.bbqState === 'eating';
+  const isSnackEating = actor.snackEatTimer > 0 && !actor.snackEatIsDrink;
+  const isSnackDrinking = actor.snackEatTimer > 0 && actor.snackEatIsDrink;
+  const npcEatProgress = isBbqEating
+    ? actor.bbqEatDuration > 0
+      ? 1 - actor.bbqTimer / actor.bbqEatDuration
+      : 0
+    : isSnackEating && actor.snackEatDuration > 0
+      ? 1 - actor.snackEatTimer / actor.snackEatDuration
+      : 0;
 
   actor.doll.updateAnimation({
     dt,
@@ -4047,19 +4137,22 @@ export function updateAutonomousRabbit(
       actor.mulledWineState === 'waiting' ||
       (actor.clothingStallState === 'selling' && actor.doll.config.id !== 'velvet') ||
       actor.clothingStallState === 'browsing' ||
-      actor.bbqState === 'eating' ||
+      isBbqEating ||
+      isSnackEating ||
+      isSnackDrinking ||
       (actor.bbqState === 'walking' && actor.bbqFood === 'fish')
         ? 'happy'
         : undefined,
-    roasting: actor.bbqState === 'roasting' || actor.bbqState === 'eating',
-    eating: actor.bbqState === 'eating',
+    roasting: actor.bbqState === 'roasting' || isBbqEating,
+    eating: isBbqEating || isSnackEating,
+    eatProgress: npcEatProgress,
     sleeping: actor.plazaBenchState === 'sleeping',
     fishing: actor.pondState === 'fishing',
     fishingBite: actor.pondState === 'fishing' && actor.pondBiteTimer > 0,
     fishingReeling: actor.pondState === 'fishing' && actor.pondDidCatch,
     feedingDuck: actor.pondState === 'feeding',
     birdPecked: actor.birdPeckedTimer > 0,
-    drinkingMulledWine: actor.mulledWineState === 'drinking',
+    drinkingMulledWine: actor.mulledWineState === 'drinking' || isSnackDrinking,
     helicopter: isFlying,
     kungfu: actor.kungfuPose,
     laisee: actor.laiseeTimer > 0,

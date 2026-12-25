@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { KungFuPose } from '../entities/RabbitDoll';
-import type { RabbitActor } from '../entities/rabbitFamily';
+import { cancelRabbitSnackEat, type RabbitActor } from '../entities/rabbitFamily';
 import { getTerrainHeight } from '../world/terrain';
 import { getLondonEyeFloorHeight } from '../world/LondonEyeWheel';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
@@ -321,6 +321,28 @@ export class PlayerController {
       actor.birdPeckedTimer = Math.max(0, actor.birdPeckedTimer - dt);
     }
 
+    if (actor.snackEatTimer > 0) {
+      if (isHelicopter || this.kungfuPose !== 'none' || pushing || feedingDuck || roasting) {
+        cancelRabbitSnackEat(actor);
+      } else {
+        actor.snackEatTimer = Math.max(0, actor.snackEatTimer - dt);
+        if (actor.snackEatTimer === 0) {
+          cancelRabbitSnackEat(actor);
+          if (actor.isGrounded) {
+            actor.verticalVelocity = 3.0;
+            actor.isGrounded = false;
+          }
+        }
+      }
+    }
+
+    const isSnackEating = actor.snackEatTimer > 0 && !actor.snackEatIsDrink;
+    const isSnackDrinking = actor.snackEatTimer > 0 && actor.snackEatIsDrink;
+    const snackEatProgress =
+      isSnackEating && actor.snackEatDuration > 0
+        ? 1 - actor.snackEatTimer / actor.snackEatDuration
+        : 0;
+
     const horizontalSpeed = Math.hypot(actor.velocity.x, actor.velocity.z);
     actor.doll.updateAnimation({
       dt,
@@ -331,12 +353,14 @@ export class PlayerController {
       isGrounded: actor.isGrounded,
       justLanded,
       roasting,
+      eating: isSnackEating,
+      eatProgress: snackEatProgress,
       helicopter: isHelicopter,
       kungfu: this.kungfuPose,
       pushing,
       feedingDuck,
       birdPecked: actor.birdPeckedTimer > 0,
-      drinkingMulledWine,
+      drinkingMulledWine: drinkingMulledWine || isSnackDrinking,
       dizzy: actor.dizzy,
     });
   }

@@ -4035,6 +4035,7 @@ export class RabbitDoll {
       // Seated cozy BBQ pose: bunny sits down on the stool with legs forward & roasts or eats skewer!
       leftLegTarget = -1.46;
       rightLegTarget = -1.46;
+      const skLerp = 1 - Math.exp(-12 * dt);
       if (eating) {
         const eatCycle = (elapsed * 1.1 + this.idleOffset * 0.2) % 1;
         const lift =
@@ -4042,32 +4043,50 @@ export class RabbitDoll {
             ? Math.sin(((eatCycle - 0.12) / 0.62) * Math.PI)
             : 0;
         const chew = Math.sin(elapsed * 18 + this.idleOffset) * 0.08;
-        rightArmX = THREE.MathUtils.lerp(-1.26, -1.78, lift);
-        rightArmZ = THREE.MathUtils.lerp(-0.14, -0.44, lift);
-        leftArmX = THREE.MathUtils.lerp(-0.92, -1.32, lift);
-        leftArmZ = 0.28;
-        this.skewerGroup.position.set(
-          THREE.MathUtils.lerp(0.11, 0.02, lift),
-          -0.52,
-          THREE.MathUtils.lerp(0.05, -0.06, lift)
+        // Hold the skewer cleanly out to the right-front and angle it across in front of the mouth
+        // so the entire bamboo stick stays strictly outside the head (zero head clipping!).
+        rightArmX = THREE.MathUtils.lerp(-0.8, -0.98, lift);
+        rightArmZ = 0.66;
+        leftArmX = THREE.MathUtils.lerp(-0.85, -1.18, lift);
+        leftArmZ = 0.24;
+        this.skewerGroup.position.x = THREE.MathUtils.lerp(this.skewerGroup.position.x, 0.08, skLerp);
+        this.skewerGroup.position.y = -0.52;
+        this.skewerGroup.position.z = THREE.MathUtils.lerp(this.skewerGroup.position.z, 0.04, skLerp);
+        this.skewerGroup.rotation.x = THREE.MathUtils.lerp(
+          this.skewerGroup.rotation.x,
+          THREE.MathUtils.lerp(1.1, 0.86, lift),
+          skLerp
         );
-        this.skewerGroup.rotation.set(
-          THREE.MathUtils.lerp(0.45, 0.22, lift),
-          0.22 + Math.sin(elapsed * 3.5) * 0.12,
-          THREE.MathUtils.lerp(0.72, 0.92, lift)
+        this.skewerGroup.rotation.y = THREE.MathUtils.lerp(
+          this.skewerGroup.rotation.y,
+          THREE.MathUtils.lerp(-0.08, -0.18, lift),
+          skLerp
+        );
+        this.skewerGroup.rotation.z = THREE.MathUtils.lerp(
+          this.skewerGroup.rotation.z,
+          THREE.MathUtils.lerp(0.62, 0.76, lift),
+          skLerp
         );
         const biteScale = Math.max(0.18, 1 - Math.floor(THREE.MathUtils.clamp(eatProgress, 0, 0.99) * 4) * 0.22);
         this.skewerFoodSlot.scale.setScalar(biteScale);
-        bodyPitch = 0.08 + lift * 0.06;
-        bodyRoll = Math.sin(elapsed * 3.6 + this.idleOffset) * 0.055;
-        headPitch = 0.08 - lift * 0.12 + chew;
-        headRoll = Math.sin(elapsed * 4.2 + this.idleOffset) * 0.11;
+        bodyPitch = 0.08 + lift * 0.05;
+        bodyRoll = Math.sin(elapsed * 3.6 + this.idleOffset) * 0.05;
+        headPitch = 0.08 - lift * 0.06 + chew;
+        headRoll = Math.sin(elapsed * 4.2 + this.idleOffset) * 0.1;
       } else {
         rightArmX = -1.18 + Math.sin(elapsed * 3.4) * 0.1;
         rightArmZ = 0.08;
         leftArmX = -0.35;
-        this.skewerGroup.position.set(0.11, -0.52, 0.05);
-        this.skewerGroup.rotation.set(Math.PI * 0.44, Math.sin(elapsed * 2.5) * 0.55, 0);
+        this.skewerGroup.position.x = THREE.MathUtils.lerp(this.skewerGroup.position.x, 0.11, skLerp);
+        this.skewerGroup.position.y = -0.52;
+        this.skewerGroup.position.z = THREE.MathUtils.lerp(this.skewerGroup.position.z, 0.05, skLerp);
+        this.skewerGroup.rotation.x = THREE.MathUtils.lerp(this.skewerGroup.rotation.x, Math.PI * 0.44, skLerp);
+        this.skewerGroup.rotation.y = THREE.MathUtils.lerp(
+          this.skewerGroup.rotation.y,
+          Math.sin(elapsed * 2.5) * 0.55,
+          skLerp
+        );
+        this.skewerGroup.rotation.z = THREE.MathUtils.lerp(this.skewerGroup.rotation.z, 0, skLerp);
         this.skewerFoodSlot.scale.setScalar(1);
         bodyPitch = 0.05;
       }
@@ -4079,18 +4098,18 @@ export class RabbitDoll {
           ? Math.sin(((eatCycle - 0.1) / 0.64) * Math.PI)
           : 0;
       const chew = Math.sin(elapsed * 18 + this.idleOffset) * 0.08;
-      leftArmX = THREE.MathUtils.lerp(-1.68, -2.08, lift);
-      rightArmX = THREE.MathUtils.lerp(-1.68, -2.08, lift);
-      leftArmZ = THREE.MathUtils.lerp(0.36, 0.48, lift);
-      rightArmZ = THREE.MathUtils.lerp(-0.36, -0.48, lift);
+      leftArmX = THREE.MathUtils.lerp(-1.68, -2.02, lift);
+      rightArmX = THREE.MathUtils.lerp(-1.68, -2.02, lift);
+      leftArmZ = THREE.MathUtils.lerp(0.34, 0.44, lift);
+      rightArmZ = THREE.MathUtils.lerp(-0.34, -0.44, lift);
       bodyPitch = 0.06 + lift * 0.05;
       if (!isMoving) {
         bodyRoll = Math.sin(elapsed * 4.2 + this.idleOffset) * 0.06;
       }
-      headPitch = 0.06 - lift * 0.11 + chew;
+      headPitch = 0.06 - lift * 0.1 + chew;
       headRoll = Math.sin(elapsed * 4.0 + this.idleOffset) * 0.11;
       if (this.eatingSnackGroup && this.eatingSnackGroup.visible) {
-        this.eatingSnackGroup.position.set(0, 0.71 + lift * 0.075, 0.43 - lift * 0.085);
+        this.eatingSnackGroup.position.set(0, 0.72 + lift * 0.065, 0.46 - lift * 0.065);
         this.eatingSnackGroup.rotation.set(
           lift * 0.16,
           Math.sin(elapsed * 4.5 + this.idleOffset) * 0.12,
@@ -4465,6 +4484,10 @@ export class RabbitDoll {
       }
     } else if (this.footRubFlakesGroup) {
       this.footRubFlakesGroup.visible = false;
+    }
+
+    if (this.eatingSnackGroup) {
+      this.eatingSnackGroup.visible = eating && !roasting && this.currentEatingSnackId !== null;
     }
 
     if (eating && !sleeping && !knockedDown) {

@@ -36,6 +36,7 @@ import {
   cancelNpcPlazaBench,
   cancelNpcPond,
   cancelRabbitHomeRoutine,
+  cancelRabbitSnackEat,
   clearHomeActivityProps,
   clearInteraction,
   createRabbitFamily,
@@ -43,6 +44,7 @@ import {
   prepareRabbitForPhoto,
   releaseRabbitFromPhoto,
   resolveRabbitCollisions,
+  startRabbitSnackEat,
   setOnBluebellHit,
   stepRabbitTowardTarget,
   triggerBunnyShove,
@@ -2553,6 +2555,7 @@ function init(): void {
   let selectedBbqFood: BbqFoodId = 'marshmallow';
   const caughtFishColors = new Map<string, string[]>();
   let isRoasting = false;
+  const PLAYER_BBQ_EAT_DURATION = 3.8;
   let playerBbqSeatIndex = -1;
   let playerBbqEatTimer = 0;
   let playerBbqCloudTimer = 0;
@@ -5468,6 +5471,7 @@ function init(): void {
     stopMulledWine();
     stopFishing();
     const actor = rabbits[activeIndex];
+    cancelRabbitSnackEat(actor);
     const rabbitId = actor.doll.config.id;
     syncSelectedBbqFoodForActive(false);
     const food = selectedBbqFood;
@@ -5528,18 +5532,18 @@ function init(): void {
     const rabbitId = actor.doll.config.id;
     const itemId = lastCookedBbqItemId ?? BBQ_FOOD_TO_ITEM_ID[selectedBbqFood];
     const used = inventory.useConsumable(rabbitId, itemId);
-    playerBbqEatTimer = 2.6;
+    playerBbqEatTimer = PLAYER_BBQ_EAT_DURATION;
     lastCookedBbqItemId = null;
     const tr = t();
     if (itemId === 'food_bbq_fish') {
       const lines = tr.bbq.fishEatLines;
-      showPlayerBbqBubble(lines[Math.floor(Math.random() * lines.length)], 3.8);
+      showPlayerBbqBubble(lines[Math.floor(Math.random() * lines.length)], 4.2);
     } else {
       const locale = getLocale();
       const lines = tr.bbq.eatLines;
       const line =
         used?.useLine?.[locale] ?? lines[Math.floor(Math.random() * lines.length)];
-      showPlayerBbqBubble(line, 3.6);
+      showPlayerBbqBubble(line, 4.0);
     }
     updateBbqHudText();
   }
@@ -5664,6 +5668,7 @@ function init(): void {
     stopRoasting();
     stopFishing();
     const actor = rabbits[activeIndex];
+    cancelRabbitSnackEat(actor);
     const tr = t().mulledWine;
     const noel = rabbits.find((r) => r.doll.config.id === 'noel') ?? null;
 
@@ -5945,6 +5950,7 @@ function init(): void {
 
     if (isRoasting) stopRoasting();
     if (isFishing) stopFishing();
+    cancelRabbitSnackEat(actor);
     let bestIdx = 0;
     let bestDist = Infinity;
     village.pondSpots.forEach((spot, idx) => {
@@ -7865,13 +7871,16 @@ function init(): void {
       if (!used) return;
       const actor = rabbits.find((r) => r.doll.config.id === rabbitId);
       if (actor) {
-        if (actor.isGrounded) {
-          actor.verticalVelocity = 3.2;
-          actor.isGrounded = false;
-        }
+        backpackModal.close();
+        const fishColor = itemId === 'food_fish_pond' ? shiftCaughtFishColor(rabbitId) : null;
+        startRabbitSnackEat(actor, itemId, 3.8, fishColor);
         const locale = getLocale();
         const line = used.useLine?.[locale] ?? `${used.icon} ${getItemName(itemId, locale)} ✨`;
-        actor.dialogueCloud.showTemporaryLine(line, 3.6);
+        if (actor === rabbits[activeIndex]) {
+          showPlayerBbqBubble(line, 4.2);
+        } else {
+          actor.dialogueCloud.showTemporaryLine(line, 4.2);
+        }
       }
     },
     onGiftItem: (fromRabbitId, toRabbitId, itemId, fromSlot?: EquipmentSlot) => {
@@ -7882,20 +7891,40 @@ function init(): void {
       const tr = t().inventory;
       const def = getItemDef(itemId);
       if (fromActor) {
-        fromActor.dialogueCloud.showTemporaryLine(
-          `${tr.giftedBubble} (${getItemName(itemId, locale)})`,
-          3.4
-        );
+        if (fromActor === rabbits[activeIndex]) {
+          showPlayerBbqBubble(`${tr.giftedBubble} (${getItemName(itemId, locale)})`, 3.4);
+        } else {
+          fromActor.dialogueCloud.showTemporaryLine(
+            `${tr.giftedBubble} (${getItemName(itemId, locale)})`,
+            3.4
+          );
+        }
       }
       if (toActor) {
-        if (toActor.isGrounded) {
+        const canEatGift =
+          def?.category === 'consumable' &&
+          toActor.bbqState === 'none' &&
+          toActor.pondState === 'none' &&
+          toActor.parkState === 'none' &&
+          toActor.mulledWineState === 'none' &&
+          toActor.plazaBenchState === 'none' &&
+          !toActor.isNpcDriving &&
+          !toActor.isNpcBiking &&
+          !toActor.isOnBus &&
+          !toActor.isOnFerrisWheel &&
+          !toActor.inRingMatch &&
+          toActor.knockedDownTimer <= 0;
+        if (canEatGift) {
+          backpackModal.close();
+          startRabbitSnackEat(toActor, itemId, 4.0);
+        } else if (toActor.isGrounded) {
           toActor.verticalVelocity = 3.5;
           toActor.isGrounded = false;
         }
         const reaction =
           def?.giftReaction?.[locale] ??
           tr.receivedGiftLines[Math.floor(Math.random() * tr.receivedGiftLines.length)];
-        toActor.dialogueCloud.showTemporaryLine(reaction, 4.0);
+        toActor.dialogueCloud.showTemporaryLine(reaction, 4.2);
       }
     },
     onOpenChange: () => {
@@ -10633,6 +10662,8 @@ function init(): void {
         justLanded: false,
         roasting: true,
         eating: playerBbqEatTimer > 0,
+        eatProgress:
+          playerBbqEatTimer > 0 ? 1 - playerBbqEatTimer / PLAYER_BBQ_EAT_DURATION : 0,
         expression: playerBbqEatTimer > 0 ? 'happy' : undefined,
       });
     } else if (playerMulledWineState === 'waiting') {
