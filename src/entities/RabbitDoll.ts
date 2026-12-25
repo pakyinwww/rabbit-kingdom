@@ -3791,7 +3791,11 @@ export class RabbitDoll {
       leftLegTarget = -0.25;
       rightLegTarget = 0.3;
     } else if (laisee) {
-      // Eagerly reaching both paws out to ask for 人情利是!
+      // Eagerly reaching both paws out to ask for or count 人情利是!
+      if (sitting) {
+        leftLegTarget = -1.46;
+        rightLegTarget = -1.46;
+      }
       const bob = Math.sin(elapsed * 7.5) * 0.14;
       leftArmX = -1.35 + bob;
       rightArmX = -1.35 - bob;
@@ -3961,6 +3965,20 @@ export class RabbitDoll {
         bodyPitch = 0.12;
         headPitch = 0.08 + Math.sin(elapsed * 2.2 + this.idleOffset) * 0.03;
         headRoll = Math.sin(elapsed * 2.4 + this.idleOffset) * 0.055;
+      } else if (drinkingMulledWine) {
+        // Cozy seated sipping pose (e.g. sipping Zen mint tea at the dojo tea table or giant office chair!)
+        const cycle = (elapsed * 0.36 + this.idleOffset * 0.17) % 1;
+        const sip =
+          cycle > 0.48 && cycle < 0.84
+            ? Math.sin(((cycle - 0.48) / 0.36) * Math.PI)
+            : 0;
+        rightArmX = THREE.MathUtils.lerp(-1.02, -1.62, sip);
+        rightArmZ = THREE.MathUtils.lerp(-0.2, -0.44, sip);
+        leftArmX = -0.82;
+        leftArmZ = -0.18;
+        bodyPitch = 0.04;
+        headPitch = -0.02 - sip * 0.14;
+        headRoll = 0.06 + Math.sin(elapsed * 1.8 + this.idleOffset) * 0.05;
       } else {
         leftArmX = -1.15;
         rightArmX = -1.15;
@@ -4621,7 +4639,11 @@ export class RabbitDoll {
       leftLegTarget = -0.25;
       rightLegTarget = 0.3;
     } else if (laisee) {
-      // Eagerly reaching both paws out to ask for 人情利是!
+      // Eagerly reaching both paws out to ask for or count 人情利是!
+      if (sitting) {
+        leftLegTarget = -1.46;
+        rightLegTarget = -1.46;
+      }
       const bob = Math.sin(elapsed * 7.5) * 0.14;
       leftArmX = -1.35 + bob;
       rightArmX = -1.35 - bob;

@@ -4,6 +4,7 @@ import type { CircleCollider } from './CottageVillage';
 import {
   getHomeBedBlanketStyle,
   RABBIT_HOME_SPEC_BY_ID,
+  type RabbitHomeActivityAnim,
   type RabbitHomeFloorStyle,
   type RabbitHomeSpec,
 } from './rabbitHomesData';
@@ -14,8 +15,14 @@ import {
 
 export interface RabbitHomeHobbySpot {
   pos: THREE.Vector3;
+  standPos: THREE.Vector3;
   yaw: number;
   isSeated: boolean;
+  anim: RabbitHomeActivityAnim;
+  actionZh: string;
+  actionEn: string;
+  statusZh: string;
+  statusEn: string;
 }
 
 export interface RabbitHomeRoomInstance {
@@ -471,7 +478,7 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
   let hobbyIsSeated = true;
   let hobbyActorPos = new THREE.Vector3(hx - 0.15, 0.45, hz + 1.05);
   let hobbyActorYaw = Math.PI; // Facing back toward hobby desk/station (-Z)
-  let partnerHobbySpot: RabbitHomeHobbySpot | null = null;
+  let customHobbySpots: RabbitHomeHobbySpot[] | null = null;
   let spinDisc: THREE.Object3D | null = null;
   let festiveLights: THREE.MeshStandardMaterial[] = [];
 
@@ -513,6 +520,19 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
       hobbyActorPos.set(hx, 0.63, hz + 0.82);
       hobbyActorYaw = Math.PI;
       hobbyIsSeated = true;
+      customHobbySpots = [
+        {
+          pos: new THREE.Vector3(hx, 0.63, hz + 0.82),
+          standPos: new THREE.Vector3(hx, 0, hz + 1.65),
+          yaw: Math.PI,
+          isSeated: true,
+          anim: 'mulledWine',
+          actionZh: spec.hobbyActionZh,
+          actionEn: spec.hobbyActionEn,
+          statusZh: spec.hobbyStatusZh,
+          statusEn: spec.hobbyStatusEn,
+        },
+      ];
       break;
     }
 
@@ -742,95 +762,154 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
 
     case 'weddingVilla': {
       // Combined 結B ❤️ 婚B Bridal Cake & Red-Packet Lounge:
-      // Left-of-station: 婚B's 3-tier wedding cake table; Right-of-station: 結B's red-packet counting desk!
-      const cakeTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.62, 0.75, 16), sheetMat);
-      cakeTbl.position.set(-0.95, 0.38, -0.55);
+      // Left: 婚B's 3-tier wedding cake table + pastel stool;
+      // Right: 結B's red-packet counting desk + chair (generously spaced so each triggers its own button!).
+      const cakeTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.58, 0.72, 16), sheetMat);
+      cakeTbl.position.set(-1.35, 0.36, -0.55);
       cakeTbl.castShadow = true;
       for (let tier = 0; tier < 3; tier++) {
-        const r = 0.36 - tier * 0.085;
+        const r = 0.34 - tier * 0.08;
         const c = new THREE.Mesh(
-          new THREE.CylinderGeometry(r, r, 0.22, 16),
+          new THREE.CylinderGeometry(r, r, 0.21, 16),
           tier === 1 ? roofTintMat : sheetMat
         );
-        c.position.set(-0.95, 0.86 + tier * 0.22, -0.55);
+        c.position.set(-1.35, 0.82 + tier * 0.21, -0.55);
         hobbyGroup.add(c);
       }
-      const topper = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 8, 14), goldMat);
-      topper.position.set(-0.95, 1.54, -0.55);
-      hobbyGroup.add(cakeTbl, topper);
+      const topper = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.024, 8, 14), goldMat);
+      topper.position.set(-1.35, 1.48, -0.55);
+      const cakeStool = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.42, 14), roofTintMat);
+      cakeStool.position.set(-1.35, 0.21, 0.62);
+      hobbyGroup.add(cakeTbl, topper, cakeStool);
 
       // 結B's gentleman red-packet counting desk + lucky 利是 stacks + chair
       const desk = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.76, 0.82), darkMat);
-      desk.position.set(0.55, 0.38, -0.45);
+      desk.position.set(0.85, 0.38, -0.5);
       desk.castShadow = true;
       const redMat = new THREE.MeshStandardMaterial({ color: '#d93232', roughness: 0.55 });
       for (let i = 0; i < 6; i++) {
         const packet = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.055, 0.32), redMat);
-        packet.position.set(0.12 + (i % 3) * 0.38, 0.79 + Math.floor(i / 3) * 0.06, -0.42);
+        packet.position.set(0.42 + (i % 3) * 0.38, 0.79 + Math.floor(i / 3) * 0.06, -0.45);
         packet.rotation.y = (i - 2.5) * 0.12;
         hobbyGroup.add(packet);
       }
       const chair = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.46, 0.68), darkMat);
-      chair.position.set(0.55, 0.23, 0.72);
+      chair.position.set(0.85, 0.23, 0.68);
       hobbyGroup.add(desk, chair);
 
-      // Slot 0 (婚B): admiring wedding cake; Slot 1 (結B): seated counting red packets!
-      hobbyActorPos.set(hx - 0.95, 0, hz + 0.65);
+      hobbyActorPos.set(hx - 1.35, 0.42, hz + 0.62);
       hobbyActorYaw = Math.PI;
-      hobbyIsSeated = false;
-      partnerHobbySpot = {
-        pos: new THREE.Vector3(hx + 0.55, 0.46, hz + 0.72),
-        yaw: Math.PI,
-        isSeated: true,
-      };
+      hobbyIsSeated = true;
+      customHobbySpots = [
+        {
+          pos: new THREE.Vector3(hx - 1.35, 0.42, hz + 0.62),
+          standPos: new THREE.Vector3(hx - 1.35, 0, hz + 1.38),
+          yaw: Math.PI,
+          isSeated: true,
+          anim: 'eating',
+          actionZh: '按 E 坐喺蛋糕枱嘆結婚蛋糕 🎂💕',
+          actionEn: 'Press E — Enjoy 3-Tier Wedding Cake 🎂💕',
+          statusZh: '喺三層結婚蛋糕枱前開心品嚐忌廉蛋糕～ 🎂✨',
+          statusEn: 'Happily enjoying a slice of 3-tier wedding cake~ 🎂✨',
+        },
+        {
+          pos: new THREE.Vector3(hx + 0.85, 0.46, hz + 0.68),
+          standPos: new THREE.Vector3(hx + 0.85, 0, hz + 1.46),
+          yaw: Math.PI,
+          isSeated: true,
+          anim: 'laisee',
+          actionZh: '按 E 坐書枱點算人情利是 🧧🎩',
+          actionEn: 'Press E — Count Red Packets at Desk 🧧🎩',
+          statusZh: '坐喺人情書枱逐封點算現金、PayMe 同紅蘿蔔利是！🧧✨',
+          statusEn: 'Seated at the desk tallying wedding red packets! 🧧✨',
+        },
+      ];
       break;
     }
 
     case 'thickFootDojo': {
       // Combined 白色粗腳兔 & 啡色粗腳兔 Twin Dojo Training + Zen Tea Room:
-      // Left: Hanging red heavy punching bag for 白色粗腳兔;
-      // Right: Wooden Wing-Chun training dummy (木人樁) + Zen mint-tea table for 啡色粗腳兔!
+      // 1. Back-left: Hanging red heavy punching bag (kick training)
+      // 2. Back-right: Wooden Wing-Chun training dummy (punch training)
+      // 3. Front-right: Low Zen mint-tea table + tatami floor cushion (sipping Zen mint tea!)
       const topBar = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.12, 0.12), woodMat);
-      topBar.position.set(-0.78, 2.35, -0.5);
-      for (const sx of [-1.42, -0.14]) {
+      topBar.position.set(-1.1, 2.35, -0.6);
+      for (const sx of [-1.74, -0.46]) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.35, 0.12), woodMat);
-        post.position.set(sx, 1.18, -0.5);
+        post.position.set(sx, 1.18, -0.6);
         hobbyGroup.add(post);
       }
       const bag = new THREE.Mesh(
         new THREE.CylinderGeometry(0.26, 0.28, 1.2, 14),
         new THREE.MeshStandardMaterial({ color: '#d44233', roughness: 0.62 })
       );
-      bag.position.set(-0.78, 1.44, -0.5);
+      bag.position.set(-1.1, 1.44, -0.6);
       bag.castShadow = true;
       hobbyGroup.add(topBar, bag);
 
-      // Wooden training dummy + Zen tea table
+      // Wooden training dummy (木人樁)
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 1.72, 10), woodMat);
-      trunk.position.set(0.58, 0.86, -0.52);
+      trunk.position.set(0.62, 0.86, -0.6);
       trunk.castShadow = true;
       const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.62, 8), woodMat);
       arm1.rotation.x = Math.PI / 2;
-      arm1.position.set(0.45, 1.26, -0.22);
+      arm1.position.set(0.49, 1.26, -0.3);
       const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.62, 8), woodMat);
       arm2.rotation.x = Math.PI / 2;
-      arm2.position.set(0.7, 1.1, -0.22);
+      arm2.position.set(0.74, 1.1, -0.3);
+      hobbyGroup.add(trunk, arm1, arm2);
 
-      const teaTable = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, 0.68), woodMat);
-      teaTable.position.set(1.32, 0.18, 0.38);
+      // Dedicated Zen Mint-Tea Table + Teapot + Cups + Floor Cushion (front-right corner!)
+      const teaTable = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.36, 0.74), woodMat);
+      teaTable.position.set(1.15, 0.18, 1.55);
+      teaTable.castShadow = true;
       const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), accentMat);
-      teapot.position.set(1.32, 0.48, 0.38);
-      hobbyGroup.add(trunk, arm1, arm2, teaTable, teapot);
+      teapot.position.set(1.02, 0.48, 1.55);
+      const teaCup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.09, 10), sheetMat);
+      teaCup.position.set(1.36, 0.41, 1.62);
+      const teaCushion = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.14, 14), accentMat);
+      teaCushion.position.set(1.15, 0.07, 2.42);
+      hobbyGroup.add(teaTable, teapot, teaCup, teaCushion);
+      colliders.push({ x: hx + 1.15, z: hz + 1.55, radius: 0.65 });
 
-      // Slot 0 (白色粗腳兔): kicking punching bag; Slot 1 (啡色粗腳兔): hitting wooden dummy!
-      hobbyActorPos.set(hx - 0.78, 0, hz + 0.62);
+      hobbyActorPos.set(hx - 1.1, 0, hz + 0.52);
       hobbyActorYaw = Math.PI;
       hobbyIsSeated = false;
-      partnerHobbySpot = {
-        pos: new THREE.Vector3(hx + 0.58, 0, hz + 0.62),
-        yaw: Math.PI,
-        isSeated: false,
-      };
+      customHobbySpots = [
+        {
+          pos: new THREE.Vector3(hx - 1.1, 0, hz + 0.52),
+          standPos: new THREE.Vector3(hx - 1.1, 0, hz + 0.95),
+          yaw: Math.PI,
+          isSeated: false,
+          anim: 'kungfuKick',
+          actionZh: '按 E 喺紅沙包練粗腳無影腳 🦵🥋',
+          actionEn: 'Press E — Kick the Dojo Sandbag 🦵🥋',
+          statusZh: '哈呀！對住紅沙包狂踢粗腳無影腳！🦵🔥',
+          statusEn: 'Hi-yah! Drilling thick-foot flying kicks on the sandbag! 🦵🔥',
+        },
+        {
+          pos: new THREE.Vector3(hx + 0.62, 0, hz + 0.52),
+          standPos: new THREE.Vector3(hx + 0.62, 0, hz + 0.95),
+          yaw: Math.PI,
+          isSeated: false,
+          anim: 'kungfuPunch',
+          actionZh: '按 E 打木人樁練連環拳 🥊🥋',
+          actionEn: 'Press E — Punch the Wooden Dummy 🥊🥋',
+          statusZh: '喝！對住木人樁紮馬練粗腳連環拳！🥊🔥',
+          statusEn: 'Hah! Drilling grandmaster combos on the wooden dummy! 🥊🔥',
+        },
+        {
+          pos: new THREE.Vector3(hx + 1.15, 0.14, hz + 2.42),
+          standPos: new THREE.Vector3(hx + 0.25, 0, hz + 2.42),
+          yaw: Math.PI,
+          isSeated: true,
+          anim: 'mulledWine',
+          actionZh: '按 E 坐喺茶枱嘆薄荷禪茶 🍵✨',
+          actionEn: 'Press E — Sit & Sip Zen Mint Tea 🍵✨',
+          statusZh: '坐喺榻榻米茶枱嘆住熱薄荷禪茶，靜心寫意～ 🍵✨',
+          statusEn: 'Sipping warm Zen mint tea on the tatami cushion~ 🍵✨',
+        },
+      ];
       break;
     }
 
@@ -989,12 +1068,19 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
 
   const restSpot = new THREE.Vector3(bedX + bedW / 2 + 0.65, 0, bedZ + 0.45);
   const hobbySpot = new THREE.Vector3(hx - 0.15, 0, hz + 1.25);
-  const hobbyActorSpots: RabbitHomeHobbySpot[] = [
-    { pos: hobbyActorPos.clone(), yaw: hobbyActorYaw, isSeated: hobbyIsSeated },
+  const hobbyActorSpots: RabbitHomeHobbySpot[] = customHobbySpots ?? [
+    {
+      pos: hobbyActorPos.clone(),
+      standPos: hobbySpot.clone(),
+      yaw: hobbyActorYaw,
+      isSeated: hobbyIsSeated,
+      anim: spec.hobbyAnim,
+      actionZh: spec.hobbyActionZh,
+      actionEn: spec.hobbyActionEn,
+      statusZh: spec.hobbyStatusZh,
+      statusEn: spec.hobbyStatusEn,
+    },
   ];
-  if (partnerHobbySpot) {
-    hobbyActorSpots.push(partnerHobbySpot);
-  }
 
   return {
     spec,

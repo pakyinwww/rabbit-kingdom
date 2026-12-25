@@ -110,6 +110,12 @@ export class FounderIndoorManager {
     return this.spot;
   }
 
+  /** Dev-only helper to jump directly to a specific indoor spot for visual QA. */
+  public setSpotForDev(spot: FounderIndoorSpot): void {
+    this.spot = spot;
+    this.scheduleTimer = 90;
+  }
+
   /** True when 王柏然 is currently inside the given cottage room style (`'bedroom'` or `'living'`). */
   public isInCottageStyle(style: CottageInteriorStyle): boolean {
     if (style === 'bedroom') {

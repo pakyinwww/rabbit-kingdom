@@ -898,16 +898,18 @@ export function applyHomeActivityAnimation(
   actor.doll.setWrenchVisible(anim === 'repairing');
   actor.doll.setSmoking(anim === 'smoking');
 
-  const kungfuPhase = Math.sin(elapsed * 2.6) > 0.25;
+  const kungfuCycle = (elapsed * 1.15) % 3;
   const kungfu: KungFuPose =
     anim === 'kungfuKick'
-      ? kungfuPhase
-        ? 'flyingKick'
-        : 'stance'
+      ? kungfuCycle < 1.1
+        ? 'kick'
+        : kungfuCycle < 2.0
+          ? 'flyingKick'
+          : 'stance'
       : anim === 'kungfuPunch'
-        ? kungfuPhase
-          ? 'stance'
-          : 'none'
+        ? kungfuCycle < 1.7
+          ? 'punch'
+          : 'stance'
         : 'none';
 
   actor.doll.updateAnimation({

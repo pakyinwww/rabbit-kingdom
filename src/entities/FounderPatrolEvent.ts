@@ -130,6 +130,13 @@ export class FounderPatrolEvent {
     return this.talkingToPlayer && this.phase !== 'idle';
   }
 
+  /** Postpones the next scheduled outdoor patrol (used by dev-mode indoor QA). */
+  public delayNextPatrol(minSeconds: number): void {
+    if (this.phase === 'idle') {
+      this.cooldownTimer = Math.max(this.cooldownTimer, minSeconds);
+    }
+  }
+
   /** Pauses or resumes 王柏然's patrol while the player is chatting with him in DialogueBox. */
   public setTalkingToPlayer(talking: boolean): void {
     this.talkingToPlayer = talking;
