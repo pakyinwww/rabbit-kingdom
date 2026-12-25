@@ -400,12 +400,17 @@ export interface RabbitActor {
   partner: RabbitActor | null;
   interactionTimer: number;
   interactionCooldown: number;
-  // Autonomous BBQ roasting & NPC car driving
-  bbqState: 'none' | 'walking' | 'roasting';
+  // Autonomous BBQ roasting & eating (including freshly caught fish!)
+  bbqState: 'none' | 'walking' | 'roasting' | 'eating';
   bbqSpotTarget: THREE.Vector3;
   bbqSeatIndex: number;
   bbqTimer: number;
   bbqCooldown: number;
+  bbqFood: BbqFoodId | null;
+  bbqFishColor: string | null;
+  bbqFishLabel: string | null;
+  bbqRoastElapsed: number;
+  pendingFishBbq: boolean;
   // Autonomous sunny plaza wooden bench (sit for normal bunnies, nap for 訓覺兔!)
   plazaBenchState: 'none' | 'walking' | 'sitting' | 'sleeping';
   plazaBenchSeatIndex: number;
@@ -584,6 +589,11 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       bbqSeatIndex: -1,
       bbqTimer: 0,
       bbqCooldown: 2.5 + idx * 2.2,
+      bbqFood: null,
+      bbqFishColor: null,
+      bbqFishLabel: null,
+      bbqRoastElapsed: 0,
+      pendingFishBbq: false,
       plazaBenchState: 'none',
       plazaBenchSeatIndex: -1,
       plazaBenchTimer: 0,
@@ -815,12 +825,19 @@ export function applyHomeActivityAnimation(
 }
 
 export function cancelNpcBbq(actor: RabbitActor): void {
-  if (actor.bbqState !== 'none') {
+  if (actor.bbqState !== 'none' || actor.pendingFishBbq || actor.bbqFood !== null) {
     actor.bbqState = 'none';
     actor.bbqSeatIndex = -1;
     actor.bbqTimer = 0;
     actor.bbqCooldown = 14 + Math.random() * 10;
+    actor.bbqFood = null;
+    actor.bbqFishColor = null;
+    actor.bbqFishLabel = null;
+    actor.bbqRoastElapsed = 0;
+    actor.pendingFishBbq = false;
     actor.doll.setRoastingFood(null);
+    actor.doll.setRoastDoneness(0);
+    actor.doll.setCarriedFishColor(null);
   }
 }
 
@@ -855,6 +872,12 @@ export function cancelNpcPond(actor: RabbitActor): void {
     actor.pondCooldown = 16 + Math.random() * 14;
     actor.doll.setFishingRodVisible(false);
     actor.doll.setCaughtFishColor(null);
+  }
+  if (actor.pendingFishBbq) {
+    actor.pendingFishBbq = false;
+    actor.bbqFishColor = null;
+    actor.bbqFishLabel = null;
+    actor.doll.setCarriedFishColor(null);
   }
 }
 
@@ -1063,6 +1086,7 @@ export function resolveRabbitCollisions(
       a.homeRoutine === 'atHomeYard' ||
       a.photoPoseActive ||
       a.bbqState === 'roasting' ||
+      a.bbqState === 'eating' ||
       a.plazaBenchState === 'sitting' ||
       a.plazaBenchState === 'sleeping' ||
       a.clothingStallState === 'selling' ||
@@ -1097,6 +1121,7 @@ export function resolveRabbitCollisions(
         b.homeRoutine === 'atHomeYard' ||
         b.photoPoseActive ||
         b.bbqState === 'roasting' ||
+        b.bbqState === 'eating' ||
         b.plazaBenchState === 'sitting' ||
         b.plazaBenchState === 'sleeping' ||
         b.clothingStallState === 'selling' ||
@@ -1168,7 +1193,7 @@ export function updateRabbitInteractions(
     if (activeActor.interactionMode !== 'none' || activeActor.inRingMatch) {
       clearInteraction(activeActor, false);
     }
-    if (activeActor.bbqState !== 'none') {
+    if (activeActor.bbqState !== 'none' || activeActor.pendingFishBbq) {
       cancelNpcBbq(activeActor);
     }
     if (activeActor.parkState !== 'none') {
@@ -1580,6 +1605,79 @@ export function updateRabbitInteractions(
     }
   }
 
+  // Any NPC who just caught a fish at the pond immediately takes it to an open BBQ stool to grill & eat!
+  if (bbqSpot && bbqSeats && bbqSeats.length > 0) {
+    const usedSeats = new Set<number>();
+    if (playerBbqSeatIndex >= 0) usedSeats.add(playerBbqSeatIndex);
+    for (const r of rabbits) {
+      if (r.bbqState !== 'none' && r.bbqSeatIndex >= 0) {
+        usedSeats.add(r.bbqSeatIndex);
+      }
+    }
+
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (!r.pendingFishBbq) continue;
+      r.pendingFishBbq = false;
+
+      if (
+        r.staysAtHome ||
+        r.photoPoseActive ||
+        r.chapelDutyActive ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.isOnFerrisWheel ||
+        r.isRepairingLamp ||
+        r.isReplacingBbqFood ||
+        r.isInStallEvent ||
+        r.isInCatwalkEvent ||
+        r.indoorRoom !== null ||
+        r.isWalkingToIndoorDoor ||
+        r.homeRoutine !== 'out' ||
+        r.vehicleTransition !== null ||
+        r.inRingMatch ||
+        r.interactionMode !== 'none' ||
+        r.bbqState !== 'none'
+      ) {
+        r.bbqFishColor = null;
+        r.bbqFishLabel = null;
+        r.doll.setCarriedFishColor(null);
+        continue;
+      }
+
+      let openIdx = -1;
+      for (let s = 0; s < bbqSeats.length; s++) {
+        if (!usedSeats.has(s)) {
+          openIdx = s;
+          break;
+        }
+      }
+      if (openIdx === -1) {
+        r.bbqFishColor = null;
+        r.bbqFishLabel = null;
+        r.doll.setCarriedFishColor(null);
+        continue;
+      }
+
+      usedSeats.add(openIdx);
+      r.bbqSeatIndex = openIdx;
+      r.bbqSpotTarget.copy(bbqSeats[openIdx]);
+      r.bbqFood = 'fish';
+      r.bbqRoastElapsed = 0;
+      r.bbqState = 'walking';
+      r.bbqTimer = 5.4 + Math.random() * 2.0;
+      r.doll.setCarriedFishColor(r.bbqFishColor ?? '#ff9a3c');
+      const carryLines = t().bbq.fishCarryLines;
+      r.dialogueCloud.showTemporaryLine(
+        carryLines[Math.floor(Math.random() * carryLines.length)],
+        4.4
+      );
+      activeBbqCount++;
+    }
+  }
+
   // Let up to 4 non-controlled bunnies sit on open stools around the BBQ firepit!
   if (bbqSpot && bbqSeats && bbqSeats.length > 0 && activeBbqCount < 4) {
     const usedSeats = new Set<number>();
@@ -1634,6 +1732,10 @@ export function updateRabbitInteractions(
       usedSeats.add(openIdx);
       r.bbqSeatIndex = openIdx;
       r.bbqSpotTarget.copy(bbqSeats[openIdx]);
+      r.bbqFood = null;
+      r.bbqFishColor = null;
+      r.bbqFishLabel = null;
+      r.bbqRoastElapsed = 0;
       r.bbqState = 'walking';
       r.bbqTimer = 7.5 + Math.random() * 4.0;
       activeBbqCount++;
@@ -1696,7 +1798,7 @@ export function updateRabbitInteractions(
       usedPondSpots.add(openIdx);
       r.pondSpotIndex = openIdx;
       r.pondSpotTarget.copy(pondSpots[openIdx]);
-      const willFish = Math.random() < 0.55;
+      const willFish = Math.random() < 0.62;
       r.pondState = willFish ? 'walkingFish' : 'walkingFeed';
       r.pondTimer = willFish ? 9.5 + Math.random() * 5.5 : 4.8 + Math.random() * 2.5;
       r.pondBiteTimer = 0;
@@ -3228,18 +3330,32 @@ export function updateAutonomousRabbit(
       cancelNpcPark(actor);
     }
   } else if (actor.bbqState === 'walking') {
+    if (actor.bbqFood === 'fish') {
+      actor.doll.setCarriedFishColor(actor.bbqFishColor ?? '#ff9a3c');
+    }
     const dx = actor.bbqSpotTarget.x - pos.x;
     const dz = actor.bbqSpotTarget.z - pos.z;
     const dist = Math.hypot(dx, dz);
     if (dist < 0.5) {
+      actor.doll.setCarriedFishColor(null);
       actor.bbqState = 'roasting';
-      const food = NPC_BBQ_FOODS[Math.floor(Math.random() * NPC_BBQ_FOODS.length)];
-      actor.doll.setRoastingFood(food);
+      actor.bbqRoastElapsed = 0;
       const tr = t();
-      const bbqLine = tr.bbq.npcLines[Math.floor(Math.random() * tr.bbq.npcLines.length)];
-      actor.dialogueCloud.showTemporaryLine(bbqLine, Math.min(actor.bbqTimer, 5.0));
+      if (actor.bbqFood === 'fish') {
+        actor.doll.setRoastingFood('fish', actor.bbqFishColor ?? '#ff9a3c');
+        actor.doll.setRoastDoneness(0);
+        const fishLine =
+          tr.bbq.fishRoastLines[Math.floor(Math.random() * tr.bbq.fishRoastLines.length)];
+        actor.dialogueCloud.showTemporaryLine(fishLine, Math.min(actor.bbqTimer, 4.8));
+      } else {
+        const food = NPC_BBQ_FOODS[Math.floor(Math.random() * NPC_BBQ_FOODS.length)];
+        actor.bbqFood = food;
+        actor.doll.setRoastingFood(food);
+        const bbqLine = tr.bbq.npcLines[Math.floor(Math.random() * tr.bbq.npcLines.length)];
+        actor.dialogueCloud.showTemporaryLine(bbqLine, Math.min(actor.bbqTimer, 5.0));
+      }
     } else {
-      const speed = 2.6;
+      const speed = actor.bbqFood === 'fish' ? 3.1 : 2.6;
       horizontalSpeed = speed;
       stepRabbitTowardTarget(
         actor,
@@ -3253,8 +3369,45 @@ export function updateAutonomousRabbit(
     }
   } else if (actor.bbqState === 'roasting') {
     // Sit neatly on the wooden stool facing the campfire and happily roast food!
-    pos.x = THREE.MathUtils.lerp(pos.x, actor.bbqSpotTarget.x, 1 - Math.exp(-10 * dt));
-    pos.z = THREE.MathUtils.lerp(pos.z, actor.bbqSpotTarget.z, 1 - Math.exp(-10 * dt));
+    const sitAlpha = 1 - Math.exp(-10 * dt);
+    const targetY = actor.bbqSpotTarget.y - actor.doll.getSeatedRootOffset();
+    pos.x = THREE.MathUtils.lerp(pos.x, actor.bbqSpotTarget.x, sitAlpha);
+    pos.y = THREE.MathUtils.lerp(pos.y, targetY, sitAlpha);
+    pos.z = THREE.MathUtils.lerp(pos.z, actor.bbqSpotTarget.z, sitAlpha);
+    if (bbqSpot) {
+      const targetYaw = Math.atan2(bbqSpot.x - pos.x, bbqSpot.z - pos.z);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - actor.doll.root.rotation.y),
+        Math.cos(targetYaw - actor.doll.root.rotation.y)
+      );
+      actor.doll.root.rotation.y += diff * (1 - Math.exp(-8 * dt));
+    }
+    actor.bbqRoastElapsed += dt;
+    if (actor.bbqFood === 'fish') {
+      actor.doll.setRoastDoneness(Math.min(1, actor.bbqRoastElapsed / 3.8));
+    }
+    actor.bbqTimer -= dt;
+    if (actor.bbqTimer <= 0) {
+      if (actor.bbqFood === 'fish') {
+        actor.bbqState = 'eating';
+        actor.bbqTimer = 3.8 + Math.random() * 1.4;
+        actor.doll.setRoastDoneness(1);
+        const eatLines = t().bbq.fishEatLines;
+        actor.dialogueCloud.showTemporaryLine(
+          eatLines[Math.floor(Math.random() * eatLines.length)],
+          4.2
+        );
+      } else {
+        cancelNpcBbq(actor);
+      }
+    }
+  } else if (actor.bbqState === 'eating') {
+    // Stay seated on the BBQ stool happily munching the freshly charcoal-grilled fish!
+    const sitAlpha = 1 - Math.exp(-10 * dt);
+    const targetY = actor.bbqSpotTarget.y - actor.doll.getSeatedRootOffset();
+    pos.x = THREE.MathUtils.lerp(pos.x, actor.bbqSpotTarget.x, sitAlpha);
+    pos.y = THREE.MathUtils.lerp(pos.y, targetY, sitAlpha);
+    pos.z = THREE.MathUtils.lerp(pos.z, actor.bbqSpotTarget.z, sitAlpha);
     if (bbqSpot) {
       const targetYaw = Math.atan2(bbqSpot.x - pos.x, bbqSpot.z - pos.z);
       const diff = Math.atan2(
@@ -3265,6 +3418,9 @@ export function updateAutonomousRabbit(
     }
     actor.bbqTimer -= dt;
     if (actor.bbqTimer <= 0) {
+      pos.y = Math.max(pos.y, getTerrainHeight(pos.x, pos.z));
+      actor.verticalVelocity = 3.0;
+      actor.isGrounded = false;
       cancelNpcBbq(actor);
     }
   } else if (actor.plazaBenchState === 'walking' && plazaBench) {
@@ -3375,6 +3531,8 @@ export function updateAutonomousRabbit(
         actor.pondDidCatch = true;
         const tr = t();
         const fish = tr.pond.catches[Math.floor(Math.random() * tr.pond.catches.length)];
+        actor.bbqFishColor = fish.color;
+        actor.bbqFishLabel = fish.label;
         actor.doll.setCaughtFishColor(fish.color);
         const catchLine = tr.pond.npcCatchLines[Math.floor(Math.random() * tr.pond.npcCatchLines.length)];
         actor.dialogueCloud.showTemporaryLine(catchLine, 3.6);
@@ -3383,7 +3541,17 @@ export function updateAutonomousRabbit(
       }
     }
     if (actor.pondTimer <= 0) {
-      cancelNpcPond(actor);
+      if (actor.pondDidCatch) {
+        const fishColor = actor.bbqFishColor ?? '#ff9a3c';
+        const fishLabel = actor.bbqFishLabel;
+        cancelNpcPond(actor);
+        actor.bbqFishColor = fishColor;
+        actor.bbqFishLabel = fishLabel;
+        actor.pendingFishBbq = true;
+        actor.doll.setCarriedFishColor(fishColor);
+      } else {
+        cancelNpcPond(actor);
+      }
     }
   } else if (actor.pondState === 'feeding') {
     pos.x = THREE.MathUtils.lerp(pos.x, actor.pondSpotTarget.x, 1 - Math.exp(-9 * dt));
@@ -3721,9 +3889,10 @@ export function updateAutonomousRabbit(
 
   const onPlazaBench =
     actor.plazaBenchState === 'sitting' || actor.plazaBenchState === 'sleeping';
+  const onBbqStool = actor.bbqState === 'roasting' || actor.bbqState === 'eating';
 
   // Keep outside obstacles
-  if (!onPlazaBench) {
+  if (!onPlazaBench && !onBbqStool) {
     resolveCircleCollisions(pos, 0.45, colliders);
   }
 
@@ -3735,8 +3904,8 @@ export function updateAutonomousRabbit(
   const groundY =
     actor.inRingMatch && actor.ringState === 'fighting'
       ? actor.ringCornerPos.y
-      : actor.bbqState === 'roasting'
-        ? actor.bbqSpotTarget.y
+      : onBbqStool
+        ? actor.bbqSpotTarget.y - actor.doll.getSeatedRootOffset()
         : actor.pondState === 'fishing' || actor.pondState === 'feeding'
           ? actor.pondSpotTarget.y
           : actor.parkState === 'playing' && actor.parkSpotKind === 'trampoline'
@@ -3789,7 +3958,7 @@ export function updateAutonomousRabbit(
   const isFlying = actor.flyTimer > 0;
   const isSeesawAirborne =
     onSeatRide && actor.parkSpotKind === 'seesaw' && actor.seesawBounceY > 0.08;
-  if (onSlide || onSeatRide || onPlazaBench || climbingRing) {
+  if (onSlide || onSeatRide || onPlazaBench || onBbqStool || climbingRing) {
     actor.verticalVelocity = isSeesawAirborne ? actor.seesawBounceVy : 0;
     actor.isGrounded = !climbingRing && !isSeesawAirborne;
   } else if (isFlying) {
@@ -3832,10 +4001,13 @@ export function updateAutonomousRabbit(
       (actor.plazaBenchState === 'walking' && actor.plazaBenchInvited) ||
       actor.mulledWineState === 'waiting' ||
       (actor.clothingStallState === 'selling' && actor.doll.config.id !== 'velvet') ||
-      actor.clothingStallState === 'browsing'
+      actor.clothingStallState === 'browsing' ||
+      actor.bbqState === 'eating' ||
+      (actor.bbqState === 'walking' && actor.bbqFood === 'fish')
         ? 'happy'
         : undefined,
-    roasting: actor.bbqState === 'roasting',
+    roasting: actor.bbqState === 'roasting' || actor.bbqState === 'eating',
+    eating: actor.bbqState === 'eating',
     sleeping: actor.plazaBenchState === 'sleeping',
     fishing: actor.pondState === 'fishing',
     fishingBite: actor.pondState === 'fishing' && actor.pondBiteTimer > 0,

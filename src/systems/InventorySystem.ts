@@ -189,6 +189,11 @@ export class InventorySystem {
     return st.backpack.reduce((sum, e) => sum + e.count, 0);
   }
 
+  public getItemCount(rabbitId: string, itemId: string): number {
+    const st = this.getState(rabbitId);
+    return st.backpack.find((e) => e.itemId === itemId)?.count ?? 0;
+  }
+
   public hasItemAnywhere(rabbitId: string, itemId: string): boolean {
     const st = this.getState(rabbitId);
     if (st.backpack.some((e) => e.itemId === itemId && e.count > 0)) return true;

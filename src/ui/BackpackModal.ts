@@ -15,6 +15,7 @@ export interface ActiveRabbitContext {
   id: string;
   name: string;
   swatchColor: string;
+  nearBbq?: boolean;
   nearbyRabbit?: {
     id: string;
     name: string;
@@ -24,6 +25,7 @@ export interface ActiveRabbitContext {
 export interface BackpackModalCallbacks {
   getContext: () => ActiveRabbitContext;
   onUseConsumable: (rabbitId: string, itemId: string) => void;
+  onGrillFishAtBbq?: () => void;
   onGiftItem: (
     fromRabbitId: string,
     toRabbitId: string,
@@ -358,9 +360,23 @@ export class BackpackModal {
         });
         actions.appendChild(equipBtn);
       } else if (def.category === 'consumable') {
+        if (entry.itemId === 'food_fish_pond' && ctx.nearBbq && this.callbacks.onGrillFishAtBbq) {
+          const grillBtn = document.createElement('button');
+          grillBtn.type = 'button';
+          grillBtn.className = 'inv-action-btn primary';
+          grillBtn.textContent = t().bbq.backpackGrillBtn;
+          grillBtn.addEventListener('click', () => {
+            this.close();
+            this.callbacks.onGrillFishAtBbq?.();
+          });
+          actions.appendChild(grillBtn);
+        }
         const useBtn = document.createElement('button');
         useBtn.type = 'button';
-        useBtn.className = 'inv-action-btn primary';
+        useBtn.className =
+          entry.itemId === 'food_fish_pond' && ctx.nearBbq
+            ? 'inv-action-btn secondary'
+            : 'inv-action-btn primary';
         useBtn.textContent = tr.btnUse;
         useBtn.addEventListener('click', () => {
           this.callbacks.onUseConsumable(ctx.id, entry.itemId);

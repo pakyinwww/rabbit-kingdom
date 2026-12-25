@@ -298,16 +298,35 @@ export const ITEMS: Record<string, ItemDefinition> = {
     rarity: 'common',
     name: { 'zh-TW': '池塘鮮魚', en: 'Fresh Pond Fish' },
     description: {
-      'zh-TW': '喺兔兔池塘新鮮釣返嚟嘅小魚，可以食或者送畀其他兔仔！',
-      en: 'Freshly caught from the village pond—enjoy or gift to a friend!',
+      'zh-TW': '喺兔兔池塘新鮮釣返嚟嘅鮮魚，可以拎去 BBQ 場燒嚟食，或者直接食／送畀其他兔仔！',
+      en: 'Freshly caught from the village pond—bring it to the BBQ pit to grill and eat, or gift to a friend!',
     },
     useLine: {
       'zh-TW': '好鮮甜呀～多謝池塘嘅禮物！🐟✨',
       en: 'So fresh and tasty! Thank you, pond! 🐟✨',
     },
     giftReaction: {
-      'zh-TW': '嘩！新鮮釣返嚟嘅魚？多謝你呀！🐟💕',
-      en: 'Whoa, a freshly caught fish?! Thank you so much! 🐟💕',
+      'zh-TW': '嘩！新鮮釣返嚟嘅魚？拎去 BBQ 場燒一定好正，多謝你呀！🐟💕',
+      en: 'Whoa, a freshly caught fish?! I’ll grill it at the BBQ pit—thank you! 🐟💕',
+    },
+  },
+  food_bbq_fish: {
+    id: 'food_bbq_fish',
+    icon: '🐟',
+    category: 'consumable',
+    rarity: 'special',
+    name: { 'zh-TW': '炭燒鮮魚', en: 'Charcoal-Grilled Fish' },
+    description: {
+      'zh-TW': '將啱啱釣返嚟嘅池塘鮮魚拎去 BBQ 場用炭火燒到金黃酥脆，香氣四溢！',
+      en: 'Fresh pond fish brought to the BBQ pit and charcoal-grilled to golden crispy perfection!',
+    },
+    useLine: {
+      'zh-TW': '外脆內嫩！啱啱釣完即燒嘅魚真係鮮甜到爆！🐟🔥😋',
+      en: 'Crispy outside, juicy inside—freshly caught grilled fish is unbeatable! 🐟🔥😋',
+    },
+    giftReaction: {
+      'zh-TW': '嘩！熱辣辣嘅炭燒鮮魚？！好香呀，多謝你！🐟🔥💕',
+      en: 'Whoa, sizzling charcoal-grilled fish?! Smells heavenly, thank you! 🐟🔥💕',
     },
   },
   food_bbq_marshmallow: {
@@ -877,6 +896,7 @@ export const BBQ_FOOD_TO_ITEM_ID: Record<BbqFoodId, string> = {
   corn: 'food_bbq_corn',
   carrot: 'food_bbq_carrot',
   sweetPotato: 'food_bbq_sweetPotato',
+  fish: 'food_bbq_fish',
 };
 
 /** Starter items placed in every rabbit's backpack by default. */

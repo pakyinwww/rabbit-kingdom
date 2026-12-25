@@ -168,6 +168,15 @@ export class RabbitDoll {
   private readonly skewerGroup: THREE.Group;
   private readonly skewerFoodSlot: THREE.Group;
   private currentSkewerFood: BbqFoodId | null = null;
+  private currentSkewerFishColor: string | null = null;
+  private skewerFishBodyMat: THREE.MeshStandardMaterial | null = null;
+  private readonly skewerFishBaseColor = new THREE.Color('#ff9a3c');
+  private skewerFishGrillMarks: THREE.MeshStandardMaterial[] = [];
+
+  // Lazily created 3D freshly caught fish carried in right paw (pond -> BBQ walk)
+  private carriedFishGroup: THREE.Group | null = null;
+  private carriedFishMat: THREE.MeshStandardMaterial | null = null;
+  private carriedFishVisible = false;
 
   // Cute 3D wedding red packet (利是) held out when asking for 人情
   private readonly laiseeMesh: THREE.Group;
@@ -284,6 +293,7 @@ export class RabbitDoll {
   private equippedBagId: string | null = null;
   private equippedHandId: string | null = null;
   private hidesRightEarForHat = false;
+  private seatedButtLocalY = 0.48;
 
   private walkPhase = 0;
   private earBounce = 0;
@@ -1333,6 +1343,7 @@ export class RabbitDoll {
     if (!spec) {
       // Bare plush bunny!
       this.bareTorsoGroup.visible = true;
+      this.seatedButtLocalY = 0.48;
       return;
     }
 
@@ -1492,6 +1503,7 @@ export class RabbitDoll {
 
     // --- PELVIS / SKIRT / TUNIC HEM ---
     if (isVest) {
+      this.seatedButtLocalY = 0.48;
       const bubbleSkirt = new THREE.Mesh(new THREE.SphereGeometry(0.355, 22, 18), shirtMaterial);
       bubbleSkirt.position.y = 0.04;
       bubbleSkirt.scale.set(1.06, 0.68, 0.96);
@@ -1499,6 +1511,7 @@ export class RabbitDoll {
       bubbleSkirt.receiveShadow = true;
       this.outfitBodySlot.add(bubbleSkirt);
     } else if (isDress || isBride) {
+      this.seatedButtLocalY = 0.49;
       let skirtMat: THREE.Material = shirtMaterial;
       if (spec.skirtPattern) {
         const skTex = createClothingTexture(
@@ -1535,6 +1548,7 @@ export class RabbitDoll {
       dressSkirt.receiveShadow = true;
       this.outfitBodySlot.add(dressSkirt);
     } else if (isHoodie) {
+      this.seatedButtLocalY = 0.56;
       const tunicHem = new THREE.Mesh(
         new THREE.CylinderGeometry(0.295, 0.365, 0.28, 22),
         shirtMaterial
@@ -1545,6 +1559,7 @@ export class RabbitDoll {
       tunicHem.receiveShadow = true;
       this.outfitBodySlot.add(tunicHem);
     } else if (!isRibbon) {
+      this.seatedButtLocalY = 0.585;
       const pelvis = new THREE.Mesh(
         new THREE.CylinderGeometry(0.245, 0.275, 0.22, 20),
         shortsMaterial
@@ -1554,6 +1569,8 @@ export class RabbitDoll {
       pelvis.castShadow = true;
       pelvis.receiveShadow = true;
       this.outfitBodySlot.add(pelvis);
+    } else {
+      this.seatedButtLocalY = 0.48;
     }
 
     // --- SHIRT TORSO & SHOULDER DOME (skipped for ribbon-only plushie) ---
@@ -3008,11 +3025,83 @@ export class RabbitDoll {
     this.caughtFishGroup.visible = true;
   }
 
+  /** Shows or hides a freshly caught 3D fish held in the right paw while walking from the pond to the BBQ pit. */
+  public setCarriedFishColor(color: string | null): void {
+    if (!color) {
+      this.carriedFishVisible = false;
+      if (this.carriedFishGroup) this.carriedFishGroup.visible = false;
+      return;
+    }
+    if (!this.carriedFishGroup) {
+      const carryGroup = new THREE.Group();
+      carryGroup.position.set(0.08, -0.52, 0.12);
+      carryGroup.rotation.set(Math.PI * 0.42, 0.12, 0);
+
+      const stickMat = new THREE.MeshStandardMaterial({ color: '#c49664', roughness: 0.85 });
+      const carryStick = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 0.42, 6), stickMat);
+      carryStick.position.y = 0.16;
+      carryStick.castShadow = true;
+
+      const fishMat = new THREE.MeshStandardMaterial({ color, roughness: 0.42 });
+      const fishBody = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), fishMat);
+      fishBody.position.set(0, 0.34, 0.02);
+      fishBody.scale.set(0.62, 1.42, 0.96);
+      fishBody.castShadow = true;
+
+      const fishTail = new THREE.Mesh(new THREE.ConeGeometry(0.092, 0.14, 6), fishMat);
+      fishTail.position.set(0, 0.16, 0.02);
+      fishTail.scale.set(0.46, 1, 1);
+      fishTail.castShadow = true;
+
+      const dorsalFin = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.12, 0.068), fishMat);
+      dorsalFin.position.set(0, 0.35, 0.11);
+      dorsalFin.rotation.x = -0.25;
+
+      const eyeGeo = new THREE.SphereGeometry(0.017, 8, 8);
+      const eyeL = new THREE.Mesh(eyeGeo, this.eyeMaterial);
+      eyeL.position.set(-0.056, 0.42, 0.06);
+      const eyeR = new THREE.Mesh(eyeGeo, this.eyeMaterial);
+      eyeR.position.set(0.056, 0.42, 0.06);
+
+      carryGroup.add(carryStick, fishBody, fishTail, dorsalFin, eyeL, eyeR);
+      this.rightArmPivot.add(carryGroup);
+      this.carriedFishGroup = carryGroup;
+      this.carriedFishMat = fishMat;
+    }
+    if (this.carriedFishMat) {
+      this.carriedFishMat.color.set(color);
+    }
+    this.carriedFishGroup.visible = true;
+    this.carriedFishVisible = true;
+  }
+
+  /** Updates how crispy & golden-brown the skewered fish looks as it grills over the campfire (0 = raw, 1 = grilled). */
+  public setRoastDoneness(doneness: number): void {
+    const d = THREE.MathUtils.clamp(doneness, 0, 1);
+    if (this.skewerFishBodyMat) {
+      this.skewerFishBodyMat.color
+        .copy(this.skewerFishBaseColor)
+        .lerp(new THREE.Color('#cf7828'), d * 0.74);
+      this.skewerFishBodyMat.roughness = THREE.MathUtils.lerp(0.42, 0.72, d);
+    }
+    const markOpacity = Math.max(0, (d - 0.22) / 0.78) * 0.78;
+    for (const markMat of this.skewerFishGrillMarks) {
+      markMat.opacity = markOpacity;
+    }
+  }
+
   /** Shows or hides the 3D BBQ roasting skewer with the selected food on the tip. */
-  public setRoastingFood(food: BbqFoodId | null): void {
-    if (food === this.currentSkewerFood) return;
+  public setRoastingFood(food: BbqFoodId | null, fishColor?: string | null): void {
+    const normalizedFishColor = food === 'fish' ? (fishColor ?? '#ff9a3c') : null;
+    if (food === this.currentSkewerFood && normalizedFishColor === this.currentSkewerFishColor) {
+      return;
+    }
     this.currentSkewerFood = food;
+    this.currentSkewerFishColor = normalizedFishColor;
+    this.skewerFishBodyMat = null;
+    this.skewerFishGrillMarks = [];
     this.skewerGroup.visible = food !== null;
+    this.skewerGroup.rotation.x = Math.PI * 0.44;
 
     while (this.skewerFoodSlot.children.length > 0) {
       this.skewerFoodSlot.remove(this.skewerFoodSlot.children[0]);
@@ -3056,6 +3145,50 @@ export class RabbitDoll {
       p.scale.set(0.85, 1.35, 0.85);
       p.castShadow = true;
       this.skewerFoodSlot.add(p);
+    } else if (food === 'fish') {
+      const baseColor = normalizedFishColor ?? '#ff9a3c';
+      this.skewerFishBaseColor.set(baseColor);
+      const fishMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.42 });
+      this.skewerFishBodyMat = fishMat;
+
+      const fishGroup = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), fishMat);
+      body.scale.set(0.6, 1.48, 0.96);
+      body.castShadow = true;
+
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.145, 6), fishMat);
+      tail.position.y = -0.185;
+      tail.scale.set(0.44, 1, 1);
+      tail.castShadow = true;
+
+      const dorsal = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.14, 0.075), fishMat);
+      dorsal.position.set(0, 0.01, 0.095);
+      dorsal.rotation.x = -0.22;
+
+      const eyeGeo = new THREE.SphereGeometry(0.017, 8, 8);
+      const eyeL = new THREE.Mesh(eyeGeo, this.eyeMaterial);
+      eyeL.position.set(-0.055, 0.088, 0.04);
+      const eyeR = new THREE.Mesh(eyeGeo, this.eyeMaterial);
+      eyeR.position.set(0.055, 0.088, 0.04);
+
+      fishGroup.add(body, tail, dorsal, eyeL, eyeR);
+
+      // Subtle charcoal grill sear marks that fade in as the fish cooks!
+      for (const yOff of [-0.055, 0.0, 0.055]) {
+        const searMat = new THREE.MeshStandardMaterial({
+          color: '#3b1e0c',
+          roughness: 0.9,
+          transparent: true,
+          opacity: 0,
+        });
+        const sear = new THREE.Mesh(new THREE.BoxGeometry(0.132, 0.016, 0.135), searMat);
+        sear.position.set(0, yOff, 0.004);
+        sear.rotation.x = 0.24;
+        fishGroup.add(sear);
+        this.skewerFishGrillMarks.push(searMat);
+      }
+
+      this.skewerFoodSlot.add(fishGroup);
     }
   }
 
@@ -3204,21 +3337,26 @@ export class RabbitDoll {
       pouringMulledWine ||
       repairing ||
       takingPhoto ||
-      this.handheldCameraProp;
+      this.handheldCameraProp ||
+      this.carriedFishVisible;
 
     this.laiseeMesh.visible = laisee || (!busyWithOtherProp && this.equippedHandId === 'hand_laisee');
 
-    const canShowBandana = (this.equippedNeckFaceId === 'face_bandana' || this.bandanaForced) && !sleeping;
+    const isNightBurglar = this.config.id === 'bluebell' && this.nightMode;
+    const canShowBandana =
+      (this.equippedNeckFaceId === 'face_bandana' || this.bandanaForced || isNightBurglar) &&
+      !sleeping;
     const isHoldingSaber =
       !busyWithOtherProp && this.equippedHandId === 'hand_lightsaber' && this.lightsaberGroup !== null;
+    const isNightStallSneak = this.nightMode && sneaking && this.bandanaForced && !carrying;
     const isHoldingFlashlight =
-      !busyWithOtherProp && this.equippedHandId === 'hand_flashlight' && this.flashlightGroup !== null;
-    const isSneakingWithFlashlight = isHoldingFlashlight && this.nightMode;
+      this.flashlightGroup !== null &&
+      ((this.nightMode && !busyWithOtherProp && this.equippedHandId === 'hand_flashlight') ||
+        isNightStallSneak);
+    const isSneakingWithFlashlight = isHoldingFlashlight;
     const isHoldingCustomHandProp =
       !busyWithOtherProp &&
-      (this.equippedHandId === 'hand_carrot_wand' ||
-        this.equippedHandId === 'hand_wrench' ||
-        (isHoldingFlashlight && !this.nightMode));
+      (this.equippedHandId === 'hand_carrot_wand' || this.equippedHandId === 'hand_wrench');
     const isDefaultPose =
       !busyWithOtherProp &&
       !pushing &&
@@ -3267,10 +3405,9 @@ export class RabbitDoll {
       this.flashlightGroup.visible = isHoldingFlashlight;
       if (isHoldingFlashlight) {
         const flicker = 0.95 + Math.sin(elapsed * 11.3) * 0.03;
-        const beamScale = this.nightMode ? 1.0 : 0.42;
-        if (this.flashlightBeamOuterMat) this.flashlightBeamOuterMat.opacity = 0.14 * beamScale * flicker;
-        if (this.flashlightBeamInnerMat) this.flashlightBeamInnerMat.opacity = 0.12 * beamScale * flicker;
-        if (this.flashlightLight) this.flashlightLight.intensity = (this.nightMode ? 2.2 : 0.5) * flicker;
+        if (this.flashlightBeamOuterMat) this.flashlightBeamOuterMat.opacity = 0.14 * flicker;
+        if (this.flashlightBeamInnerMat) this.flashlightBeamInnerMat.opacity = 0.12 * flicker;
+        if (this.flashlightLight) this.flashlightLight.intensity = 2.2 * flicker;
       } else if (this.flashlightLight) {
         this.flashlightLight.intensity = 0;
       }
@@ -3576,14 +3713,33 @@ export class RabbitDoll {
       leftArmZ = -0.18;
       bodyPitch = 0.08 + Math.max(0, toss) * 0.06;
     } else if (roasting) {
-      // Seated cozy BBQ pose: bunny sits down on the stool with legs forward & roasts skewer over fire!
-      leftLegTarget = -1.32;
-      rightLegTarget = -1.32;
-      rightArmX = -1.18 + Math.sin(elapsed * 3.4) * 0.1;
-      rightArmZ = 0.08;
-      leftArmX = -0.35;
-      this.skewerGroup.rotation.y = Math.sin(elapsed * 2.5) * 0.55;
-      bodyPitch = 0.05;
+      // Seated cozy BBQ pose: bunny sits down on the stool with legs forward & roasts or eats skewer!
+      leftLegTarget = -1.46;
+      rightLegTarget = -1.46;
+      if (eating) {
+        const eatCycle = (elapsed * 0.75 + this.idleOffset * 0.2) % 1;
+        const lift =
+          eatCycle > 0.14 && eatCycle < 0.78
+            ? Math.sin(((eatCycle - 0.14) / 0.64) * Math.PI)
+            : 0;
+        const chew = eatCycle >= 0.52 ? Math.sin(elapsed * 18 + this.idleOffset) * 0.065 : 0;
+        rightArmX = THREE.MathUtils.lerp(-1.18, -1.78, lift);
+        rightArmZ = THREE.MathUtils.lerp(0.12, -0.34, lift);
+        leftArmX = -0.68;
+        leftArmZ = -0.18;
+        this.skewerGroup.rotation.x = THREE.MathUtils.lerp(Math.PI * 0.44, Math.PI * 0.16, lift);
+        this.skewerGroup.rotation.y = Math.sin(elapsed * 3.0) * 0.18;
+        bodyPitch = 0.08 + lift * 0.05;
+        headPitch = 0.08 - lift * 0.12 + chew;
+        headRoll = Math.sin(elapsed * 2.8 + this.idleOffset) * 0.09;
+      } else {
+        rightArmX = -1.18 + Math.sin(elapsed * 3.4) * 0.1;
+        rightArmZ = 0.08;
+        leftArmX = -0.35;
+        this.skewerGroup.rotation.x = Math.PI * 0.44;
+        this.skewerGroup.rotation.y = Math.sin(elapsed * 2.5) * 0.55;
+        bodyPitch = 0.05;
+      }
     } else if (tripping) {
       // Flailing clumsy stumble pose when 蠢蠢 drops/knocks things over!
       const flail = Math.sin(elapsed * 22.0);
@@ -3685,16 +3841,22 @@ export class RabbitDoll {
         bodyRoll = Math.sin(elapsed * 1.6 + this.idleOffset) * 0.03;
       }
     } else if (sneaking) {
-      // Cheeky crouched burglar walk while stealing gifts
+      // Cheeky crouched burglar walk while stealing gifts (sweeps flashlight ahead at night!)
       const peek = Math.sin(elapsed * 2.6 + this.idleOffset);
       bodyPitch += isMoving ? 0.32 : 0.24;
       bodyRoll += isMoving ? Math.cos(this.walkPhase) * 0.07 : 0;
       headPitch -= 0.16;
       headYaw = peek * 0.42;
       leftArmX = -0.65 - (isMoving ? stride * 0.22 : 0);
-      rightArmX = -0.65 + (isMoving ? stride * 0.22 : 0);
       leftArmZ = -0.35;
-      rightArmZ = 0.35;
+      if (isHoldingFlashlight) {
+        const sweep = Math.sin(elapsed * 2.1 + this.idleOffset);
+        rightArmX = -1.18 + Math.sin(elapsed * 3.1) * 0.05;
+        rightArmZ = 0.16 + sweep * 0.26;
+      } else {
+        rightArmX = -0.65 + (isMoving ? stride * 0.22 : 0);
+        rightArmZ = 0.35;
+      }
       if (isMoving) {
         leftLegTarget *= 0.82;
         rightLegTarget *= 0.82;
@@ -3751,6 +3913,13 @@ export class RabbitDoll {
       headPitch = 0.06;
       headRoll = 0.09;
       headYaw = 0;
+    } else if (this.carriedFishVisible) {
+      // Proudly holding a freshly caught fish in the right paw while trotting to the BBQ pit!
+      rightArmX = -0.96 + Math.sin(elapsed * 4.5 + this.idleOffset) * 0.07;
+      rightArmZ = 0.14;
+      if (this.carriedFishGroup) {
+        this.carriedFishGroup.rotation.z = Math.sin(elapsed * 8.5 + this.idleOffset) * 0.14;
+      }
     } else if (this.handheldCameraProp) {
       // Jogging over to the runway while clutching the camera safely at chest height
       leftArmX = -0.92;
@@ -4255,6 +4424,14 @@ export class RabbitDoll {
       expr = 'angry';
     }
     this.applyExpression(expr, dt);
+  }
+
+  /**
+   * Returns the scaled vertical offset from `root.position.y` to the rabbit's seated bottom,
+   * so placing `root.position.y = seatSurfaceY - getSeatedRootOffset()` rests the bunny's butt flush on a seat.
+   */
+  public getSeatedRootOffset(): number {
+    return this.seatedButtLocalY * (this.config.scale ?? 1);
   }
 
   /** Returns the live world-space position of the upper head / crown (accounts for scale, jump & pitch). */

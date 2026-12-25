@@ -10,7 +10,7 @@ import { BATCH9_LINES_EN, BATCH9_LINES_ZH } from './extraDialoguesBatch9';
 
 export type Locale = 'zh-TW' | 'en';
 
-export type BbqFoodId = 'marshmallow' | 'sausage' | 'corn' | 'carrot' | 'sweetPotato';
+export type BbqFoodId = 'marshmallow' | 'sausage' | 'corn' | 'carrot' | 'sweetPotato' | 'fish';
 
 export type DojoRaidSpeaker =
   | 'narrator'
@@ -127,12 +127,20 @@ export interface Translations {
   };
   bbq: {
     promptStart: string;
+    promptStartFish: string;
     promptStop: string;
+    eatNowBtn: string;
     swapFood: string;
     roastingStatus: string;
     readyPrefix: string;
+    eatingStatus: string;
+    backpackGrillBtn: string;
     foods: Record<BbqFoodId, string>;
     npcLines: string[];
+    fishCarryLines: string[];
+    fishRoastLines: string[];
+    fishEatLines: string[];
+    eatLines: string[];
   };
   mulledWine: {
     promptOrder: string;
@@ -680,16 +688,21 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     bbq: {
       promptStart: '按 E 燒嘢食 🔥',
+      promptStartFish: '按 E 燒釣返嚟嘅魚 🐟🔥',
       promptStop: '按 E 收起叉',
+      eatNowBtn: '趁熱食 😋 (G)',
       swapFood: '換食材',
       roastingStatus: '吱吱聲燒緊：',
       readyPrefix: '燒好啦！香噴噴嘅',
+      eatingStatus: '大口食緊：',
+      backpackGrillBtn: '去 BBQ 燒 🔥',
       foods: {
         marshmallow: '棉花糖 🍡',
         sausage: '脆皮腸仔 🌭',
         corn: '牛油粟米 🌽',
         carrot: '蜜糖紅蘿蔔 🥕',
         sweetPotato: '熱辣辣番薯 🍠',
+        fish: '釣返嚟嘅鮮魚 🐟',
       },
       npcLines: [
         '好香呀！留條腸仔俾我！',
@@ -702,6 +715,29 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '呢度係全村最香嘅角落🔥',
         '再唔翻面就變炭啦！',
         '我有帶胃口，冇帶食物😋',
+      ],
+      fishCarryLines: [
+        '釣到鮮魚啦！即刻拎去 BBQ 場燒嚟食！🐟🔥',
+        '好肥美嘅魚呀！快啲拎去炭爐燒香佢！🏃💨',
+        '新鮮池塘魚到手～去 BBQ 場加餸啦！🐟✨',
+        '呢條魚拎去 BBQ 場炭燒一定超鮮甜！😋🔥',
+      ],
+      fishRoastLines: [
+        '吱吱聲燒緊啱啱釣返嚟嘅鮮魚～好香呀！🐟🔥',
+        '自己釣嘅魚自己燒，特別好味！🎣🔥',
+        '燒到魚皮金黃脆卜卜就食得啦！✨🐟',
+        '嘩～炭燒鮮魚陣香味飄到成個村都聞到！😋🔥',
+      ],
+      fishEatLines: [
+        '嘩～啱啱釣完即燒嘅魚真係鮮甜到爆！🐟😋✨',
+        '外脆內嫩仲熱辣辣！好滿足呀～🐟🔥💕',
+        '新鮮池塘炭燒魚滿分！！下次再釣多條～😋🌟',
+        '好好食呀！自己釣完即燒零舍唔同！🐟✨',
+      ],
+      eatLines: [
+        '熱辣辣即燒即食最正！😋🔥',
+        '好香好滿足呀～再燒多串先！✨😋',
+        '嘩～外脆內軟，炭火燒出嚟就係唔同！🔥💖',
       ],
     },
     mulledWine: {
@@ -851,10 +887,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '希望釣到一條金魚返去！',
       ],
       npcCatchLines: [
-        '嘩！我釣到魚啦！🐟✨',
-        '好重手呀！大豐收！🎣',
-        '睇下我釣到咩！😆',
-        '影張相先！放返佢落水～',
+        '嘩！我釣到魚啦！拎去 BBQ 場燒！🐟🔥',
+        '好重手呀！大豐收！今晚食燒魚～🎣',
+        '睇下我釣到條咁肥嘅魚！😆🐟',
+        '新鮮上水！拎去炭爐燒嚟食一定好正！🔥',
       ],
       npcFeedLines: [
         '鴨仔過嚟食麵包啦！🦆🍞',
@@ -2648,22 +2684,50 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     bbq: {
       promptStart: 'Press E to BBQ 🔥',
+      promptStartFish: 'Press E to Grill Caught Fish 🐟🔥',
       promptStop: 'Press E to Stop',
+      eatNowBtn: 'Eat Now 😋 (G)',
       swapFood: 'Swap Food',
       roastingStatus: 'Sizzling: ',
       readyPrefix: 'Toasted! Yummy ',
+      eatingStatus: 'Munching: ',
+      backpackGrillBtn: 'Grill at BBQ 🔥',
       foods: {
         marshmallow: 'Marshmallow 🍡',
         sausage: 'Sausage 🌭',
         corn: 'Butter Corn 🌽',
         carrot: 'Honey Carrot 🥕',
         sweetPotato: 'Sweet Potato 🍠',
+        fish: 'Caught Fish 🐟',
       },
       npcLines: [
         'Smells amazing! Save me a sausage!',
         "Don't burn the marshmallow~",
         'Ooh, roasted corn please!',
         'BBQ time is the best time!',
+      ],
+      fishCarryLines: [
+        'Fresh catch! Taking this straight to the BBQ pit! 🐟🔥',
+        'What a plump fish! Time to grill it over the coals! 🏃💨',
+        'Fresh pond fish secured—BBQ feast incoming! 🐟✨',
+        'This fish is going to taste amazing charcoal-grilled! 😋🔥',
+      ],
+      fishRoastLines: [
+        'Sizzling my freshly caught fish over the fire—smells heavenly! 🐟🔥',
+        'Nothing beats grilling a fish you caught yourself! 🎣🔥',
+        'Crisping up to a golden brown—almost ready to eat! ✨🐟',
+        'Whoa, that charcoal-grilled fish aroma is unreal! 😋🔥',
+      ],
+      fishEatLines: [
+        'Mmm!! Freshly caught and straight off the grill—so sweet and juicy! 🐟😋✨',
+        'Crispy skin, tender meat, piping hot! Pure bliss~ 🐟🔥💕',
+        '10/10 charcoal-grilled pond fish!! Gotta catch another soon~ 😋🌟',
+        'So delicious! Catching and grilling it myself makes it twice as tasty! 🐟✨',
+      ],
+      eatLines: [
+        'Piping hot right off the skewer—so good! 😋🔥',
+        'Yum!! Time to roast another one~ ✨😋',
+        'Crispy, smoky, and delicious! 🔥💖',
       ],
     },
     mulledWine: {
@@ -2812,10 +2876,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Maybe a golden koi will bite!',
       ],
       npcCatchLines: [
-        'Whoa! I caught a fish! 🐟✨',
-        'Nice catch! What a tug! 🎣',
-        'Look what I reeled in! 😆',
-        'Say cheese, then back you go~',
+        'Whoa! I caught a fish! Off to the BBQ pit! 🐟🔥',
+        'Nice catch! Grilled fish tonight! 🎣',
+        'Look at this plump fish I reeled in! 😆🐟',
+        'Fresh out of the pond—straight to the grill! 🔥',
       ],
       npcFeedLines: [
         'Here duckies, yummy crumbs! 🦆🍞',

@@ -473,6 +473,7 @@ function init(): void {
   };
   const bbqPromptEl = document.getElementById('bbq-prompt') as HTMLElement;
   const bbqToggleBtn = document.getElementById('bbq-toggle-btn') as HTMLButtonElement;
+  const bbqEatBtn = document.getElementById('bbq-eat-btn') as HTMLButtonElement;
   const bbqSwapBtn = document.getElementById('bbq-swap-btn') as HTMLButtonElement;
   const bbqStatusEl = document.getElementById('bbq-status') as HTMLElement;
   const mulledWinePromptEl = document.getElementById('mulled-wine-prompt') as HTMLElement;
@@ -2475,10 +2476,15 @@ function init(): void {
 
   cottageActionBtn.addEventListener('click', handleCottageAction);
 
-  const BBQ_FOODS: BbqFoodId[] = ['marshmallow', 'sausage', 'corn', 'carrot', 'sweetPotato'];
-  let bbqFoodIndex = 0;
+  const STANDARD_BBQ_FOODS: BbqFoodId[] = ['marshmallow', 'sausage', 'corn', 'carrot', 'sweetPotato'];
+  let selectedBbqFood: BbqFoodId = 'marshmallow';
+  const caughtFishColors = new Map<string, string[]>();
   let isRoasting = false;
   let playerBbqSeatIndex = -1;
+  let playerBbqEatTimer = 0;
+  let playerBbqCloudTimer = 0;
+  let lastCookedBbqItemId: string | null = null;
+  let prevNearBbq = false;
   let playerSpinnerSeatIndex = -1;
   let playerSpinnerKnockedTimer = 0;
   let playerSpinnerCloudTimer = 0;
@@ -5310,13 +5316,52 @@ function init(): void {
   ferrisBoardAllBtn.addEventListener('click', callAllRabbitsToFerrisWheel);
   ferrisUnloadBtn.addEventListener('click', unloadAllFerrisRabbits);
 
+  function getAvailableBbqFoods(rabbitId: string): BbqFoodId[] {
+    return inventory.getItemCount(rabbitId, 'food_fish_pond') > 0
+      ? ['fish', ...STANDARD_BBQ_FOODS]
+      : STANDARD_BBQ_FOODS;
+  }
+
+  function peekCaughtFishColor(rabbitId: string): string {
+    const queue = caughtFishColors.get(rabbitId);
+    return queue && queue.length > 0 ? queue[0] : '#ff9a3c';
+  }
+
+  function shiftCaughtFishColor(rabbitId: string): string {
+    const queue = caughtFishColors.get(rabbitId);
+    if (queue && queue.length > 0) {
+      return queue.shift() ?? '#ff9a3c';
+    }
+    return '#ff9a3c';
+  }
+
+  function syncSelectedBbqFoodForActive(preferFish = false): void {
+    const rabbitId = rabbits[activeIndex].doll.config.id;
+    const fishCount = inventory.getItemCount(rabbitId, 'food_fish_pond');
+    if (preferFish && fishCount > 0) {
+      selectedBbqFood = 'fish';
+    } else if (selectedBbqFood === 'fish' && fishCount <= 0 && !isRoasting) {
+      selectedBbqFood = 'marshmallow';
+    }
+  }
+
+  function showPlayerBbqBubble(text: string, duration = 3.4): void {
+    const actor = rabbits[activeIndex];
+    actor.dialogueCloud.showTemporaryLine(text, duration);
+    playerBbqCloudTimer = Math.max(playerBbqCloudTimer, duration);
+  }
+
   function stopRoasting(): void {
     if (!isRoasting) return;
     isRoasting = false;
     playerBbqSeatIndex = -1;
     roastElapsed = 0;
     roastReadyShown = false;
+    playerBbqEatTimer = 0;
+    lastCookedBbqItemId = null;
     rabbits[activeIndex].doll.setRoastingFood(null);
+    rabbits[activeIndex].doll.setRoastDoneness(0);
+    syncSelectedBbqFoodForActive(false);
     updateBbqHudText();
     updateMulledWineHudText();
     updatePondHudText();
@@ -5341,51 +5386,104 @@ function init(): void {
     dialogueBox.refreshLocale();
   }
 
+  function startRoastingSelectedFood(): void {
+    if (!nearBbq) return;
+    stopMulledWine();
+    stopFishing();
+    const actor = rabbits[activeIndex];
+    const rabbitId = actor.doll.config.id;
+    syncSelectedBbqFoodForActive(false);
+    const food = selectedBbqFood;
+
+    isRoasting = true;
+    roastElapsed = 0;
+    roastReadyShown = false;
+    playerBbqEatTimer = 0;
+    lastCookedBbqItemId = null;
+
+    if (food === 'fish') {
+      actor.doll.setRoastingFood('fish', peekCaughtFishColor(rabbitId));
+      actor.doll.setRoastDoneness(0);
+      const roastLines = t().bbq.fishRoastLines;
+      showPlayerBbqBubble(roastLines[Math.floor(Math.random() * roastLines.length)], 3.2);
+    } else {
+      actor.doll.setRoastingFood(food);
+      actor.doll.setRoastDoneness(0);
+    }
+
+    // Pick the closest BBQ stool and gently seat the player bunny on it!
+    let bestSeat = 0;
+    let bestDist = Infinity;
+    village.bbqSeats.forEach((seat, idx) => {
+      const d = Math.hypot(actor.doll.root.position.x - seat.x, actor.doll.root.position.z - seat.z);
+      if (d < bestDist) {
+        bestDist = d;
+        bestSeat = idx;
+      }
+    });
+    playerBbqSeatIndex = bestSeat;
+    for (const r of rabbits) {
+      if (r !== actor && r.bbqSeatIndex === bestSeat) {
+        cancelNpcBbq(r);
+      }
+    }
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    updateBbqHudText();
+    updateMulledWineHudText();
+    updatePondHudText();
+  }
+
   function toggleRoasting(): void {
     if (!nearBbq) return;
     if (isRoasting) {
       stopRoasting();
-    stopFishing();
+      stopFishing();
     } else {
-      stopMulledWine();
-      isRoasting = true;
-      roastElapsed = 0;
-      roastReadyShown = false;
-      const actor = rabbits[activeIndex];
-      const food = BBQ_FOODS[bbqFoodIndex];
-      actor.doll.setRoastingFood(food);
-
-      // Pick the closest BBQ stool and gently seat the player bunny on it!
-      let bestSeat = 0;
-      let bestDist = Infinity;
-      village.bbqSeats.forEach((seat, idx) => {
-        const d = Math.hypot(actor.doll.root.position.x - seat.x, actor.doll.root.position.z - seat.z);
-        if (d < bestDist) {
-          bestDist = d;
-          bestSeat = idx;
-        }
-      });
-      playerBbqSeatIndex = bestSeat;
-      for (const r of rabbits) {
-        if (r !== actor && r.bbqSeatIndex === bestSeat) {
-          cancelNpcBbq(r);
-        }
-      }
-      actor.velocity.set(0, 0, 0);
-      actor.verticalVelocity = 0;
-      actor.isGrounded = true;
-      updateBbqHudText();
-    updateMulledWineHudText();
-    updatePondHudText();
+      startRoastingSelectedFood();
     }
   }
 
+  function eatBbqFoodNow(): void {
+    if (!isRoasting || !roastReadyShown || playerBbqEatTimer > 0) return;
+    const actor = rabbits[activeIndex];
+    const rabbitId = actor.doll.config.id;
+    const itemId = lastCookedBbqItemId ?? BBQ_FOOD_TO_ITEM_ID[selectedBbqFood];
+    const used = inventory.useConsumable(rabbitId, itemId);
+    playerBbqEatTimer = 2.6;
+    lastCookedBbqItemId = null;
+    const tr = t();
+    if (itemId === 'food_bbq_fish') {
+      const lines = tr.bbq.fishEatLines;
+      showPlayerBbqBubble(lines[Math.floor(Math.random() * lines.length)], 3.8);
+    } else {
+      const locale = getLocale();
+      const lines = tr.bbq.eatLines;
+      const line =
+        used?.useLine?.[locale] ?? lines[Math.floor(Math.random() * lines.length)];
+      showPlayerBbqBubble(line, 3.6);
+    }
+    updateBbqHudText();
+  }
+
   function swapBbqFood(): void {
-    bbqFoodIndex = (bbqFoodIndex + 1) % BBQ_FOODS.length;
+    const rabbitId = rabbits[activeIndex].doll.config.id;
+    const foods = getAvailableBbqFoods(rabbitId);
+    const curIdx = foods.indexOf(selectedBbqFood);
+    selectedBbqFood = foods[(curIdx + 1 + foods.length) % foods.length];
     roastElapsed = 0;
     roastReadyShown = false;
+    playerBbqEatTimer = 0;
+    lastCookedBbqItemId = null;
     if (isRoasting) {
-      rabbits[activeIndex].doll.setRoastingFood(BBQ_FOODS[bbqFoodIndex]);
+      const actor = rabbits[activeIndex];
+      if (selectedBbqFood === 'fish') {
+        actor.doll.setRoastingFood('fish', peekCaughtFishColor(rabbitId));
+      } else {
+        actor.doll.setRoastingFood(selectedBbqFood);
+      }
+      actor.doll.setRoastDoneness(0);
     }
     updateBbqHudText();
     updateMulledWineHudText();
@@ -5413,12 +5511,27 @@ function init(): void {
 
   function updateBbqHudText(): void {
     const tr = t();
-    const food = BBQ_FOODS[bbqFoodIndex];
+    const rabbitId = rabbits[activeIndex].doll.config.id;
+    const fishCount = inventory.getItemCount(rabbitId, 'food_fish_pond');
+    if (selectedBbqFood === 'fish' && fishCount <= 0 && !isRoasting) {
+      selectedBbqFood = 'marshmallow';
+    }
+    const food = selectedBbqFood;
     const foodLabel = tr.bbq.foods[food];
-    bbqToggleBtn.textContent = isRoasting ? tr.bbq.promptStop : tr.bbq.promptStart;
-    bbqSwapBtn.textContent = `${tr.bbq.swapFood}: ${foodLabel}`;
+    const fishCountTag = food === 'fish' && fishCount > 0 ? ` (×${fishCount})` : '';
+    bbqToggleBtn.textContent = isRoasting
+      ? tr.bbq.promptStop
+      : food === 'fish'
+        ? `${tr.bbq.promptStartFish}${fishCountTag}`
+        : tr.bbq.promptStart;
+    bbqSwapBtn.textContent = `${tr.bbq.swapFood}: ${foodLabel}${fishCountTag}`;
+    const canEatNow = isRoasting && roastReadyShown && playerBbqEatTimer <= 0;
+    bbqEatBtn.textContent = tr.bbq.eatNowBtn;
+    bbqEatBtn.classList.toggle('hidden', !canEatNow);
     if (!isRoasting) {
       bbqStatusEl.textContent = '';
+    } else if (playerBbqEatTimer > 0) {
+      bbqStatusEl.textContent = `${tr.bbq.eatingStatus}${foodLabel} 😋`;
     } else if (roastReadyShown) {
       bbqStatusEl.textContent = `${tr.bbq.readyPrefix}${foodLabel} 😋`;
     } else {
@@ -5427,6 +5540,7 @@ function init(): void {
   }
 
   bbqToggleBtn.addEventListener('click', toggleRoasting);
+  bbqEatBtn.addEventListener('click', eatBbqFoodNow);
   bbqSwapBtn.addEventListener('click', swapBbqFood);
 
   function stopMulledWine(): void {
@@ -5686,6 +5800,10 @@ function init(): void {
     );
     showPlayerPondBubble(`${tr.pond.statusCaughtPrefix}${fish.label} ✨`, 3.0);
     inventory.addItem(actor.doll.config.id, 'food_fish_pond', 1);
+    const fishQueue = caughtFishColors.get(actor.doll.config.id) ?? [];
+    fishQueue.push(fish.color);
+    caughtFishColors.set(actor.doll.config.id, fishQueue);
+    updateBbqHudText();
     const pondRares = ['head_duck_hat', 'head_crown', 'hand_carrot_wand'];
     const unownedPondRares = pondRares.filter(
       (id) => !inventory.hasItemAnywhere(actor.doll.config.id, id)
@@ -7465,12 +7583,26 @@ function init(): void {
       clothingShopModal.close();
       return;
     }
+    // If the user switches to a rabbit who just caught a fish on the way to BBQ, put it in their backpack!
+    if (
+      targetActor.pendingFishBbq ||
+      (targetActor.bbqState === 'walking' && targetActor.bbqFood === 'fish')
+    ) {
+      const carriedColor = targetActor.bbqFishColor ?? '#ff9a3c';
+      inventory.addItem(targetActor.doll.config.id, 'food_fish_pond', 1);
+      const q = caughtFishColors.get(targetActor.doll.config.id) ?? [];
+      q.push(carriedColor);
+      caughtFishColors.set(targetActor.doll.config.id, q);
+      cancelNpcBbq(targetActor);
+    }
     const targetWasInsideOwnHome = targetActor.homeRoutine === 'atHomeInside';
     const targetOwnHomeRec = village.rabbitHomes.get(targetActor.doll.config.id);
     if (targetActor.homeRoutine !== 'out') {
       cancelRabbitHomeRoutine(targetActor, !targetWasInsideOwnHome);
     }
     activeIndex = index;
+    syncSelectedBbqFoodForActive(nearBbq);
+    updateBbqHudText();
     rabbits.forEach((actor, idx) => {
       actor.doll.setSelected(
         idx === activeIndex &&
@@ -7608,6 +7740,7 @@ function init(): void {
         id: active.doll.config.id,
         name: tr.rabbitNames[active.doll.config.id] ?? active.doll.config.name,
         swatchColor: active.doll.config.furColor,
+        nearBbq,
         nearbyRabbit: near
           ? {
               id: near.doll.config.id,
@@ -7615,6 +7748,23 @@ function init(): void {
             }
           : null,
       };
+    },
+    onGrillFishAtBbq: () => {
+      if (!nearBbq) return;
+      const rabbitId = rabbits[activeIndex].doll.config.id;
+      if (inventory.getItemCount(rabbitId, 'food_fish_pond') <= 0) return;
+      selectedBbqFood = 'fish';
+      if (isRoasting) {
+        roastElapsed = 0;
+        roastReadyShown = false;
+        playerBbqEatTimer = 0;
+        lastCookedBbqItemId = null;
+        rabbits[activeIndex].doll.setRoastingFood('fish', peekCaughtFishColor(rabbitId));
+        rabbits[activeIndex].doll.setRoastDoneness(0);
+        updateBbqHudText();
+      } else {
+        startRoastingSelectedFood();
+      }
     },
     onUseConsumable: (rabbitId, itemId) => {
       const used = inventory.useConsumable(rabbitId, itemId);
@@ -7663,6 +7813,9 @@ function init(): void {
     const actor = rabbits.find((r) => r.doll.config.id === rabbitId);
     if (actor) {
       actor.doll.applyEquipment(inventory.getEquipped(rabbitId));
+    }
+    if (rabbits[activeIndex]?.doll.config.id === rabbitId) {
+      updateBbqHudText();
     }
     updateInventoryHud();
   });
@@ -8423,6 +8576,8 @@ function init(): void {
         inviteBunnyToSeesaw();
       } else if (playerPlazaBenchSeatIndex >= 0 || nearPlazaBench) {
         inviteBunnyToPlazaBench();
+      } else if (isRoasting && roastReadyShown && playerBbqEatTimer <= 0) {
+        eatBbqFoodNow();
       } else if (nearMulledWineStall || playerMulledWineState !== 'none') {
         inviteBunnyToMulledWine();
       } else if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
@@ -8587,7 +8742,7 @@ function init(): void {
       if (r.vehicleSafeTimer > 0) {
         r.vehicleSafeTimer = Math.max(0, r.vehicleSafeTimer - dt);
       }
-      r.doll.setNightMode(isNight);
+      r.doll.setNightMode(isNight && !isIndoors);
     }
 
     // Feed touch / virtual joystick inputs into player controller & vehicles
@@ -10312,7 +10467,23 @@ function init(): void {
     } else if (isRoasting && playerBbqSeatIndex >= 0) {
       // Sit cozily on the wooden stool facing the campfire while roasting!
       const seat = village.bbqSeats[playerBbqSeatIndex];
-      activeActor.doll.root.position.lerp(seat, 1 - Math.exp(-12 * dt));
+      const sitAlpha = 1 - Math.exp(-12 * dt);
+      const targetY = seat.y - activeActor.doll.getSeatedRootOffset();
+      activeActor.doll.root.position.x = THREE.MathUtils.lerp(
+        activeActor.doll.root.position.x,
+        seat.x,
+        sitAlpha
+      );
+      activeActor.doll.root.position.y = THREE.MathUtils.lerp(
+        activeActor.doll.root.position.y,
+        targetY,
+        sitAlpha
+      );
+      activeActor.doll.root.position.z = THREE.MathUtils.lerp(
+        activeActor.doll.root.position.z,
+        seat.z,
+        sitAlpha
+      );
       const fireYaw = Math.atan2(
         village.bbqSpot.x - seat.x,
         village.bbqSpot.z - seat.z
@@ -10331,6 +10502,8 @@ function init(): void {
         isGrounded: true,
         justLanded: false,
         roasting: true,
+        eating: playerBbqEatTimer > 0,
+        expression: playerBbqEatTimer > 0 ? 'happy' : undefined,
       });
     } else if (playerMulledWineState === 'waiting') {
       // Face the Christmas stall happily while 聖誕兔 pours steaming mulled wine!
@@ -10520,6 +10693,11 @@ function init(): void {
       !nearBike &&
       !nearBus &&
       distToBbq < 4.4;
+    if (nearBbq && !prevNearBbq && !isRoasting) {
+      syncSelectedBbqFoodForActive(true);
+      updateBbqHudText();
+    }
+    prevNearBbq = nearBbq;
     bbqPromptEl.classList.toggle('hidden', !nearBbq);
 
     // Christmas stall mulled wine proximity & prompt
@@ -10625,6 +10803,9 @@ function init(): void {
     }
     if (playerPondCloudTimer > 0) {
       playerPondCloudTimer = Math.max(0, playerPondCloudTimer - dt);
+    }
+    if (playerBbqCloudTimer > 0) {
+      playerBbqCloudTimer = Math.max(0, playerBbqCloudTimer - dt);
     }
     const distToPond = Math.hypot(
       activePos.x - POND_CENTER.x,
@@ -10983,7 +11164,7 @@ function init(): void {
     if (isRoasting) {
       if (!nearBbq) {
         stopRoasting();
-    stopFishing();
+        stopFishing();
       } else {
         // Gently face the campfire when standing still and roasting
         const speed = Math.hypot(activeActor.velocity.x, activeActor.velocity.z);
@@ -10999,19 +11180,56 @@ function init(): void {
           activeActor.doll.root.rotation.y += diff * (1 - Math.exp(-8 * dt));
         }
 
-        roastElapsed += dt;
-        if (roastElapsed >= 2.6 && !roastReadyShown) {
-          roastReadyShown = true;
-          const food = BBQ_FOODS[bbqFoodIndex];
-          const bbqItemId = BBQ_FOOD_TO_ITEM_ID[food];
-          inventory.addItem(activeActor.doll.config.id, bbqItemId, 1);
-          activeActor.dialogueCloud.showTemporaryLine(
-            `${t().inventory.obtainedPrefix}${getItemName(bbqItemId, getLocale())} 🔥`,
-            3.4
-          );
-          updateBbqHudText();
-          updateMulledWineHudText();
-          updatePondHudText();
+        if (playerBbqEatTimer > 0) {
+          playerBbqEatTimer = Math.max(0, playerBbqEatTimer - dt);
+          if (playerBbqEatTimer === 0) {
+            roastElapsed = 0;
+            roastReadyShown = false;
+            lastCookedBbqItemId = null;
+            const rabbitId = activeActor.doll.config.id;
+            if (selectedBbqFood === 'fish') {
+              if (inventory.getItemCount(rabbitId, 'food_fish_pond') > 0) {
+                activeActor.doll.setRoastingFood('fish', peekCaughtFishColor(rabbitId));
+                activeActor.doll.setRoastDoneness(0);
+              } else {
+                stopRoasting();
+              }
+            } else {
+              activeActor.doll.setRoastDoneness(0);
+            }
+            updateBbqHudText();
+          }
+        } else {
+          roastElapsed += dt;
+          if (selectedBbqFood === 'fish') {
+            activeActor.doll.setRoastDoneness(Math.min(1, roastElapsed / 2.6));
+          }
+          if (roastElapsed >= 2.6 && !roastReadyShown) {
+            roastReadyShown = true;
+            const food = selectedBbqFood;
+            const rabbitId = activeActor.doll.config.id;
+            if (food === 'fish') {
+              inventory.removeItem(rabbitId, 'food_fish_pond', 1);
+              shiftCaughtFishColor(rabbitId);
+              inventory.addItem(rabbitId, 'food_bbq_fish', 1);
+              lastCookedBbqItemId = 'food_bbq_fish';
+              showPlayerBbqBubble(
+                `${t().bbq.readyPrefix}${getItemName('food_bbq_fish', getLocale())} 🐟🔥`,
+                3.6
+              );
+            } else {
+              const bbqItemId = BBQ_FOOD_TO_ITEM_ID[food];
+              inventory.addItem(rabbitId, bbqItemId, 1);
+              lastCookedBbqItemId = bbqItemId;
+              showPlayerBbqBubble(
+                `${t().inventory.obtainedPrefix}${getItemName(bbqItemId, getLocale())} 🔥`,
+                3.4
+              );
+            }
+            updateBbqHudText();
+            updateMulledWineHudText();
+            updatePondHudText();
+          }
         }
       }
     }
@@ -11073,7 +11291,7 @@ function init(): void {
       const r = rabbits[i];
       if (r.indoorRoom !== null) continue;
       if (r.plazaBenchState === 'sitting') benchSitters.push(r);
-      if (r.bbqState === 'roasting') bbqSitters.push(r);
+      if (r.bbqState === 'roasting' || r.bbqState === 'eating') bbqSitters.push(r);
       if (r.parkState === 'playing' && r.parkSeatObject !== null) {
         if (r.parkSpotKind === 'swing') swingSitters.push(r);
         else if (r.parkSpotKind === 'seesaw') seesawSitters.push(r);
@@ -11240,6 +11458,7 @@ function init(): void {
           !actor.photoPoseActive &&
           playerSpinnerCloudTimer <= 0 &&
           playerPondCloudTimer <= 0 &&
+          playerBbqCloudTimer <= 0 &&
           playerBenchCloudTimer <= 0 &&
           !seatedChatter.isPlayerSpeaking(actor)) ||
         actor.talkingToPlayer ||

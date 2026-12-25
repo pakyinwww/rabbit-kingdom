@@ -652,6 +652,16 @@ body,
   box-shadow: 0 3px 10px rgba(232, 98, 60, 0.35);
 }
 
+.bbq-btn.eat {
+  background: linear-gradient(135deg, #f5a623, #e67e22);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(230, 126, 34, 0.38);
+}
+
+.bbq-btn.hidden {
+  display: none;
+}
+
 .bbq-btn.secondary {
   background: rgba(255, 255, 255, 0.92);
   color: var(--text-main);
