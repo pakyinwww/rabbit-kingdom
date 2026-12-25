@@ -83,11 +83,11 @@ body,
   order: 1;
 }
 
-.hud-left #go-home-btn {
+.hud-left .lang-toggle {
   order: 2;
 }
 
-.hud-left .lang-toggle {
+.hud-left #go-home-btn {
   order: 3;
 }
 
