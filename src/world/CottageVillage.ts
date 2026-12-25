@@ -4810,9 +4810,9 @@ function buildPlaygroundPark(
     seat.castShadow = true;
     pivot.add(seat);
 
-    // Real moving seat anchor mounted directly to the swinging seat!
+    // Real moving seat anchor on top surface of the swinging plank (-2.35 + 0.05 = -2.30)!
     const anchor = new THREE.Group();
-    anchor.position.set(0, -2.42, 0);
+    anchor.position.set(0, -2.3, 0);
     pivot.add(anchor);
     swingSeatAnchors.push(anchor);
 
@@ -4847,9 +4847,9 @@ function buildPlaygroundPark(
     handle.rotation.y = Math.PI / 2;
     seesawPlankPivot.add(seat, handle);
 
-    // Real moving seat anchor facing inward toward the other seesaw rider!
+    // Real moving seat anchor on top surface of the seesaw cushion (0.10 + 0.06 = 0.16)!
     const anchor = new THREE.Group();
-    anchor.position.set(side * 1.55, -0.02, 0);
+    anchor.position.set(side * 1.55, 0.16, 0);
     anchor.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
     seesawPlankPivot.add(anchor);
     seesawSeatAnchors.push(anchor);
@@ -4914,10 +4914,10 @@ function buildPlaygroundPark(
     rail.rotation.y = -a + Math.PI / 2;
     spinnerGroup.add(rail);
 
-    // Mount rider seat directly on the spinning disk facing the center wheel (all 4 quadrants)!
+    // Mount rider seat on top surface of the spinning disk (0.26 + 0.08 = 0.34) facing the center wheel!
     const sAnchor = new THREE.Group();
     const sa = a + Math.PI / 4;
-    sAnchor.position.set(Math.cos(sa) * 0.92, 0.14, Math.sin(sa) * 0.92);
+    sAnchor.position.set(Math.cos(sa) * 0.92, 0.34, Math.sin(sa) * 0.92);
     sAnchor.rotation.y = Math.atan2(-Math.cos(sa), -Math.sin(sa));
     spinnerGroup.add(sAnchor);
     spinnerSeatAnchors.push(sAnchor);

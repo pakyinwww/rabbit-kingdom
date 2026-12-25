@@ -1335,9 +1335,8 @@ function init(): void {
   }
 
   function placeActorInChiefChair(actor: RabbitActor): void {
-    const scale = actor.doll.config.scale ?? 1;
     const seat = officeInterior.chiefSeatSurface;
-    actor.doll.root.position.set(seat.x, seat.y - 0.36 * scale, seat.z);
+    actor.doll.root.position.set(seat.x, seat.y - actor.doll.getSeatedRootOffset(), seat.z);
     actor.doll.root.rotation.set(0, 0, 0);
   }
 
@@ -1389,12 +1388,11 @@ function init(): void {
     if (!isIndoors || currentIndoorKind !== 'lobby256' || isSittingInLobbySofa) return;
     isSittingInLobbySofa = true;
     const actor = rabbits[activeIndex];
-    const scale = actor.doll.config.scale ?? 1;
     const seat = lobby256Interior.loungeSeatSurface;
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
     actor.isGrounded = true;
-    actor.doll.root.position.set(seat.x, seat.y - 0.36 * scale, seat.z);
+    actor.doll.root.position.set(seat.x, seat.y - actor.doll.getSeatedRootOffset(), seat.z);
     actor.doll.root.rotation.set(0, lobby256Interior.loungeSeatYaw, 0);
     actor.doll.setSelected(false);
     updateCottageHudText();
@@ -1431,11 +1429,9 @@ function init(): void {
   }
 
   function placeActorOnSofaSeat(actor: RabbitActor, seatSurfacePos: THREE.Vector3): void {
-    const scale = actor.doll.config.scale ?? 1;
-    // Lower root by the scaled hip-to-foot height (~0.36) so the rabbit's butt rests flush on the cushion!
     actor.doll.root.position.set(
       seatSurfacePos.x,
-      seatSurfacePos.y - 0.36 * scale,
+      seatSurfacePos.y - actor.doll.getSeatedRootOffset(),
       seatSurfacePos.z
     );
     actor.doll.root.rotation.set(0, Math.PI / 2, 0);
@@ -1462,9 +1458,8 @@ function init(): void {
   }
 
   function placeActorOnMacbookFloor(actor: RabbitActor): void {
-    const scale = actor.doll.config.scale ?? 1;
     const seat = interior.macbookSeatPos;
-    actor.doll.root.position.set(seat.x, seat.y - 0.36 * scale, seat.z);
+    actor.doll.root.position.set(seat.x, seat.y - actor.doll.getSeatedRootOffset(), seat.z);
     actor.doll.root.rotation.set(0, interior.macbookSeatYaw, 0);
   }
 
@@ -1495,10 +1490,9 @@ function init(): void {
   function placeActorOnDiningSeat(actor: RabbitActor, seatIndex: number): void {
     const seat = interior.diningSeats[seatIndex];
     if (!seat) return;
-    const scale = actor.doll.config.scale ?? 1;
     actor.doll.root.position.set(
       seat.seatPos.x,
-      seat.seatPos.y - 0.36 * scale,
+      seat.seatPos.y - actor.doll.getSeatedRootOffset(),
       seat.seatPos.z
     );
     actor.doll.root.rotation.set(0, seat.faceYaw, 0);
@@ -1584,13 +1578,12 @@ function init(): void {
     if (!isIndoors || !currentCottageIsBathroom || isUsingToilet) return;
     isUsingToilet = true;
     const actor = rabbits[activeIndex];
-    const scale = actor.doll.config.scale ?? 1;
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
     actor.isGrounded = true;
     actor.doll.root.position.set(
       interior.toiletSeatPos.x,
-      interior.toiletSeatPos.y - 0.36 * scale,
+      interior.toiletSeatPos.y - actor.doll.getSeatedRootOffset(),
       interior.toiletSeatPos.z
     );
     actor.doll.root.rotation.set(0, 0, 0);
@@ -1612,13 +1605,12 @@ function init(): void {
     if (!isIndoors || !currentCottageIsBathroom || isTakingBath) return;
     isTakingBath = true;
     const actor = rabbits[activeIndex];
-    const scale = actor.doll.config.scale ?? 1;
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
     actor.isGrounded = true;
     actor.doll.root.position.set(
       interior.bathSeatPos.x,
-      interior.bathSeatPos.y - 0.34 * scale,
+      interior.bathSeatPos.y - actor.doll.getSeatedRootOffset(),
       interior.bathSeatPos.z
     );
     actor.doll.root.rotation.set(0, -Math.PI / 2, 0);
@@ -1779,7 +1771,6 @@ function init(): void {
     stopRabbitHomeRest();
     isDoingRabbitHomeHobby = true;
     const actor = rabbits[activeIndex];
-    const scale = actor.doll.config.scale ?? 1;
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
     actor.isGrounded = true;
@@ -1792,8 +1783,8 @@ function init(): void {
     if (spots.length > 1 && chosenSlot === 0 && slot0Taken) chosenSlot = 1;
     playerRabbitHomeHobbySlot = chosenSlot;
     const spot = spots[chosenSlot] ?? spots[0];
-    const yOff = spot.isSeated ? spot.pos.y - 0.34 * scale : spot.pos.y;
-    actor.doll.root.position.set(spot.pos.x, Math.max(0, yOff), spot.pos.z);
+    const yOff = spot.isSeated ? spot.pos.y - actor.doll.getSeatedRootOffset() : spot.pos.y;
+    actor.doll.root.position.set(spot.pos.x, yOff, spot.pos.z);
     actor.doll.root.rotation.set(0, spot.yaw, 0);
     actor.doll.setSelected(false);
     const spec = currentRabbitHomeRoom.spec;
@@ -2013,8 +2004,8 @@ function init(): void {
           } else {
             const spots = currentRabbitHomeRoom!.hobbyActorSpots;
             const spot = spots[slotIndex % spots.length] ?? spots[0];
-            const hy = spot.isSeated ? spot.pos.y - 0.34 * hScale : spot.pos.y;
-            host.doll.root.position.set(spot.pos.x, Math.max(0, hy), spot.pos.z);
+            const hy = spot.isSeated ? spot.pos.y - host.doll.getSeatedRootOffset() : spot.pos.y;
+            host.doll.root.position.set(spot.pos.x, hy, spot.pos.z);
             host.doll.root.rotation.set(0, spot.yaw, 0);
           }
           rabbitHomeHosts.push({
@@ -2033,9 +2024,12 @@ function init(): void {
         lobbyNpcIndex = loungerOcc.rabbitIndex;
         lobbyNpcSitting = true;
         lounger.doll.root.visible = true;
-        const scale = lounger.doll.config.scale ?? 1;
         const npcSeat = lobby256Interior.loungeNpcSeatSurface;
-        lounger.doll.root.position.set(npcSeat.x, npcSeat.y - 0.36 * scale, npcSeat.z);
+        lounger.doll.root.position.set(
+          npcSeat.x,
+          npcSeat.y - lounger.doll.getSeatedRootOffset(),
+          npcSeat.z
+        );
         lounger.doll.root.rotation.set(0, lobby256Interior.loungeNpcSeatYaw, 0);
         lounger.doll.setSelected(false);
       }
@@ -2968,8 +2962,6 @@ function init(): void {
     return bus.root;
   }
 
-  const RABBIT_SEATED_BASE_Y = 0.52;
-
   function getSeatObject(kind: VehicleKind, role: 'driver' | 'passenger', seatIndex: number): THREE.Group {
     if (kind === 'car') return car.driverSeat;
     if (kind === 'bike') return bike.riderSeat;
@@ -2978,7 +2970,7 @@ function init(): void {
   }
 
   function getSeatLocalOffsetY(actor: RabbitActor): number {
-    return -RABBIT_SEATED_BASE_Y * (actor.doll.config.scale ?? 1);
+    return -actor.doll.getSeatedRootOffset();
   }
 
   function getSeatWorldPositionForActor(
@@ -5208,9 +5200,8 @@ function init(): void {
         cap.group.getWorldPosition(ferrisCapPos);
         ferrisTmpPos.x = ferrisCapPos.x;
       }
-      // Adjust vertical seat offset by rabbit scale so every bunny (from tiny Bean to Giant B) sits flush on the bench!
-      const rabbitScale = actor.doll.config.scale ?? 1;
-      ferrisTmpPos.y -= 0.56 * rabbitScale;
+      // Adjust vertical seat offset by rabbit scale & outfit so every bunny sits flush on the bench!
+      ferrisTmpPos.y -= actor.doll.getSeatedRootOffset();
 
       if (st.phase === 'boarding') {
         const hopDist = st.hopStartPos.distanceTo(ferrisTmpPos);
@@ -6216,6 +6207,7 @@ function init(): void {
     const seat = village.spinner.seats[playerSpinnerSeatIndex];
     if (!seat) return;
     seat.getWorldPosition(spinnerTmpPos);
+    spinnerTmpPos.y -= actor.doll.getSeatedRootOffset();
     seat.getWorldDirection(spinnerTmpFwd);
     const targetYaw = Math.atan2(spinnerTmpFwd.x, spinnerTmpFwd.z);
     if (snap) {
@@ -6404,7 +6396,8 @@ function init(): void {
   function syncActorToSwingSeat(actor: RabbitActor, seatIndex: number): void {
     const seat = village.swingSet.seats[seatIndex];
     if (!seat) return;
-    seat.seatAnchor.getWorldPosition(swingTmpPos);
+    // Offset along seatAnchor's local -Y so the bunny's butt stays flush on the plank even upside-down in 360° loops!
+    seat.seatAnchor.localToWorld(swingTmpPos.set(0, -actor.doll.getSeatedRootOffset(), 0));
     seat.seatAnchor.getWorldQuaternion(swingTmpQuat);
     actor.doll.root.position.copy(swingTmpPos);
     actor.doll.root.quaternion.copy(swingTmpQuat);
@@ -6634,7 +6627,11 @@ function init(): void {
     const bounce = village.seesaw.getSeatBounce(seatIndex);
     actor.seesawBounceY = bounce.y;
     actor.seesawBounceVy = bounce.vy;
-    actor.doll.root.position.set(seesawTmpPos.x, seesawTmpPos.y + bounce.y, seesawTmpPos.z);
+    actor.doll.root.position.set(
+      seesawTmpPos.x,
+      seesawTmpPos.y - actor.doll.getSeatedRootOffset() + bounce.y,
+      seesawTmpPos.z
+    );
     actor.doll.root.rotation.set(0, seat.yaw, 0);
   }
 
@@ -6830,8 +6827,11 @@ function init(): void {
 
   function placeActorOnPlazaBenchSeat(actor: RabbitActor, seatIndex: number): void {
     const seat = village.plazaBench.seats[seatIndex] ?? village.plazaBench.seats[0];
-    const scale = actor.doll.config.scale ?? 1;
-    actor.doll.root.position.set(seat.seatPos.x, seat.seatPos.y - 0.36 * scale, seat.seatPos.z);
+    actor.doll.root.position.set(
+      seat.seatPos.x,
+      seat.seatPos.y - actor.doll.getSeatedRootOffset(),
+      seat.seatPos.z
+    );
     actor.doll.root.rotation.set(0, seat.yaw, 0);
   }
 

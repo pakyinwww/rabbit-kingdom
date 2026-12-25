@@ -593,9 +593,9 @@ export class CozyCar {
 
     this.bodyTilt.add(this.frontLeftWheelPivot, this.frontRightWheelPivot, rearLeft, rearRight);
 
-    // Seat contact surface where the active rabbit doll sits while driving
+    // Seat contact surface atop seatBase (0.50 + 0.11 = 0.61) where the active rabbit doll sits while driving
     this.driverSeat = new THREE.Group();
-    this.driverSeat.position.set(0, 0.85, -0.2);
+    this.driverSeat.position.set(0, 0.61, -0.24);
     this.bodyTilt.add(this.driverSeat);
 
     window.addEventListener('keydown', this.onKeyDown);

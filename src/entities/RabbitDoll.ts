@@ -122,8 +122,10 @@ export interface RabbitAnimationInput {
   catwalk?: 'none' | 'strut' | 'pose';
   /** True when raising a handheld camera with both paws to photograph the catwalk! */
   takingPhoto?: boolean;
-  /** True when seated at the dining table happily eating food! */
+  /** True when happily eating food (at BBQ, dining table, or munching a snack from the backpack)! */
   eating?: boolean;
+  /** 0..1 progress through an eating animation so the 3D food visibly shrinks bite by bite. */
+  eatProgress?: number;
   /** True when standing at the kitchen stove stirring & cooking! */
   cooking?: boolean;
   /** True when 大B is presenting a diamond ring box to propose on the Ferris wheel! */
@@ -173,6 +175,22 @@ export class RabbitDoll {
   private skewerFishBodyMat: THREE.MeshStandardMaterial | null = null;
   private readonly skewerFishBaseColor = new THREE.Color('#ff9a3c');
   private skewerFishGrillMarks: THREE.MeshStandardMaterial[] = [];
+
+  // Lazily created 3D handheld snack held between both paws when eating from backpack / gifts
+  private eatingSnackGroup: THREE.Group | null = null;
+  private currentEatingSnackId: string | null = null;
+  private readonly eatingCrumbColor = new THREE.Color('#f4c678');
+  // Lazily created 3D food crumb particles popping from the mouth while chewing
+  private eatingCrumbsGroup: THREE.Group | null = null;
+  private eatingCrumbs: Array<{
+    mesh: THREE.Mesh;
+    mat: THREE.MeshBasicMaterial;
+    phase: number;
+    vx: number;
+    vy: number;
+    vz: number;
+    baseScale: number;
+  }> = [];
 
   // Lazily created 3D freshly caught fish carried in right paw (pond -> BBQ walk)
   private carriedFishGroup: THREE.Group | null = null;
@@ -3153,6 +3171,167 @@ export class RabbitDoll {
     this.caughtFishGroup.visible = true;
   }
 
+  /** Shows or hides a 3D handheld food item held up by the bunny's paws while munching. */
+  public setEatingSnack(itemId: string | null, fishColor?: string | null): void {
+    if (!itemId) {
+      this.currentEatingSnackId = null;
+      if (this.eatingSnackGroup) {
+        this.eatingSnackGroup.visible = false;
+      }
+      return;
+    }
+    if (!this.eatingSnackGroup) {
+      this.eatingSnackGroup = new THREE.Group();
+      this.eatingSnackGroup.position.set(0, 0.72, 0.44);
+      this.bodyGroup.add(this.eatingSnackGroup);
+    }
+    const snackKey = `${itemId}:${fishColor ?? ''}`;
+    if (this.currentEatingSnackId !== snackKey) {
+      this.currentEatingSnackId = snackKey;
+      while (this.eatingSnackGroup.children.length > 0) {
+        this.eatingSnackGroup.remove(this.eatingSnackGroup.children[0]);
+      }
+
+      if (itemId === 'food_bbq_fish' || itemId === 'food_fish_pond') {
+        const isGrilled = itemId === 'food_bbq_fish';
+        const baseColor = isGrilled ? '#d17c2a' : (fishColor ?? '#ff9a3c');
+        this.eatingCrumbColor.set(isGrilled ? '#d98c3b' : '#ffb86c');
+        const fishMat = new THREE.MeshStandardMaterial({
+          color: baseColor,
+          roughness: isGrilled ? 0.72 : 0.42,
+        });
+        const fish = new THREE.Group();
+        fish.rotation.z = Math.PI / 2;
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), fishMat);
+        body.scale.set(0.6, 1.45, 0.94);
+        body.castShadow = true;
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.14, 6), fishMat);
+        tail.position.y = -0.18;
+        tail.scale.set(0.45, 1, 1);
+        const dorsal = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.13, 0.07), fishMat);
+        dorsal.position.set(0, 0.01, 0.09);
+        const eyeGeo = new THREE.SphereGeometry(0.016, 8, 8);
+        const eyeL = new THREE.Mesh(eyeGeo, this.eyeMaterial);
+        eyeL.position.set(-0.052, 0.085, 0.04);
+        const eyeR = new THREE.Mesh(eyeGeo, this.eyeMaterial);
+        eyeR.position.set(0.052, 0.085, 0.04);
+        fish.add(body, tail, dorsal, eyeL, eyeR);
+        if (isGrilled) {
+          const searMat = new THREE.MeshStandardMaterial({ color: '#3b1e0c', roughness: 0.9 });
+          for (const yOff of [-0.05, 0.0, 0.05]) {
+            const sear = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.016, 0.13), searMat);
+            sear.position.set(0, yOff, 0.004);
+            sear.rotation.x = 0.24;
+            fish.add(sear);
+          }
+        }
+        this.eatingSnackGroup.add(fish);
+      } else if (itemId === 'food_bbq_marshmallow') {
+        this.eatingCrumbColor.set('#fff5e6');
+        const m = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.085, 0.085, 0.15, 14),
+          new THREE.MeshStandardMaterial({ color: '#fff3e2', roughness: 0.72 })
+        );
+        m.rotation.z = Math.PI / 2;
+        m.castShadow = true;
+        this.eatingSnackGroup.add(m);
+      } else if (itemId === 'food_bbq_sausage') {
+        this.eatingCrumbColor.set('#d4694a');
+        const s = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.06, 0.18, 8, 12),
+          new THREE.MeshStandardMaterial({ color: '#c44d38', roughness: 0.45 })
+        );
+        s.rotation.z = Math.PI / 2;
+        s.castShadow = true;
+        this.eatingSnackGroup.add(s);
+      } else if (itemId === 'food_bbq_corn') {
+        this.eatingCrumbColor.set('#ffe066');
+        const c = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.072, 0.2, 8, 12),
+          new THREE.MeshStandardMaterial({ color: '#f5cc45', roughness: 0.6 })
+        );
+        c.rotation.z = Math.PI / 2;
+        c.castShadow = true;
+        this.eatingSnackGroup.add(c);
+      } else if (itemId === 'food_bbq_carrot') {
+        this.eatingCrumbColor.set('#ff9b42');
+        const carrotGroup = new THREE.Group();
+        carrotGroup.rotation.z = Math.PI / 2;
+        const c = new THREE.Mesh(
+          new THREE.ConeGeometry(0.068, 0.25, 10),
+          new THREE.MeshStandardMaterial({ color: '#f28533', roughness: 0.65 })
+        );
+        c.rotation.x = Math.PI;
+        c.castShadow = true;
+        const leafMat = new THREE.MeshStandardMaterial({ color: '#58a84b', roughness: 0.78 });
+        for (const a of [-0.45, 0, 0.45]) {
+          const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.09, 6), leafMat);
+          leaf.position.set(Math.sin(a) * 0.028, 0.145, 0);
+          leaf.rotation.z = -a * 0.9;
+          carrotGroup.add(leaf);
+        }
+        carrotGroup.add(c);
+        this.eatingSnackGroup.add(carrotGroup);
+      } else if (itemId === 'food_bbq_sweetPotato') {
+        this.eatingCrumbColor.set('#f5c74c');
+        const spGroup = new THREE.Group();
+        const outer = new THREE.Mesh(
+          new THREE.SphereGeometry(0.095, 12, 10),
+          new THREE.MeshStandardMaterial({ color: '#8f4758', roughness: 0.84 })
+        );
+        outer.scale.set(1.32, 0.85, 0.85);
+        outer.castShadow = true;
+        const inner = new THREE.Mesh(
+          new THREE.SphereGeometry(0.072, 10, 8),
+          new THREE.MeshStandardMaterial({ color: '#f5c74c', roughness: 0.7 })
+        );
+        inner.position.set(0.05, 0.02, 0.03);
+        spGroup.add(outer, inner);
+        this.eatingSnackGroup.add(spGroup);
+      } else {
+        this.eatingCrumbColor.set('#f4c678');
+        const treat = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.09, 0.09, 0.045, 14),
+          new THREE.MeshStandardMaterial({ color: '#e5a85c', roughness: 0.75 })
+        );
+        treat.rotation.x = Math.PI / 2;
+        treat.castShadow = true;
+        this.eatingSnackGroup.add(treat);
+      }
+    }
+    this.eatingSnackGroup.scale.setScalar(1);
+    this.eatingSnackGroup.visible = true;
+  }
+
+  private ensureEatingCrumbs(): void {
+    if (this.eatingCrumbsGroup) return;
+    const group = new THREE.Group();
+    group.position.set(0, 0.145, 0.335);
+    const crumbGeo = new THREE.BoxGeometry(0.026, 0.022, 0.024);
+    for (let i = 0; i < 6; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: this.eatingCrumbColor,
+        transparent: true,
+        opacity: 0,
+      });
+      const mesh = new THREE.Mesh(crumbGeo, mat);
+      group.add(mesh);
+      const spread = (i - 2.5) * 0.055;
+      this.eatingCrumbs.push({
+        mesh,
+        mat,
+        phase: i / 6,
+        vx: spread + (i % 2 === 0 ? 0.02 : -0.02),
+        vy: 0.065 + (i % 3) * 0.028,
+        vz: 0.09 + (i % 2) * 0.045,
+        baseScale: 0.75 + (i % 3) * 0.28,
+      });
+    }
+    group.visible = false;
+    this.headGroup.add(group);
+    this.eatingCrumbsGroup = group;
+  }
+
   /** Shows or hides a freshly caught 3D fish held in the right paw while walking from the pond to the BBQ pit. */
   public setCarriedFishColor(color: string | null): void {
     if (!color) {
@@ -3229,7 +3408,16 @@ export class RabbitDoll {
     this.skewerFishBodyMat = null;
     this.skewerFishGrillMarks = [];
     this.skewerGroup.visible = food !== null;
-    this.skewerGroup.rotation.x = Math.PI * 0.44;
+    this.skewerGroup.position.set(0.11, -0.52, 0.05);
+    this.skewerGroup.rotation.set(Math.PI * 0.44, 0, 0);
+    this.skewerFoodSlot.scale.setScalar(1);
+
+    if (food === 'marshmallow') this.eatingCrumbColor.set('#fff5e6');
+    else if (food === 'sausage') this.eatingCrumbColor.set('#d4694a');
+    else if (food === 'corn') this.eatingCrumbColor.set('#ffe066');
+    else if (food === 'carrot') this.eatingCrumbColor.set('#ff9b42');
+    else if (food === 'sweetPotato') this.eatingCrumbColor.set('#f5c74c');
+    else if (food === 'fish') this.eatingCrumbColor.set('#d98c3b');
 
     while (this.skewerFoodSlot.children.length > 0) {
       this.skewerFoodSlot.remove(this.skewerFoodSlot.children[0]);
@@ -3361,6 +3549,7 @@ export class RabbitDoll {
       catwalk = 'none',
       takingPhoto = false,
       eating = false,
+      eatProgress = 0,
       cooking = false,
       proposing = false,
       typing = false,
@@ -3466,7 +3655,9 @@ export class RabbitDoll {
       repairing ||
       takingPhoto ||
       this.handheldCameraProp ||
-      this.carriedFishVisible;
+      this.carriedFishVisible ||
+      eating ||
+      (this.eatingSnackGroup !== null && this.eatingSnackGroup.visible);
 
     this.laiseeMesh.visible = laisee || (!busyWithOtherProp && this.equippedHandId === 'hand_laisee');
 
@@ -3743,19 +3934,19 @@ export class RabbitDoll {
       rightLegTarget = typing ? -1.55 : -1.46;
       if (eating) {
         // Happily scooping food from the bowl & munching at the kitchen dining table!
-        const eatCycle = (elapsed * 0.62 + this.idleOffset * 0.23) % 1;
+        const eatCycle = (elapsed * 0.95 + this.idleOffset * 0.23) % 1;
         const lift =
-          eatCycle > 0.25 && eatCycle < 0.72
-            ? Math.sin(((eatCycle - 0.25) / 0.47) * Math.PI)
+          eatCycle > 0.14 && eatCycle < 0.74
+            ? Math.sin(((eatCycle - 0.14) / 0.6) * Math.PI)
             : 0;
-        const chew = eatCycle >= 0.65 ? Math.sin(elapsed * 16 + this.idleOffset) * 0.065 : 0;
-        leftArmX = -1.08;
-        leftArmZ = -0.26;
-        rightArmX = THREE.MathUtils.lerp(-0.92, -1.68, lift);
-        rightArmZ = THREE.MathUtils.lerp(0.16, 0.48, lift);
-        bodyPitch = 0.08 + lift * 0.05;
+        const chew = Math.sin(elapsed * 18 + this.idleOffset) * 0.075;
+        leftArmX = -1.25 - lift * 0.35;
+        leftArmZ = 0.28;
+        rightArmX = THREE.MathUtils.lerp(-1.12, -1.92, lift);
+        rightArmZ = THREE.MathUtils.lerp(-0.18, -0.48, lift);
+        bodyPitch = 0.08 + lift * 0.06;
         headPitch = 0.1 - lift * 0.12 + chew;
-        headRoll = Math.sin(elapsed * 2.6 + this.idleOffset) * 0.08;
+        headRoll = Math.sin(elapsed * 3.8 + this.idleOffset) * 0.1;
       } else if (proposing) {
         // Tender proposal pose: right paw holds out the sparkling ring box, leaning gently forward!
         const gentleSway = Math.sin(elapsed * 3.2) * 0.04;
@@ -3845,28 +4036,68 @@ export class RabbitDoll {
       leftLegTarget = -1.46;
       rightLegTarget = -1.46;
       if (eating) {
-        const eatCycle = (elapsed * 0.75 + this.idleOffset * 0.2) % 1;
+        const eatCycle = (elapsed * 1.1 + this.idleOffset * 0.2) % 1;
         const lift =
-          eatCycle > 0.14 && eatCycle < 0.78
-            ? Math.sin(((eatCycle - 0.14) / 0.64) * Math.PI)
+          eatCycle > 0.12 && eatCycle < 0.74
+            ? Math.sin(((eatCycle - 0.12) / 0.62) * Math.PI)
             : 0;
-        const chew = eatCycle >= 0.52 ? Math.sin(elapsed * 18 + this.idleOffset) * 0.065 : 0;
-        rightArmX = THREE.MathUtils.lerp(-1.18, -1.78, lift);
-        rightArmZ = THREE.MathUtils.lerp(0.12, -0.34, lift);
-        leftArmX = -0.68;
-        leftArmZ = -0.18;
-        this.skewerGroup.rotation.x = THREE.MathUtils.lerp(Math.PI * 0.44, Math.PI * 0.16, lift);
-        this.skewerGroup.rotation.y = Math.sin(elapsed * 3.0) * 0.18;
-        bodyPitch = 0.08 + lift * 0.05;
+        const chew = Math.sin(elapsed * 18 + this.idleOffset) * 0.08;
+        rightArmX = THREE.MathUtils.lerp(-1.26, -1.78, lift);
+        rightArmZ = THREE.MathUtils.lerp(-0.14, -0.44, lift);
+        leftArmX = THREE.MathUtils.lerp(-0.92, -1.32, lift);
+        leftArmZ = 0.28;
+        this.skewerGroup.position.set(
+          THREE.MathUtils.lerp(0.11, 0.02, lift),
+          -0.52,
+          THREE.MathUtils.lerp(0.05, -0.06, lift)
+        );
+        this.skewerGroup.rotation.set(
+          THREE.MathUtils.lerp(0.45, 0.22, lift),
+          0.22 + Math.sin(elapsed * 3.5) * 0.12,
+          THREE.MathUtils.lerp(0.72, 0.92, lift)
+        );
+        const biteScale = Math.max(0.18, 1 - Math.floor(THREE.MathUtils.clamp(eatProgress, 0, 0.99) * 4) * 0.22);
+        this.skewerFoodSlot.scale.setScalar(biteScale);
+        bodyPitch = 0.08 + lift * 0.06;
+        bodyRoll = Math.sin(elapsed * 3.6 + this.idleOffset) * 0.055;
         headPitch = 0.08 - lift * 0.12 + chew;
-        headRoll = Math.sin(elapsed * 2.8 + this.idleOffset) * 0.09;
+        headRoll = Math.sin(elapsed * 4.2 + this.idleOffset) * 0.11;
       } else {
         rightArmX = -1.18 + Math.sin(elapsed * 3.4) * 0.1;
         rightArmZ = 0.08;
         leftArmX = -0.35;
-        this.skewerGroup.rotation.x = Math.PI * 0.44;
-        this.skewerGroup.rotation.y = Math.sin(elapsed * 2.5) * 0.55;
+        this.skewerGroup.position.set(0.11, -0.52, 0.05);
+        this.skewerGroup.rotation.set(Math.PI * 0.44, Math.sin(elapsed * 2.5) * 0.55, 0);
+        this.skewerFoodSlot.scale.setScalar(1);
         bodyPitch = 0.05;
+      }
+    } else if (eating) {
+      // Adorable two-paw bunny nibbling pose (for eating food from backpack or gifted treats!)
+      const eatCycle = (elapsed * 1.15 + this.idleOffset * 0.2) % 1;
+      const lift =
+        eatCycle > 0.1 && eatCycle < 0.74
+          ? Math.sin(((eatCycle - 0.1) / 0.64) * Math.PI)
+          : 0;
+      const chew = Math.sin(elapsed * 18 + this.idleOffset) * 0.08;
+      leftArmX = THREE.MathUtils.lerp(-1.68, -2.08, lift);
+      rightArmX = THREE.MathUtils.lerp(-1.68, -2.08, lift);
+      leftArmZ = THREE.MathUtils.lerp(0.36, 0.48, lift);
+      rightArmZ = THREE.MathUtils.lerp(-0.36, -0.48, lift);
+      bodyPitch = 0.06 + lift * 0.05;
+      if (!isMoving) {
+        bodyRoll = Math.sin(elapsed * 4.2 + this.idleOffset) * 0.06;
+      }
+      headPitch = 0.06 - lift * 0.11 + chew;
+      headRoll = Math.sin(elapsed * 4.0 + this.idleOffset) * 0.11;
+      if (this.eatingSnackGroup && this.eatingSnackGroup.visible) {
+        this.eatingSnackGroup.position.set(0, 0.71 + lift * 0.075, 0.43 - lift * 0.085);
+        this.eatingSnackGroup.rotation.set(
+          lift * 0.16,
+          Math.sin(elapsed * 4.5 + this.idleOffset) * 0.12,
+          Math.sin(elapsed * 10 + this.idleOffset) * 0.09
+        );
+        const biteScale = Math.max(0.16, 1 - Math.floor(THREE.MathUtils.clamp(eatProgress, 0, 0.99) * 4) * 0.22);
+        this.eatingSnackGroup.scale.setScalar(biteScale);
       }
     } else if (tripping) {
       // Flailing clumsy stumble pose when 蠢蠢 drops/knocks things over!
@@ -4236,6 +4467,28 @@ export class RabbitDoll {
       this.footRubFlakesGroup.visible = false;
     }
 
+    if (eating && !sleeping && !knockedDown) {
+      this.ensureEatingCrumbs();
+      if (this.eatingCrumbsGroup) {
+        this.eatingCrumbsGroup.visible = true;
+        for (const c of this.eatingCrumbs) {
+          const life = (elapsed * 1.45 + c.phase) % 1;
+          c.mesh.position.set(
+            c.vx * life,
+            c.vy * Math.sin(life * Math.PI) - 0.18 * life * life,
+            c.vz * life
+          );
+          c.mesh.rotation.set(life * 5.2, life * 4.1, life * 3.3);
+          c.mat.color.copy(this.eatingCrumbColor);
+          const fade = life < 0.15 ? life / 0.15 : (1 - life) / 0.85;
+          c.mat.opacity = fade * 0.92;
+          c.mesh.scale.setScalar(c.baseScale * (0.7 + 0.35 * (1 - life)));
+        }
+      }
+    } else if (this.eatingCrumbsGroup) {
+      this.eatingCrumbsGroup.visible = false;
+    }
+
     if (this.sweatGroup && this.sweating && !sleeping) {
       this.sweatGroup.visible = true;
       for (const d of this.sweatDrops) {
@@ -4437,12 +4690,13 @@ export class RabbitDoll {
       }
       const restLeftZ = sleeping ? 1.12 : 0.1;
       const restRightZ = sleeping ? -1.12 : this.config.floppyRightEar ? -1.25 : -0.1;
-      const restLeftX = sleeping ? 0.16 : this.earBounce + earSway;
+      const earChew = eating && !sleeping ? Math.sin(elapsed * 9.5 + this.idleOffset) * 0.09 : 0;
+      const restLeftX = sleeping ? 0.16 : this.earBounce + earSway + earChew;
       const restRightX = sleeping
         ? 0.16
         : this.config.floppyRightEar
-          ? 0.28
-          : this.earBounce - earSway * 0.8;
+          ? 0.28 + earChew * 0.5
+          : this.earBounce - earSway * 0.8 + earChew;
       const returnAlpha = 1 - Math.exp(-10 * dt);
       this.leftEarPivot.rotation.z = THREE.MathUtils.lerp(this.leftEarPivot.rotation.z, restLeftZ, returnAlpha);
       this.rightEarPivot.rotation.z = THREE.MathUtils.lerp(this.rightEarPivot.rotation.z, restRightZ, returnAlpha);
@@ -4565,6 +4819,7 @@ export class RabbitDoll {
     } else if (fishingBite) {
       expr = 'surprised';
     } else if (
+      eating ||
       roasting ||
       fishing ||
       feedingDuck ||
@@ -4580,6 +4835,18 @@ export class RabbitDoll {
       expr = 'angry';
     }
     this.applyExpression(expr, dt);
+
+    // Visibly chomp/chew mouth open and closed when happily eating!
+    if (eating && !sleeping && !knockedDown) {
+      const chompWave = Math.sin(elapsed * 18 + this.idleOffset);
+      const chompOpen = chompWave > 0.08;
+      this.mouthDash.visible = false;
+      this.mouthSmile.visible = !chompOpen;
+      this.mouthOpen.visible = chompOpen;
+      this.mouthOpen.scale.set(1.06, 0.92 + Math.max(0, chompWave) * 0.48, 0.55);
+    } else {
+      this.mouthOpen.scale.set(0.95, 1.15, 0.45);
+    }
   }
 
   /**

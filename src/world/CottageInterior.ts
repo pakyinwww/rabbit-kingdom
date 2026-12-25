@@ -3494,7 +3494,8 @@ export function buildCottageInterior(): CottageInterior {
   const sofaSeatNpc = new THREE.Vector3(-3.62, 0.76, -0.65);
   const tvSpot = new THREE.Vector3(2.65, 0, -0.35);
   const macbookSpot = new THREE.Vector3(-1.02, 0, -0.07);
-  const macbookSeatPos = new THREE.Vector3(-1.02, 0.08, -0.07);
+  // Top surface of the living room rug (livingRug.position.y = 0.016)
+  const macbookSeatPos = new THREE.Vector3(-1.02, 0.02, -0.07);
   const macbookStandPos = new THREE.Vector3(-1.26, 0, 0.56);
   const macbookSeatYaw = Math.PI / 2;
 

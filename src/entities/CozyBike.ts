@@ -193,9 +193,9 @@ export class CozyBike {
       this.frontForkPivot.add(bloom);
     });
 
-    // Rider seat contact surface right atop the leather saddle
+    // Rider seat contact surface right atop the leather saddle (1.24 + 0.05 = 1.29)
     this.riderSeat = new THREE.Group();
-    this.riderSeat.position.set(0, 1.32, -0.24);
+    this.riderSeat.position.set(0, 1.29, -0.24);
     this.frameTilt.add(this.riderSeat);
 
     window.addEventListener('keydown', this.onKeyDown);

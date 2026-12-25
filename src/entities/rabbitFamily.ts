@@ -3302,25 +3302,32 @@ export function updateAutonomousRabbit(
       }
     } else if (actor.parkSeatObject) {
       // Smoothly sit onto the moving 3D Swing seat, Seesaw seat, or Spinning Merry-Go-Round!
+      const seatOffset = actor.doll.getSeatedRootOffset();
       const seatWorldPos = new THREE.Vector3();
-      actor.parkSeatObject.getWorldPosition(seatWorldPos);
       const fwd = new THREE.Vector3();
       actor.parkSeatObject.getWorldDirection(fwd);
       const targetYaw = Math.atan2(fwd.x, fwd.z);
       if (actor.parkSpotKind === 'swing') {
-        // Lock to full 3D seat transform so rabbits tilt and loop 360° upside-down cleanly with the swing
+        // Lock to full 3D seat transform (offset along seat local -Y so butt stays flush even upside-down!)
+        actor.parkSeatObject.localToWorld(seatWorldPos.set(0, -seatOffset, 0));
         pos.copy(seatWorldPos);
         actor.parkSeatObject.getWorldQuaternion(actor.doll.root.quaternion);
       } else if (actor.parkSpotKind === 'spinner') {
         // Track spinning disk tightly so bunnies stay glued to the seat even at high speed
+        actor.parkSeatObject.getWorldPosition(seatWorldPos);
+        seatWorldPos.y -= seatOffset;
         pos.lerp(seatWorldPos, 1 - Math.exp(-36 * dt));
         actor.doll.root.rotation.y = targetYaw;
       } else if (actor.parkSpotKind === 'seesaw') {
         // Lock cleanly onto the seesaw seat plus any airborne bounce launched by Giant B
+        actor.parkSeatObject.getWorldPosition(seatWorldPos);
+        seatWorldPos.y -= seatOffset;
         pos.copy(seatWorldPos);
         pos.y += actor.seesawBounceY;
         actor.doll.root.rotation.set(0, targetYaw, 0);
       } else {
+        actor.parkSeatObject.getWorldPosition(seatWorldPos);
+        seatWorldPos.y -= seatOffset;
         pos.lerp(seatWorldPos, 1 - Math.exp(-16 * dt));
         const diff = Math.atan2(
           Math.sin(targetYaw - actor.doll.root.rotation.y),
@@ -3483,7 +3490,7 @@ export function updateAutonomousRabbit(
         );
       } else {
         actor.plazaBenchState = 'sitting';
-        pos.set(seat.seatPos.x, seat.seatPos.y - 0.36 * scale, seat.seatPos.z);
+        pos.set(seat.seatPos.x, seat.seatPos.y - actor.doll.getSeatedRootOffset(), seat.seatPos.z);
         actor.doll.root.rotation.set(0, seat.yaw, 0);
         const sitLines = tr.plazaBench.sitLines;
         actor.dialogueCloud.showTemporaryLine(
@@ -3499,8 +3506,7 @@ export function updateAutonomousRabbit(
     }
   } else if (actor.plazaBenchState === 'sitting' && plazaBench) {
     const seat = plazaBench.seats[actor.plazaBenchSeatIndex] ?? plazaBench.seats[0];
-    const scale = actor.doll.config.scale ?? 1;
-    pos.set(seat.seatPos.x, seat.seatPos.y - 0.36 * scale, seat.seatPos.z);
+    pos.set(seat.seatPos.x, seat.seatPos.y - actor.doll.getSeatedRootOffset(), seat.seatPos.z);
     actor.doll.root.rotation.set(0, seat.yaw, 0);
     actor.plazaBenchTimer -= dt;
     if (actor.plazaBenchTimer <= 0) {
