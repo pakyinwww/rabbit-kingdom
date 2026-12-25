@@ -1609,7 +1609,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ],
       founderPatrolLines: [
         '等我巡下村入面今日有無乖乖先～👀🌼',
-        '咦，副眼鏡個價錢牌未剪添⋯⋯唔理啦當潮流！🏷️😎',
+        '副黃花太陽眼鏡今日陽光下夠晒搶眼！🌼😎',
         '兔兔王國越嚟越熱鬧，創村大佬表示好滿意～🏡✨',
       ],
       founderPlazaArriveLines: [
@@ -1625,7 +1625,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       founderCirclingLines: [
         '轉完未呀～我副花花眼鏡都轉到花晒啦！🌼🌀',
         '好好好大家勁整齊！轉完圈應該無事啩⋯⋯😅💨',
-        '點解我有一種唔太妙嘅預感⋯⋯個價錢牌飛緊啦！🏷️😵‍💫',
+        '點解我有一種唔太妙嘅預感⋯⋯你哋唔會想踢我啩？！🌼😵‍💫',
       ],
       founderKickedLines: [
         '哎呀！！邊個踢我？！⋯⋯哦原來 Say Hi 呀！😵🦵',
@@ -1648,7 +1648,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       rabbitSpotLines: [
         '係王柏然呀！！創村大佬出巡啦！！🐰✨',
         '王柏然嚟巡村呀！快啲一齊圍住佢！🏃‍♂️💨',
-        '睇佢副黃花太陽眼鏡仲未剪牌哈哈！🌼🏷️',
+        '佢副黃花太陽眼鏡勁搶眼呀哈哈！🌼😎',
         '各位兔仔集合！歡迎王柏然巡村！！🎉🐰',
       ],
       rabbitCircleLines: [
@@ -3662,7 +3662,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ],
       founderPatrolLines: [
         'Checking in to see if all the bunnies are behaving today~ 👀🌼',
-        'Oops, forgot to cut the price tag off these shades... calls it fashion! 🏷️😎',
+        'These yellow flower shades really shine in the village sun! 🌼😎',
         'Rabbit Kingdom is thriving—co-founder approves! 🏡✨',
       ],
       founderPlazaArriveLines: [
@@ -3678,7 +3678,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       founderCirclingLines: [
         'Are we done spinning yet?! My flower shades are spinning too! 🌼🌀',
         'Okay, very synchronized! Nothing weird happens next... right? 😅💨',
-        'I have a suspicious feeling... my price tag is flapping wildly! 🏷️😵‍💫',
+        'I have a suspicious feeling... wait, why are you all winding up?! 🌼😵‍💫',
       ],
       founderKickedLines: [
         'OW!! Who kicked me?! ...Oh, that is how you say hi! 😵🦵',
@@ -3701,7 +3701,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       rabbitSpotLines: [
         'It is Pak Yin!! Co-founder patrol time!! 🐰✨',
         'Pak Yin is patrolling! Everybody surround him! 🏃‍♂️💨',
-        'Haha, the price tag is still on his flower sunglasses! 🌼🏷️',
+        'Those yellow flower sunglasses are iconic! 🌼😎',
         'Assemble, bunnies! Welcome Pak Yin!! 🎉🐰',
       ],
       rabbitCircleLines: [

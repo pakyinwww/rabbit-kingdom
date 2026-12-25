@@ -64,7 +64,7 @@ function lerpYaw(obj: THREE.Object3D, targetYaw: number, speed: number, dt: numb
 /**
  * Periodic village patrol event for 創村夫婦其中一位：王柏然 (Wang Pak-Yin):
  * 1. Every so often, 王柏然 strolls into the village plaza wearing his teal windbreaker
- *    and yellow flower sunglasses (with the price tag still attached!).
+ *    and yellow flower sunglasses.
  * 2. All available village rabbits rush over and form a ring around him, then circle
  *    around him together for a lively spell!
  * 3. One by one, every rabbit in the ring steps in to kick him once to say hi!

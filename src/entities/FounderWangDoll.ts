@@ -183,60 +183,10 @@ function createFaceTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Generates the iconic dangling white paper retail price tag still attached
- * to the right temple of 王柏然's yellow flower sunglasses!
- */
-function createPriceTagTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-
-  ctx.fillStyle = '#f8f6f0';
-  ctx.fillRect(0, 0, 128, 256);
-
-  // Soft tag border
-  ctx.strokeStyle = '#d8d3c8';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(4, 4, 120, 248);
-
-  // Punch hole at top
-  ctx.fillStyle = '#c9c4b8';
-  ctx.beginPath();
-  ctx.arc(64, 24, 9, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Barcode stripes
-  ctx.fillStyle = '#222428';
-  const bars = [18, 24, 28, 36, 40, 48, 52, 57, 66, 72, 77, 86, 91, 98, 104];
-  for (let i = 0; i < bars.length; i++) {
-    ctx.fillRect(bars[i], 52, i % 3 === 0 ? 4 : 2, 54);
-  }
-
-  // Tiny label lines & cute flower icon
-  ctx.fillStyle = '#555860';
-  ctx.fillRect(22, 124, 84, 6);
-  ctx.fillRect(22, 140, 62, 5);
-  ctx.fillRect(22, 154, 74, 5);
-
-  ctx.fillStyle = '#d9483b';
-  ctx.font = '800 26px "Nunito", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('¥990', 64, 206);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/**
  * Procedural 3D storybook figurine of 創村夫婦其中一位：王柏然 (Wang Pak-Yin),
  * faithfully modeled from the user's photo:
  * - Messy chestnut-brown tousled hair
  * - Iconic bright yellow flower-shaped sunglasses with mirrored lenses
- *   AND the white retail price tag still hanging off the right side!
  * - Subtle moustache/chin stubble & friendly expression
  * - Teal-blue North Face-style zippered windbreaker over a dark inner tee
  * - Dark trousers & casual sneakers, plus lively walk/surrounded/kicked/wave animations!
@@ -249,7 +199,6 @@ export class FounderWangDoll {
   private readonly bodyGroup: THREE.Group;
   private readonly headGroup: THREE.Group;
   private readonly glassesGroup: THREE.Group;
-  private readonly priceTagPivot: THREE.Group;
   private readonly mouthSmile: THREE.Mesh;
   private readonly mouthShock: THREE.Mesh;
   private readonly leftArmPivot: THREE.Group;
@@ -264,8 +213,6 @@ export class FounderWangDoll {
   private walkPhase = 0;
   private flinchTimer = 0;
   private flinchDir = 1;
-  private tagSwingVel = 0;
-  private tagSwingAngle = 0;
 
   constructor() {
     this.root = new THREE.Group();
@@ -275,7 +222,6 @@ export class FounderWangDoll {
     const fabricBump = getFabricBumpTexture();
     const jacketTex = createJacketTexture();
     const faceTex = createFaceTexture();
-    const tagTex = createPriceTagTexture();
 
     const jacketMat = createFabricMaterial({
       map: jacketTex,
@@ -494,7 +440,7 @@ export class FounderWangDoll {
       hairGroup.add(tuft);
     }
 
-    // --- ICONIC YELLOW FLOWER SUNGLASSES + DANGLING WHITE PRICE TAG ---
+    // --- ICONIC YELLOW FLOWER SUNGLASSES ---
     this.glassesGroup = new THREE.Group();
     this.glassesGroup.position.set(0, 0.255, 0.292);
     this.headGroup.add(this.glassesGroup);
@@ -563,22 +509,6 @@ export class FounderWangDoll {
     const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.028, 0.024), flowerYellowMat);
     bridge.position.set(0, 0.01, 0);
     this.glassesGroup.add(bridge);
-
-    // ICONIC WHITE RETAIL PRICE TAG hanging off the right side of the sunglasses (-X)!
-    this.priceTagPivot = new THREE.Group();
-    this.priceTagPivot.position.set(-0.245, 0.055, -0.015);
-    this.glassesGroup.add(this.priceTagPivot);
-
-    const tagMat = new THREE.MeshStandardMaterial({
-      map: tagTex,
-      roughness: 0.72,
-      metalness: 0.02,
-    });
-    const tagMesh = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.21, 0.115), tagMat);
-    tagMesh.position.set(-0.015, -0.065, 0.015);
-    tagMesh.rotation.set(0.14, 0.34, 0.24);
-    tagMesh.castShadow = true;
-    this.priceTagPivot.add(tagMesh);
 
     // --- ARMS (Teal jacket sleeves + warm peach hands) ---
     const buildArm = (side: number): THREE.Group => {
@@ -669,7 +599,6 @@ export class FounderWangDoll {
   public triggerKickReaction(): void {
     this.flinchTimer = 0.52;
     this.flinchDir = -this.flinchDir;
-    this.tagSwingVel += (Math.random() > 0.5 ? 1 : -1) * 14.5;
 
     this.hitBurstGroup.visible = true;
     for (let i = 0; i < this.hitStars.length; i++) {
@@ -813,19 +742,6 @@ export class FounderWangDoll {
         1 - Math.exp(-14 * dt)
       );
     }
-
-    // Damped spring wobble on the iconic hanging price tag!
-    const tagTarget =
-      Math.sin(elapsed * 3.2) * 0.06 + (moveSpeed > 0.2 ? Math.sin(this.walkPhase) * 0.14 : 0);
-    const springForce = (tagTarget - this.tagSwingAngle) * 42;
-    this.tagSwingVel = (this.tagSwingVel + springForce * dt) * Math.exp(-5.2 * dt);
-    this.tagSwingAngle = THREE.MathUtils.clamp(
-      this.tagSwingAngle + this.tagSwingVel * dt,
-      -0.75,
-      0.75
-    );
-    this.priceTagPivot.rotation.z = this.tagSwingAngle;
-    this.priceTagPivot.rotation.x = Math.abs(this.tagSwingAngle) * 0.25;
 
     const k = 1 - Math.exp(-13 * dt);
     this.bodyGroup.position.y = THREE.MathUtils.lerp(this.bodyGroup.position.y, bodyY, k);
