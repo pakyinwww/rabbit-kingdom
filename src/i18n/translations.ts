@@ -321,6 +321,21 @@ export interface Translations {
     loopLines: string[];
     npcPusherLines: string[];
   };
+  plazaBench: {
+    sitPrompt: string;
+    standPrompt: string;
+    sleepPrompt: string;
+    wakePrompt: string;
+    inviteBtn: string;
+    fullBtn: string;
+    sittingHint: string;
+    sleepingStatus: string;
+    sleepyOccupiedHint: string;
+    sitLines: string[];
+    sleepLines: string[];
+    wakeUpLines: string[];
+    inviteLines: string[];
+  };
   seesaw: {
     enterPrompt: string;
     exitPrompt: string;
@@ -1140,6 +1155,39 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '捉實呀！我推你上天啦！💨',
         '一、二、三——推到360度轉！！🌀',
         '坐穩呀！要加速推你啦！😆',
+      ],
+    },
+    plazaBench: {
+      sitPrompt: '按 E 坐木凳 🪑',
+      standPrompt: '按 E 起身',
+      sleepPrompt: '按 E 瞓喺木凳 💤',
+      wakePrompt: '按 E 起身 ☀️',
+      inviteBtn: '叫兔仔一齊坐 (G)',
+      fullBtn: '已滿坐',
+      sittingHint: '喺廣場木凳吹下風唞下～ 🌤️',
+      sleepingStatus: '訓覺兔喺廣場木凳瞓得好甜… 💤',
+      sleepyOccupiedHint: '訓覺兔佔晒成張木凳瞓緊覺… 按 E 叫醒佢 💤',
+      sitLines: [
+        '坐低唞下，廣場好舒服呀～ 🌤️',
+        '喺木凳度曬下太陽吹下風～ ☀️',
+        '睇住大家喺廣場行嚟行去好寫意～ 🪑✨',
+        '坐一陣先，唔使趕～ 💛',
+      ],
+      sleepLines: [
+        '陽光暖笠笠…呢張木凳啱晒瞓晏覺… 💤',
+        '呼…呼…廣場張木凳好舒服呀… 😴✨',
+        '淨係瞓五分鐘啫…真係五分鐘… 💤',
+        'Zzz… 夢見好多軟綿綿雲朵同紅蘿蔔… ☁️💤',
+      ],
+      wakeUpLines: [
+        '唔…畀我再瞓多五分鐘啦～ 😪',
+        '吓？天光啦？我明明先剛瞓低… 💤',
+        '好啦好啦…讓返個位畀你坐啦～ 🥱',
+      ],
+      inviteLines: [
+        '好呀！過嚟一齊坐木凳傾下偈！🪑✨',
+        '嚟緊啦！一齊喺廣場唞下！🌤️💨',
+        '等我呀！我都想坐低曬太陽～ ☀️',
       ],
     },
     seesaw: {
@@ -3058,6 +3106,39 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Hold tight! Pushing you to the sky! 💨',
         'One, two, three—360° loop time!! 🌀',
         'Hang on! Big push incoming! 😆',
+      ],
+    },
+    plazaBench: {
+      sitPrompt: 'Press E to Sit on Bench 🪑',
+      standPrompt: 'Press E to Stand Up',
+      sleepPrompt: 'Press E to Nap on Bench 💤',
+      wakePrompt: 'Press E to Wake Up ☀️',
+      inviteBtn: 'Invite Bunny (G)',
+      fullBtn: 'Bench Full',
+      sittingHint: 'Relaxing on the sunny plaza bench~ 🌤️',
+      sleepingStatus: 'Sleepy is napping soundly on the plaza bench… 💤',
+      sleepyOccupiedHint: 'Sleepy took the whole bench… Press E to wake her 💤',
+      sitLines: [
+        'What a cozy wooden bench in the plaza~ 🌤️',
+        'Soaking up the breeze and sunshine here~ ☀️',
+        'People-watching from the plaza bench is the best~ 🪑✨',
+        'No rush, just taking a sweet little breather~ 💛',
+      ],
+      sleepLines: [
+        'Warm sunshine… this wooden bench is made for naps… 💤',
+        'Zzz… comfiest plaza bench ever… 😴✨',
+        'Just a quick five-minute snooze… promise… 💤',
+        'Zzz… dreaming of fluffy clouds and carrots… ☁️💤',
+      ],
+      wakeUpLines: [
+        'Mmm… five more minutes please~ 😪',
+        'Huh? Already? I just closed my eyes… 💤',
+        'Alright, alright… saving you a seat~ 🥱',
+      ],
+      inviteLines: [
+        'Sure! Coming to sit on the bench with you! 🪑✨',
+        'On my way! Let’s chill in the plaza! 🌤️💨',
+        'Wait for me! I wanna sunbathe too~ ☀️',
       ],
     },
     seesaw: {

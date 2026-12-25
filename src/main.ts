@@ -22,6 +22,7 @@ import {
   cancelNpcClothingStall,
   cancelNpcMulledWine,
   cancelNpcPark,
+  cancelNpcPlazaBench,
   cancelNpcPond,
   clearInteraction,
   createRabbitFamily,
@@ -288,6 +289,7 @@ function init(): void {
       playerBusRole !== 'none' ||
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
+      playerPlazaBenchSeatIndex >= 0 ||
       isPlayerOnFerrisWheel() ||
       isPlayerInProposalGroundWait() ||
       player.vehicleTransition
@@ -475,6 +477,10 @@ function init(): void {
   const seesawPumpBtn = document.getElementById('seesaw-pump-btn') as HTMLButtonElement;
   const seesawInviteBtn = document.getElementById('seesaw-invite-btn') as HTMLButtonElement;
   const seesawStatusEl = document.getElementById('seesaw-status') as HTMLElement;
+  const benchPromptEl = document.getElementById('bench-prompt') as HTMLElement;
+  const benchToggleBtn = document.getElementById('bench-toggle-btn') as HTMLButtonElement;
+  const benchInviteBtn = document.getElementById('bench-invite-btn') as HTMLButtonElement;
+  const benchStatusEl = document.getElementById('bench-status') as HTMLElement;
   const carPromptEl = document.getElementById('car-prompt') as HTMLElement;
   const carToggleBtn = document.getElementById('car-toggle-btn') as HTMLButtonElement;
   const carStatusEl = document.getElementById('car-status') as HTMLElement;
@@ -727,6 +733,7 @@ function init(): void {
       startDismount(actor, 'bus', 'passenger', pIdx, false, true);
     }
     detachNpcFromFerrisWheel(actor, true);
+    cancelNpcPlazaBench(actor);
   }
 
   function enterWeddingPhoto(): void {
@@ -743,6 +750,7 @@ function init(): void {
       isPlayerOnFerrisWheel() ||
       isPlayerInProposalGroundWait() ||
       playerSlidePhase !== 'none' ||
+      playerPlazaBenchSeatIndex >= 0 ||
       player.vehicleTransition
     ) {
       return;
@@ -1065,6 +1073,7 @@ function init(): void {
       playerSpinnerSeatIndex >= 0 ||
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
+      playerPlazaBenchSeatIndex >= 0 ||
       isPlayerOnFerrisWheel() ||
       playerSpinnerKnockedTimer > 0 ||
       player.vehicleTransition !== null
@@ -1103,6 +1112,7 @@ function init(): void {
     cancelNpcBbq(target);
     cancelNpcPark(target);
     cancelNpcPond(target);
+    cancelNpcPlazaBench(target, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
     target.laiseeTimer = 0;
     target.laiseeTargetPos = null;
     target.talkingToPlayer = true;
@@ -2239,6 +2249,11 @@ function init(): void {
   let nearSitSeesawIndex = -1;
   let seesawHudRefreshTimer = 0;
   const seesawLineCooldowns = [0, 0];
+  let playerPlazaBenchSeatIndex = -1;
+  let playerPlazaBenchSleeping = false;
+  let nearPlazaBench = false;
+  let playerBenchCloudTimer = 0;
+  let plazaBenchHudRefreshTimer = 0;
   let dizzyVignetteAngle = 0;
   let nearBbq = false;
   let roastElapsed = 0;
@@ -2347,6 +2362,7 @@ function init(): void {
       actor.interactionMode === 'none' &&
       !actor.inRingMatch &&
       actor.bbqState === 'none' &&
+      actor.plazaBenchState === 'none' &&
       !actor.isNpcDriving &&
       !actor.isNpcBiking &&
       !actor.isOnBus &&
@@ -2392,6 +2408,7 @@ function init(): void {
       heartieActor.interactionMode === 'none' &&
       !heartieActor.inRingMatch &&
       heartieActor.bbqState === 'none' &&
+      heartieActor.plazaBenchState === 'none' &&
       !heartieActor.isNpcDriving &&
       !heartieActor.isNpcBiking &&
       !heartieActor.isOnBus &&
@@ -2718,6 +2735,7 @@ function init(): void {
     cancelNpcBbq(actor);
     cancelNpcPark(actor);
     cancelNpcPond(actor);
+    cancelNpcPlazaBench(actor, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
     actor.doll.setRoastingFood(null);
     actor.knockedDownTimer = 0;
     actor.laiseeTimer = 0;
@@ -3851,6 +3869,7 @@ function init(): void {
     cancelNpcBbq(chunchun);
     cancelNpcPark(chunchun);
     cancelNpcPond(chunchun);
+    cancelNpcPlazaBench(chunchun, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
     cancelNpcMulledWine(chunchun);
     cancelNpcClothingStall(chunchun);
     if (chunchun.interactionMode !== 'none' || chunchun.inRingMatch) {
@@ -4050,6 +4069,7 @@ function init(): void {
       playerSpinnerSeatIndex >= 0 ||
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
+      playerPlazaBenchSeatIndex >= 0 ||
       playerSpinnerKnockedTimer > 0 ||
       isIndoors ||
       isDriving ||
@@ -5006,6 +5026,7 @@ function init(): void {
     updateSpinnerHudText();
     updateSwingHudText();
     updateSeesawHudText();
+    updatePlazaBenchHudText();
     updateCarHudText();
     updateBikeHudText();
     updateBusHudText();
@@ -5075,6 +5096,7 @@ function init(): void {
     updateSpinnerHudText();
     updateSwingHudText();
     updateSeesawHudText();
+    updatePlazaBenchHudText();
     updateCarHudText();
     updateBikeHudText();
     updateBusHudText();
@@ -5250,6 +5272,7 @@ function init(): void {
     cancelNpcBbq(best);
     cancelNpcPark(best);
     cancelNpcPond(best);
+    cancelNpcPlazaBench(best, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
     cancelNpcMulledWine(best);
     cancelNpcClothingStall(best);
     if (best.interactionMode !== 'none') clearInteraction(best, false);
@@ -5340,6 +5363,7 @@ function init(): void {
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
       playerSeesawSeatIndex === -1 &&
+      playerPlazaBenchSeatIndex === -1 &&
       !isPlayerOnFerrisWheel() &&
       playerSpinnerKnockedTimer <= 0
     );
@@ -5632,6 +5656,7 @@ function init(): void {
     cancelNpcBbq(actor);
     cancelNpcPark(actor);
     cancelNpcPond(actor);
+    cancelNpcPlazaBench(actor, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
     if (actor.interactionMode !== 'none') {
       clearInteraction(actor, false);
     }
@@ -5702,6 +5727,7 @@ function init(): void {
       playerSpinnerSeatIndex >= 0 ||
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
+      playerPlazaBenchSeatIndex >= 0 ||
       isPlayerOnFerrisWheel() ||
       playerSpinnerKnockedTimer > 0 ||
       isIndoors ||
@@ -5932,6 +5958,7 @@ function init(): void {
       !seat ||
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
+      playerPlazaBenchSeatIndex >= 0 ||
       isPlayerOnFerrisWheel() ||
       playerSpinnerSeatIndex >= 0 ||
       playerSpinnerKnockedTimer > 0 ||
@@ -6164,6 +6191,7 @@ function init(): void {
       playerSeesawSeatIndex >= 0 ||
       playerSwingSeatIndex >= 0 ||
       playerSpinnerSeatIndex >= 0 ||
+      playerPlazaBenchSeatIndex >= 0 ||
       playerSpinnerKnockedTimer > 0 ||
       isDriving ||
       isBiking ||
@@ -6267,6 +6295,308 @@ function init(): void {
   seesawPumpBtn.addEventListener('click', pumpSeesaw);
   seesawInviteBtn.addEventListener('click', inviteBunnyToSeesaw);
 
+  // --- Sunny Plaza Wooden Bench (sit for normal bunnies, nap lengthwise for 訓覺兔!) ---
+  function isSleepyBunny(actor: RabbitActor): boolean {
+    return actor.doll.config.id === 'bluebell';
+  }
+
+  function getPlazaBenchNpcSleeper(): RabbitActor | null {
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      if (rabbits[i].plazaBenchState === 'sleeping') return rabbits[i];
+    }
+    return null;
+  }
+
+  function getPlazaBenchSeatNpcOccupant(seatIndex: number): RabbitActor | null {
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (
+        (r.plazaBenchState === 'sitting' || r.plazaBenchState === 'walking') &&
+        r.plazaBenchSeatIndex === seatIndex &&
+        !isSleepyBunny(r)
+      ) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  function placeActorOnPlazaBenchSeat(actor: RabbitActor, seatIndex: number): void {
+    const seat = village.plazaBench.seats[seatIndex] ?? village.plazaBench.seats[0];
+    const scale = actor.doll.config.scale ?? 1;
+    actor.doll.root.position.set(seat.seatPos.x, seat.seatPos.y - 0.36 * scale, seat.seatPos.z);
+    actor.doll.root.rotation.set(0, seat.yaw, 0);
+  }
+
+  function placeActorSleepingOnPlazaBench(actor: RabbitActor): void {
+    const scale = actor.doll.config.scale ?? 1;
+    village.plazaBench.getSleepPos(scale, actor.doll.root.position);
+    actor.doll.root.rotation.set(0, village.plazaBench.sleepYaw, 0);
+  }
+
+  function updatePlazaBenchHudText(): void {
+    const tr = t().plazaBench;
+    const activeActor = rabbits[activeIndex];
+    const isOnBench = playerPlazaBenchSeatIndex >= 0;
+    const activeIsSleepy = activeActor ? isSleepyBunny(activeActor) : false;
+    const npcSleeper = getPlazaBenchNpcSleeper();
+    const sleepAccent = playerPlazaBenchSleeping || activeIsSleepy || npcSleeper !== null;
+    benchPromptEl.classList.toggle('sleep-mode', sleepAccent);
+
+    if (isOnBench) {
+      benchToggleBtn.textContent = playerPlazaBenchSleeping ? tr.wakePrompt : tr.standPrompt;
+    } else if (activeIsSleepy) {
+      benchToggleBtn.textContent = tr.sleepPrompt;
+    } else {
+      benchToggleBtn.textContent = tr.sitPrompt;
+    }
+
+    // Show invite button when sitting (not sleeping) or near a non-sleeping bench
+    const hideInvite = playerPlazaBenchSleeping || (activeIsSleepy && !isOnBench) || npcSleeper !== null;
+    benchInviteBtn.classList.toggle('hidden', hideInvite);
+    if (!hideInvite) {
+      let usedCount = playerPlazaBenchSeatIndex >= 0 ? 1 : 0;
+      for (let i = 0; i < rabbits.length; i++) {
+        if (i === activeIndex) continue;
+        if (rabbits[i].plazaBenchState !== 'none') usedCount++;
+      }
+      const isFull = usedCount >= village.plazaBench.seats.length;
+      benchInviteBtn.disabled = isFull;
+      benchInviteBtn.textContent = isFull ? tr.fullBtn : tr.inviteBtn;
+    }
+
+    if (playerPlazaBenchSleeping) {
+      benchStatusEl.textContent = tr.sleepingStatus;
+    } else if (isOnBench) {
+      benchStatusEl.textContent = tr.sittingHint;
+    } else if (npcSleeper && !activeIsSleepy) {
+      benchStatusEl.textContent = tr.sleepyOccupiedHint;
+    } else {
+      benchStatusEl.textContent = '';
+    }
+  }
+
+  function enterPlazaBench(): void {
+    if (
+      playerPlazaBenchSeatIndex >= 0 ||
+      playerSwingSeatIndex >= 0 ||
+      playerSeesawSeatIndex >= 0 ||
+      playerSpinnerSeatIndex >= 0 ||
+      isPlayerOnFerrisWheel() ||
+      playerSpinnerKnockedTimer > 0 ||
+      isDriving ||
+      isBiking ||
+      playerBusRole !== 'none' ||
+      isRoasting ||
+      isFishing ||
+      isIndoors ||
+      isWeddingPhotoActive ||
+      dialogueBox.isOpen()
+    ) {
+      return;
+    }
+    const actor = rabbits[activeIndex];
+    if (actor.vehicleTransition) return;
+    stopMulledWine();
+    cancelNpcPlazaBench(actor);
+
+    const tr = t().plazaBench;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.setSelected(false);
+
+    if (isSleepyBunny(actor)) {
+      // 訓覺兔 stretches out lengthwise across the sunny wooden bench!
+      for (let i = 0; i < rabbits.length; i++) {
+        if (i === activeIndex) continue;
+        const r = rabbits[i];
+        if (r.plazaBenchState !== 'none') {
+          const standPos =
+            r.plazaBenchState === 'sleeping'
+              ? village.plazaBench.sleepStandPos
+              : village.plazaBench.seats[r.plazaBenchSeatIndex]?.standPos ??
+                village.plazaBench.sleepStandPos;
+          cancelNpcPlazaBench(r, standPos, village.plazaBench.yaw);
+        }
+      }
+      playerPlazaBenchSeatIndex = 0;
+      playerPlazaBenchSleeping = true;
+      placeActorSleepingOnPlazaBench(actor);
+      const line = tr.sleepLines[Math.floor(Math.random() * tr.sleepLines.length)];
+      actor.dialogueCloud.showTemporaryLine(line, 4.6);
+      playerBenchCloudTimer = 4.6;
+    } else {
+      // If 訓覺兔 is stretched out napping on the bench, gently nudge her awake so we can sit!
+      const npcSleeper = getPlazaBenchNpcSleeper();
+      if (npcSleeper) {
+        cancelNpcPlazaBench(npcSleeper, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
+        const wakeLine = tr.wakeUpLines[Math.floor(Math.random() * tr.wakeUpLines.length)];
+        npcSleeper.dialogueCloud.showTemporaryLine(wakeLine, 4.0);
+      }
+      // Also cancel any Sleepy Rabbit NPC currently walking over to nap
+      for (let i = 0; i < rabbits.length; i++) {
+        if (i !== activeIndex && isSleepyBunny(rabbits[i]) && rabbits[i].plazaBenchState !== 'none') {
+          cancelNpcPlazaBench(rabbits[i]);
+        }
+      }
+
+      // Pick the closest open seat; if both are occupied by NPCs, politely reclaim the closest one
+      let chosenIdx = -1;
+      let bestFreeDist = Infinity;
+      let bestAnyIdx = 0;
+      let bestAnyDist = Infinity;
+      for (const seat of village.plazaBench.seats) {
+        const d = Math.hypot(
+          actor.doll.root.position.x - seat.seatPos.x,
+          actor.doll.root.position.z - seat.seatPos.z
+        );
+        if (d < bestAnyDist) {
+          bestAnyDist = d;
+          bestAnyIdx = seat.index;
+        }
+        if (getPlazaBenchSeatNpcOccupant(seat.index) === null && d < bestFreeDist) {
+          bestFreeDist = d;
+          chosenIdx = seat.index;
+        }
+      }
+      if (chosenIdx < 0) {
+        chosenIdx = bestAnyIdx;
+        const occupant = getPlazaBenchSeatNpcOccupant(chosenIdx);
+        if (occupant) {
+          cancelNpcPlazaBench(
+            occupant,
+            village.plazaBench.seats[chosenIdx].standPos,
+            village.plazaBench.yaw
+          );
+        }
+      }
+
+      playerPlazaBenchSeatIndex = chosenIdx;
+      playerPlazaBenchSleeping = false;
+      placeActorOnPlazaBenchSeat(actor, chosenIdx);
+      const line = tr.sitLines[Math.floor(Math.random() * tr.sitLines.length)];
+      actor.dialogueCloud.showTemporaryLine(line, 4.0);
+      playerBenchCloudTimer = 4.0;
+    }
+    updatePlazaBenchHudText();
+  }
+
+  function exitPlazaBench(placeOutside = true): void {
+    if (playerPlazaBenchSeatIndex < 0) return;
+    const actor = rabbits[activeIndex];
+    const wasSleeping = playerPlazaBenchSleeping;
+    const seat = village.plazaBench.seats[playerPlazaBenchSeatIndex] ?? village.plazaBench.seats[0];
+    playerPlazaBenchSeatIndex = -1;
+    playerPlazaBenchSleeping = false;
+    playerBenchCloudTimer = 0;
+    actor.doll.setSelected(true);
+    actor.doll.root.rotation.set(0, village.plazaBench.yaw, 0);
+    if (placeOutside) {
+      const standPos = wasSleeping ? village.plazaBench.sleepStandPos : seat.standPos;
+      actor.doll.root.position.copy(standPos);
+      resolveCircleCollisions(actor.doll.root.position, 0.5, village.colliders);
+      actor.doll.root.position.y = getTerrainHeight(
+        actor.doll.root.position.x,
+        actor.doll.root.position.z
+      );
+    }
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    updatePlazaBenchHudText();
+  }
+
+  function togglePlazaBench(): void {
+    if (playerPlazaBenchSeatIndex >= 0) {
+      exitPlazaBench(true);
+    } else if (nearPlazaBench) {
+      enterPlazaBench();
+    }
+  }
+
+  function inviteBunnyToPlazaBench(): void {
+    if (playerPlazaBenchSleeping || getPlazaBenchNpcSleeper() !== null) return;
+    if (playerPlazaBenchSeatIndex < 0 && !nearPlazaBench) return;
+    let openIdx = -1;
+    for (const seat of village.plazaBench.seats) {
+      if (playerPlazaBenchSeatIndex === seat.index) continue;
+      if (getPlazaBenchSeatNpcOccupant(seat.index) === null) {
+        openIdx = seat.index;
+        break;
+      }
+    }
+    if (openIdx < 0) {
+      updatePlazaBenchHudText();
+      return;
+    }
+
+    let best: RabbitActor | null = null;
+    let bestScore = Infinity;
+    const targetSeat = village.plazaBench.seats[openIdx];
+    const benchHasSomeone =
+      playerPlazaBenchSeatIndex >= 0 ||
+      rabbits.some((r, idx) => idx !== activeIndex && r.plazaBenchState !== 'none');
+
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (
+        r.staysAtHome ||
+        r.talkingToPlayer ||
+        r.photoPoseActive ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.isOnFerrisWheel ||
+        r.isRepairingLamp ||
+        r.isReplacingBbqFood ||
+        r.isInStallEvent ||
+        r.isInCatwalkEvent ||
+        r.vehicleTransition !== null ||
+        r.inRingMatch ||
+        r.knockedDownTimer > 0 ||
+        r.plazaBenchState !== 'none'
+      ) {
+        continue;
+      }
+      // If someone is already sitting, invite a sitting buddy (not Sleepy who wants the whole bench to nap!)
+      if (benchHasSomeone && isSleepyBunny(r)) continue;
+      const dist = Math.hypot(
+        r.doll.root.position.x - targetSeat.standPos.x,
+        r.doll.root.position.z - targetSeat.standPos.z
+      );
+      const busyPenalty =
+        r.bbqState !== 'none' || r.parkState !== 'none' || r.pondState !== 'none' ? 18 : 0;
+      const score = dist + busyPenalty;
+      if (score < bestScore) {
+        bestScore = score;
+        best = r;
+      }
+    }
+    if (!best) return;
+
+    cancelNpcBbq(best);
+    cancelNpcPark(best);
+    cancelNpcPond(best);
+    cancelNpcMulledWine(best);
+    cancelNpcClothingStall(best);
+    clearInteraction(best, false);
+    best.plazaBenchState = 'walking';
+    best.plazaBenchSeatIndex = isSleepyBunny(best) ? 0 : openIdx;
+    best.plazaBenchTimer = isSleepyBunny(best) ? 24.0 : 18.0;
+    best.plazaBenchInvited = true;
+    const tr = t().plazaBench;
+    const lines = isSleepyBunny(best) ? tr.sleepLines : tr.inviteLines;
+    best.dialogueCloud.showTemporaryLine(lines[Math.floor(Math.random() * lines.length)], 3.4);
+    updatePlazaBenchHudText();
+  }
+
+  benchToggleBtn.addEventListener('click', togglePlazaBench);
+  benchInviteBtn.addEventListener('click', inviteBunnyToPlazaBench);
+
   // --- Autonomous NPC Playground AI (seesaw pumping, outside swing pushing to 360°, spinner speeding) ---
   const npcSeesawPumpCooldowns = [2.5 + Math.random() * 3.5, 2.5 + Math.random() * 3.5];
   const npcSeesawBurstRemaining = [0, 0];
@@ -6343,6 +6673,7 @@ function init(): void {
       actor.knockedDownTimer <= 0 &&
       actor.interactionMode === 'none' &&
       actor.bbqState === 'none' &&
+      actor.plazaBenchState === 'none' &&
       actor.parkState === 'none' &&
       actor.kungfuPose === 'none' &&
       actor.flyTimer <= 0
@@ -6652,6 +6983,23 @@ function init(): void {
       prevActor.isGrounded = true;
       updateSeesawHudText();
     }
+    // Keep the previous rabbit sitting or napping on the sunny plaza wooden bench as an NPC when switching away!
+    if (playerPlazaBenchSeatIndex >= 0 && index !== activeIndex) {
+      const keptIdx = playerPlazaBenchSeatIndex;
+      const keptSleeping = playerPlazaBenchSleeping;
+      playerPlazaBenchSeatIndex = -1;
+      playerPlazaBenchSleeping = false;
+      playerBenchCloudTimer = 0;
+      prevActor.plazaBenchState = keptSleeping ? 'sleeping' : 'sitting';
+      prevActor.plazaBenchSeatIndex = keptIdx;
+      prevActor.plazaBenchTimer = keptSleeping ? 36.0 : 24.0;
+      prevActor.plazaBenchCooldown = 0;
+      prevActor.plazaBenchInvited = false;
+      prevActor.velocity.set(0, 0, 0);
+      prevActor.verticalVelocity = 0;
+      prevActor.isGrounded = true;
+      updatePlazaBenchHudText();
+    }
     playerSpinnerKnockedTimer = 0;
     playerSpinnerCloudTimer = 0;
     playerSlidePhase = 'none';
@@ -6754,10 +7102,33 @@ function init(): void {
         return;
       }
     }
+    if (targetActor.plazaBenchState === 'sitting' || targetActor.plazaBenchState === 'sleeping') {
+      const wasSleeping = targetActor.plazaBenchState === 'sleeping';
+      const benchSeatIdx = targetActor.plazaBenchSeatIndex >= 0 ? targetActor.plazaBenchSeatIndex : 0;
+      cancelNpcPlazaBench(targetActor);
+      playerPlazaBenchSeatIndex = benchSeatIdx;
+      playerPlazaBenchSleeping = wasSleeping;
+      activeIndex = index;
+      rabbits.forEach((actor) => actor.doll.setSelected(false));
+      pillButtons.forEach((btn, idx) => btn.classList.toggle('active', idx === activeIndex));
+      if (wasSleeping) {
+        placeActorSleepingOnPlazaBench(targetActor);
+      } else {
+        placeActorOnPlazaBenchSeat(targetActor, benchSeatIdx);
+      }
+      updatePlazaBenchHudText();
+      updateInventoryHud();
+      backpackModal.refresh();
+      clothingShopModal.close();
+      return;
+    }
     activeIndex = index;
     rabbits.forEach((actor, idx) => {
       actor.doll.setSelected(
-        idx === activeIndex && playerSwingSeatIndex < 0 && playerSeesawSeatIndex < 0
+        idx === activeIndex &&
+          playerSwingSeatIndex < 0 &&
+          playerSeesawSeatIndex < 0 &&
+          playerPlazaBenchSeatIndex < 0
       );
     });
     pillButtons.forEach((btn, idx) => {
@@ -6767,6 +7138,7 @@ function init(): void {
       followCamera.followBackYaw(getActiveFacingYaw(), 0, true);
     }
     updateFerrisHudText();
+    updatePlazaBenchHudText();
     updateInventoryHud();
     backpackModal.refresh();
     clothingShopModal.close();
@@ -6797,6 +7169,7 @@ function init(): void {
     if (playerBusRole === 'driver') return bus.root.rotation.y;
     if (playerSwingSeatIndex >= 0) return village.swingSet.seats[playerSwingSeatIndex].yaw;
     if (playerSeesawSeatIndex >= 0) return village.seesaw.seats[playerSeesawSeatIndex].yaw;
+    if (playerPlazaBenchSeatIndex >= 0) return village.plazaBench.yaw;
     return rabbits[activeIndex].doll.root.rotation.y;
   }
 
@@ -7369,6 +7742,7 @@ function init(): void {
     updateSpinnerHudText();
     updateSwingHudText();
     updateSeesawHudText();
+    updatePlazaBenchHudText();
     updateCarHudText();
     updateBikeHudText();
     updateBusHudText();
@@ -7416,6 +7790,7 @@ function init(): void {
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
       playerSeesawSeatIndex === -1 &&
+      playerPlazaBenchSeatIndex === -1 &&
       !isPlayerOnFerrisWheel() &&
       playerSpinnerKnockedTimer <= 0
   );
@@ -7661,6 +8036,8 @@ function init(): void {
         toggleSwing();
       } else if (playerSeesawSeatIndex >= 0 || nearSitSeesawIndex >= 0) {
         toggleSeesaw();
+      } else if (playerPlazaBenchSeatIndex >= 0 || nearPlazaBench) {
+        togglePlazaBench();
       } else if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
         toggleFerrisWheel();
       } else if (nearBoxingRingRaid) {
@@ -7679,6 +8056,8 @@ function init(): void {
         inviteBunnyToSwing();
       } else if (playerSeesawSeatIndex >= 0 || nearSitSeesawIndex >= 0) {
         inviteBunnyToSeesaw();
+      } else if (playerPlazaBenchSeatIndex >= 0 || nearPlazaBench) {
+        inviteBunnyToPlazaBench();
       } else if (nearMulledWineStall || playerMulledWineState !== 'none') {
         inviteBunnyToMulledWine();
       } else if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
@@ -7722,6 +8101,8 @@ function init(): void {
       } else if (nearGymDummyIndex >= 0) {
         gymInterior.triggerDummyHit(nearGymDummyIndex, 'kick', 1.15);
       }
+    } else if (e.code === 'Escape' && !e.repeat && playerPlazaBenchSeatIndex >= 0) {
+      exitPlazaBench(true);
     } else if (e.code === 'Escape' && !e.repeat && isFishing) {
       stopFishing();
     } else if (e.code === 'KeyH' && !e.repeat) {
@@ -7899,6 +8280,7 @@ function init(): void {
       spinnerPromptEl.classList.add('hidden');
       swingPromptEl.classList.add('hidden');
       seesawPromptEl.classList.add('hidden');
+      benchPromptEl.classList.add('hidden');
       followCamera.dizzyAmount = 0;
       dizzyVignetteEl.style.opacity = '0';
       carPromptEl.classList.add('hidden');
@@ -9179,6 +9561,24 @@ function init(): void {
         justLanded: false,
         sitting: !isSeesawAirborne,
       });
+    } else if (playerPlazaBenchSeatIndex >= 0) {
+      // Relaxing (or 訓覺兔 napping!) on the sunny wooden bench in the village plaza!
+      if (playerPlazaBenchSleeping) {
+        placeActorSleepingOnPlazaBench(activeActor);
+      } else {
+        placeActorOnPlazaBenchSeat(activeActor, playerPlazaBenchSeatIndex);
+      }
+      activeActor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 0,
+        maxSpeed: 4.5,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+        sitting: !playerPlazaBenchSleeping,
+        sleeping: playerPlazaBenchSleeping,
+      });
     } else if (playerSlidePhase !== 'none') {
       // Player bunny is climbing up the wooden stairs (梯級) and sliding down the pink chute!
       const sp = village.slidePath;
@@ -9451,6 +9851,7 @@ function init(): void {
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
       playerSeesawSeatIndex === -1 &&
+      playerPlazaBenchSeatIndex === -1 &&
       !isPlayerOnFerrisWheel() &&
       playerSpinnerKnockedTimer <= 0
     ) {
@@ -9480,6 +9881,7 @@ function init(): void {
       playerSpinnerSeatIndex >= 0 ||
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
+      playerPlazaBenchSeatIndex >= 0 ||
       isPlayerOnFerrisWheel();
 
     // Bus proximity prompt
@@ -9727,6 +10129,7 @@ function init(): void {
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
       playerSeesawSeatIndex === -1 &&
+      playerPlazaBenchSeatIndex === -1 &&
       !isPlayerOnFerrisWheel() &&
       playerSpinnerKnockedTimer <= 0 &&
       !nearCar &&
@@ -9776,6 +10179,7 @@ function init(): void {
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
       playerSeesawSeatIndex === -1 &&
+      playerPlazaBenchSeatIndex === -1 &&
       !isPlayerOnFerrisWheel() &&
       playerSpinnerKnockedTimer <= 0 &&
       !nearCar &&
@@ -9803,6 +10207,49 @@ function init(): void {
       updateSeesawHudText();
     }
     seesawPromptEl.classList.toggle('hidden', !showSeesawPrompt);
+
+    // Sunny plaza wooden bench (廣場木凳) proximity — sit to chill, or nap lengthwise if 訓覺兔!
+    const distToBench = Math.hypot(
+      activePos.x - village.plazaBench.center.x,
+      activePos.z - village.plazaBench.center.z
+    );
+    const prevNearPlazaBench = nearPlazaBench;
+    nearPlazaBench =
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !isRoasting &&
+      !isFishing &&
+      playerSlidePhase === 'none' &&
+      !onPlaygroundRide &&
+      playerSpinnerKnockedTimer <= 0 &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq &&
+      !nearPond &&
+      !nearSpinner &&
+      !nearSwing &&
+      !nearSeesaw &&
+      distToBench < 3.4;
+    const showBenchPrompt =
+      !isWeddingPhotoActive && !isTalking && (playerPlazaBenchSeatIndex >= 0 || nearPlazaBench);
+    if (showBenchPrompt) {
+      plazaBenchHudRefreshTimer -= dt;
+      if (nearPlazaBench !== prevNearPlazaBench || plazaBenchHudRefreshTimer <= 0) {
+        updatePlazaBenchHudText();
+        plazaBenchHudRefreshTimer = 0.25;
+      }
+    } else {
+      plazaBenchHudRefreshTimer = 0;
+    }
+    benchPromptEl.classList.toggle('hidden', !showBenchPrompt);
+    if (playerBenchCloudTimer > 0) {
+      playerBenchCloudTimer = Math.max(0, playerBenchCloudTimer - dt);
+    }
 
     // London Eye Ferris Wheel ("兔兔之眼 摩天輪") proximity — board/exit, control speed, or call all rabbits sequentially!
     const distToFerris = Math.min(
@@ -9912,6 +10359,7 @@ function init(): void {
       playerSpinnerSeatIndex === -1 &&
       playerSwingSeatIndex === -1 &&
       playerSeesawSeatIndex === -1 &&
+      playerPlazaBenchSeatIndex === -1 &&
       !isPlayerOnFerrisWheel() &&
       playerSpinnerKnockedTimer <= 0 &&
       !playerBusyTransition &&
@@ -10018,7 +10466,10 @@ function init(): void {
       mulledWineSpots,
       !village.christmasStall.isBroken(),
       clothingStallSellerSpot,
-      clothingStallBrowseSpots
+      clothingStallBrowseSpots,
+      village.plazaBench,
+      playerPlazaBenchSeatIndex,
+      playerPlazaBenchSleeping
     );
 
     if (dojoRaidEvent.isActive()) {
@@ -10092,7 +10543,8 @@ function init(): void {
             {
               tossDuckFood: village.tossDuckFood,
               spawnPondRipple: village.spawnPondRipple,
-            }
+            },
+            village.plazaBench
           );
         }
       }
@@ -10111,7 +10563,8 @@ function init(): void {
           !thorScarf.isActiveFor(actor) &&
           !actor.photoPoseActive &&
           playerSpinnerCloudTimer <= 0 &&
-          playerPondCloudTimer <= 0) ||
+          playerPondCloudTimer <= 0 &&
+          playerBenchCloudTimer <= 0) ||
         actor.talkingToPlayer ||
         isPolaroidOpen();
       actor.dialogueCloud.update(
@@ -10128,6 +10581,7 @@ function init(): void {
     const cancelRoutines = (actor: RabbitActor) => {
       lampRepair.cancel(actor);
       bbqReplace.cancel(actor);
+      cancelNpcPlazaBench(actor, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
     };
     stallEvent.update(dt, activeActor, cancelRoutines);
     catwalkEvent.update(dt, activeActor, isWeddingPhotoActive, cancelRoutines);
@@ -10139,7 +10593,17 @@ function init(): void {
       rabbits,
       activeIndex,
       isDriving || isBiking || onBusAsPlayer,
-      isRoasting || isFishing || playerSpinnerSeatIndex >= 0 || playerSwingSeatIndex >= 0 || playerSeesawSeatIndex >= 0
+      isRoasting ||
+        isFishing ||
+        playerSpinnerSeatIndex >= 0 ||
+        playerSwingSeatIndex >= 0 ||
+        playerSeesawSeatIndex >= 0 ||
+        playerPlazaBenchSeatIndex >= 0
+    );
+
+    // Sync floating 'Zzz' sprites above the plaza wooden bench whenever 訓覺兔 is napping on it!
+    village.plazaBench.setSleeping(
+      playerPlazaBenchSleeping || rabbits.some((r) => r.plazaBenchState === 'sleeping')
     );
 
     // --- Vehicle Physical Space & Launch-Into-The-Air Collisions ---
@@ -10274,6 +10738,7 @@ function init(): void {
               if (playerSpinnerSeatIndex >= 0) exitSpinner(false);
               if (playerSwingSeatIndex >= 0) exitSwing(false);
               if (playerSeesawSeatIndex >= 0) exitSeesaw(false);
+              if (playerPlazaBenchSeatIndex >= 0) exitPlazaBench(false);
               actor.velocity.set(0, 0, 0);
               actor.knockVelocity.set(hitDirX * launchSpeed, 0, hitDirZ * launchSpeed);
               actor.verticalVelocity = 12.5 + v.tier * 1.2;
@@ -10284,6 +10749,7 @@ function init(): void {
             } else if (actor.knockedDownTimer <= 0.4) {
               cancelNpcBbq(actor);
               cancelNpcPond(actor);
+              cancelNpcPlazaBench(actor);
               actor.knockVelocity.set(hitDirX * launchSpeed, 0, hitDirZ * launchSpeed);
               actor.verticalVelocity = 12.0 + v.tier * 1.4;
               actor.isGrounded = false;

@@ -19,6 +19,7 @@ import {
   type DuckFoodOutcome,
   type ParkPlaySpot,
   type ParkSpotKind,
+  type PlazaBenchData,
   type SlidePathData,
 } from '../world/CottageVillage';
 
@@ -397,6 +398,12 @@ export interface RabbitActor {
   bbqSeatIndex: number;
   bbqTimer: number;
   bbqCooldown: number;
+  // Autonomous sunny plaza wooden bench (sit for normal bunnies, nap for 訓覺兔!)
+  plazaBenchState: 'none' | 'walking' | 'sitting' | 'sleeping';
+  plazaBenchSeatIndex: number;
+  plazaBenchTimer: number;
+  plazaBenchCooldown: number;
+  plazaBenchInvited: boolean;
   parkState: 'none' | 'walking' | 'playing';
   parkSpotKind: ParkSpotKind;
   parkSpotTarget: THREE.Vector3;
@@ -557,6 +564,11 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       bbqSeatIndex: -1,
       bbqTimer: 0,
       bbqCooldown: 2.5 + idx * 2.2,
+      plazaBenchState: 'none',
+      plazaBenchSeatIndex: -1,
+      plazaBenchTimer: 0,
+      plazaBenchCooldown: config.id === 'bluebell' ? 4.5 : 8.5 + idx * 2.1,
+      plazaBenchInvited: false,
       parkState: 'none',
       parkSpotKind: 'trampoline',
       parkSpotTarget: new THREE.Vector3(),
@@ -709,6 +721,32 @@ export function cancelNpcClothingStall(actor: RabbitActor): void {
     actor.clothingStallLineTimer = 0;
     actor.clothingStallCooldown = 14 + Math.random() * 14;
     actor.clothingStallServingPlayer = false;
+  }
+}
+
+export function cancelNpcPlazaBench(
+  actor: RabbitActor,
+  standPos?: THREE.Vector3,
+  faceYaw?: number
+): void {
+  if (actor.plazaBenchState !== 'none') {
+    const wasOnBench =
+      actor.plazaBenchState === 'sitting' || actor.plazaBenchState === 'sleeping';
+    actor.plazaBenchState = 'none';
+    actor.plazaBenchSeatIndex = -1;
+    actor.plazaBenchTimer = 0;
+    actor.plazaBenchInvited = false;
+    actor.plazaBenchCooldown =
+      actor.doll.config.id === 'bluebell'
+        ? 14 + Math.random() * 10
+        : 18 + Math.random() * 14;
+    if (wasOnBench && standPos) {
+      actor.doll.root.position.copy(standPos);
+      actor.doll.root.position.y = getTerrainHeight(standPos.x, standPos.z);
+      if (faceYaw !== undefined) {
+        actor.doll.root.rotation.set(0, faceYaw, 0);
+      }
+    }
   }
 }
 
@@ -865,6 +903,8 @@ export function resolveRabbitCollisions(
       (a.staysAtHome && i !== activeIndex) ||
       a.photoPoseActive ||
       a.bbqState === 'roasting' ||
+      a.plazaBenchState === 'sitting' ||
+      a.plazaBenchState === 'sleeping' ||
       a.clothingStallState === 'selling' ||
       (a.parkState === 'playing' && a.parkSeatObject !== null) ||
       (i === activeIndex && playerRoasting);
@@ -895,6 +935,8 @@ export function resolveRabbitCollisions(
         (b.staysAtHome && j !== activeIndex) ||
         b.photoPoseActive ||
         b.bbqState === 'roasting' ||
+        b.plazaBenchState === 'sitting' ||
+        b.plazaBenchState === 'sleeping' ||
         b.clothingStallState === 'selling' ||
         (b.parkState === 'playing' && b.parkSeatObject !== null) ||
         (j === activeIndex && playerRoasting);
@@ -948,7 +990,10 @@ export function updateRabbitInteractions(
   mulledWineSpots?: THREE.Vector3[],
   stallIntact = true,
   clothingStallSellerSpot?: THREE.Vector3,
-  clothingStallBrowseSpots?: THREE.Vector3[]
+  clothingStallBrowseSpots?: THREE.Vector3[],
+  plazaBench?: PlazaBenchData,
+  playerPlazaBenchSeatIndex = -1,
+  playerPlazaBenchSleeping = false
 ): void {
   // Cancel interaction / BBQ / Park if participant became player-controlled
   const activeActor = rabbits[activeIndex];
@@ -970,6 +1015,9 @@ export function updateRabbitInteractions(
     }
     if (activeActor.clothingStallState !== 'none') {
       cancelNpcClothingStall(activeActor);
+    }
+    if (activeActor.plazaBenchState !== 'none') {
+      cancelNpcPlazaBench(activeActor);
     }
     if (activeActor.noelPourTimer > 0) {
       activeActor.noelPourTimer = 0;
@@ -1010,6 +1058,9 @@ export function updateRabbitInteractions(
     if (r.clothingStallCooldown > 0) {
       r.clothingStallCooldown = Math.max(0, r.clothingStallCooldown - dt);
     }
+    if (r.plazaBenchCooldown > 0) {
+      r.plazaBenchCooldown = Math.max(0, r.plazaBenchCooldown - dt);
+    }
     if (!stallIntact) {
       if (r.mulledWineState !== 'none') cancelNpcMulledWine(r);
       if (r.noelPourTimer > 0) {
@@ -1029,6 +1080,7 @@ export function updateRabbitInteractions(
           cancelNpcPond(r);
           cancelNpcMulledWine(r);
           cancelNpcClothingStall(r);
+          cancelNpcPlazaBench(r, plazaBench?.sleepStandPos, plazaBench?.yaw);
           r.laiseeTimer = 0;
           r.laiseeTargetPos = null;
           r.chapelPhotoCallTimer = 1.6 + Math.random() * 2.5;
@@ -1206,6 +1258,7 @@ export function updateRabbitInteractions(
         r.pondState !== 'none' ||
         r.mulledWineState !== 'none' ||
         r.clothingStallState !== 'none' ||
+        r.plazaBenchState !== 'none' ||
         r.parkCooldown > 0
       ) {
         continue;
@@ -1272,6 +1325,7 @@ export function updateRabbitInteractions(
         r.pondState !== 'none' ||
         r.mulledWineState !== 'none' ||
         r.clothingStallState !== 'none' ||
+        r.plazaBenchState !== 'none' ||
         r.bbqCooldown > 0
       ) {
         continue;
@@ -1329,6 +1383,7 @@ export function updateRabbitInteractions(
         r.pondState !== 'none' ||
         r.mulledWineState !== 'none' ||
         r.clothingStallState !== 'none' ||
+        r.plazaBenchState !== 'none' ||
         r.pondCooldown > 0
       ) {
         continue;
@@ -1392,6 +1447,7 @@ export function updateRabbitInteractions(
         r.pondState !== 'none' ||
         r.mulledWineState !== 'none' ||
         r.clothingStallState !== 'none' ||
+        r.plazaBenchState !== 'none' ||
         r.mulledWineCooldown > 0
       ) {
         continue;
@@ -1477,7 +1533,8 @@ export function updateRabbitInteractions(
             r.parkState !== 'none' ||
             r.pondState !== 'none' ||
             r.mulledWineState !== 'none' ||
-            r.clothingStallState !== 'none'
+            r.clothingStallState !== 'none' ||
+            r.plazaBenchState !== 'none'
           ) {
             continue;
           }
@@ -1552,6 +1609,7 @@ export function updateRabbitInteractions(
           r.pondState !== 'none' ||
           r.mulledWineState !== 'none' ||
           r.clothingStallState !== 'none' ||
+          r.plazaBenchState !== 'none' ||
           r.clothingStallCooldown > 0
         ) {
           continue;
@@ -1578,6 +1636,120 @@ export function updateRabbitInteractions(
       for (const r of rabbits) {
         if (r.clothingStallState === 'walkingToBrowse' || r.clothingStallState === 'browsing') {
           cancelNpcClothingStall(r);
+        }
+      }
+    }
+  }
+
+  // Let idle non-controlled bunnies sit on the sunny plaza wooden bench (and 訓覺兔 stretches out to nap!)
+  if (plazaBench && plazaBench.seats.length > 0) {
+    let someoneSleepingOrHeadingToSleep = playerPlazaBenchSleeping;
+    const usedBenchSeats = new Set<number>();
+    if (playerPlazaBenchSeatIndex >= 0 && !playerPlazaBenchSleeping) {
+      usedBenchSeats.add(playerPlazaBenchSeatIndex);
+    }
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (r.plazaBenchState === 'none') continue;
+      if (
+        r.talkingToPlayer ||
+        r.photoPoseActive ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.isOnFerrisWheel ||
+        r.isRepairingLamp ||
+        r.isReplacingBbqFood ||
+        r.isInStallEvent ||
+        r.isInCatwalkEvent ||
+        r.vehicleTransition !== null ||
+        r.inRingMatch ||
+        r.knockedDownTimer > 0
+      ) {
+        const standPos =
+          r.plazaBenchState === 'sleeping'
+            ? plazaBench.sleepStandPos
+            : plazaBench.seats[r.plazaBenchSeatIndex]?.standPos ?? plazaBench.sleepStandPos;
+        cancelNpcPlazaBench(r, standPos, plazaBench.yaw);
+        continue;
+      }
+      if (r.plazaBenchState === 'sleeping' || r.doll.config.id === 'bluebell') {
+        someoneSleepingOrHeadingToSleep = true;
+      } else if (r.plazaBenchSeatIndex >= 0) {
+        usedBenchSeats.add(r.plazaBenchSeatIndex);
+      }
+    }
+
+    const totalBenchUsers =
+      (playerPlazaBenchSeatIndex >= 0 ? 1 : 0) +
+      usedBenchSeats.size +
+      (someoneSleepingOrHeadingToSleep && !playerPlazaBenchSleeping ? 1 : 0);
+
+    if (!someoneSleepingOrHeadingToSleep && usedBenchSeats.size < plazaBench.seats.length) {
+      const startIdx = Math.floor(Math.random() * rabbits.length);
+      for (let k = 0; k < rabbits.length; k++) {
+        const i = (startIdx + k) % rabbits.length;
+        if (i === activeIndex) continue;
+        const r = rabbits[i];
+        if (
+          r.staysAtHome ||
+          r.talkingToPlayer ||
+          r.photoPoseActive ||
+          r.chapelDutyActive ||
+          r.isNpcDriving ||
+          r.isNpcBiking ||
+          r.isOnBus ||
+          r.isOnFerrisWheel ||
+          r.isRepairingLamp ||
+          r.isReplacingBbqFood ||
+          r.isInStallEvent ||
+          r.isInCatwalkEvent ||
+          r.vehicleTransition !== null ||
+          r.inRingMatch ||
+          r.knockedDownTimer > 0 ||
+          r.interactionMode !== 'none' ||
+          r.bbqState !== 'none' ||
+          r.parkState !== 'none' ||
+          r.pondState !== 'none' ||
+          r.mulledWineState !== 'none' ||
+          r.clothingStallState !== 'none' ||
+          r.plazaBenchState !== 'none' ||
+          r.plazaBenchCooldown > 0
+        ) {
+          continue;
+        }
+        // Only send bunnies who are reasonably near the plaza so the bench stays naturally active
+        const distToBench = Math.hypot(
+          r.doll.root.position.x - plazaBench.center.x,
+          r.doll.root.position.z - plazaBench.center.z
+        );
+        if (distToBench > (r.doll.config.id === 'bluebell' ? 22 : 14)) continue;
+
+        if (r.doll.config.id === 'bluebell') {
+          // 訓覺兔 needs the full bench to stretch out and sleep!
+          if (totalBenchUsers > 0 || usedBenchSeats.size > 0) continue;
+          r.plazaBenchState = 'walking';
+          r.plazaBenchSeatIndex = 0;
+          r.plazaBenchTimer = 18 + Math.random() * 10;
+          r.plazaBenchInvited = false;
+          someoneSleepingOrHeadingToSleep = true;
+          break;
+        } else {
+          let openSeat = -1;
+          for (let s = 0; s < plazaBench.seats.length; s++) {
+            if (!usedBenchSeats.has(s)) {
+              openSeat = s;
+              break;
+            }
+          }
+          if (openSeat === -1) break;
+          usedBenchSeats.add(openSeat);
+          r.plazaBenchState = 'walking';
+          r.plazaBenchSeatIndex = openSeat;
+          r.plazaBenchTimer = 11 + Math.random() * 7;
+          r.plazaBenchInvited = false;
+          break;
         }
       }
     }
@@ -1635,6 +1807,7 @@ export function updateRabbitInteractions(
       !a.inRingMatch &&
       a.ringState === 'none' &&
       a.bbqState === 'none' &&
+      a.plazaBenchState === 'none' &&
       a.interactionMode === 'none' &&
       a.laiseeTimer <= 0 &&
       a.laiseeCooldown <= 0
@@ -1696,6 +1869,7 @@ export function updateRabbitInteractions(
       a.pondState !== 'none' ||
       a.mulledWineState !== 'none' ||
       a.clothingStallState !== 'none' ||
+      a.plazaBenchState !== 'none' ||
       a.laiseeTimer > 0 ||
       a.knockedDownTimer > 0 ||
       a.pushTimer > 0 ||
@@ -1726,6 +1900,7 @@ export function updateRabbitInteractions(
         b.pondState !== 'none' ||
         b.mulledWineState !== 'none' ||
         b.clothingStallState !== 'none' ||
+        b.plazaBenchState !== 'none' ||
         b.laiseeTimer > 0 ||
         b.knockedDownTimer > 0 ||
         b.pushTimer > 0 ||
@@ -2090,7 +2265,8 @@ export function updateAutonomousRabbit(
   slidePath?: SlidePathData,
   thorStrike = false,
   playerPos?: THREE.Vector3,
-  pondCallbacks?: PondActivityCallbacks
+  pondCallbacks?: PondActivityCallbacks,
+  plazaBench?: PlazaBenchData
 ): void {
   const pos = actor.doll.root.position;
   if (actor.talkingToPlayer) {
@@ -2259,6 +2435,7 @@ export function updateAutonomousRabbit(
   if (
     isKungFuMaster &&
     actor.bbqState === 'none' &&
+    actor.plazaBenchState === 'none' &&
     actor.pondState === 'none' &&
     actor.mulledWineState === 'none' &&
     actor.clothingStallState === 'none' &&
@@ -2650,6 +2827,58 @@ export function updateAutonomousRabbit(
     actor.bbqTimer -= dt;
     if (actor.bbqTimer <= 0) {
       cancelNpcBbq(actor);
+    }
+  } else if (actor.plazaBenchState === 'walking' && plazaBench) {
+    const isSleepy = actor.doll.config.id === 'bluebell';
+    const seat = plazaBench.seats[actor.plazaBenchSeatIndex] ?? plazaBench.seats[0];
+    const targetPos = isSleepy ? plazaBench.sleepStandPos : seat.standPos;
+    const dx = targetPos.x - pos.x;
+    const dz = targetPos.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.65) {
+      const tr = t();
+      const scale = actor.doll.config.scale ?? 1;
+      if (isSleepy) {
+        actor.plazaBenchState = 'sleeping';
+        plazaBench.getSleepPos(scale, pos);
+        actor.doll.root.rotation.set(0, plazaBench.sleepYaw, 0);
+        const sleepLines = tr.plazaBench.sleepLines;
+        actor.dialogueCloud.showTemporaryLine(
+          sleepLines[Math.floor(Math.random() * sleepLines.length)],
+          Math.min(actor.plazaBenchTimer, 5.2)
+        );
+      } else {
+        actor.plazaBenchState = 'sitting';
+        pos.set(seat.seatPos.x, seat.seatPos.y - 0.36 * scale, seat.seatPos.z);
+        actor.doll.root.rotation.set(0, seat.yaw, 0);
+        const sitLines = tr.plazaBench.sitLines;
+        actor.dialogueCloud.showTemporaryLine(
+          sitLines[Math.floor(Math.random() * sitLines.length)],
+          Math.min(actor.plazaBenchTimer, 4.6)
+        );
+      }
+      actor.plazaBenchInvited = false;
+    } else {
+      const speed = actor.plazaBenchInvited ? 3.4 : 2.4;
+      horizontalSpeed = speed;
+      stepRabbitTowardTarget(actor, targetPos.x, targetPos.z, speed, dt, 7, colliders);
+    }
+  } else if (actor.plazaBenchState === 'sitting' && plazaBench) {
+    const seat = plazaBench.seats[actor.plazaBenchSeatIndex] ?? plazaBench.seats[0];
+    const scale = actor.doll.config.scale ?? 1;
+    pos.set(seat.seatPos.x, seat.seatPos.y - 0.36 * scale, seat.seatPos.z);
+    actor.doll.root.rotation.set(0, seat.yaw, 0);
+    actor.plazaBenchTimer -= dt;
+    if (actor.plazaBenchTimer <= 0) {
+      cancelNpcPlazaBench(actor, seat.standPos, seat.yaw);
+    }
+  } else if (actor.plazaBenchState === 'sleeping' && plazaBench) {
+    const scale = actor.doll.config.scale ?? 1;
+    plazaBench.getSleepPos(scale, pos);
+    actor.doll.root.rotation.set(0, plazaBench.sleepYaw, 0);
+    actor.plazaBenchTimer -= dt;
+    if (actor.plazaBenchTimer <= 0) {
+      cancelNpcPlazaBench(actor, plazaBench.sleepStandPos, plazaBench.yaw);
     }
   } else if (actor.pondState === 'walkingFish' || actor.pondState === 'walkingFeed') {
     const dx = actor.pondSpotTarget.x - pos.x;
@@ -3051,8 +3280,13 @@ export function updateAutonomousRabbit(
     }
   }
 
+  const onPlazaBench =
+    actor.plazaBenchState === 'sitting' || actor.plazaBenchState === 'sleeping';
+
   // Keep outside obstacles
-  resolveCircleCollisions(pos, 0.45, colliders);
+  if (!onPlazaBench) {
+    resolveCircleCollisions(pos, 0.45, colliders);
+  }
 
   // Vertical hop, occasional NPC helicopter-ear flight, & terrain grounding
   const onSeatRide = actor.parkState === 'playing' && actor.parkSeatObject !== null;
@@ -3074,6 +3308,7 @@ export function updateAutonomousRabbit(
   // Occasionally spin ears like a helicopter and hover-glide for a few seconds!
   const canFly =
     actor.bbqState === 'none' &&
+    actor.plazaBenchState === 'none' &&
     actor.parkState === 'none' &&
     actor.pondState === 'none' &&
     actor.mulledWineState === 'none' &&
@@ -3115,7 +3350,7 @@ export function updateAutonomousRabbit(
   const isFlying = actor.flyTimer > 0;
   const isSeesawAirborne =
     onSeatRide && actor.parkSpotKind === 'seesaw' && actor.seesawBounceY > 0.08;
-  if (onSlide || onSeatRide || climbingRing) {
+  if (onSlide || onSeatRide || onPlazaBench || climbingRing) {
     actor.verticalVelocity = isSeesawAirborne ? actor.seesawBounceVy : 0;
     actor.isGrounded = !climbingRing && !isSeesawAirborne;
   } else if (isFlying) {
@@ -3155,12 +3390,14 @@ export function updateAutonomousRabbit(
     expression:
       (actor.parkState === 'walking' && actor.parkInvited) ||
       (actor.mulledWineState === 'walking' && actor.mulledWineInvited) ||
+      (actor.plazaBenchState === 'walking' && actor.plazaBenchInvited) ||
       actor.mulledWineState === 'waiting' ||
       (actor.clothingStallState === 'selling' && actor.doll.config.id !== 'velvet') ||
       actor.clothingStallState === 'browsing'
         ? 'happy'
         : undefined,
     roasting: actor.bbqState === 'roasting',
+    sleeping: actor.plazaBenchState === 'sleeping',
     fishing: actor.pondState === 'fishing',
     fishingBite: actor.pondState === 'fishing' && actor.pondBiteTimer > 0,
     fishingReeling: actor.pondState === 'fishing' && actor.pondDidCatch,
@@ -3173,7 +3410,7 @@ export function updateAutonomousRabbit(
     pushing: actor.pushTimer > 0,
     knockedDown: actor.knockedDownTimer > 0,
     sliding: actor.slidePhase === 'sliding',
-    sitting: onSeatRide && !isSeesawAirborne,
+    sitting: (onSeatRide && !isSeesawAirborne) || actor.plazaBenchState === 'sitting',
     thorStrike,
     dizzy: actor.dizzy,
   });

@@ -1065,6 +1065,92 @@ body,
   white-space: nowrap;
 }
 
+.bench-prompt {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(255, 250, 241, 0.94);
+  border: 1.5px solid rgba(206, 155, 102, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 26px rgba(138, 96, 52, 0.2);
+  z-index: 12;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.bench-prompt.sleep-mode {
+  background: rgba(244, 244, 255, 0.94);
+  border-color: rgba(136, 154, 218, 0.82);
+  box-shadow: 0 8px 26px rgba(78, 96, 168, 0.22);
+}
+
+.bench-prompt.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(8px);
+}
+
+.bench-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.bench-btn.hidden {
+  display: none;
+}
+
+.bench-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.bench-btn:active {
+  transform: scale(0.96);
+}
+
+.bench-btn.primary {
+  background: linear-gradient(135deg, #d89b62, #b57740);
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(173, 114, 58, 0.34);
+}
+
+.bench-prompt.sleep-mode .bench-btn.primary {
+  background: linear-gradient(135deg, #7793dc, #5a74c4);
+  box-shadow: 0 3px 10px rgba(90, 116, 196, 0.36);
+}
+
+.bench-btn.secondary {
+  background: rgba(255, 255, 255, 0.94);
+  color: #845428;
+  border: 1px solid rgba(196, 146, 94, 0.45);
+}
+
+.bench-status {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #845428;
+  padding-right: 4px;
+  white-space: nowrap;
+}
+
+.bench-prompt.sleep-mode .bench-status {
+  color: #4f63a8;
+}
+
 .spinner-btn.hidden {
   display: none;
 }
@@ -1072,6 +1158,7 @@ body,
 .spinner-btn:disabled,
 .swing-btn:disabled,
 .seesaw-btn:disabled,
+.bench-btn:disabled,
 .ferris-btn:disabled {
   opacity: 0.65;
   cursor: default;

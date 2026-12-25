@@ -462,11 +462,29 @@ interface LampBurstParticle {
   size: number;
 }
 
+export interface PlazaBenchSeatData {
+  index: number;
+  seatPos: THREE.Vector3;
+  standPos: THREE.Vector3;
+  yaw: number;
+}
+
+export interface PlazaBenchData {
+  center: THREE.Vector3;
+  yaw: number;
+  seats: PlazaBenchSeatData[];
+  sleepYaw: number;
+  sleepStandPos: THREE.Vector3;
+  getSleepPos: (scale?: number, out?: THREE.Vector3) => THREE.Vector3;
+  setSleeping: (sleeping: boolean) => void;
+}
+
 export interface VillageWorld {
   root: THREE.Group;
   colliders: CircleCollider[];
   lampPosts: readonly BreakableLampPost[];
   christmasStall: ChristmasStallController;
+  plazaBench: PlazaBenchData;
   bbqSpot: THREE.Vector3;
   bbqSeats: THREE.Vector3[];
   bbqGrill: BbqGrillController;
@@ -1094,7 +1112,8 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   }
 
   // 3. Village Plaza Details (Signpost, Bench, Stepping Stones)
-  buildPlazaProps(root, colliders);
+  const plazaBenchResult = buildPlazaProps(root, colliders);
+  const plazaBench = plazaBenchResult.plazaBench;
   const christmasStall = buildChristmasStall(root, colliders, (...args) => spawnLampBurst(...args));
   buildClothingStall(root, colliders);
 
@@ -1385,6 +1404,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     colliders,
     lampPosts,
     christmasStall,
+    plazaBench,
     bbqSpot: bbqResult.center,
     bbqSeats: bbqResult.seats,
     bbqGrill,
@@ -2065,6 +2085,9 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
           : 0.52 + bbqSmokeDarkness * 0.26;
         mat.opacity = Math.sin(cycle * Math.PI) * baseOpacity;
       }
+
+      // Floating 'Z' sleep sprites above the sunny plaza wooden bench when 訓覺兔 is napping!
+      plazaBenchResult.updateZzz(elapsed);
 
       // Gentle cottage chimney smoke puffs rising
       for (const puff of smokePuffs) {
@@ -3338,7 +3361,37 @@ function buildClothingStall(parent: THREE.Group, colliders: CircleCollider[]): v
   addStallCollider(3.45, 0.05, 0.85, 2.1);  // Mannequin & mirror
 }
 
-function buildPlazaProps(parent: THREE.Object3D, colliders: CircleCollider[]): void {
+function createBenchZzzSprite(): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.font = '800 68px "Nunito", "Segoe UI", sans-serif';
+  ctx.fillStyle = '#fff9f0';
+  ctx.strokeStyle = '#7e6a99';
+  ctx.lineWidth = 8;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.strokeText('Z', 64, 64);
+  ctx.fillText('Z', 64, 64);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.raycast = () => {};
+  return sprite;
+}
+
+function buildPlazaProps(
+  parent: THREE.Object3D,
+  colliders: CircleCollider[]
+): { plazaBench: PlazaBenchData; updateZzz: (elapsed: number) => void } {
   const woodMat = new THREE.MeshStandardMaterial({ color: '#a87952', roughness: 0.85 });
   const lightWoodMat = new THREE.MeshStandardMaterial({ color: '#d7b28a', roughness: 0.84 });
   const stoneMat = new THREE.MeshStandardMaterial({ color: '#d8d0c4', roughness: 0.94 });
@@ -3373,8 +3426,10 @@ function buildPlazaProps(parent: THREE.Object3D, colliders: CircleCollider[]): v
   const bench = new THREE.Group();
   const bx = -3.8;
   const bz = 2.6;
-  bench.position.set(bx, getTerrainHeight(bx, bz), bz);
-  bench.rotation.y = Math.PI * 0.28;
+  const baseY = getTerrainHeight(bx, bz);
+  const benchYaw = Math.PI * 0.28;
+  bench.position.set(bx, baseY, bz);
+  bench.rotation.y = benchYaw;
 
   const seat = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.56), lightWoodMat);
   seat.position.y = 0.48;
@@ -3397,6 +3452,79 @@ function buildPlazaProps(parent: THREE.Object3D, colliders: CircleCollider[]): v
   parent.add(bench);
   colliders.push({ x: bx, z: bz, radius: 1.05, height: 0.95 });
 
+  // Convert bench-local coordinates (lx along bench width, ly above baseY, lz forward from backrest) to world space
+  const cosY = Math.cos(benchYaw);
+  const sinY = Math.sin(benchYaw);
+  const benchLocalToWorld = (lx: number, ly: number, lz: number, out = new THREE.Vector3()): THREE.Vector3 => {
+    const wx = bx + lx * cosY + lz * sinY;
+    const wz = bz - lx * sinY + lz * cosY;
+    return out.set(wx, baseY + ly, wz);
+  };
+
+  // Top surface of wooden seat plank is y = 0.48 + 0.06 = 0.54
+  const SEAT_TOP_Y = 0.54;
+  const seats: PlazaBenchSeatData[] = [-0.46, 0.46].map((lx, index) => {
+    const seatPos = benchLocalToWorld(lx, SEAT_TOP_Y, 0.06);
+    const standPos = benchLocalToWorld(lx, 0, 1.58);
+    standPos.y = getTerrainHeight(standPos.x, standPos.z);
+    return {
+      index,
+      seatPos,
+      standPos,
+      yaw: benchYaw,
+    };
+  });
+
+  const sleepStandPos = benchLocalToWorld(0, 0, 1.62);
+  sleepStandPos.y = getTerrainHeight(sleepStandPos.x, sleepStandPos.z);
+  // Head lies toward bench-local -X, feet toward +X, face up to the sunny sky!
+  const sleepYaw = benchYaw + Math.PI / 2;
+  const getSleepPos = (scale = 0.88, out = new THREE.Vector3()): THREE.Vector3 => {
+    return benchLocalToWorld(0.86 * scale, SEAT_TOP_Y + 0.27 * scale, 0.06, out);
+  };
+
+  // Floating 'Z' sleep sprites above Sleepy Rabbit's head when napping on the bench
+  const zzzOrigin = benchLocalToWorld(-0.66, SEAT_TOP_Y + 0.58, 0.06);
+  const zzzSprites: Array<{ sprite: THREE.Sprite; phase: number }> = [];
+  for (let i = 0; i < 3; i++) {
+    const sp = createBenchZzzSprite();
+    sp.visible = false;
+    parent.add(sp);
+    zzzSprites.push({ sprite: sp, phase: i / 3 });
+  }
+  let benchSleeping = false;
+
+  const plazaBench: PlazaBenchData = {
+    center: new THREE.Vector3(bx, baseY, bz),
+    yaw: benchYaw,
+    seats,
+    sleepYaw,
+    sleepStandPos,
+    getSleepPos,
+    setSleeping(sleeping: boolean) {
+      benchSleeping = sleeping;
+    },
+  };
+
+  const updateZzz = (elapsed: number): void => {
+    for (const z of zzzSprites) {
+      if (!benchSleeping) {
+        z.sprite.visible = false;
+        continue;
+      }
+      z.sprite.visible = true;
+      const cycle = (elapsed * 0.45 + z.phase) % 1;
+      z.sprite.position.set(
+        zzzOrigin.x + Math.sin(elapsed * 2 + z.phase * 6) * 0.24,
+        zzzOrigin.y + cycle * 1.35,
+        zzzOrigin.z + Math.cos(elapsed * 1.6 + z.phase * 5) * 0.14
+      );
+      const s = 0.24 + cycle * 0.22;
+      z.sprite.scale.set(s, s, 1);
+      (z.sprite.material as THREE.SpriteMaterial).opacity = Math.sin(cycle * Math.PI) * 0.9;
+    }
+  };
+
   // Flat round stepping stones in the village plaza
   const stones = [
     [0, 0, 0.95],
@@ -3411,6 +3539,8 @@ function buildPlazaProps(parent: THREE.Object3D, colliders: CircleCollider[]): v
     stone.receiveShadow = true;
     parent.add(stone);
   }
+
+  return { plazaBench, updateZzz };
 }
 
 function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
