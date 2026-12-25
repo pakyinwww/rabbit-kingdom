@@ -68,7 +68,9 @@ body,
 .hud-left {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
+  min-width: 0;
   pointer-events: auto;
 }
 
@@ -81,32 +83,37 @@ body,
   order: 1;
 }
 
-.hud-left .lang-toggle {
+.hud-left #go-home-btn {
   order: 2;
 }
 
-.hud-left #back-lock-btn {
+.hud-left .lang-toggle {
   order: 3;
 }
 
-.hud-left #backpack-btn {
+.hud-left #back-lock-btn {
   order: 4;
 }
 
-.hud-left #equipment-btn {
+.hud-left #backpack-btn {
   order: 5;
 }
 
-.hud-left #settings-btn {
+.hud-left #equipment-btn {
   order: 6;
 }
 
-.hud-left #dialogue-log-mobile-btn {
+.hud-left #settings-btn {
   order: 7;
+}
+
+.hud-left #dialogue-log-mobile-btn {
+  order: 8;
 }
 
 .lang-toggle {
   display: inline-flex;
+  flex-shrink: 0;
   padding: 4px;
   border-radius: 999px;
   background: var(--glass-bg);
@@ -127,6 +134,7 @@ body,
   font-weight: 800;
   color: var(--text-muted);
   cursor: pointer;
+  white-space: nowrap;
   transition:
     background-color 0.16s ease,
     color 0.16s ease;
@@ -495,6 +503,7 @@ body,
   -webkit-backdrop-filter: blur(12px);
   box-shadow: var(--shadow-soft);
   pointer-events: auto;
+  flex-shrink: 0;
 }
 
 .title-dot {
@@ -511,6 +520,7 @@ body,
   font-weight: 800;
   letter-spacing: 0.01em;
   line-height: 1.15;
+  white-space: nowrap;
 }
 
 .title-card .subtitle {
@@ -518,6 +528,7 @@ body,
   font-weight: 600;
   color: var(--text-muted);
   margin-top: 1px;
+  white-space: nowrap;
 }
 
 .rabbit-switcher {
@@ -2857,6 +2868,7 @@ body,
   }
 
   .hud-left .title-card,
+  .hud-left #go-home-btn,
   .hud-left .lang-toggle,
   .hud-left #back-lock-btn,
   .hud-left #backpack-btn,
