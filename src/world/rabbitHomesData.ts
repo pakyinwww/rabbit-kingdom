@@ -1,4 +1,5 @@
 import { sampleRingRoadPoint } from './terrain';
+import type { BedDuvetPattern, SleepBlanketStyle } from '../textures/bedBlanketTextures';
 
 export type RabbitHomeArchStyle =
   | 'giantCabin'
@@ -76,6 +77,8 @@ export interface RabbitHomeSpec {
   rugColor: string;
   rugAccentColor: string;
   bedColor: string;
+  bedAccentColor: string;
+  bedPattern: BedDuvetPattern;
   /** 0..1 tendency to stay home longer / go home sooner (higher = more homebody). */
   homebodyBias: number;
   /** Whether this bunny can start already at home on initial load. */
@@ -134,6 +137,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#275669',
     rugAccentColor: '#e3c066',
     bedColor: '#3d748a',
+    bedAccentColor: '#e3c066',
+    bedPattern: 'plaid',
     homebodyBias: 0.65,
     hobbyAnim: 'sitting',
     yardAnim: 'sitting',
@@ -183,6 +188,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#8eb8d9',
     rugAccentColor: '#f5e19e',
     bedColor: '#98bdd8',
+    bedAccentColor: '#fff6e6',
+    bedPattern: 'floral',
     homebodyBias: 0.58,
     startHomeMode: 'yard',
     hobbyAnim: 'sitting',
@@ -232,6 +239,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#7ea4d1',
     rugAccentColor: '#c94343',
     bedColor: '#6690c2',
+    bedAccentColor: '#ffffff',
+    bedPattern: 'clouds',
     homebodyBias: 0.92,
     startHomeMode: 'inside',
     hobbyAnim: 'sleeping',
@@ -281,6 +290,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#c95b48',
     rugAccentColor: '#f2d399',
     bedColor: '#b85342',
+    bedAccentColor: '#fae4c8',
+    bedPattern: 'floral',
     homebodyBias: 0.5,
     hobbyAnim: 'pose',
     yardAnim: 'pose',
@@ -329,6 +340,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#b598ad',
     rugAccentColor: '#ffffff',
     bedColor: '#cbb0c3',
+    bedAccentColor: '#ffffff',
+    bedPattern: 'gingham',
     homebodyBias: 0.64,
     hobbyAnim: 'tidying',
     yardAnim: 'tidying',
@@ -377,6 +390,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#3b7a8c',
     rugAccentColor: '#e8c6be',
     bedColor: '#4c8fa1',
+    bedAccentColor: '#d7eef7',
+    bedPattern: 'floral',
     homebodyBias: 0.55,
     hobbyAnim: 'eating',
     yardAnim: 'eating',
@@ -425,6 +440,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#9ac5dc',
     rugAccentColor: '#a3a8db',
     bedColor: '#a3a8db',
+    bedAccentColor: '#9ac5dc',
+    bedPattern: 'stripes',
     homebodyBias: 0.52,
     hobbyAnim: 'typing',
     yardAnim: 'sitting',
@@ -473,6 +490,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#f2bfc8',
     rugAccentColor: '#fff9f2',
     bedColor: '#f2bfc8',
+    bedAccentColor: '#fff9f2',
+    bedPattern: 'polka',
     homebodyBias: 0.56,
     hobbyAnim: 'cooking',
     yardAnim: 'eating',
@@ -521,6 +540,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#e07a6c',
     rugAccentColor: '#24272b',
     bedColor: '#2d3138',
+    bedAccentColor: '#e07a6c',
+    bedPattern: 'stripes',
     homebodyBias: 0.54,
     hobbyAnim: 'pose',
     yardAnim: 'pose',
@@ -570,7 +591,9 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     interiorFloorStyle: 'marble',
     rugColor: '#efc2ca',
     rugAccentColor: '#f2d98c',
-    bedColor: '#fff6f8',
+    bedColor: '#f7dce2',
+    bedAccentColor: '#e8c468',
+    bedPattern: 'hearts',
     homebodyBias: 0.52,
     hobbyAnim: 'pose',
     yardAnim: 'laisee',
@@ -645,6 +668,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#69a69f',
     rugAccentColor: '#e87858',
     bedColor: '#e87858',
+    bedAccentColor: '#69a69f',
+    bedPattern: 'polka',
     homebodyBias: 0.52,
     hobbyAnim: 'kungfuKick',
     yardAnim: 'kungfuKick',
@@ -717,6 +742,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#2d3b52',
     rugAccentColor: '#c94356',
     bedColor: '#3a4b66',
+    bedAccentColor: '#f7f5f0',
+    bedPattern: 'gingham',
     homebodyBias: 0.68,
     startHomeMode: 'inside',
     hobbyAnim: 'typing',
@@ -766,6 +793,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#c96775',
     rugAccentColor: '#f6f0e4',
     bedColor: '#c96775',
+    bedAccentColor: '#f6f0e4',
+    bedPattern: 'hearts',
     homebodyBias: 0.56,
     hobbyAnim: 'repairing',
     yardAnim: 'sitting',
@@ -814,6 +843,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#23222b',
     rugAccentColor: '#f5a9bd',
     bedColor: '#24232d',
+    bedAccentColor: '#f5a9bd',
+    bedPattern: 'quilted',
     homebodyBias: 0.66,
     startHomeMode: 'yard',
     hobbyAnim: 'smoking',
@@ -863,6 +894,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#b51b42',
     rugAccentColor: '#fffaf4',
     bedColor: '#c43155',
+    bedAccentColor: '#f6d7c8',
+    bedPattern: 'polka',
     homebodyBias: 0.56,
     hobbyAnim: 'eating',
     yardAnim: 'eating',
@@ -911,6 +944,8 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     rugColor: '#bf1031',
     rugAccentColor: '#2d6b45',
     bedColor: '#bf1031',
+    bedAccentColor: '#2d6b45',
+    bedPattern: 'plaid',
     homebodyBias: 0.42,
     hobbyAnim: 'mulledWine',
     yardAnim: 'mulledWine',
@@ -982,6 +1017,15 @@ export const RABBIT_HOME_SPEC_BY_ID: Readonly<Record<string, RabbitHomeSpec>> = 
   }
   return map;
 })();
+
+export function getHomeBedBlanketStyle(spec: RabbitHomeSpec): SleepBlanketStyle {
+  return {
+    baseColor: spec.bedColor,
+    accentColor: spec.bedAccentColor,
+    pattern: spec.bedPattern,
+    cuffColor: '#fffaf2',
+  };
+}
 
 export function getRabbitHomeOwnerProfile(spec: RabbitHomeSpec, rabbitId: string) {
   const ov = spec.perOwnerOverrides?.[rabbitId];

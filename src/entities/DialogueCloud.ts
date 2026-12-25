@@ -154,6 +154,7 @@ export class DialogueCloud {
   private inPhotoMode = false;
   private isNight = false;
   private sideMode: DialogueCloudSide = 'top';
+  private verticalOffset = 0;
 
   constructor(rabbitId: string, accentHex: string, scale = 1, seed = 1) {
     this.rabbitId = rabbitId;
@@ -412,12 +413,16 @@ export class DialogueCloud {
     }
   }
 
+  public setVerticalOffset(offset: number): void {
+    this.verticalOffset = offset;
+  }
+
   private applyTransform(elapsed: number): void {
     const aspect = 512 / 220;
     const baseHeight = this.sideMode === 'top' ? 0.92 : 0.84;
     const s = this.currentScale;
     this.sprite.scale.set(baseHeight * aspect * s, baseHeight * s, 1);
-    const yBase = this.sideMode === 'top' ? this.baseY : this.baseY * 0.52;
+    const yBase = (this.sideMode === 'top' ? this.baseY : this.baseY * 0.52) + this.verticalOffset;
     this.sprite.position.y = yBase + Math.sin(elapsed * 2.4 + this.lineIndex) * 0.05;
     this.material.opacity = THREE.MathUtils.clamp(s * 1.15, 0, 1);
   }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { createFabricMaterial, IS_MOBILE } from '../config/performance';
 import type { CircleCollider, CottageInteriorStyle } from './CottageVillage';
+import { getBedDuvetTexture, WEST_COTTAGE_BED_STYLE } from '../textures/bedBlanketTextures';
 
 export interface DiningSeatSpot {
   index: number;
@@ -9,6 +10,8 @@ export interface DiningSeatSpot {
   standPos: THREE.Vector3;
   faceYaw: number;
 }
+
+export type LivingTvChannel = 'makeup' | 'aliens';
 
 export interface CottageInterior {
   root: THREE.Group;
@@ -45,6 +48,8 @@ export interface CottageInterior {
   setRoomStyle: (style: CottageInteriorStyle) => void;
   setTvOn: (on: boolean) => void;
   isTvOn: () => boolean;
+  setTvChannel: (channel: LivingTvChannel) => void;
+  getTvChannel: () => LivingTvChannel;
   setMacbookOpen: (open: boolean, instant?: boolean) => void;
   isMacbookOpen: () => boolean;
   setTreadmillRunning: (running: boolean) => void;
@@ -207,6 +212,7 @@ interface TvScreenController {
   texture: THREE.CanvasTexture;
   drawOff: () => void;
   drawMakeupTutorial: (elapsed: number) => void;
+  drawAliensShow: (elapsed: number) => void;
 }
 
 function createTvScreenController(): TvScreenController {
@@ -486,8 +492,215 @@ function createTvScreenController(): TvScreenController {
     texture.needsUpdate = true;
   }
 
+  function drawAliensShow(elapsed: number): void {
+    // 1. Deep cosmic night-space gradient backdrop
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#070b1c');
+    bg.addColorStop(0.58, '#101d3a');
+    bg.addColorStop(1, '#122926');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Twinkling stars
+    for (let i = 0; i < 24; i++) {
+      const sx = ((i * 67 + 19) % (w - 12)) + 6;
+      const sy = ((i * 41 + 11) % (h - 56)) + 8;
+      const twinkle = 0.45 + 0.55 * Math.sin(elapsed * (2.6 + (i % 4)) + i * 1.7);
+      ctx.fillStyle = `rgba(225, 255, 238, ${twinkle.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, i % 5 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Distant ringed purple-teal planet on top-right
+    const px = w * 0.82;
+    const py = h * 0.25;
+    ctx.fillStyle = '#5a5096';
+    ctx.beginPath();
+    ctx.arc(px, py, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(130, 232, 210, 0.72)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(px, py + 1, 28, 7, -0.25, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Rolling dark green alien hills at bottom
+    ctx.fillStyle = '#18382e';
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    ctx.quadraticCurveTo(w * 0.25, h - 52, w * 0.55, h - 38);
+    ctx.quadraticCurveTo(w * 0.8, h - 26, w, h - 46);
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // 2. Hovering UFO Flying Saucer + Pulsing Neon-Green Tractor Beam!
+    const ufoX = w * 0.36 + Math.sin(elapsed * 1.35) * 34;
+    const ufoY = h * 0.24 + Math.cos(elapsed * 2.4) * 5;
+
+    // Glowing tractor beam cone
+    const beamPulse = 0.34 + 0.14 * Math.sin(elapsed * 6.5);
+    const beamGrad = ctx.createLinearGradient(ufoX, ufoY + 6, ufoX, h - 26);
+    beamGrad.addColorStop(0, `rgba(110, 255, 130, ${(beamPulse + 0.2).toFixed(2)})`);
+    beamGrad.addColorStop(1, `rgba(72, 240, 120, ${(beamPulse * 0.25).toFixed(2)})`);
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(ufoX - 16, ufoY + 8);
+    ctx.lineTo(ufoX + 16, ufoY + 8);
+    ctx.lineTo(ufoX + 52, h - 26);
+    ctx.lineTo(ufoX - 52, h - 26);
+    ctx.closePath();
+    ctx.fill();
+
+    // UFO glass dome & metallic saucer disc
+    ctx.fillStyle = '#7bf5ff';
+    ctx.beginPath();
+    ctx.arc(ufoX, ufoY - 2, 16, Math.PI, Math.PI * 2);
+    ctx.fill();
+    // Tiny alien silhouette inside cockpit dome!
+    ctx.fillStyle = '#6fe65c';
+    ctx.beginPath();
+    ctx.ellipse(ufoX, ufoY - 6, 5.5, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#09120c';
+    ctx.beginPath();
+    ctx.ellipse(ufoX - 2.2, ufoY - 6, 1.5, 2.2, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(ufoX + 2.2, ufoY - 6, 1.5, 2.2, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#9aa7bd';
+    ctx.beginPath();
+    ctx.ellipse(ufoX, ufoY + 2, 34, 9.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#5f6c82';
+    ctx.beginPath();
+    ctx.ellipse(ufoX, ufoY + 5, 24, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Blinking rim lights around UFO
+    for (let i = -2; i <= 2; i++) {
+      const lit = Math.floor(elapsed * 7 + i + 10) % 3 === 0;
+      ctx.fillStyle = lit ? '#7cff6b' : '#ffe45e';
+      ctx.beginPath();
+      ctx.arc(ufoX + i * 11, ufoY + 2, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Two Iconic Big-Headed Green Aliens (one floating in beam, one close-up waving!)
+    const drawAlien = (ax: number, ay: number, sc: number, waveSign: number) => {
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.scale(sc, sc);
+
+      // Slender green body
+      ctx.fillStyle = '#6be65c';
+      ctx.beginPath();
+      ctx.ellipse(0, 26, 10, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Waving alien arms
+      const armWave = Math.sin(elapsed * 5.2 + waveSign) * 10;
+      ctx.strokeStyle = '#6be65c';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-8, 18);
+      ctx.lineTo(-22, 6 + armWave * 0.5);
+      ctx.moveTo(8, 18);
+      ctx.lineTo(22, 4 - armWave * 0.7);
+      ctx.stroke();
+
+      // Bobbing antennae
+      ctx.strokeStyle = '#59cc4c';
+      ctx.lineWidth = 2.4;
+      for (const s of [-1, 1]) {
+        const tipX = s * (12 + Math.sin(elapsed * 4 + s) * 2.5);
+        ctx.beginPath();
+        ctx.moveTo(s * 8, -16);
+        ctx.lineTo(tipX, -30);
+        ctx.stroke();
+        ctx.fillStyle = '#b4ff78';
+        ctx.beginPath();
+        ctx.arc(tipX, -30, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Classic pear/teardrop big alien head
+      ctx.fillStyle = '#74f064';
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.bezierCurveTo(-24, 10, -26, -18, 0, -20);
+      ctx.bezierCurveTo(26, -18, 24, 10, 0, 14);
+      ctx.closePath();
+      ctx.fill();
+
+      // Big glossy black almond alien eyes!
+      for (const s of [-1, 1]) {
+        ctx.save();
+        ctx.translate(s * 9.5, -3);
+        ctx.rotate(s * -0.32);
+        ctx.fillStyle = '#090e10';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 6.4, 9.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(220, 255, 240, 0.85)';
+        ctx.beginPath();
+        ctx.ellipse(-1.8, -3.4, 1.8, 2.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Tiny friendly alien smile
+      ctx.strokeStyle = '#1d4d24';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 6, 4.5, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      ctx.restore();
+    };
+
+    // Floating alien inside the UFO beam
+    drawAlien(ufoX, h * 0.56 + Math.sin(elapsed * 3.1) * 9, 0.72, 1);
+    // Big foreground alien commentator waving at the camera on the right!
+    drawAlien(w * 0.75, h * 0.62 + Math.sin(elapsed * 2.2) * 3, 1.16, -1);
+
+    // 4. Sci-Fi LIVE badge + Bottom Alien Documentary Chyron
+    const liveBlink = Math.floor(elapsed * 2.5) % 2 === 0;
+    ctx.fillStyle = 'rgba(10, 22, 20, 0.78)';
+    ctx.fillRect(10, 10, 114, 22);
+    ctx.fillStyle = liveBlink ? '#3dff77' : '#1fa84a';
+    ctx.beginPath();
+    ctx.arc(21, 21, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#d4ffde';
+    ctx.font = 'bold 11px "Nunito", "Segoe UI", sans-serif';
+    ctx.fillText('ALIEN TV  🛸', 31, 25);
+
+    const tickerLabels = [
+      '🛸 外星人機密檔案：UFO 飛碟現身！',
+      '👽 神秘綠光波束：外星人嚟打招呼？',
+      '🌌 宇宙探索：外星人其實都鍾意兔仔！',
+    ];
+    const tickerIdx = Math.floor((elapsed / 5) % tickerLabels.length);
+    ctx.fillStyle = 'rgba(6, 18, 16, 0.82)';
+    ctx.fillRect(0, h - 28, w, 28);
+    ctx.fillStyle = '#9dffb0';
+    ctx.font = 'bold 12px "Microsoft JhengHei", "Segoe UI", sans-serif';
+    ctx.fillText(tickerLabels[tickerIdx], 10, h - 10);
+
+    // Subtle green CRT scanline sheen
+    ctx.fillStyle = 'rgba(120, 255, 160, 0.04)';
+    for (let y = 0; y < h; y += 6) {
+      ctx.fillRect(0, y, w, 1.5);
+    }
+
+    texture.needsUpdate = true;
+  }
+
   drawOff();
-  return { texture, drawOff, drawMakeupTutorial };
+  return { texture, drawOff, drawMakeupTutorial, drawAliensShow };
 }
 
 function createZzzSprite(): THREE.Sprite {
@@ -731,6 +944,8 @@ function buildLivingRoomFurniture(
   colliders: CircleCollider[];
   setTvOn: (on: boolean) => void;
   isTvOn: () => boolean;
+  setTvChannel: (channel: LivingTvChannel) => void;
+  getTvChannel: () => LivingTvChannel;
   setMacbookOpen: (open: boolean, instant?: boolean) => void;
   isMacbookOpen: () => boolean;
   updateTv: (dt: number, elapsed: number) => void;
@@ -806,6 +1021,7 @@ function buildLivingRoomFurniture(
     metalness: 0.14,
   });
   let tvOn = false;
+  let tvChannel: LivingTvChannel = 'makeup';
   let tvFrameAccum = 0;
   const glassMat = new THREE.MeshStandardMaterial({
     color: '#e6f4f8',
@@ -1440,6 +1656,13 @@ function buildLivingRoomFurniture(
   tvGlowLight.position.set(3.2, 1.65, -0.35);
   group.add(tvGlowLight);
 
+  function setTvChannel(channel: LivingTvChannel): void {
+    if (tvChannel === channel) return;
+    tvChannel = channel;
+    tvGlowLight.color.set(channel === 'aliens' ? '#7dffaa' : '#ffd6e8');
+    tvFrameAccum = 1;
+  }
+
   function setTvOn(on: boolean): void {
     tvOn = on;
     tvFrameAccum = 1; // force immediate draw on next update
@@ -1458,7 +1681,11 @@ function buildLivingRoomFurniture(
       tvFrameAccum += dt;
       if (tvFrameAccum >= 0.085) {
         tvFrameAccum = 0;
-        tvController.drawMakeupTutorial(elapsed);
+        if (tvChannel === 'aliens') {
+          tvController.drawAliensShow(elapsed);
+        } else {
+          tvController.drawMakeupTutorial(elapsed);
+        }
         tvGlowLight.intensity = 0.72 + Math.sin(elapsed * 4.5) * 0.08;
       }
     }
@@ -1491,6 +1718,8 @@ function buildLivingRoomFurniture(
     colliders,
     setTvOn,
     isTvOn: () => tvOn,
+    setTvChannel,
+    getTvChannel: () => tvChannel,
     setMacbookOpen,
     isMacbookOpen: () => macbookOpen,
     updateTv,
@@ -3300,7 +3529,7 @@ export function buildCottageInterior(): CottageInterior {
     sheenColor: new THREE.Color('#ffffff'),
   });
   const blanketMat = createFabricMaterial({
-    color: '#b9decb',
+    map: getBedDuvetTexture(WEST_COTTAGE_BED_STYLE),
     roughness: 0.88,
     sheen: 0.45,
     sheenColor: new THREE.Color('#e6f7ee'),
@@ -3566,6 +3795,12 @@ export function buildCottageInterior(): CottageInterior {
     },
     isTvOn() {
       return livingRoom.isTvOn();
+    },
+    setTvChannel(channel: LivingTvChannel) {
+      livingRoom.setTvChannel(channel);
+    },
+    getTvChannel() {
+      return livingRoom.getTvChannel();
     },
     setMacbookOpen(open: boolean, instant = false) {
       livingRoom.setMacbookOpen(open, instant);

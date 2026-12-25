@@ -2,10 +2,15 @@ import * as THREE from 'three';
 import { createFabricMaterial, IS_MOBILE } from '../config/performance';
 import type { CircleCollider } from './CottageVillage';
 import {
+  getHomeBedBlanketStyle,
   RABBIT_HOME_SPEC_BY_ID,
   type RabbitHomeFloorStyle,
   type RabbitHomeSpec,
 } from './rabbitHomesData';
+import {
+  getBedDuvetTexture,
+  type SleepBlanketStyle,
+} from '../textures/bedBlanketTextures';
 
 export interface RabbitHomeHobbySpot {
   pos: THREE.Vector3;
@@ -15,6 +20,7 @@ export interface RabbitHomeHobbySpot {
 
 export interface RabbitHomeRoomInstance {
   spec: RabbitHomeSpec;
+  bedBlanketStyle: SleepBlanketStyle;
   root: THREE.Group;
   spawnPos: THREE.Vector3;
   doorPos: THREE.Vector3;
@@ -259,8 +265,9 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
     metalness: 0.5,
     roughness: 0.3,
   });
+  const bedBlanketStyle = getHomeBedBlanketStyle(spec);
   const bedFabricMat = createFabricMaterial({
-    color: spec.bedColor,
+    map: getBedDuvetTexture(bedBlanketStyle),
     roughness: 0.9,
     sheen: 0.35,
     sheenColor: new THREE.Color('#ffffff'),
@@ -991,6 +998,7 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
 
   return {
     spec,
+    bedBlanketStyle,
     root,
     spawnPos: new THREE.Vector3(0, 0, 2.35),
     doorPos,

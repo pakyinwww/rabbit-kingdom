@@ -24,6 +24,7 @@ import {
   RABBIT_HOME_SPEC_BY_ID,
   RABBIT_HOME_SPECS,
 } from './world/rabbitHomesData';
+import { WEST_COTTAGE_BED_STYLE } from './textures/bedBlanketTextures';
 import type { KungFuPose } from './entities/RabbitDoll';
 import { getLondonEyeFloorHeight } from './world/LondonEyeWheel';
 import {
@@ -40,6 +41,7 @@ import {
   clearHomeActivityProps,
   clearInteraction,
   createRabbitFamily,
+  HOME_TRESPASS_LINES,
   isRabbitAtHome,
   prepareRabbitForPhoto,
   releaseRabbitFromPhoto,
@@ -239,8 +241,8 @@ function init(): void {
   const rabbits: RabbitActor[] = createRabbitFamily(scene);
   bindRabbitHomes(rabbits, village.rabbitHomes, 0);
   for (const spec of RABBIT_HOME_SPECS) {
-    const anyInside = spec.ownerIds.some((oid) =>
-      rabbits.some((r) => r.doll.config.id === oid && r.homeRoutine === 'atHomeInside')
+    const anyInside = rabbits.some(
+      (r) => r.homeRoutine === 'atHomeInside' && r.currentHomeTargetId === spec.homeId
     );
     village.setRabbitHomeOccupied(spec.homeId, anyInside);
   }
@@ -642,6 +644,8 @@ function init(): void {
   syncHudLayoutMetrics();
 
   let nearTalkRabbit: RabbitActor | null = null;
+  let nearTalkFounder = false;
+  let playerChatKickTimer = 0;
 
   // --- Wedding Group Photo Mode (與結B婚B合照) ---
   const brideActor = rabbits.find((r) => r.doll.config.id === 'bride') ?? null;
@@ -1109,15 +1113,53 @@ function init(): void {
         npc.dialogueCloud.showTemporaryLine(farewellCloud, 4.2);
       }
     },
+    onFounderReact: (kicked) => {
+      founderPatrolEvent.reactToPlayerChat(kicked);
+      if (kicked) {
+        playerChatKickTimer = 0.45;
+      }
+    },
+    onFounderLineShown: (text) => {
+      dialogueLog.addEntry({
+        rabbitId: 'founderWang',
+        fallbackName: t().founderPatrol.founderName,
+        furColor: '#f5c71a',
+        shirtColor: '#4b8ca4',
+        text,
+        kind: 'dialogue',
+      });
+    },
+    onFounderClose: (farewellCloud) => {
+      founderPatrolEvent.setTalkingToPlayer(false);
+      playerChatKickTimer = 0;
+      playerController.clearQueuedActions();
+      if (farewellCloud && founderPatrolEvent.isActive()) {
+        founderPatrolEvent.founder.dialogueCloud.showTemporaryLine(farewellCloud, 4.2);
+      }
+    },
   });
 
   function updateTalkHudText(): void {
-    if (!nearTalkRabbit) return;
     const tr = t();
+    if (nearTalkFounder) {
+      const founderName = tr.founderPatrol.founderName;
+      talkActionBtn.textContent = `${tr.talk.promptPrefix}${founderName}${tr.talk.promptSuffix}`;
+      if (nearTalkRabbit) {
+        const localizedName =
+          tr.rabbitNames[nearTalkRabbit.doll.config.id] ?? nearTalkRabbit.doll.config.name;
+        talkSwitchBtn.textContent = `${tr.talk.switchPrefix}${localizedName}${tr.talk.switchSuffix}`;
+        talkSwitchBtn.classList.remove('hidden');
+      } else {
+        talkSwitchBtn.classList.add('hidden');
+      }
+      return;
+    }
+    if (!nearTalkRabbit) return;
     const localizedName =
       tr.rabbitNames[nearTalkRabbit.doll.config.id] ?? nearTalkRabbit.doll.config.name;
     talkActionBtn.textContent = `${tr.talk.promptPrefix}${localizedName}${tr.talk.promptSuffix}`;
     talkSwitchBtn.textContent = `${tr.talk.switchPrefix}${localizedName}${tr.talk.switchSuffix}`;
+    talkSwitchBtn.classList.remove('hidden');
   }
 
   function canPlayerStartTalk(): boolean {
@@ -1189,7 +1231,20 @@ function init(): void {
     dialogueBox.start(player, target, activeTimeOfDay === 'night');
   }
 
+  function startTalkingToFounder(): void {
+    if (!canPlayerStartTalk() || !founderPatrolEvent.isActive()) return;
+    const player = rabbits[activeIndex];
+    player.velocity.set(0, 0, 0);
+    playerController.clearQueuedActions();
+    founderPatrolEvent.setTalkingToPlayer(true);
+    dialogueBox.startFounderChat(player, activeTimeOfDay === 'night');
+  }
+
   function startTalkingToNearest(): void {
+    if (nearTalkFounder && founderPatrolEvent.isActive()) {
+      startTalkingToFounder();
+      return;
+    }
     if (nearTalkRabbit) {
       const player = rabbits[activeIndex];
       const chatRares = ['head_crown', 'hand_carrot_wand'];
@@ -1241,10 +1296,20 @@ function init(): void {
   interface RabbitHomeHostEntry {
     rabbitIndex: number;
     slotIndex: number;
+    isOwner: boolean;
     lineTimer: number;
     lineIndex: number;
   }
   let rabbitHomeHosts: RabbitHomeHostEntry[] = [];
+  interface HomeEvictionState {
+    ownerIndex: number;
+    target: 'player' | 'npc';
+    intruderIndex: number;
+    phase: 'approaching' | 'scolding' | 'fleeing';
+    timer: number;
+  }
+  let homeEviction: HomeEvictionState | null = null;
+  let homeOwnerReturnTimer = 0;
   let currentCottageHasBed = false;
   let currentCottageIsLiving = false;
   let currentCottageIsKitchen = false;
@@ -1635,6 +1700,7 @@ function init(): void {
     isSleeping = false;
     interior.setSleepingVisual(false);
     const actor = rabbits[activeIndex];
+    actor.doll.setSleepBlanketStyle(null);
     actor.doll.root.position.copy(interior.bedSpot);
     actor.doll.root.rotation.set(0, 0, 0);
     actor.doll.setSelected(true);
@@ -1650,6 +1716,7 @@ function init(): void {
     actor.verticalVelocity = 0;
     actor.isGrounded = true;
     const scale = actor.doll.config.scale ?? 1;
+    actor.doll.setSleepBlanketStyle(WEST_COTTAGE_BED_STYLE);
     interior.getBedSleepPos(scale, actor.doll.root.position);
     actor.doll.root.rotation.set(0, 0, 0);
     actor.doll.setSelected(false);
@@ -1742,6 +1809,8 @@ function init(): void {
     actor.verticalVelocity = 0;
     actor.isGrounded = true;
     const scale = actor.doll.config.scale ?? 1;
+    // Match tucked-in sleeping blanket to this exact bed's color & pattern!
+    actor.doll.setSleepBlanketStyle(currentRabbitHomeRoom.bedBlanketStyle);
     // Pick an open bed slot (supports sleeping side-by-side in shared double beds!)
     const slot0Taken = rabbitHomeHosts.some(
       (h) => h.slotIndex === 0 && rabbits[h.rabbitIndex].homeActivityMode === 'rest'
@@ -1750,6 +1819,33 @@ function init(): void {
     currentRabbitHomeRoom.getRestSleepPos(scale, actor.doll.root.position, chosenSlot);
     actor.doll.root.rotation.set(0, 0, 0);
     actor.doll.setSelected(false);
+
+    // If the player snuck into SOMEONE ELSE'S bed, the homeowner will catch and kick them out!
+    const isOwner = currentRabbitHomeRoom.spec.ownerIds.includes(actor.doll.config.id);
+    if (!isOwner) {
+      const presentOwner = rabbitHomeHosts.find((h) => h.isOwner);
+      if (presentOwner) {
+        const ownerActor = rabbits[presentOwner.rabbitIndex];
+        ownerActor.homeActivityMode = 'hobby';
+        ownerActor.doll.setSleepBlanketStyle(null);
+        clearHomeActivityProps(ownerActor);
+        if (ownerActor.doll.root.position.distanceTo(currentRabbitHomeRoom.restSpot) < 2.2) {
+          ownerActor.doll.root.position.copy(currentRabbitHomeRoom.restSpot);
+        }
+        homeEviction = {
+          ownerIndex: presentOwner.rabbitIndex,
+          target: 'player',
+          intruderIndex: -1,
+          phase: 'approaching',
+          timer: 0,
+        };
+      } else {
+        // Homeowner is currently out, but may return in a few seconds and catch you red-handed!
+        homeOwnerReturnTimer = 3.8 + Math.random() * 3.2;
+      }
+    } else {
+      homeOwnerReturnTimer = 0;
+    }
     updateCottageHudText();
   }
 
@@ -1757,12 +1853,46 @@ function init(): void {
     if (!isRestingInRabbitHome) return;
     isRestingInRabbitHome = false;
     isSleeping = false;
+    homeOwnerReturnTimer = 0;
     const actor = rabbits[activeIndex];
+    actor.doll.setSleepBlanketStyle(null);
     if (currentRabbitHomeRoom) {
       actor.doll.root.position.copy(currentRabbitHomeRoom.restSpot);
     }
     actor.doll.root.rotation.set(0, 0, 0);
     actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
+
+  function kickNpcIntruderAsPlayer(intruderIdx: number): void {
+    if (!isIndoors || currentIndoorKind !== 'rabbitHome' || !currentRabbitHomeRoom || homeEviction) {
+      return;
+    }
+    const player = rabbits[activeIndex];
+    const intruder = rabbits[intruderIdx];
+    if (!player || !intruder) return;
+    const copy = HOME_TRESPASS_LINES[getLocale()];
+    const scoldLines =
+      intruder.doll.config.id === 'bluebell' ? copy.ownerKickBluebellLines : copy.ownerScoldLines;
+    player.dialogueCloud.showTemporaryLine(
+      scoldLines[Math.floor(Math.random() * scoldLines.length)],
+      4.2
+    );
+    const fleeLines = copy.intruderFleeLines;
+    intruder.dialogueCloud.showTemporaryLine(
+      fleeLines[Math.floor(Math.random() * fleeLines.length)],
+      4.2
+    );
+    intruder.homeActivityMode = 'hobby';
+    intruder.doll.setSleepBlanketStyle(null);
+    intruder.doll.root.position.copy(currentRabbitHomeRoom.restSpot);
+    homeEviction = {
+      ownerIndex: activeIndex,
+      target: 'npc',
+      intruderIndex: intruderIdx,
+      phase: 'fleeing',
+      timer: 0,
+    };
     updateCottageHudText();
   }
 
@@ -1915,6 +2045,8 @@ function init(): void {
     nearRabbitHomeHobby = false;
     nearRabbitHomeHostIndex = -1;
     rabbitHomeHosts = [];
+    homeEviction = null;
+    homeOwnerReturnTimer = 0;
     const roomStyle = door.interiorStyle ?? (door.hasBed ? 'bedroom' : 'empty');
     currentCottageHasBed = currentIndoorKind === 'cottage' && door.hasBed;
     currentCottageIsLiving = currentIndoorKind === 'cottage' && roomStyle === 'living';
@@ -1987,18 +2119,21 @@ function init(): void {
     const roomOccupants = roomId ? indoorOccupancy.getOccupants(roomId, activeIndex) : [];
 
     if (isRabbitHome && currentRabbitHomeRoom && currentRabbitHomeId) {
-      // Spawn ALL owner roommates who are currently resting/doing their thing inside this home!
+      // 1. Spawn ALL rightful owner roommates currently inside this home!
       const ownerIds = currentRabbitHomeRoom.spec.ownerIds;
       ownerIds.forEach((oid, slotIndex) => {
         const ownerIdx = rabbits.findIndex((r) => r.doll.config.id === oid);
         if (
           ownerIdx >= 0 &&
           ownerIdx !== activeIndex &&
-          rabbits[ownerIdx].homeRoutine === 'atHomeInside'
+          rabbits[ownerIdx].homeRoutine === 'atHomeInside' &&
+          (rabbits[ownerIdx].currentHomeTargetId === currentRabbitHomeId ||
+            rabbits[ownerIdx].currentHomeTargetId === null)
         ) {
           const host = rabbits[ownerIdx];
           host.doll.root.visible = true;
           host.doll.setSelected(false);
+          host.doll.setSleepBlanketStyle(currentRabbitHomeRoom!.bedBlanketStyle);
           const hScale = host.doll.config.scale ?? 1;
           if (host.homeActivityMode === 'rest') {
             currentRabbitHomeRoom!.getRestSleepPos(hScale, host.doll.root.position, slotIndex);
@@ -2013,11 +2148,62 @@ function init(): void {
           rabbitHomeHosts.push({
             rabbitIndex: ownerIdx,
             slotIndex,
+            isOwner: true,
             lineTimer: 1.6 + slotIndex * 2.8 + Math.random() * 1.4,
             lineIndex: host.homeLineIndex,
           });
         }
       });
+
+      // 2. Also spawn any sneaky non-owner intruder (e.g., 訓覺兔) currently napping in this house's bed!
+      rabbits.forEach((intruder, intruderIdx) => {
+        if (
+          intruderIdx === activeIndex ||
+          ownerIds.includes(intruder.doll.config.id) ||
+          intruder.homeRoutine !== 'atHomeInside' ||
+          intruder.currentHomeTargetId !== currentRabbitHomeId
+        ) {
+          return;
+        }
+        intruder.homeActivityMode = 'rest';
+        intruder.doll.root.visible = true;
+        intruder.doll.setSelected(false);
+        intruder.doll.setSleepBlanketStyle(currentRabbitHomeRoom!.bedBlanketStyle);
+        const slot0Taken = rabbitHomeHosts.some(
+          (h) => h.slotIndex === 0 && rabbits[h.rabbitIndex].homeActivityMode === 'rest'
+        );
+        const bedSlot = currentRabbitHomeRoom!.spec.ownerIds.length > 1 && slot0Taken ? 1 : 0;
+        currentRabbitHomeRoom!.getRestSleepPos(
+          intruder.doll.config.scale ?? 1,
+          intruder.doll.root.position,
+          bedSlot
+        );
+        intruder.doll.root.rotation.set(0, 0, 0);
+        rabbitHomeHosts.push({
+          rabbitIndex: intruderIdx,
+          slotIndex: bedSlot,
+          isOwner: false,
+          lineTimer: 1.4 + Math.random() * 1.2,
+          lineIndex: intruder.homeLineIndex,
+        });
+      });
+
+      // 3. If both a homeowner AND a sneaky intruder are inside together, catch & chase them out live!
+      const ownerInside = rabbitHomeHosts.find((h) => h.isOwner);
+      const intruderInside = rabbitHomeHosts.find((h) => !h.isOwner);
+      if (ownerInside && intruderInside) {
+        const ownerActor = rabbits[ownerInside.rabbitIndex];
+        ownerActor.homeActivityMode = 'hobby';
+        ownerActor.doll.setSleepBlanketStyle(null);
+        clearHomeActivityProps(ownerActor);
+        homeEviction = {
+          ownerIndex: ownerInside.rabbitIndex,
+          target: 'npc',
+          intruderIndex: intruderInside.rabbitIndex,
+          phase: 'approaching',
+          timer: 0,
+        };
+      }
     } else if (isLobby256) {
       // Bright luxury lobby interior — show whoever is genuinely lounging inside right now!
       const loungerOcc = roomOccupants.find((o) => o.role === 'lobby');
@@ -2188,6 +2374,8 @@ function init(): void {
     nearRabbitHomeRest = false;
     nearRabbitHomeHobby = false;
     nearRabbitHomeHostIndex = -1;
+    homeEviction = null;
+    homeOwnerReturnTimer = 0;
     // Indoor NPCs stay inside the room (never teleport back outdoors!) for full continuity
     gymNpcTrainees = [];
     kitchenNpcDiners = [];
@@ -2276,12 +2464,23 @@ function init(): void {
   function handleCottageAction(): void {
     if (isIndoors) {
       if (currentIndoorKind === 'rabbitHome') {
+        if (homeEviction && homeEviction.target === 'player') {
+          return;
+        }
         if (isRestingInRabbitHome) {
           stopRabbitHomeRest();
         } else if (isDoingRabbitHomeHobby) {
           stopRabbitHomeHobby();
         } else if (nearRabbitHomeHostIndex >= 0) {
-          talkToRabbitHomeHost();
+          const targetHostEntry = rabbitHomeHosts.find((h) => h.rabbitIndex === nearRabbitHomeHostIndex);
+          const playerIsHomeOwner =
+            currentRabbitHomeRoom !== null &&
+            currentRabbitHomeRoom.spec.ownerIds.includes(rabbits[activeIndex].doll.config.id);
+          if (targetHostEntry && !targetHostEntry.isOwner && playerIsHomeOwner) {
+            kickNpcIntruderAsPlayer(nearRabbitHomeHostIndex);
+          } else {
+            talkToRabbitHomeHost();
+          }
         } else if (nearRabbitHomeRest) {
           startRabbitHomeRest();
         } else if (nearRabbitHomeHobby) {
@@ -2376,15 +2575,27 @@ function init(): void {
         const spec = currentRabbitHomeRoom.spec;
         const isZh = getLocale() === 'zh-TW';
         if (isRestingInRabbitHome) {
+          const isOwner = spec.ownerIds.includes(rabbits[activeIndex].doll.config.id);
           cottageActionBtn.textContent = tr.cottage.wakePrompt;
-          cottageStatusEl.textContent = isZh ? spec.restStatusZh : spec.restStatusEn;
+          cottageStatusEl.textContent = isOwner
+            ? isZh
+              ? spec.restStatusZh
+              : spec.restStatusEn
+            : HOME_TRESPASS_LINES[getLocale()].playerSneakStatus;
         } else if (isDoingRabbitHomeHobby) {
           cottageActionBtn.textContent = tr.cottage.stopHobbyPrompt;
           cottageStatusEl.textContent = isZh ? spec.hobbyStatusZh : spec.hobbyStatusEn;
         } else if (nearRabbitHomeHostIndex >= 0) {
           const hostActor = rabbits[nearRabbitHomeHostIndex];
           const hostName = tr.rabbitNames[hostActor.doll.config.id] ?? hostActor.doll.config.name;
-          cottageActionBtn.textContent = `${tr.cottage.talkToHostPrefix}${hostName}${tr.cottage.talkToHostSuffix}`;
+          const hostEntry = rabbitHomeHosts.find((h) => h.rabbitIndex === nearRabbitHomeHostIndex);
+          const playerIsOwner = spec.ownerIds.includes(rabbits[activeIndex].doll.config.id);
+          if (hostEntry && !hostEntry.isOwner && playerIsOwner) {
+            const tc = HOME_TRESPASS_LINES[getLocale()];
+            cottageActionBtn.textContent = `${tc.kickIntruderBtnPrefix}${hostName}${tc.kickIntruderBtnSuffix}`;
+          } else {
+            cottageActionBtn.textContent = `${tr.cottage.talkToHostPrefix}${hostName}${tr.cottage.talkToHostSuffix}`;
+          }
           cottageStatusEl.textContent = '';
         } else if (nearRabbitHomeRest) {
           cottageActionBtn.textContent = isZh ? spec.restActionZh : spec.restActionEn;
@@ -7696,7 +7907,8 @@ function init(): void {
       cancelNpcBbq(targetActor);
     }
     const targetWasInsideOwnHome = targetActor.homeRoutine === 'atHomeInside';
-    const targetOwnHomeRec = village.rabbitHomes.get(targetActor.doll.config.id);
+    const targetHomeLookupId = targetActor.currentHomeTargetId ?? targetActor.doll.config.id;
+    const targetOwnHomeRec = village.rabbitHomes.get(targetHomeLookupId);
     if (targetActor.homeRoutine !== 'out') {
       cancelRabbitHomeRoutine(targetActor, !targetWasInsideOwnHome);
     }
@@ -8685,7 +8897,7 @@ function init(): void {
         startDojoRaid();
       } else if (nearWeddingPhoto) {
         enterWeddingPhoto();
-      } else if (nearTalkRabbit) {
+      } else if (nearTalkFounder || nearTalkRabbit) {
         startTalkingToNearest();
       }
     } else if (e.code === 'KeyG' && !e.repeat) {
@@ -8806,6 +9018,17 @@ function init(): void {
   canvas.addEventListener('click', (e) => {
     if (dialogueBox.isOpen() || isWeddingPhotoActive || isPolaroidOpen() || isSettingsOpen()) return;
     if (!followCamera.wasClick()) return;
+    if (!isIndoors && founderPatrolEvent.isActive() && canPlayerStartTalk()) {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const founderHits = raycaster.intersectObject(founderPatrolEvent.founder.visualRoot, true);
+      if (founderHits.length > 0) {
+        startTalkingToFounder();
+        return;
+      }
+    }
     const picked = pickRabbitAtEvent(e);
     if (picked !== -1 && picked !== activeIndex) {
       startTalkingTo(rabbits[picked]);
@@ -9186,8 +9409,195 @@ function init(): void {
         const prevNearHostIdx = nearRabbitHomeHostIndex;
         const prevNearExit = nearIndoorExit;
 
+        // If player snuck into an empty neighbor's bed, homeowner may walk in & catch them!
+        if (
+          isRestingInRabbitHome &&
+          !homeEviction &&
+          homeOwnerReturnTimer > 0 &&
+          !room.spec.ownerIds.includes(activeActor.doll.config.id)
+        ) {
+          homeOwnerReturnTimer -= dt;
+          if (homeOwnerReturnTimer <= 0) {
+            const candidateOwnerIdx = rabbits.findIndex(
+              (r, rIdx) =>
+                rIdx !== activeIndex &&
+                room.spec.ownerIds.includes(r.doll.config.id) &&
+                !r.isNpcDriving &&
+                !r.isNpcBiking &&
+                !r.isOnBus &&
+                !r.isOnFerrisWheel &&
+                !r.isInStallEvent &&
+                !r.isInCatwalkEvent &&
+                !r.isInDojoRaidEvent &&
+                !r.isInFounderPatrolEvent &&
+                !r.inRingMatch
+            );
+            if (candidateOwnerIdx >= 0) {
+              const owner = rabbits[candidateOwnerIdx];
+              cancelNpcBbq(owner);
+              cancelNpcPark(owner);
+              cancelNpcPond(owner);
+              cancelNpcMulledWine(owner);
+              cancelNpcClothingStall(owner);
+              cancelNpcPlazaBench(owner, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
+              owner.homeRoutine = 'atHomeInside';
+              owner.indoorRoom = 'rabbitHome';
+              owner.currentHomeTargetId = room.spec.homeId;
+              owner.currentHomeDoorPos.copy(owner.houseDoorPos);
+              owner.homeActivityMode = 'hobby';
+              owner.homeRoutineTimer = 45;
+              owner.doll.root.visible = true;
+              owner.doll.setSelected(false);
+              owner.doll.root.position.copy(room.spawnPos);
+              owner.doll.root.rotation.set(0, Math.PI, 0);
+              rabbitHomeHosts.push({
+                rabbitIndex: candidateOwnerIdx,
+                slotIndex: Math.max(0, room.spec.ownerIds.indexOf(owner.doll.config.id)),
+                isOwner: true,
+                lineTimer: 8,
+                lineIndex: 0,
+              });
+              homeEviction = {
+                ownerIndex: candidateOwnerIdx,
+                target: 'player',
+                intruderIndex: -1,
+                phase: 'approaching',
+                timer: 0,
+              };
+            }
+          }
+        }
+
+        // Drive live indoor homeowner eviction animation (chasing out player OR sneaky 訓覺兔!)
+        let evictPlayerNow = false;
+        if (homeEviction) {
+          const ev = homeEviction;
+          const owner = rabbits[ev.ownerIndex];
+          const copy = HOME_TRESPASS_LINES[getLocale()];
+          if (ev.phase === 'approaching') {
+            ev.timer += dt;
+            const targetPos = room.restSpot;
+            const dx = targetPos.x - owner.doll.root.position.x;
+            const dz = targetPos.z - owner.doll.root.position.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist > 0.35 && ev.timer < 2.2) {
+              const step = Math.min(dist, 3.8 * dt);
+              owner.doll.root.position.x += (dx / dist) * step;
+              owner.doll.root.position.z += (dz / dist) * step;
+              owner.doll.root.position.y = 0;
+              owner.doll.root.rotation.set(0, Math.atan2(dx, dz), 0);
+              owner.doll.updateAnimation({
+                dt,
+                elapsed,
+                speed: 3.8,
+                maxSpeed: 4.5,
+                verticalVelocity: 0,
+                isGrounded: true,
+                justLanded: false,
+                expression: 'angry',
+              });
+            } else {
+              ev.phase = 'scolding';
+              ev.timer = 0;
+              const targetActor = ev.target === 'player' ? activeActor : rabbits[ev.intruderIndex];
+              const scoldPool =
+                targetActor.doll.config.id === 'bluebell'
+                  ? copy.ownerKickBluebellLines
+                  : copy.ownerScoldLines;
+              owner.dialogueCloud.showTemporaryLine(
+                scoldPool[Math.floor(Math.random() * scoldPool.length)],
+                3.8
+              );
+              const fleePool = copy.intruderFleeLines;
+              targetActor.dialogueCloud.showTemporaryLine(
+                fleePool[Math.floor(Math.random() * fleePool.length)],
+                4.2
+              );
+            }
+          } else if (ev.phase === 'scolding') {
+            ev.timer += dt;
+            const targetActor = ev.target === 'player' ? activeActor : rabbits[ev.intruderIndex];
+            const lookDx = targetActor.doll.root.position.x - owner.doll.root.position.x;
+            const lookDz = targetActor.doll.root.position.z - owner.doll.root.position.z;
+            if (Math.hypot(lookDx, lookDz) > 0.05) {
+              owner.doll.root.rotation.set(0, Math.atan2(lookDx, lookDz), 0);
+            }
+            owner.doll.updateAnimation({
+              dt,
+              elapsed,
+              speed: 0,
+              maxSpeed: 4.5,
+              verticalVelocity: 0,
+              isGrounded: true,
+              justLanded: false,
+              pushing: ev.timer > 0.55 && ev.timer < 1.25,
+              expression: 'angry',
+            });
+            if (ev.timer >= 1.45) {
+              if (ev.target === 'player') {
+                evictPlayerNow = true;
+              } else {
+                const intr = rabbits[ev.intruderIndex];
+                intr.homeActivityMode = 'hobby';
+                intr.doll.setSleepBlanketStyle(null);
+                intr.doll.root.position.copy(room.restSpot);
+                ev.phase = 'fleeing';
+                ev.timer = 0;
+              }
+            }
+          } else if (ev.phase === 'fleeing') {
+            ev.timer += dt;
+            const intr = rabbits[ev.intruderIndex];
+            const dx = room.doorPos.x - intr.doll.root.position.x;
+            const dz = room.doorPos.z - intr.doll.root.position.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist > 0.45 && ev.timer < 2.2) {
+              const step = Math.min(dist, 4.8 * dt);
+              intr.doll.root.position.x += (dx / dist) * step;
+              intr.doll.root.position.z += (dz / dist) * step;
+              intr.doll.root.position.y = 0;
+              intr.doll.root.rotation.set(0, Math.atan2(dx, dz), 0);
+              intr.doll.updateAnimation({
+                dt,
+                elapsed,
+                speed: 4.8,
+                maxSpeed: 4.8,
+                verticalVelocity: 0,
+                isGrounded: true,
+                justLanded: false,
+                expression: 'surprised',
+              });
+            } else {
+              // Intruder bolts right back out the front door into the village!
+              cancelRabbitHomeRoutine(intr, true);
+              intr.doll.root.visible = false;
+              rabbitHomeHosts = rabbitHomeHosts.filter((h) => h.rabbitIndex !== ev.intruderIndex);
+              homeEviction = null;
+              updateCottageHudText();
+            }
+          }
+        }
+
+        if (evictPlayerNow) {
+          const copy = HOME_TRESPASS_LINES[getLocale()];
+          const fleeLine =
+            copy.intruderFleeLines[Math.floor(Math.random() * copy.intruderFleeLines.length)];
+          exitCottage();
+          // Give the evicted player a cheeky little stumble hop out onto the front path!
+          const outX = Math.sin(returnDoorYaw);
+          const outZ = Math.cos(returnDoorYaw);
+          activeActor.doll.root.position.x += outX * 1.1;
+          activeActor.doll.root.position.z += outZ * 1.1;
+          activeActor.doll.root.position.y =
+            getTerrainHeight(activeActor.doll.root.position.x, activeActor.doll.root.position.z) + 0.1;
+          activeActor.verticalVelocity = 4.6;
+          activeActor.isGrounded = false;
+          activeActor.dialogueCloud.showTemporaryLine(fleeLine, 4.4);
+          return;
+        }
+
         let closestHostIdx = -1;
-        if (!isRestingInRabbitHome && !isDoingRabbitHomeHobby) {
+        if (!isRestingInRabbitHome && !isDoingRabbitHomeHobby && !homeEviction) {
           let bestDist = 2.25;
           for (const h of rabbitHomeHosts) {
             const d = p.distanceTo(rabbits[h.rabbitIndex].doll.root.position);
@@ -9201,12 +9611,14 @@ function init(): void {
         nearRabbitHomeRest =
           !isRestingInRabbitHome &&
           !isDoingRabbitHomeHobby &&
+          !homeEviction &&
           restingHostCount < maxBedSlots &&
           nearRabbitHomeHostIndex < 0 &&
           p.distanceTo(room.restSpot) < 1.95;
         nearRabbitHomeHobby =
           !isRestingInRabbitHome &&
           !isDoingRabbitHomeHobby &&
+          !homeEviction &&
           hobbyHostCount < maxHobbySlots &&
           nearRabbitHomeHostIndex < 0 &&
           !nearRabbitHomeRest &&
@@ -9214,6 +9626,7 @@ function init(): void {
         nearIndoorExit =
           !isRestingInRabbitHome &&
           !isDoingRabbitHomeHobby &&
+          !homeEviction &&
           nearRabbitHomeHostIndex < 0 &&
           !nearRabbitHomeRest &&
           !nearRabbitHomeHobby &&
@@ -9230,6 +9643,7 @@ function init(): void {
         cottagePromptEl.classList.toggle(
           'hidden',
           isIndoorTalking ||
+            (homeEviction !== null && homeEviction.target === 'player') ||
             !(
               isRestingInRabbitHome ||
               isDoingRabbitHomeHobby ||
@@ -9243,6 +9657,16 @@ function init(): void {
         let anyHostSleeping = false;
         for (const h of rabbitHomeHosts) {
           const host = rabbits[h.rabbitIndex];
+          if (
+            homeEviction &&
+            ((homeEviction.ownerIndex === h.rabbitIndex && homeEviction.phase !== 'fleeing') ||
+              (homeEviction.target === 'npc' &&
+                homeEviction.intruderIndex === h.rabbitIndex &&
+                homeEviction.phase === 'fleeing'))
+          ) {
+            host.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+            continue;
+          }
           const hostIsResting = host.homeActivityMode === 'rest';
           if (hostIsResting) anyHostSleeping = true;
           const hostSpot = room.hobbyActorSpots[h.slotIndex % room.hobbyActorSpots.length] ?? room.hobbyActorSpots[0];
@@ -9267,13 +9691,15 @@ function init(): void {
             h.lineTimer -= dt;
             if (h.lineTimer <= 0) {
               const isZh = getLocale() === 'zh-TW';
-              const lines = hostIsResting
-                ? isZh
-                  ? hostProf.insideRestLinesZh
-                  : hostProf.insideRestLinesEn
-                : isZh
-                  ? hostProf.insideHobbyLinesZh
-                  : hostProf.insideHobbyLinesEn;
+              const lines = !h.isOwner
+                ? HOME_TRESPASS_LINES[getLocale()].bluebellInsideTrespassLines
+                : hostIsResting
+                  ? isZh
+                    ? hostProf.insideRestLinesZh
+                    : hostProf.insideRestLinesEn
+                  : isZh
+                    ? hostProf.insideHobbyLinesZh
+                    : hostProf.insideHobbyLinesEn;
               if (lines.length > 0) {
                 host.dialogueCloud.showTemporaryLine(
                   lines[h.lineIndex % lines.length],
@@ -10340,10 +10766,13 @@ function init(): void {
       });
     } else if (isTalking) {
       const talkingNpc = dialogueBox.getNpc();
+      const talkPos = dialogueBox.isTalkingToFounder()
+        ? founderPatrolEvent.getFounderPosition()
+        : talkingNpc?.doll.root.position ?? null;
       activeActor.velocity.set(0, 0, 0);
-      if (talkingNpc) {
-        const dx = talkingNpc.doll.root.position.x - activeActor.doll.root.position.x;
-        const dz = talkingNpc.doll.root.position.z - activeActor.doll.root.position.z;
+      if (talkPos) {
+        const dx = talkPos.x - activeActor.doll.root.position.x;
+        const dz = talkPos.z - activeActor.doll.root.position.z;
         if (Math.hypot(dx, dz) > 0.05) {
           const targetYaw = Math.atan2(dx, dz);
           const diff = Math.atan2(
@@ -10353,6 +10782,9 @@ function init(): void {
           activeActor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
         }
       }
+      if (playerChatKickTimer > 0) {
+        playerChatKickTimer = Math.max(0, playerChatKickTimer - dt);
+      }
       activeActor.doll.updateAnimation({
         dt,
         elapsed,
@@ -10361,6 +10793,8 @@ function init(): void {
         verticalVelocity: 0,
         isGrounded: true,
         justLanded: false,
+        kungfu: playerChatKickTimer > 0 ? 'kick' : 'none',
+        expression: playerChatKickTimer > 0 ? 'happy' : undefined,
       });
     } else if (playerSpinnerKnockedTimer > 0) {
       // Player bunny was flung off the merry-go-round — tumble through the air and lie dizzy on the ground!
@@ -11302,9 +11736,14 @@ function init(): void {
     }
     photoPromptEl.classList.toggle('hidden', isTalking || !(isWeddingPhotoActive || nearWeddingPhoto));
 
-    // Nearby rabbit conversation & switch prompt (shown when on foot, even alongside an E-key prompt)
+    // Nearby rabbit & founder conversation / switch prompt (shown when on foot)
     let closestTalkTarget: RabbitActor | null = null;
+    let isNearFounder = false;
     if (canPlayerStartTalk()) {
+      const founderPos = founderPatrolEvent.getFounderPosition();
+      if (founderPos && founderPos.distanceTo(activePos) < 4.0) {
+        isNearFounder = true;
+      }
       let bestDist = 3.35;
       for (let i = 0; i < rabbits.length; i++) {
         if (i === activeIndex) continue;
@@ -11319,11 +11758,15 @@ function init(): void {
         }
       }
     }
-    if (closestTalkTarget !== nearTalkRabbit) {
+    if (closestTalkTarget !== nearTalkRabbit || isNearFounder !== nearTalkFounder) {
       nearTalkRabbit = closestTalkTarget;
+      nearTalkFounder = isNearFounder;
       updateTalkHudText();
     }
-    talkPromptEl.classList.toggle('hidden', !nearTalkRabbit || isWeddingPhotoActive);
+    talkPromptEl.classList.toggle(
+      'hidden',
+      (!nearTalkRabbit && !nearTalkFounder) || isWeddingPhotoActive
+    );
 
     if (isRoasting) {
       if (!nearBbq) {
@@ -11426,8 +11869,8 @@ function init(): void {
 
     // Sync occupied porch badges & rabbit switcher home pills
     for (const spec of RABBIT_HOME_SPECS) {
-      const anyInside = spec.ownerIds.some((oid) =>
-        rabbits.some((r) => r.doll.config.id === oid && r.homeRoutine === 'atHomeInside')
+      const anyInside = rabbits.some(
+        (r) => r.homeRoutine === 'atHomeInside' && r.currentHomeTargetId === spec.homeId
       );
       village.setRabbitHomeOccupied(spec.homeId, anyInside);
     }

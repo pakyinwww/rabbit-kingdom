@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { t } from '../i18n/translations';
+import { getLocale, t } from '../i18n/translations';
+import { FOUNDER_WANG_DIALOGUES } from '../i18n/founderWangDialogues';
 import { getTerrainHeight } from '../world/terrain';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
 import {
@@ -87,6 +88,11 @@ export class FounderPatrolEvent {
   private moveSpeed = 0;
   private kickCount = 0;
   private playerKickCooldown = 0;
+  private talkingToPlayer = false;
+  private chatWaveTimer = 0;
+  private passingChatCooldown = 2.5;
+  private pendingFounderReplyTimer = -1;
+  private pendingFounderReplyText = '';
 
   private readonly participants: PatrolParticipant[] = [];
   private activeKickerIndex = -1;
@@ -118,6 +124,28 @@ export class FounderPatrolEvent {
 
   public getFounderPosition(): THREE.Vector3 | null {
     return this.phase === 'idle' ? null : this.founder.root.position;
+  }
+
+  public isTalkingToPlayer(): boolean {
+    return this.talkingToPlayer && this.phase !== 'idle';
+  }
+
+  /** Pauses or resumes 王柏然's patrol while the player is chatting with him in DialogueBox. */
+  public setTalkingToPlayer(talking: boolean): void {
+    this.talkingToPlayer = talking;
+    if (talking) {
+      this.pendingFounderReplyTimer = -1;
+      this.pendingFounderReplyText = '';
+    }
+  }
+
+  /** Triggers a lively 3D reaction from 王柏然 during an interactive DialogueBox chat. */
+  public reactToPlayerChat(kicked: boolean): void {
+    if (kicked) {
+      this.founder.triggerKickReaction();
+    } else {
+      this.chatWaveTimer = 1.2;
+    }
   }
 
   /** Exposes 王柏然's dialogue cloud so the bottom-left Dialogue Log records his lines live. */
@@ -208,6 +236,10 @@ export class FounderPatrolEvent {
     this.phaseTimer = 0;
     this.totalTimer = 0;
     this.recruited = false;
+    this.talkingToPlayer = false;
+    this.chatWaveTimer = 0;
+    this.pendingFounderReplyTimer = -1;
+    this.pendingFounderReplyText = '';
     this.cooldownTimer = 45 + Math.random() * 25;
   }
 
@@ -224,6 +256,11 @@ export class FounderPatrolEvent {
     this.orbitDir = Math.random() < 0.5 ? 1 : -1;
     this.kickCount = 0;
     this.activeKickerIndex = -1;
+    this.talkingToPlayer = false;
+    this.chatWaveTimer = 0;
+    this.passingChatCooldown = 2.0;
+    this.pendingFounderReplyTimer = -1;
+    this.pendingFounderReplyText = '';
     this.participants.length = 0;
 
     const startY = getTerrainHeight(ENTER_POS.x, ENTER_POS.z);
@@ -268,10 +305,50 @@ export class FounderPatrolEvent {
       return;
     }
 
+    if (this.chatWaveTimer > 0) {
+      this.chatWaveTimer = Math.max(0, this.chatWaveTimer - dt);
+    }
+
+    // While the player is chatting with 王柏然 in DialogueBox, pause his patrol movement & timers!
+    if (this.talkingToPlayer) {
+      const fPos = this.founder.root.position;
+      const pPos = activeActor.doll.root.position;
+      lerpYaw(this.founder.root, Math.atan2(pPos.x - fPos.x, pPos.z - fPos.z), 9, dt);
+      fPos.y = getTerrainHeight(fPos.x, fPos.z);
+      this.founder.update({
+        dt,
+        elapsed,
+        pose: this.chatWaveTimer > 0 ? 'wave' : 'idle',
+        moveSpeed: 0,
+      });
+      this.founder.dialogueCloud.update(dt, elapsed, true, 0, false, isNight);
+      return;
+    }
+
     this.phaseTimer += dt;
     this.totalTimer += dt;
     if (this.totalTimer > MAX_TOTAL_EVENT_DURATION && this.phase !== 'leave') {
       this.beginFarewell();
+    }
+
+    // Deliver delayed banter reply to a passing NPC rabbit
+    if (this.pendingFounderReplyTimer >= 0) {
+      this.pendingFounderReplyTimer -= dt;
+      if (this.pendingFounderReplyTimer <= 0) {
+        this.pendingFounderReplyTimer = -1;
+        if (this.pendingFounderReplyText) {
+          this.founder.dialogueCloud.showTemporaryLine(this.pendingFounderReplyText, 3.6);
+          this.pendingFounderReplyText = '';
+        }
+      }
+    }
+
+    // Spontaneous 2-line cloud banter when 王柏然 strolls past an outdoor NPC rabbit
+    if (this.phase === 'enter' || this.phase === 'leave') {
+      this.passingChatCooldown -= dt;
+      if (this.passingChatCooldown <= 0 && this.pendingFounderReplyTimer < 0) {
+        this.tryNpcPassingBanter(activeActor);
+      }
     }
 
     // Release any participant that became player-controlled or interrupted
@@ -452,6 +529,27 @@ export class FounderPatrolEvent {
     const ringAngle = p.baseAngle + this.orbitOffset;
     const slotX = fPos.x + Math.cos(ringAngle) * this.ringRadius;
     const slotZ = fPos.z + Math.sin(ringAngle) * this.ringRadius;
+
+    if (this.talkingToPlayer) {
+      // Patiently watch and face 王柏然 while the player rabbit is chatting with him!
+      lerpYaw(actor.doll.root, Math.atan2(fPos.x - pos.x, fPos.z - pos.z), 7, dt);
+      resolveCircleCollisions(pos, 0.42, this.colliders);
+      const groundY = getTerrainHeight(pos.x, pos.z);
+      pos.y = groundY;
+      actor.verticalVelocity = 0;
+      actor.isGrounded = true;
+      actor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 0,
+        maxSpeed: 4.8,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+        expression: 'happy',
+      });
+      return;
+    }
 
     if (this.phase === 'enter' || this.phase === 'gather') {
       const dx = slotX - pos.x;
@@ -692,6 +790,47 @@ export class FounderPatrolEvent {
     this.releaseAllParticipants(true);
   }
 
+  private tryNpcPassingBanter(activeActor: RabbitActor): void {
+    const fPos = this.founder.root.position;
+    let closest: RabbitActor | null = null;
+    let bestDist = 5.2;
+    for (const r of this.rabbits) {
+      if (r === activeActor) continue;
+      if (
+        r.indoorRoom !== null ||
+        !r.doll.root.visible ||
+        r.talkingToPlayer ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.isOnFerrisWheel ||
+        r.isInDojoRaidEvent ||
+        r.knockedDownTimer > 0
+      ) {
+        continue;
+      }
+      const d = Math.hypot(r.doll.root.position.x - fPos.x, r.doll.root.position.z - fPos.z);
+      if (d < bestDist) {
+        bestDist = d;
+        closest = r;
+      }
+    }
+    if (!closest) return;
+
+    const chats = FOUNDER_WANG_DIALOGUES[getLocale()].npcPassingChats;
+    if (chats.length === 0) return;
+    const chat = chats[Math.floor(Math.random() * chats.length)];
+
+    closest.dialogueCloud.showTemporaryLine(chat.rabbitLine, 3.6);
+    if (closest.isGrounded && !closest.isInFounderPatrolEvent) {
+      closest.verticalVelocity = 2.8;
+      closest.isGrounded = false;
+    }
+    this.pendingFounderReplyText = chat.founderLine;
+    this.pendingFounderReplyTimer = 1.15;
+    this.passingChatCooldown = 7.5;
+  }
+
   private finishPatrol(): void {
     this.releaseAllParticipants(false);
     this.founder.root.visible = false;
@@ -700,6 +839,10 @@ export class FounderPatrolEvent {
     this.phaseTimer = 0;
     this.totalTimer = 0;
     this.recruited = false;
+    this.talkingToPlayer = false;
+    this.chatWaveTimer = 0;
+    this.pendingFounderReplyTimer = -1;
+    this.pendingFounderReplyText = '';
     this.cooldownTimer = 75 + Math.random() * 45;
   }
 

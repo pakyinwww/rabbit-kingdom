@@ -3,7 +3,16 @@ import { createFabricMaterial } from '../config/performance';
 import { getFabricBumpTexture } from '../textures/proceduralTextures';
 import { DialogueCloud } from './DialogueCloud';
 
-export type FounderWangPose = 'idle' | 'walk' | 'surrounded' | 'kicked' | 'wave' | 'leave';
+export type FounderWangPose =
+  | 'idle'
+  | 'walk'
+  | 'surrounded'
+  | 'kicked'
+  | 'wave'
+  | 'leave'
+  | 'bedPhone'
+  | 'treadmillWalk'
+  | 'sofaTv';
 
 export interface FounderWangUpdateOptions {
   dt: number;
@@ -205,6 +214,7 @@ export class FounderWangDoll {
   private readonly rightArmPivot: THREE.Group;
   private readonly leftLegPivot: THREE.Group;
   private readonly rightLegPivot: THREE.Group;
+  private readonly phoneGroup: THREE.Group;
 
   private readonly hitBurstGroup: THREE.Group;
   private readonly hitStars: KickStarParticle[] = [];
@@ -213,6 +223,7 @@ export class FounderWangDoll {
   private walkPhase = 0;
   private flinchTimer = 0;
   private flinchDir = 1;
+  private lieAngle = 0;
 
   constructor() {
     this.root = new THREE.Group();
@@ -538,6 +549,50 @@ export class FounderWangDoll {
     this.rightArmPivot = buildArm(-1);
     this.bodyGroup.add(this.leftArmPivot, this.rightArmPivot);
 
+    // --- GLOWING 3D SMARTPHONE (held up when lying on the bed scrolling his phone!) ---
+    this.phoneGroup = new THREE.Group();
+    this.phoneGroup.position.set(0.11, -0.52, 0.08);
+    this.phoneGroup.rotation.set(-0.35, -0.18, 0.08);
+    const phoneBodyMat = new THREE.MeshStandardMaterial({
+      color: '#1b1f29',
+      roughness: 0.35,
+      metalness: 0.45,
+    });
+    const phoneScreenCanvas = document.createElement('canvas');
+    phoneScreenCanvas.width = 64;
+    phoneScreenCanvas.height = 128;
+    const pCtx = phoneScreenCanvas.getContext('2d')!;
+    const pGrad = pCtx.createLinearGradient(0, 0, 0, 128);
+    pGrad.addColorStop(0, '#c8e8ff');
+    pGrad.addColorStop(0.5, '#f2f7ff');
+    pGrad.addColorStop(1, '#ffe4ef');
+    pCtx.fillStyle = pGrad;
+    pCtx.fillRect(0, 0, 64, 128);
+    pCtx.fillStyle = '#3b82f6';
+    pCtx.fillRect(8, 14, 48, 34);
+    pCtx.fillStyle = '#94a3b8';
+    pCtx.fillRect(8, 58, 38, 6);
+    pCtx.fillRect(8, 70, 46, 6);
+    pCtx.fillStyle = '#f472b6';
+    pCtx.fillRect(8, 86, 48, 24);
+    const phoneScreenTex = new THREE.CanvasTexture(phoneScreenCanvas);
+    phoneScreenTex.colorSpace = THREE.SRGBColorSpace;
+    const phoneScreenMat = new THREE.MeshStandardMaterial({
+      map: phoneScreenTex,
+      emissive: '#9fd8ff',
+      emissiveMap: phoneScreenTex,
+      emissiveIntensity: 0.92,
+      roughness: 0.15,
+    });
+    const phoneShell = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.21, 0.018), phoneBodyMat);
+    phoneShell.castShadow = true;
+    const phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.094, 0.184), phoneScreenMat);
+    phoneScreen.position.z = -0.0105;
+    phoneScreen.rotation.y = Math.PI; // faces back toward his eyes when arm is raised!
+    this.phoneGroup.add(phoneShell, phoneScreen);
+    this.phoneGroup.visible = false;
+    this.rightArmPivot.add(this.phoneGroup);
+
     // --- LEGS (Dark trousers + cozy sneakers) ---
     const buildLeg = (side: number): THREE.Group => {
       const pivot = new THREE.Group();
@@ -654,8 +709,17 @@ export class FounderWangDoll {
     this.mouthShock.visible = isFlinching;
 
     // Base animation targets
+    const isLying = pose === 'bedPhone' || pose === 'sofaTv';
+    const targetLie = isLying ? -Math.PI / 2 : 0;
+    this.lieAngle = THREE.MathUtils.lerp(this.lieAngle, targetLie, 1 - Math.exp(-12 * dt));
+    this.visualRoot.rotation.x = this.lieAngle;
+    this.dialogueCloud.setVerticalOffset(isLying ? -1.25 : 0);
+
+    this.phoneGroup.visible = pose === 'bedPhone';
+
     let bodyY = 1.02;
     let bodyRotX = 0;
+    let bodyRotY = 0;
     let bodyRotZ = 0;
     let headRotX = 0;
     let headRotY = 0;
@@ -667,24 +731,55 @@ export class FounderWangDoll {
     let leftLegX = 0;
     let rightLegX = 0;
 
-    if (pose === 'walk' || pose === 'leave') {
-      const rate = Math.max(5.5, moveSpeed * 3.1);
+    if (pose === 'walk' || pose === 'leave' || pose === 'treadmillWalk') {
+      const rate =
+        pose === 'treadmillWalk' ? 7.6 : Math.max(5.5, moveSpeed * 3.1);
       this.walkPhase += dt * rate;
       const swing = Math.sin(this.walkPhase);
-      bodyY = 1.02 + Math.abs(swing) * 0.055;
+      bodyY = 1.02 + Math.abs(swing) * (pose === 'treadmillWalk' ? 0.065 : 0.055);
       bodyRotZ = swing * 0.04;
-      bodyRotX = 0.04;
-      leftLegX = swing * 0.56;
-      rightLegX = -swing * 0.56;
-      leftArmX = -swing * 0.45;
-      rightArmX = swing * 0.45;
-      // Friendly looking around while patrolling
-      headRotY = Math.sin(elapsed * 1.4) * 0.24;
+      bodyRotX = pose === 'treadmillWalk' ? 0.08 : 0.04;
+      leftLegX = swing * (pose === 'treadmillWalk' ? 0.62 : 0.56);
+      rightLegX = -swing * (pose === 'treadmillWalk' ? 0.62 : 0.56);
+      leftArmX = pose === 'treadmillWalk' ? -0.35 - swing * 0.42 : -swing * 0.45;
+      rightArmX = pose === 'treadmillWalk' ? -0.35 + swing * 0.42 : swing * 0.45;
+      // Friendly looking around while patrolling (or checking treadmill console)
+      headRotY =
+        pose === 'treadmillWalk'
+          ? Math.sin(elapsed * 1.1) * 0.12
+          : Math.sin(elapsed * 1.4) * 0.24;
       if (pose === 'leave') {
         // Wave goodbye while strolling away!
         rightArmX = -2.45;
         rightArmZ = -0.35 + Math.sin(elapsed * 11) * 0.28;
       }
+    } else if (pose === 'bedPhone') {
+      // Lying cozily on his back scrolling his glowing smartphone!
+      const scrollTap = Math.sin(elapsed * 7.5);
+      bodyY = 1.02 + Math.sin(elapsed * 1.8) * 0.012;
+      headRotX = 0.22 + Math.sin(elapsed * 2.1) * 0.04;
+      headRotY = Math.sin(elapsed * 1.3) * 0.08;
+      // Both arms raised holding the phone in front of his face, right thumb tapping!
+      rightArmX = -1.42 + scrollTap * 0.04;
+      rightArmZ = 0.26;
+      leftArmX = -1.36 - scrollTap * 0.03;
+      leftArmZ = -0.28;
+      leftLegX = -0.18 + Math.sin(elapsed * 1.6) * 0.06;
+      rightLegX = 0.06;
+    } else if (pose === 'sofaTv') {
+      // Lounging lazily along the sofa tilted toward the TV watching aliens!
+      const chuckle = Math.sin(elapsed * 2.4);
+      bodyY = 1.02 + chuckle * 0.012;
+      bodyRotY = 0.46; // angled toward +X (the living room TV!)
+      headRotY = 0.34 + Math.sin(elapsed * 1.5) * 0.08;
+      headRotX = 0.24;
+      // Left arm tucked lazily behind head, right arm resting on tummy/remote
+      leftArmX = -2.55;
+      leftArmZ = 0.42;
+      rightArmX = -0.58 + Math.sin(elapsed * 1.9) * 0.08;
+      rightArmZ = 0.24;
+      leftLegX = -0.22;
+      rightLegX = 0.08 + Math.sin(elapsed * 1.7) * 0.06;
     } else if (pose === 'surrounded') {
       // Looking around amused & dizzy as all the rabbits circle around him!
       const bob = Math.sin(elapsed * 5.2);
@@ -709,23 +804,34 @@ export class FounderWangDoll {
       headRotY = Math.sin(elapsed * 1.2) * 0.2;
     }
 
-    // Overlay punchy comedic flinch whenever kicked!
+    // Overlay punchy comedic flinch whenever kicked or bothered!
     if (isFlinching) {
       const punch = Math.sin(flinchFrac * Math.PI);
-      bodyY += punch * 0.24;
-      bodyRotX -= punch * 0.28;
-      bodyRotZ += punch * 0.22 * this.flinchDir;
-      headRotX -= punch * 0.2;
-      headRotZ -= punch * 0.22 * this.flinchDir;
-      leftArmX = THREE.MathUtils.lerp(leftArmX, -1.75, punch);
-      rightArmX = THREE.MathUtils.lerp(rightArmX, -1.75, punch);
-      leftArmZ = THREE.MathUtils.lerp(leftArmZ, 0.85, punch);
-      rightArmZ = THREE.MathUtils.lerp(rightArmZ, -0.85, punch);
-      // Lift the kicked shin!
-      if (this.flinchDir > 0) {
-        rightLegX = THREE.MathUtils.lerp(rightLegX, -0.78, punch);
+      if (isLying) {
+        // Jolts up startled on the bed/sofa!
+        bodyRotX += punch * 0.34;
+        bodyRotZ += punch * 0.14 * this.flinchDir;
+        headRotX += punch * 0.22;
+        leftArmX = THREE.MathUtils.lerp(leftArmX, -1.9, punch);
+        rightArmX = THREE.MathUtils.lerp(rightArmX, -1.9, punch);
+        leftLegX = THREE.MathUtils.lerp(leftLegX, -0.55, punch);
+        rightLegX = THREE.MathUtils.lerp(rightLegX, -0.35, punch);
       } else {
-        leftLegX = THREE.MathUtils.lerp(leftLegX, -0.78, punch);
+        bodyY += punch * 0.24;
+        bodyRotX -= punch * 0.28;
+        bodyRotZ += punch * 0.22 * this.flinchDir;
+        headRotX -= punch * 0.2;
+        headRotZ -= punch * 0.22 * this.flinchDir;
+        leftArmX = THREE.MathUtils.lerp(leftArmX, -1.75, punch);
+        rightArmX = THREE.MathUtils.lerp(rightArmX, -1.75, punch);
+        leftArmZ = THREE.MathUtils.lerp(leftArmZ, 0.85, punch);
+        rightArmZ = THREE.MathUtils.lerp(rightArmZ, -0.85, punch);
+        // Lift the kicked shin!
+        if (this.flinchDir > 0) {
+          rightLegX = THREE.MathUtils.lerp(rightLegX, -0.78, punch);
+        } else {
+          leftLegX = THREE.MathUtils.lerp(leftLegX, -0.78, punch);
+        }
       }
       // Subtle bounce on his yellow flower sunglasses!
       this.glassesGroup.position.y = 0.255 + punch * 0.028;
@@ -746,6 +852,7 @@ export class FounderWangDoll {
     const k = 1 - Math.exp(-13 * dt);
     this.bodyGroup.position.y = THREE.MathUtils.lerp(this.bodyGroup.position.y, bodyY, k);
     this.bodyGroup.rotation.x = THREE.MathUtils.lerp(this.bodyGroup.rotation.x, bodyRotX, k);
+    this.bodyGroup.rotation.y = THREE.MathUtils.lerp(this.bodyGroup.rotation.y, bodyRotY, k);
     this.bodyGroup.rotation.z = THREE.MathUtils.lerp(this.bodyGroup.rotation.z, bodyRotZ, k);
     this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, headRotX, k);
     this.headGroup.rotation.y = THREE.MathUtils.lerp(this.headGroup.rotation.y, headRotY, k);

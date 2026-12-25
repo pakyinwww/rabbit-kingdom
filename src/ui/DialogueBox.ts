@@ -13,6 +13,13 @@ import {
   type ChiefOfficeChoice,
   type ChiefOfficeDialoguePack,
 } from '../i18n/chiefOfficeDialogues';
+import {
+  FOUNDER_WANG_DIALOGUES,
+  getFounderDialoguePoolInfo,
+  getFounderDialogueScript,
+  normalizeFounderLine,
+  type FounderDialogueScript,
+} from '../i18n/founderWangDialogues';
 
 function shuffleArrayInPlace<T>(arr: T[]): T[] {
   for (let i = arr.length - 1; i > 0; i--) {
@@ -22,7 +29,7 @@ function shuffleArrayInPlace<T>(arr: T[]): T[] {
   return arr;
 }
 
-type DialogueMode = 'standard' | 'chiefOffice';
+type DialogueMode = 'standard' | 'chiefOffice' | 'founderWang';
 type DialoguePhase = 'opening' | 'choices' | 'reply' | 'followUpChoices' | 'followUpReply' | 'done';
 
 export interface DialogueBoxCallbacks {
@@ -30,6 +37,9 @@ export interface DialogueBoxCallbacks {
   onLineShown?: (speaker: RabbitActor, text: string) => void;
   onChoicePicked?: (player: RabbitActor, text: string) => void;
   onClose?: (npc: RabbitActor, farewellCloud?: string) => void;
+  onFounderReact?: (kicked: boolean) => void;
+  onFounderLineShown?: (text: string) => void;
+  onFounderClose?: (farewellCloud?: string) => void;
 }
 
 export class DialogueBox {
@@ -47,6 +57,7 @@ export class DialogueBox {
   private player: RabbitActor | null = null;
   private npc: RabbitActor | null = null;
   private script: DialogueScript | null = null;
+  private founderScript: FounderDialogueScript | null = null;
   private currentChatIndex = 0;
   private currentOpeningIndex = 0;
   private isNight = false;
@@ -97,7 +108,11 @@ export class DialogueBox {
   }
 
   public isOpen(): boolean {
-    return this.npc !== null && this.player !== null;
+    return this.player !== null && (this.npc !== null || this.mode === 'founderWang');
+  }
+
+  public isTalkingToFounder(): boolean {
+    return this.player !== null && this.mode === 'founderWang';
   }
 
   public getNpc(): RabbitActor | null {
@@ -160,6 +175,7 @@ export class DialogueBox {
     this.mode = 'standard';
     this.player = player;
     this.npc = npc;
+    this.founderScript = null;
     this.isNight = isNight;
     const key = `${isNight ? 'night:' : ''}${player.doll.config.id}:${npc.doll.config.id}`;
     this.currentChatIndex = this.pickNextChatIndex(key);
@@ -167,6 +183,80 @@ export class DialogueBox {
     this.loadScript(this.currentChatIndex);
     this.rootEl.classList.remove('hidden');
     this.callbacks.onNpcReact?.(npc);
+  }
+
+  private pickNextFounderChatIndex(key: string): number {
+    if (!this.player) return 0;
+    const { total, hasPersonalSpecial } = getFounderDialoguePoolInfo(
+      getLocale(),
+      this.player.doll.config.id,
+      this.isNight
+    );
+    if (total <= 1) return 0;
+
+    let queue = this.chatQueues.get(key);
+    if (!queue || queue.length === 0) {
+      const isFirstTime = !this.lastChatIndex.has(key);
+      if (isFirstTime && hasPersonalSpecial) {
+        const rest = Array.from({ length: total - 1 }, (_, i) => i + 1);
+        shuffleArrayInPlace(rest);
+        queue = [0, ...rest];
+      } else {
+        queue = Array.from({ length: total }, (_, i) => i);
+        shuffleArrayInPlace(queue);
+        const prev = this.lastChatIndex.get(key);
+        if (prev !== undefined && queue[0] === prev) {
+          const swapIdx = 1 + Math.floor(Math.random() * (total - 1));
+          [queue[0], queue[swapIdx]] = [queue[swapIdx], queue[0]];
+        }
+      }
+      this.chatQueues.set(key, queue);
+    }
+
+    const next = queue.shift()!;
+    this.lastChatIndex.set(key, next);
+    return next;
+  }
+
+  public startFounderChat(player: RabbitActor, isNight = false): void {
+    this.mode = 'founderWang';
+    this.player = player;
+    this.npc = null;
+    this.script = null;
+    this.isNight = isNight;
+    const key = `founder:${isNight ? 'night:' : ''}${player.doll.config.id}`;
+    this.currentChatIndex = this.pickNextFounderChatIndex(key);
+
+    this.loadFounderScript(this.currentChatIndex);
+    this.rootEl.classList.remove('hidden');
+    this.callbacks.onFounderReact?.(false);
+  }
+
+  private loadFounderScript(chatIndex: number): void {
+    if (!this.player) return;
+    const locale = getLocale();
+    const { script, isPersonalSpecial } = getFounderDialogueScript(
+      locale,
+      this.player.doll.config.id,
+      chatIndex,
+      this.isNight
+    );
+    const openings = getScriptOpenings(script);
+    const scriptKey = `founder:${this.isNight ? 'night:' : ''}${this.player.doll.config.id}:${chatIndex}`;
+    this.currentOpeningIndex = this.pickNextOpeningIndex(scriptKey, openings.length);
+
+    this.founderScript = script;
+    this.phase = 'opening';
+    this.selectedChoiceIndex = -1;
+    this.lines = openings[this.currentOpeningIndex].map(normalizeFounderLine);
+    this.lineIndex = 0;
+
+    const pack = FOUNDER_WANG_DIALOGUES[locale];
+    this.pairBadgeEl.textContent = isPersonalSpecial ? pack.pairBadge : pack.badge;
+    this.pairBadgeEl.classList.remove('hidden');
+    this.closeBtn.title = t().talk.escHint;
+
+    this.showCurrentLine();
   }
 
   private getOfficePack(): ChiefOfficeDialoguePack {
@@ -247,19 +337,26 @@ export class DialogueBox {
   }
 
   private showCurrentLine(): void {
-    if (!this.player || !this.npc) return;
+    if (!this.player) return;
+    if (this.mode !== 'founderWang' && !this.npc) return;
     const line = this.lines[this.lineIndex];
     if (!line) return;
 
-    const speakerActor = line.speaker === 'player' ? this.player : this.npc;
     const tr = t();
-    const localizedName =
-      tr.rabbitNames[speakerActor.doll.config.id] ?? speakerActor.doll.config.name;
-
-    this.speakerNameEl.textContent = localizedName;
-    this.swatchEl.style.background = speakerActor.doll.config.furColor;
-    this.swatchEl.style.setProperty('--shirt-color', speakerActor.doll.config.shirtColor);
-    this.cardEl.classList.toggle('player-speaking', line.speaker === 'player');
+    if (this.mode === 'founderWang' && line.speaker !== 'player') {
+      this.speakerNameEl.textContent = tr.founderPatrol.founderName;
+      this.swatchEl.style.background = '#f5c71a';
+      this.swatchEl.style.setProperty('--shirt-color', '#4b8ca4');
+      this.cardEl.classList.remove('player-speaking');
+    } else {
+      const speakerActor = line.speaker === 'player' ? this.player : this.npc!;
+      const localizedName =
+        tr.rabbitNames[speakerActor.doll.config.id] ?? speakerActor.doll.config.name;
+      this.speakerNameEl.textContent = localizedName;
+      this.swatchEl.style.background = speakerActor.doll.config.furColor;
+      this.swatchEl.style.setProperty('--shirt-color', speakerActor.doll.config.shirtColor);
+      this.cardEl.classList.toggle('player-speaking', line.speaker === 'player');
+    }
 
     this.fullText = line.text;
     this.revealedChars = 0;
@@ -271,7 +368,12 @@ export class DialogueBox {
     this.hintEl.textContent = tr.talk.nextHint;
     this.hintEl.classList.remove('hidden');
 
-    this.callbacks.onLineShown?.(speakerActor, line.text);
+    if (this.mode === 'founderWang' && line.speaker !== 'player') {
+      this.callbacks.onFounderLineShown?.(line.text);
+    } else {
+      const speakerActor = line.speaker === 'player' ? this.player : this.npc!;
+      this.callbacks.onLineShown?.(speakerActor, line.text);
+    }
   }
 
   private showChoices(): void {
@@ -279,13 +381,14 @@ export class DialogueBox {
       this.showOfficeMainChoices();
       return;
     }
-    if (!this.script) return;
+    const choices = this.mode === 'founderWang' ? this.founderScript?.choices : this.script?.choices;
+    if (!choices) return;
     this.phase = 'choices';
     this.hintEl.classList.add('hidden');
     this.choicesEl.innerHTML = '';
     this.choicesEl.classList.remove('hidden');
 
-    this.script.choices.forEach((choice, idx) => {
+    choices.forEach((choice, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'dialogue-choice-btn';
@@ -473,6 +576,22 @@ export class DialogueBox {
   }
 
   private pickChoice(choiceIndex: number): void {
+    if (this.mode === 'founderWang') {
+      if (!this.founderScript) return;
+      const choice = this.founderScript.choices[choiceIndex];
+      if (!choice) return;
+      this.selectedChoiceIndex = choiceIndex;
+      this.phase = 'reply';
+      this.lines = choice.reply.map(normalizeFounderLine);
+      this.lineIndex = 0;
+      if (this.player) {
+        this.callbacks.onChoicePicked?.(this.player, choice.label);
+      }
+      this.callbacks.onFounderReact?.(Boolean(choice.triggersKick));
+      this.showCurrentLine();
+      return;
+    }
+
     if (!this.script || !this.npc) return;
     const choice = this.script.choices[choiceIndex];
     if (!choice) return;
@@ -489,6 +608,14 @@ export class DialogueBox {
   }
 
   private startNextTopic(): void {
+    if (this.mode === 'founderWang') {
+      if (!this.player) return;
+      const key = `founder:${this.isNight ? 'night:' : ''}${this.player.doll.config.id}`;
+      this.currentChatIndex = this.pickNextFounderChatIndex(key);
+      this.loadFounderScript(this.currentChatIndex);
+      this.callbacks.onFounderReact?.(false);
+      return;
+    }
     if (!this.player || !this.npc) return;
     const key = `${this.isNight ? 'night:' : ''}${this.player.doll.config.id}:${this.npc.doll.config.id}`;
     this.currentChatIndex = this.pickNextChatIndex(key);
@@ -521,7 +648,11 @@ export class DialogueBox {
     }
 
     if (this.phase === 'opening') {
-      if (this.script && this.script.choices.length > 0) {
+      const hasChoices =
+        this.mode === 'founderWang'
+          ? Boolean(this.founderScript && this.founderScript.choices.length > 0)
+          : Boolean(this.script && this.script.choices.length > 0);
+      if (hasChoices) {
         this.showChoices();
       } else {
         this.showEndOptions();
@@ -553,7 +684,11 @@ export class DialogueBox {
         this.advanceOfficePhase();
         return;
       }
-      if (this.phase === 'opening' && this.script && this.script.choices.length > 0) {
+      const hasChoices =
+        this.mode === 'founderWang'
+          ? Boolean(this.founderScript && this.founderScript.choices.length > 0)
+          : Boolean(this.script && this.script.choices.length > 0);
+      if (this.phase === 'opening' && hasChoices) {
         this.showChoices();
       } else if (this.phase === 'reply') {
         this.showEndOptions();
@@ -579,7 +714,12 @@ export class DialogueBox {
   }
 
   public refreshLocale(): void {
-    if (!this.isOpen() || !this.player || !this.npc) return;
+    if (!this.isOpen() || !this.player) return;
+    if (this.mode === 'founderWang') {
+      this.refreshFounderLocale();
+      return;
+    }
+    if (!this.npc) return;
     if (this.mode === 'chiefOffice') {
       this.refreshOfficeLocale();
       return;
@@ -693,8 +833,72 @@ export class DialogueBox {
     }
   }
 
+  private refreshFounderLocale(): void {
+    if (!this.player) return;
+    const locale = getLocale();
+    const { script, isPersonalSpecial } = getFounderDialogueScript(
+      locale,
+      this.player.doll.config.id,
+      this.currentChatIndex,
+      this.isNight
+    );
+    this.founderScript = script;
+    const pack = FOUNDER_WANG_DIALOGUES[locale];
+    this.pairBadgeEl.textContent = isPersonalSpecial ? pack.pairBadge : pack.badge;
+    this.pairBadgeEl.classList.remove('hidden');
+    this.closeBtn.title = t().talk.escHint;
+
+    const applyCurLine = (rawLines: Array<string | DialogueLine>) => {
+      this.lines = rawLines.map(normalizeFounderLine);
+      this.lineIndex = Math.min(this.lineIndex, Math.max(0, this.lines.length - 1));
+      const cur = this.lines[this.lineIndex];
+      if (cur && this.player) {
+        this.fullText = cur.text;
+        this.revealedChars = this.fullText.length;
+        this.textEl.textContent = this.fullText;
+        this.speakerNameEl.textContent =
+          cur.speaker === 'player'
+            ? (t().rabbitNames[this.player.doll.config.id] ?? this.player.doll.config.name)
+            : t().founderPatrol.founderName;
+      }
+    };
+
+    if (this.phase === 'opening' || this.phase === 'choices') {
+      const openings = getScriptOpenings(script);
+      applyCurLine(openings[this.currentOpeningIndex % openings.length] ?? script.opening);
+      if (this.phase === 'choices') {
+        this.showChoices();
+      } else {
+        this.hintEl.textContent = t().talk.nextHint;
+      }
+    } else {
+      const choice = script.choices[this.selectedChoiceIndex];
+      if (choice) {
+        applyCurLine(choice.reply);
+      }
+      if (this.phase === 'done') {
+        this.showEndOptions();
+      } else {
+        this.hintEl.textContent = t().talk.nextHint;
+      }
+    }
+  }
+
   public close(): void {
     if (!this.isOpen()) return;
+    if (this.mode === 'founderWang') {
+      const farewell = this.founderScript?.farewellCloud;
+      this.mode = 'standard';
+      this.player = null;
+      this.npc = null;
+      this.script = null;
+      this.founderScript = null;
+      this.lines = [];
+      this.rootEl.classList.add('hidden');
+      this.choicesEl.innerHTML = '';
+      this.callbacks.onFounderClose?.(farewell);
+      return;
+    }
     const finishedNpc = this.npc!;
     let farewell = this.script?.farewellCloud;
     if (this.mode === 'chiefOffice') {

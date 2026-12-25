@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { createFabricMaterial } from '../config/performance';
 import { getItemDef, type OutfitSpec } from '../data/items';
 import type { BbqFoodId } from '../i18n/translations';
-import { RABBIT_HOME_SPEC_BY_ID } from '../world/rabbitHomesData';
+import { getHomeBedBlanketStyle, RABBIT_HOME_SPEC_BY_ID } from '../world/rabbitHomesData';
+import {
+  getBedDuvetTexture,
+  type SleepBlanketStyle,
+} from '../textures/bedBlanketTextures';
 import {
   createClothingTexture,
   createPlushFurTexture,
@@ -244,6 +248,9 @@ export class RabbitDoll {
   // Lazily created props for the Christmas stall crash event
   private sleepTimer = 0;
   private sleepBlanketGroup: THREE.Group | null = null;
+  private sleepBlanketDuvetMat: THREE.MeshStandardMaterial | null = null;
+  private sleepBlanketCuffMat: THREE.MeshStandardMaterial | null = null;
+  private sleepBlanketStyleOverride: SleepBlanketStyle | null = null;
   private sleepBlanketProgress = 0;
   private footRubFlakesGroup: THREE.Group | null = null;
   private footRubFlakes: Array<{
@@ -1307,69 +1314,55 @@ export class RabbitDoll {
     this.selectionRing.visible = selected;
   }
 
+  private getDefaultSleepBlanketStyle(): SleepBlanketStyle {
+    const spec = RABBIT_HOME_SPEC_BY_ID[this.config.id];
+    if (spec) return getHomeBedBlanketStyle(spec);
+    return {
+      baseColor: this.config.shirtColor ?? '#7ea4d1',
+      accentColor: '#fffaf2',
+      pattern: 'quilted',
+      cuffColor: '#fffaf2',
+    };
+  }
+
+  /**
+   * Matches the rabbit's tucked-in sleeping blanket to the exact color & pattern of the bed they are lying on!
+   * Pass `null` to restore the rabbit's own personal home blanket style (e.g. for outdoor naps).
+   */
+  public setSleepBlanketStyle(style: SleepBlanketStyle | null): void {
+    this.sleepBlanketStyleOverride = style;
+    if (this.sleepBlanketDuvetMat) {
+      const active = style ?? this.getDefaultSleepBlanketStyle();
+      this.sleepBlanketDuvetMat.map = getBedDuvetTexture(active);
+      this.sleepBlanketDuvetMat.needsUpdate = true;
+      if (this.sleepBlanketCuffMat) {
+        this.sleepBlanketCuffMat.color.set(active.cuffColor ?? '#fffaf2');
+      }
+    }
+  }
+
   private ensureSleepBlanket(): THREE.Group {
     if (this.sleepBlanketGroup) return this.sleepBlanketGroup;
 
     const group = new THREE.Group();
     group.visible = false;
 
-    const homeBedHex = RABBIT_HOME_SPEC_BY_ID[this.config.id]?.bedColor;
-    const baseHex = homeBedHex ?? this.config.shirtColor ?? '#7ea4d1';
-
-    // Procedural quilted diamond-stitch texture for a soft plush duvet look
-    const texSize = 128;
-    const canvas = document.createElement('canvas');
-    canvas.width = texSize;
-    canvas.height = texSize;
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = baseHex;
-    ctx.fillRect(0, 0, texSize, texSize);
-
-    // Subtle soft diagonal diamond quilt stitching
-    const baseCol = new THREE.Color(baseHex);
-    const isLight = baseCol.r * 0.299 + baseCol.g * 0.587 + baseCol.b * 0.114 > 0.72;
-    ctx.strokeStyle = isLight ? 'rgba(130, 110, 102, 0.24)' : 'rgba(255, 250, 242, 0.28)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([4, 3]);
-    const step = 32;
-    for (let i = -texSize; i < texSize * 2; i += step) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i + texSize, texSize);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(i + texSize, 0);
-      ctx.lineTo(i, texSize);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    // Tiny quilted tuft dots at intersections
-    ctx.fillStyle = isLight ? 'rgba(120, 100, 92, 0.22)' : 'rgba(255, 252, 246, 0.34)';
-    for (let y = 0; y <= texSize; y += step) {
-      for (let x = 0; x <= texSize; x += step) {
-        ctx.beginPath();
-        ctx.arc(x, y, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    const quiltTex = new THREE.CanvasTexture(canvas);
-    quiltTex.wrapS = THREE.RepeatWrapping;
-    quiltTex.wrapT = THREE.RepeatWrapping;
-    quiltTex.repeat.set(2.4, 2.8);
-    quiltTex.colorSpace = THREE.SRGBColorSpace;
+    const activeStyle = this.sleepBlanketStyleOverride ?? this.getDefaultSleepBlanketStyle();
 
     const duvetMat = createFabricMaterial({
-      map: quiltTex,
+      map: getBedDuvetTexture(activeStyle),
       roughness: 0.92,
       sheen: 0.45,
       sheenColor: new THREE.Color('#fff9f2'),
     });
     const cuffMat = createFabricMaterial({
-      color: '#fffaf2',
+      color: activeStyle.cuffColor ?? '#fffaf2',
       roughness: 0.9,
       sheen: 0.5,
       sheenColor: new THREE.Color('#ffffff'),
     });
+    this.sleepBlanketDuvetMat = duvetMat;
+    this.sleepBlanketCuffMat = cuffMat;
 
     // Helper: creates a thick pillowy arched blanket shell along local Y (from yMin to yMax),
     // curving smoothly from mattress level (z = -0.24) over the rabbit's body (z = +peakZ).

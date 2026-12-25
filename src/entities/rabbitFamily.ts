@@ -12,6 +12,7 @@ import { getLondonEyeFloorHeight } from '../world/LondonEyeWheel';
 import {
   getRabbitHomeOwnerProfile,
   RABBIT_HOME_SPEC_BY_ID,
+  RABBIT_HOME_SPECS,
   type RabbitHomeActivityAnim,
 } from '../world/rabbitHomesData';
 import {
@@ -510,6 +511,9 @@ export interface RabbitActor {
   houseDoorPos: THREE.Vector3;
   houseYardPos: THREE.Vector3;
   houseYardYaw: number;
+  /** Which homeId the rabbit is currently heading to or resting inside (normally own homeId; cheeky 訓覺兔 can trespass!). */
+  currentHomeTargetId: string | null;
+  currentHomeDoorPos: THREE.Vector3;
   talkingToPlayer: boolean;
   photoPoseActive: boolean;
   photoPoseTarget: THREE.Vector3;
@@ -695,6 +699,8 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       houseDoorPos: new THREE.Vector3(x, y, z),
       houseYardPos: new THREE.Vector3(x, y, z),
       houseYardYaw: 0,
+      currentHomeTargetId: null,
+      currentHomeDoorPos: new THREE.Vector3(x, y, z),
       talkingToPlayer: false,
       photoPoseActive: false,
       photoPoseTarget: new THREE.Vector3(),
@@ -711,11 +717,77 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
 
 const NPC_BBQ_FOODS: BbqFoodId[] = ['marshmallow', 'sausage', 'corn', 'carrot', 'sweetPotato'];
 
+const boundHomeDoorsByHomeId = new Map<string, { pos: THREE.Vector3; rotY: number }>();
+
+export const HOME_TRESPASS_LINES = {
+  'zh-TW': {
+    bluebellSneakLines: [
+      '太眼瞓行唔返自己屋企啦… 借隔離屋張床偷訓一陣先… 🤫💤',
+      '前面間屋張床好似好軟… 靜雞雞入去偷訓陣應該冇人知掛… 🤫🛏️',
+      '哈欠… 行唔郁啦，潛入隔離屋偷蓋佢張被訓一覺先… 💤',
+    ],
+    bluebellInsideTrespassLines: [
+      'zZz… 隔離屋張床同張被都好軟熟喎… 🤫💤',
+      '呼嚕嚕… 希望屋主未咁快返嚟啦… 🛏️💤',
+      '唔小心喺人哋屋企訓著咗… 反正暖笠笠訓多五分鐘先… 💤',
+    ],
+    ownerScoldLines: [
+      '喂！！呢張係我張床嚟㗎！！你點解訓咗喺我張床度？！即刻出去！！😠🛏️',
+      '咦？！點解我張床多咗隻兔仔嘅？！唔准偷訓我張床，走呀！！😠💢',
+      '抓到正！！竟然敢潛入我屋企蓋我張被訓覺？！出去出去！！😤🏠',
+    ],
+    ownerKickBluebellLines: [
+      '訓覺兔！！你又偷走入嚟訓我張床？！即刻同我起身出去！！😠🛏️',
+      '喂！訓覺兔！自己有雲朵屋唔返去訓，走嚟霸我張床？！出去！！😤💢',
+      '又係你呀訓覺兔！！快啲返自己屋企張床訓啦！！😠🏠',
+    ],
+    intruderFleeLines: [
+      '嗚哇屋主返咗嚟！！對唔住對唔住我即刻走！！💦🏃',
+      '哎呀俾屋主捉到添！！借張床訓陣啫嘛唔好咁嬲啦！！😱💨',
+      '救命呀俾屋主趕出嚟啦！！返自己屋企訓算囉… 💦🛏️',
+    ],
+    playerSneakStatus: '靜雞雞偷訓緊人哋屋企張床… 希望屋主唔會返嚟發現… 🤫💤',
+    kickIntruderBtnPrefix: '按 E 趕走偷訓嘅 ',
+    kickIntruderBtnSuffix: '！😠',
+  },
+  en: {
+    bluebellSneakLines: [
+      "Too sleepy to walk home… sneaking into a neighbor's bed for a quick nap… 🤫💤",
+      "That neighbor's bed looks super soft… nobody will notice a tiny nap… 🤫🛏️",
+      'Yawn… legs stopped working… borrowing the bed next door for five minutes… 💤',
+    ],
+    bluebellInsideTrespassLines: [
+      "zZz… the neighbor's blanket is surprisingly cozy… 🤫💤",
+      'Snore… hope the homeowner stays out a little longer… 🛏️💤',
+      "Oops, fell asleep in someone else's bed… five more minutes… 💤",
+    ],
+    ownerScoldLines: [
+      "Hey!! That's MY bed!! What are you doing under my blanket?! Out now!! 😠🛏️",
+      'Wait a second!! Who is sleeping in my bed?! Shoo, get out!! 😠💢',
+      'Caught red-handed!! Sneaking into my house to steal a nap?! Out you go!! 😤🏠',
+    ],
+    ownerKickBluebellLines: [
+      'Sleepy Bunny!! You snuck into my bed AGAIN?! Out you go right now!! 😠🛏️',
+      'Hey Sleepy! You have your own cloud bed — stop hogging mine!! Out!! 😤💢',
+      'Sleepy Bunny, off my bed! Go sleep in your own cottage!! 😠🏠',
+    ],
+    intruderFleeLines: [
+      'Whoa, the homeowner is back!! Sorry sorry, running out right now!! 💦🏃',
+      'Yikes, busted!! Just borrowing a quick nap, please don’t be mad!! 😱💨',
+      'Eek, kicked out!! Fine, I’ll go sleep in my own bed… 💦🛏️',
+    ],
+    playerSneakStatus: "Sneaking a cheeky nap in someone else's bed… hope the owner doesn't catch you! 🤫💤",
+    kickIntruderBtnPrefix: 'Press E — Shoo ',
+    kickIntruderBtnSuffix: ' Off Your Bed! 😠',
+  },
+} as const;
+
 export function clearHomeActivityProps(actor: RabbitActor): void {
   actor.doll.setMulledWineVisible(false);
   actor.doll.setCookingSpatulaVisible(false);
   actor.doll.setWrenchVisible(false);
   actor.doll.setSmoking(false);
+  actor.doll.setSleepBlanketStyle(null);
 }
 
 export function isRabbitAtHome(actor: RabbitActor): boolean {
@@ -729,7 +801,9 @@ export function isRabbitInsideHome(actor: RabbitActor): boolean {
 export function cancelRabbitHomeRoutine(actor: RabbitActor, placeAtDoor = true): void {
   if (actor.homeRoutine === 'out') return;
   const wasInside = actor.homeRoutine === 'atHomeInside';
+  const exitDoor = actor.currentHomeDoorPos.clone();
   actor.homeRoutine = 'out';
+  actor.currentHomeTargetId = null;
   if (actor.indoorRoom === 'rabbitHome') {
     actor.indoorRoom = null;
   }
@@ -742,8 +816,8 @@ export function cancelRabbitHomeRoutine(actor: RabbitActor, placeAtDoor = true):
   if (wasInside) {
     actor.doll.root.visible = true;
     if (placeAtDoor) {
-      actor.doll.root.position.copy(actor.houseDoorPos);
-      actor.doll.root.position.y = getTerrainHeight(actor.houseDoorPos.x, actor.houseDoorPos.z);
+      actor.doll.root.position.copy(exitDoor);
+      actor.doll.root.position.y = getTerrainHeight(exitDoor.x, exitDoor.z);
     }
   }
 }
@@ -761,6 +835,17 @@ export function bindRabbitHomes(
   >,
   activeIndex = 0
 ): void {
+  boundHomeDoorsByHomeId.clear();
+  for (const spec of RABBIT_HOME_SPECS) {
+    const h = homes.get(spec.homeId);
+    if (h) {
+      boundHomeDoorsByHomeId.set(spec.homeId, {
+        pos: h.doorSpot.pos.clone(),
+        rotY: h.doorSpot.rotY,
+      });
+    }
+  }
+
   rabbits.forEach((actor, idx) => {
     const id = actor.doll.config.id;
     const rec = homes.get(id);
@@ -772,12 +857,14 @@ export function bindRabbitHomes(
         ? rec.yardRestSpots[ownerSlot % rec.yardRestSpots.length]
         : { pos: rec.yardRestPos, yaw: rec.yardRestYaw };
     actor.houseDoorPos.copy(rec.doorSpot.pos);
+    actor.currentHomeDoorPos.copy(rec.doorSpot.pos);
     actor.houseYardPos.copy(yardSlot.pos);
     actor.houseYardYaw = yardSlot.yaw;
 
     const bias = spec?.homebodyBias ?? 0.55;
     if (idx !== activeIndex && spec?.startHomeMode === 'inside') {
       actor.homeRoutine = 'atHomeInside';
+      actor.currentHomeTargetId = spec.homeId;
       actor.indoorRoom = 'rabbitHome';
       actor.isWalkingToIndoorDoor = false;
       actor.homeActivityMode = id === 'bluebell' ? 'rest' : 'hobby';
@@ -786,12 +873,14 @@ export function bindRabbitHomes(
       actor.doll.root.visible = false;
     } else if (idx !== activeIndex && spec?.startHomeMode === 'yard') {
       actor.homeRoutine = 'atHomeYard';
+      actor.currentHomeTargetId = spec.homeId;
       actor.homeActivityMode = 'hobby';
       actor.homeRoutineTimer = 28 + bias * 28 + Math.random() * 16;
       actor.doll.root.position.copy(actor.houseYardPos);
       actor.doll.root.rotation.set(0, actor.houseYardYaw, 0);
     } else {
       actor.homeRoutine = 'out';
+      actor.currentHomeTargetId = null;
       actor.homeRoutineTimer = 18 + (1 - bias) * 38 + idx * 2.8 + Math.random() * 16;
     }
   });
@@ -1457,8 +1546,31 @@ export function updateRabbitInteractions(
           r.homeRoutine = 'walkingHome';
           r.isWalkingToIndoorDoor = true;
           r.homeWalkStuckTimer = 0;
-          r.homeActivityMode =
-            r.doll.config.id === 'bluebell'
+
+          // Normally every rabbit sleeps in their OWN home's bed;
+          // cheeky 訓覺兔 (bluebell) occasionally sneaks into a neighbor's house to nap in their bed!
+          let chosenHomeId = spec.homeId;
+          let chosenDoorPos = r.houseDoorPos;
+          let isSneakingIntoNeighbor = false;
+          if (r.doll.config.id === 'bluebell' && Math.random() < 0.38 && boundHomeDoorsByHomeId.size > 1) {
+            const neighborSpecs = RABBIT_HOME_SPECS.filter(
+              (s) => s.homeId !== spec.homeId && boundHomeDoorsByHomeId.has(s.homeId)
+            );
+            if (neighborSpecs.length > 0) {
+              const targetSpec = neighborSpecs[Math.floor(Math.random() * neighborSpecs.length)];
+              const targetDoor = boundHomeDoorsByHomeId.get(targetSpec.homeId);
+              if (targetDoor) {
+                chosenHomeId = targetSpec.homeId;
+                chosenDoorPos = targetDoor.pos;
+                isSneakingIntoNeighbor = true;
+              }
+            }
+          }
+          r.currentHomeTargetId = chosenHomeId;
+          r.currentHomeDoorPos.copy(chosenDoorPos);
+          r.homeActivityMode = isSneakingIntoNeighbor
+            ? 'rest'
+            : r.doll.config.id === 'bluebell'
               ? Math.random() < 0.78
                 ? 'rest'
                 : 'hobby'
@@ -1466,14 +1578,23 @@ export function updateRabbitInteractions(
                 ? 'rest'
                 : 'hobby';
           activeHomeCount++;
-          const ownerProf = getRabbitHomeOwnerProfile(spec, r.doll.config.id);
-          const lines =
-            locale === 'zh-TW' ? ownerProf.headingHomeLinesZh : ownerProf.headingHomeLinesEn;
-          if (lines.length > 0) {
+          const trespassCopy = HOME_TRESPASS_LINES[locale];
+          if (isSneakingIntoNeighbor) {
+            const sneakLines = trespassCopy.bluebellSneakLines;
             r.dialogueCloud.showTemporaryLine(
-              lines[Math.floor(Math.random() * lines.length)],
-              4.0
+              sneakLines[Math.floor(Math.random() * sneakLines.length)],
+              4.2
             );
+          } else {
+            const ownerProf = getRabbitHomeOwnerProfile(spec, r.doll.config.id);
+            const lines =
+              locale === 'zh-TW' ? ownerProf.headingHomeLinesZh : ownerProf.headingHomeLinesEn;
+            if (lines.length > 0) {
+              r.dialogueCloud.showTemporaryLine(
+                lines[Math.floor(Math.random() * lines.length)],
+                4.0
+              );
+            }
           }
         } else {
           r.homeRoutineTimer = 14 + Math.random() * 14;
@@ -1484,14 +1605,65 @@ export function updateRabbitInteractions(
         cancelRabbitHomeRoutine(r, true);
         continue;
       }
-      // Keep the owner(s) home while the player is visiting inside their house!
+      // Keep anyone inside the room the player is currently visiting so they don't vanish mid-visit!
       if (
         r.homeRoutine === 'atHomeInside' &&
-        (playerIndoorRabbitHomeId === spec.homeId || playerIndoorRabbitHomeId === r.doll.config.id)
+        (playerIndoorRabbitHomeId === r.currentHomeTargetId ||
+          playerIndoorRabbitHomeId === spec.homeId ||
+          playerIndoorRabbitHomeId === r.doll.config.id)
       ) {
         r.homeRoutineTimer = Math.max(r.homeRoutineTimer, 12);
         continue;
       }
+
+      // If a homeowner is inside their own house and catches an intruder (e.g. 訓覺兔) sleeping in their bed
+      // while the player is outdoors, kick the intruder right out the front door!
+      if (
+        r.homeRoutine === 'atHomeInside' &&
+        r.currentHomeTargetId === spec.homeId &&
+        playerIndoorRabbitHomeId !== spec.homeId
+      ) {
+        const intruder = rabbits.find(
+          (other, oIdx) =>
+            oIdx !== activeIndex &&
+            other !== r &&
+            other.homeRoutine === 'atHomeInside' &&
+            other.currentHomeTargetId === spec.homeId &&
+            !spec.ownerIds.includes(other.doll.config.id)
+        );
+        if (intruder) {
+          const doorInfo = boundHomeDoorsByHomeId.get(spec.homeId);
+          cancelRabbitHomeRoutine(intruder, true);
+          const outYaw = doorInfo?.rotY ?? 0;
+          const outX = Math.sin(outYaw);
+          const outZ = Math.cos(outYaw);
+          intruder.doll.root.rotation.set(0, outYaw, 0);
+          intruder.knockVelocity.set(outX * 4.8, 0, outZ * 4.8);
+          intruder.verticalVelocity = 4.6;
+          intruder.isGrounded = false;
+          intruder.wanderTarget.set(
+            intruder.houseDoorPos.x,
+            0,
+            intruder.houseDoorPos.z
+          );
+          intruder.pauseTimer = 0.4;
+          const copy = HOME_TRESPASS_LINES[locale];
+          const fleeLines = copy.intruderFleeLines;
+          intruder.dialogueCloud.showTemporaryLine(
+            fleeLines[Math.floor(Math.random() * fleeLines.length)],
+            4.5
+          );
+          const scoldPool =
+            intruder.doll.config.id === 'bluebell'
+              ? copy.ownerKickBluebellLines
+              : copy.ownerScoldLines;
+          r.dialogueCloud.showTemporaryLine(
+            scoldPool[Math.floor(Math.random() * scoldPool.length)],
+            4.2
+          );
+        }
+      }
+
       r.homeRoutineTimer -= dt;
       if (r.homeRoutineTimer <= 0) {
         const wasInside = r.homeRoutine === 'atHomeInside';
@@ -2864,13 +3036,14 @@ export function updateAutonomousRabbit(
   if (actor.homeRoutine === 'atHomeInside') {
     actor.velocity.set(0, 0, 0);
     actor.doll.root.visible = false;
-    actor.doll.root.position.copy(actor.houseDoorPos);
+    actor.doll.root.position.copy(actor.currentHomeDoorPos);
     return;
   }
 
   if (actor.homeRoutine === 'walkingHome') {
-    const dx = actor.houseDoorPos.x - pos.x;
-    const dz = actor.houseDoorPos.z - pos.z;
+    const targetDoor = actor.currentHomeDoorPos;
+    const dx = targetDoor.x - pos.x;
+    const dz = targetDoor.z - pos.z;
     const dist = Math.hypot(dx, dz);
     const prevX = pos.x;
     const prevZ = pos.z;
@@ -2878,15 +3051,7 @@ export function updateAutonomousRabbit(
 
     if (dist > 1.15) {
       walkSpeed = dist > 16 ? 5.2 : 3.8;
-      stepRabbitTowardTarget(
-        actor,
-        actor.houseDoorPos.x,
-        actor.houseDoorPos.z,
-        walkSpeed,
-        dt,
-        9,
-        colliders
-      );
+      stepRabbitTowardTarget(actor, targetDoor.x, targetDoor.z, walkSpeed, dt, 9, colliders);
       const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
       if (moved < 0.25 * dt) {
         actor.homeWalkStuckTimer += dt;
@@ -2894,16 +3059,20 @@ export function updateAutonomousRabbit(
         actor.homeWalkStuckTimer = Math.max(0, actor.homeWalkStuckTimer - dt * 0.5);
       }
       if (actor.homeWalkStuckTimer > 6.5) {
-        pos.copy(actor.houseDoorPos);
+        pos.copy(targetDoor);
         actor.homeWalkStuckTimer = 0;
       }
     }
 
-    const arrivedDist = Math.hypot(actor.houseDoorPos.x - pos.x, actor.houseDoorPos.z - pos.z);
+    const arrivedDist = Math.hypot(targetDoor.x - pos.x, targetDoor.z - pos.z);
     if (arrivedDist <= 1.25) {
-      const spec = RABBIT_HOME_SPEC_BY_ID[actor.doll.config.id];
-      const bias = spec?.homebodyBias ?? 0.55;
-      const goInsideProb = actor.doll.config.id === 'bluebell' ? 0.8 : 0.64;
+      const ownSpec = RABBIT_HOME_SPEC_BY_ID[actor.doll.config.id];
+      const isTrespassing =
+        actor.currentHomeTargetId !== null &&
+        ownSpec !== undefined &&
+        actor.currentHomeTargetId !== ownSpec.homeId;
+      const bias = ownSpec?.homebodyBias ?? 0.55;
+      const goInsideProb = isTrespassing ? 1.0 : actor.doll.config.id === 'bluebell' ? 0.8 : 0.64;
       actor.isWalkingToIndoorDoor = false;
       actor.homeWalkStuckTimer = 0;
       actor.homeLineTimer = 2.0 + Math.random() * 2.5;
@@ -2911,7 +3080,7 @@ export function updateAutonomousRabbit(
         actor.homeRoutine = 'atHomeInside';
         actor.indoorRoom = 'rabbitHome';
         actor.homeRoutineTimer = 36 + bias * 40 + Math.random() * 20;
-        actor.doll.root.position.copy(actor.houseDoorPos);
+        actor.doll.root.position.copy(targetDoor);
         actor.doll.root.visible = false;
         return;
       } else {

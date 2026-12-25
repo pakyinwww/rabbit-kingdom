@@ -585,6 +585,27 @@ export interface Translations {
     rabbitKickHiLines: string[];
     rabbitByeLines: string[];
   };
+  founderIndoor: {
+    bedOccupiedHint: string;
+    treadmillOccupiedHint: string;
+    sofaOccupiedHint: string;
+    botherBtnHint: string;
+    bedPhone: {
+      founderIdleLines: string[];
+      rabbitBotherLines: string[];
+      founderReactLines: string[];
+    };
+    treadmill: {
+      founderIdleLines: string[];
+      rabbitBotherLines: string[];
+      founderReactLines: string[];
+    };
+    sofaTvAliens: {
+      founderIdleLines: string[];
+      rabbitBotherLines: string[];
+      founderReactLines: string[];
+    };
+  };
   pushLines: Array<[string, string]>;
   ringKungfuLines: Array<[string, string]>;
   ringWeddingLines: Array<[string, string]>;
@@ -1670,6 +1691,69 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '拜拜創村大佬！記得再戴花花眼鏡嚟呀～🌼👋',
         '巡村辛苦晒～下次再踢你 Say Hi 啦！😆✨',
       ],
+    },
+    founderIndoor: {
+      bedOccupiedHint: '王柏然訓咗喺床禁緊電話 📱（按 P / K 騷擾佢，或按 T 傾偈！）',
+      treadmillOccupiedHint: '王柏然喺跑步機行緊步 🏃‍♂️（按 P / K 騷擾佢，或按 T 傾偈！）',
+      sofaOccupiedHint: '王柏然訓咗喺梳化睇緊外星人 👽📺（按 P / K 騷擾佢，或按 T 傾偈！）',
+      botherBtnHint: '按 P / K 騷擾王柏然 😆 · 按 T 傾偈 💬',
+      bedPhone: {
+        founderIdleLines: [
+          '訓喺張床度碌下手機先～唔知今日有咩好笑片睇 📱😌',
+          '巡完村梗係要攤喺床度禁下電話充下電！🛏️📱',
+          '再碌多五分鐘手機就起身……應該係啦 😅📱',
+        ],
+        rabbitBotherLines: [
+          '王柏然！！仲禁電話？！快啲起身同我哋玩啦！！📱🐰',
+          '借嚟睇下你睇緊咩先～唔准偷偷地碌手機！👀✨',
+          '搖下張床先～王柏然唔好再賴床禁電話啦！！😆🛏️',
+          '踢下張床邊騷擾你～起唔起身呀王柏然！🥾😜',
+        ],
+        founderReactLines: [
+          '喂！！唔好搖張床呀，部電話差啲跌落我塊面度！！😵📱',
+          '俾我碌多五分鐘手機得唔得呀兔仔！！😂💦',
+          '邊個偷睇我個芒？！行開少少呀喂！！🙈📱',
+          '哎呀！！喺屋企禁電話都要俾兔仔騷擾！！😂🛏️',
+        ],
+      },
+      treadmill: {
+        founderIdleLines: [
+          '行下跑步機做下運動～今日目標行夠一萬步！🏃‍♂️✨',
+          '一二、一二！食完村入面啲 BBQ 要行返陣先得 💦',
+          '戴住副花花眼鏡行跑步機，特別有節奏感！🌼🏃‍♂️',
+        ],
+        rabbitBotherLines: [
+          '王柏然行咁慢點減肥呀！我幫你撳快啲啦！！🏃‍♂️💨',
+          '跑步機好似好好玩～我喺旁邊幫你大聲倒數！📣😆',
+          '行夠未呀王柏然！去 BBQ 食香腸好過行跑步機啦！🍢🔥',
+          '偷撳下個加速掣先～嘻嘻！👆😜',
+        ],
+        founderReactLines: [
+          '喂！！唔准亂撳個加速掣呀，我會飛出去㗎！！😱🏃‍♂️',
+          '唔好拎住香腸喺跑步機前面晃嚟晃去呀好邪惡！！😂🌭',
+          '哎呀差啲跣腳！俾我靜靜地行完呢十分鐘得唔得！！💦🏃‍♂️',
+          '連行跑步機都要俾兔仔騷擾，條村太熱情啦！！😵✨',
+        ],
+      },
+      sofaTvAliens: {
+        founderIdleLines: [
+          '嘩！！呢隻綠色外星人同架 UFO 好似真㗎咁喎！👽🛸',
+          '訓喺張梳化睇外星人紀錄片真係人生一大享受～📺😌',
+          '唔通兔兔王國上面夜晚都試過有飛碟飛過？！🛸👀',
+        ],
+        rabbitBotherLines: [
+          '王柏然又睇外星人呀？！轉台睇兔兔美妝節目啦！！📺💅',
+          '我企喺電視前面擋住你，睇唔到外星人啦哈哈！👽😜',
+          '外星人有咩好睇呀～不如起身陪我玩啦！🛸🐰',
+          '推下你隻腳！唔准霸住成張梳化睇外星人！🥾😆',
+        ],
+        founderReactLines: [
+          '喂！！唔好企喺電視前面呀，隻外星人啱啱準備落飛碟㗎！！👽📺',
+          '唔准轉台！！呢集講緊神秘外星人超精彩㗎！！🛸😱',
+          '行開少少呀兔仔～你對長耳仔遮住咗成架 UFO 啦！！😂🐰',
+          '哎呀！！唔好趁我睇外星人睇到入神嚟偷襲我隻腳呀！！😵💦',
+        ],
+      },
     },
     bike: {
       enterPrompt: '按 E 踩單車 🚲',
@@ -3723,6 +3807,69 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'See ya, founder! Bring the flower shades next time too~ 🌼👋',
         'Great patrol—we will kick-greet you again next time! 😆✨',
       ],
+    },
+    founderIndoor: {
+      bedOccupiedHint: 'Pak Yin is lying on the bed scrolling his phone 📱 (Press P/K to bother, T to chat!)',
+      treadmillOccupiedHint: 'Pak Yin is walking on the treadmill 🏃‍♂️ (Press P/K to bother, T to chat!)',
+      sofaOccupiedHint: 'Pak Yin is lounging on the sofa watching Aliens 👽📺 (Press P/K to bother, T to chat!)',
+      botherBtnHint: 'Press P / K to Bother Pak Yin 😆 · Press T to Chat 💬',
+      bedPhone: {
+        founderIdleLines: [
+          'Scrolling my phone in bed~ wonder what funny clips are trending 📱😌',
+          'Best way to recharge after village patrol: bed plus phone! 🛏️📱',
+          'Just five more minutes of scrolling... probably 😅📱',
+        ],
+        rabbitBotherLines: [
+          'Pak Yin!! Still on your phone?! Get up and play with us!! 📱🐰',
+          'Let me peek at your screen~ no secret scrolling allowed! 👀✨',
+          'Shaking the bed~ stop being a couch potato on the bed!! 😆🛏️',
+          'Poke poke! Wake up from phone mode, Pak Yin! 🥾😜',
+        ],
+        founderReactLines: [
+          'HEY!! Stop shaking the bed—I almost dropped my phone on my face!! 😵📱',
+          'Can a founder get five peaceful minutes to scroll?! 😂💦',
+          'Hey, no peeking at my screen!! Back up a little, bunny!! 🙈📱',
+          'Ow!! Even lying in bed scrolling is not safe from bunnies!! 😂🛏️',
+        ],
+      },
+      treadmill: {
+        founderIdleLines: [
+          'Getting my steps in on the treadmill—aiming for 10,000 today! 🏃‍♂️✨',
+          'Left, right, left, right! Gotta walk off all that village BBQ 💦',
+          'Flower sunglasses on the treadmill—maximum cardio vibes! 🌼🏃‍♂️',
+        ],
+        rabbitBotherLines: [
+          'You are walking way too slow, Pak Yin! Let me speed it up!! 🏃‍♂️💨',
+          'Ooh treadmill looks fun~ I will loudly count every step for you! 📣😆',
+          'Done walking yet? Come eat BBQ sausages instead! 🍢🔥',
+          'Boop! Reaching for the turbo speed button~ 👆😜',
+        ],
+        founderReactLines: [
+          'WHOA!! Do NOT press the speed-up button—I will fly right off!! 😱🏃‍♂️',
+          'Stop waving BBQ skewers in front of the treadmill!! 😂🌭',
+          'Whoa almost tripped! Let me finish ten calm minutes of walking!! 💦🏃‍♂️',
+          'Not even cardio time is safe from bunny mischief!! 😵✨',
+        ],
+      },
+      sofaTvAliens: {
+        founderIdleLines: [
+          'Whoa!! That green alien and UFO look totally real! 👽🛸',
+          'Lying on the sofa watching an alien documentary is pure bliss~ 📺😌',
+          'Wait—has a flying saucer ever hovered over Rabbit Kingdom at night?! 🛸👀',
+        ],
+        rabbitBotherLines: [
+          'Watching aliens AGAIN, Pak Yin?! Switch back to bunny makeup TV!! 📺💅',
+          'Standing right in front of the TV—no more aliens for you haha! 👽😜',
+          'Why watch aliens when you can play with us?! 🛸🐰',
+          'Poke your toes! Stop hogging the whole sofa for alien TV! 🥾😆',
+        ],
+        founderReactLines: [
+          'HEY!! Move from the TV—the alien was JUST stepping out of the UFO!! 👽📺',
+          'Do NOT change the channel!! This alien episode is getting good!! 🛸😱',
+          'Scoot over, bunny—your long ears are blocking the whole flying saucer!! 😂🐰',
+          'OW!! Stop poking my feet right during the alien reveal!! 😵💦',
+        ],
+      },
     },
     bike: {
       enterPrompt: 'Press E to Ride Bike 🚲',
