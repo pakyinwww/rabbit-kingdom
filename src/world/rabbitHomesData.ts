@@ -10,10 +10,8 @@ export type RabbitHomeArchStyle =
   | 'miniBungalow'
   | 'bunnyBakery'
   | 'fashionStudio'
-  | 'bridalVilla'
-  | 'tuxedoManor'
-  | 'dojoWhite'
-  | 'dojoTan'
+  | 'weddingVilla'
+  | 'thickFootDojo'
   | 'roseLoft'
   | 'heartCottage'
   | 'velvetLoft'
@@ -38,8 +36,28 @@ export type RabbitHomeActivityAnim =
   | 'tidying'
   | 'photo';
 
+export interface RabbitHomeOwnerOverride {
+  hobbyAnim?: RabbitHomeActivityAnim;
+  yardAnim?: RabbitHomeActivityAnim;
+  headingHomeLinesZh?: string[];
+  headingHomeLinesEn?: string[];
+  insideHobbyLinesZh?: string[];
+  insideHobbyLinesEn?: string[];
+  insideRestLinesZh?: string[];
+  insideRestLinesEn?: string[];
+  yardLinesZh?: string[];
+  yardLinesEn?: string[];
+  leavingHomeLinesZh?: string[];
+  leavingHomeLinesEn?: string[];
+}
+
 export interface RabbitHomeSpec {
+  /** Unique identifier of the house itself (equals rabbitId for solo homes). */
+  homeId: string;
+  /** Primary rabbitId (kept for backwards compatibility; use ownerIds for all roommates). */
   rabbitId: string;
+  /** All rabbits who live in this house (1 for solo homes, 2 for shared homes). */
+  ownerIds: string[];
   /** Center X/Z in world space (along outer scenic ring road). */
   x: number;
   z: number;
@@ -87,9 +105,14 @@ export interface RabbitHomeSpec {
   yardLinesEn: string[];
   leavingHomeLinesZh: string[];
   leavingHomeLinesEn: string[];
+  /** Optional per-roommate animation & dialogue overrides for shared homes. */
+  perOwnerOverrides?: Record<string, RabbitHomeOwnerOverride>;
 }
 
-interface RawHomeBlueprint extends Omit<RabbitHomeSpec, 'x' | 'z' | 'rotY'> {}
+interface RawHomeBlueprint extends Omit<RabbitHomeSpec, 'homeId' | 'ownerIds' | 'x' | 'z' | 'rotY'> {
+  homeId?: string;
+  ownerIds?: string[];
+}
 
 /**
  * 18 lovingly personalized home blueprints — one for every member of Rabbit Kingdom!
@@ -532,196 +555,152 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     leavingHomeLinesEn: ['New look locked in! Heading out to dazzle the village~ 💃✨', 'Stepping out onto the village runway! 🛍️'],
   },
   {
+    homeId: 'weddingVilla',
     rabbitId: 'bride',
-    archStyle: 'bridalVilla',
-    exteriorScale: 1.04,
-    colliderRadius: 3.7,
+    ownerIds: ['bride', 'groom'],
+    archStyle: 'weddingVilla',
+    exteriorScale: 1.12,
+    colliderRadius: 3.95,
     wallColor: '#fdfcf9',
     roofColor: '#efc2ca',
     trimColor: '#e8cf88',
-    doorColor: '#f5e8eb',
-    accentColor: '#e8cf88',
+    doorColor: '#484d54',
+    accentColor: '#d93c3c',
     interiorWallColor: '#fffaf8',
     interiorFloorStyle: 'marble',
     rugColor: '#efc2ca',
     rugAccentColor: '#f2d98c',
     bedColor: '#fff6f8',
-    homebodyBias: 0.48,
+    homebodyBias: 0.52,
     hobbyAnim: 'pose',
     yardAnim: 'laisee',
-    homeNameZh: '婚B 珍珠花嫁別墅',
-    homeNameEn: "Bride B's Pearl Bridal Villa",
-    signSubEn: 'BRIDE B VILLA',
-    hobbyActionZh: '按 E 欣賞婚紗相簿同結婚蛋糕 🎂',
-    hobbyActionEn: 'Press E — Admire Wedding Album & Cake 🎂',
-    hobbyStatusZh: '翻緊浪漫婚禮相簿，仲偷食一啖結婚蛋糕～ 💍🎂',
-    hobbyStatusEn: 'Flipping through wedding photos with a slice of wedding cake~ 💍🎂',
-    restActionZh: '按 E 喺紗幔公主床休息 🛏️',
+    homeNameZh: '結B ❤️ 婚B 新婚大宅',
+    homeNameEn: "Groom B & Bride B's Wedding Villa",
+    signSubEn: 'GROOM & BRIDE VILLA',
+    hobbyActionZh: '按 E 嘆結婚蛋糕兼點算人情利是 🎂🧧',
+    hobbyActionEn: 'Press E — Enjoy Wedding Cake & Count Red Packets 🎂🧧',
+    hobbyStatusZh: '喺新婚大宅一邊食三層結婚蛋糕、一邊幫手點算利是～ 💍🎂🧧',
+    hobbyStatusEn: 'Sharing 3-tier wedding cake & tallying lucky red packets~ 💍🎂🧧',
+    restActionZh: '按 E 喺浪漫紗幔雙人床休息 🛏️',
     restActionEn: 'Press E — Rest in Canopy Bridal Bed 🛏️',
-    restStatusZh: '喺閃令令白紗公主床度甜睡… 💍💤',
-    restStatusEn: 'Resting sweetly under the pearly bridal canopy… 💍💤',
-    headingHomeLinesZh: ['影完一輪婚紗相，返花嫁別墅整理頭紗先～ 💍', '返屋企睇下今日收咗幾多封人情利是！🧧✨'],
-    headingHomeLinesEn: ['Heading back to my villa to fluff my veil after photos~ 💍', 'Going home to check on my wedding cake and red packets! 🧧✨'],
+    restStatusZh: '喺結B同婚B張閃令令白紗大床度甜睡… 💍💤',
+    restStatusEn: 'Resting sweetly in the pearly bridal canopy bed… 💍💤',
+    headingHomeLinesZh: ['影完一輪婚紗相，返新婚大宅整理頭紗先～ 💍', '返屋企睇下結B點完啲人情利是未！🧧✨'],
+    headingHomeLinesEn: ['Heading back to our wedding villa to fluff my veil~ 💍', 'Going home to check on our wedding cake & red packets! 🧧✨'],
     insideHobbyLinesZh: [
       '呢張教堂門口合照影得我同結B好甜呀～ 📸💕',
       '結婚蛋糕最大嚿梗係留返俾我婚B自己慢慢嘆！🎂✨',
-      '珍珠頭紗熨得閃令令，隨時可以再去影相！💍',
+      '結B你點完利是記住今晚洗碗呀～ 💍😄',
     ],
     insideHobbyLinesEn: [
       'This chapel photo of Groom B and me is pure magic~ 📸💕',
       'Saving the biggest slice of wedding cake for myself, obviously! 🎂✨',
-      'Pearl veil gleaming bright and ready for the next photoshoot! 💍',
+      'Groom B, remember whose turn it is to wash dishes tonight~ 💍😄',
     ],
-    insideRestLinesZh: ['著住婚紗企咗咁耐，攤一陣好舒服… 💐💤', '夢見結B主動去洗晒全部碗… 💍✨'],
+    insideRestLinesZh: ['著住婚紗企咗咁耐，返屋企攤一陣好舒服… 💐💤', '夢見結B主動去洗晒全部碗… 💍✨'],
     insideRestLinesEn: ['Resting my paws after all that bridal posing… 💐💤', 'Dreaming Groom B volunteered to wash all the dishes… 💍✨'],
-    yardLinesZh: ['我門前個花門拱架點影都咁靚！💐📸', '歡迎路過嘅朋友仔，順便記住派人情呀哈哈～ 🧧'],
-    yardLinesEn: ['My porch floral arch is always photo-ready! 💐📸', 'Hello passersby — red packets always welcome! 🧧'],
+    yardLinesZh: ['我哋門前個花門拱架點影都咁靚！💐📸', '歡迎嚟結B同婚B嘅愛巢，順便記住派人情呀哈哈～ 🧧'],
+    yardLinesEn: ['Our porch floral arch is always photo-ready! 💐📸', 'Welcome to our love nest — red packets always welcome! 🧧'],
     leavingHomeLinesZh: ['整理好頭紗啦！返教堂門口同結B會合影相！💍✨', '出街行下，順便睇下結B有冇偷懶！💐'],
-    leavingHomeLinesEn: ['Veil is flawless! Heading back to meet Groom B! 💍✨', 'Stepping out to see what everyone’s up to! 💐'],
+    leavingHomeLinesEn: ['Veil is flawless! Heading back to the chapel! 💍✨', 'Stepping out to see what everyone’s up to! 💐'],
+    perOwnerOverrides: {
+      groom: {
+        hobbyAnim: 'laisee',
+        yardAnim: 'laisee',
+        headingHomeLinesZh: ['收咗一大叠人情，返新婚大宅放好俾老婆點數！🧧🎩', '返愛巢整理下我個黑色煲呔抖下氣～ 🏠💍'],
+        headingHomeLinesEn: ['Got a stack of red packets to bring back to our villa! 🧧🎩', 'Heading home to straighten my bow tie and rest~ 🏠💍'],
+        insideHobbyLinesZh: [
+          '一封、兩封、三封… 今晚夠錢請全村去BBQ啦！🧧✨',
+          '揀條最挺身嘅黑煲呔，一定要襯得起婚B！🎩💍',
+          '喺屋企偷偷練兩招閃避，下次上擂台唔會輸俾老婆！💦',
+        ],
+        insideHobbyLinesEn: [
+          'One, two, three… enough red packets to treat the whole village to BBQ! 🧧✨',
+          'Picking my sharpest bow tie to match Bride B! 🎩💍',
+          'Secretly practicing dodging so I survive our next ring bout! 💦',
+        ],
+        insideRestLinesZh: ['追住全村收人情跑咗成日，返屋企抖一抖先… 🎩💤', '同婚B一齊住真係全村最幸福… 💍💤'],
+        insideRestLinesEn: ['Sprinting for red packets all day is tiring… 🎩💤', 'Living with Bride B is the happiest thing in the kingdom… 💍💤'],
+        yardLinesZh: ['門前個「人情信箱」隨時歡迎轉數快同紅蘿蔔！🧧📬', '整理好西裝袋巾，喺愛巢門口等婚B！🎩💍'],
+        yardLinesEn: ['Our lucky red-packet mailbox is open 24/7! 🧧📬', 'Pocket square crisp, waiting for Bride B on the porch! 🎩💍'],
+        leavingHomeLinesZh: ['點完人情啦！出發去教堂搵婚B！💍🐾', '西裝筆挺，結B出街接客收利是啦～ 🧧'],
+        leavingHomeLinesEn: ['Red packets tallied! Off to meet Bride B at the chapel! 💍🐾', 'Tuxedo pressed — Groom B heading back out! 🧧'],
+      },
+    },
   },
   {
-    rabbitId: 'groom',
-    archStyle: 'tuxedoManor',
-    exteriorScale: 1.04,
-    colliderRadius: 3.7,
-    wallColor: '#f4f3ef',
-    roofColor: '#5c6063',
-    trimColor: '#222428',
-    doorColor: '#2d3035',
-    accentColor: '#d93c3c',
-    interiorWallColor: '#f2f3f5',
-    interiorFloorStyle: 'wood',
-    rugColor: '#484d52',
-    rugAccentColor: '#d93c3c',
-    bedColor: '#5c6063',
-    homebodyBias: 0.48,
-    hobbyAnim: 'laisee',
-    yardAnim: 'laisee',
-    homeNameZh: '結B 禮服紳士大宅',
-    homeNameEn: "Groom B's Tuxedo Manor",
-    signSubEn: 'GROOM B MANOR',
-    hobbyActionZh: '按 E 喺人情金庫點算利是 🧧',
-    hobbyActionEn: 'Press E — Count Wedding Red Packets 🧧',
-    hobbyStatusZh: '點緊今日收到嘅現金、PayMe 同紅蘿蔔人情！🧧🎩',
-    hobbyStatusEn: 'Counting wedding red packets and straightening bow ties! 🧧🎩',
-    restActionZh: '按 E 喺紳士大床休息 🛏️',
-    restActionEn: 'Press E — Rest in Gentleman’s Bed 🛏️',
-    restStatusZh: '喺銀灰紳士床度小睡回氣… 🎩💤',
-    restStatusEn: 'Recharging in the crisp charcoal-silver manor bed… 🎩💤',
-    headingHomeLinesZh: ['收咗一大叠人情，返紳士大宅點算同放好先！🧧🎩', '返屋企整理下我個黑色煲呔抖下氣～ 🏠'],
-    headingHomeLinesEn: ['Got a stack of red packets to store back at the manor! 🧧🎩', 'Heading home to straighten my bow tie and rest~ 🏠'],
-    insideHobbyLinesZh: [
-      '一封、兩封、三封… 今晚夠錢請全村去BBQ啦！🧧✨',
-      '揀條最挺身嘅黑煲呔，一定要襯得起婚B！🎩',
-      '順便喺屋企偷偷練兩招閃避，下次上擂台唔會輸俾老婆！💦',
-    ],
-    insideHobbyLinesEn: [
-      'One, two, three… enough red packets to treat the whole village to BBQ! 🧧✨',
-      'Picking my sharpest bow tie to match Bride B! 🎩',
-      'Secretly practicing dodging so I survive our next ring bout! 💦',
-    ],
-    insideRestLinesZh: ['追住全村收人情跑咗成日，抖一抖先… 🎩💤', '唔好俾婚B知我偷懶瞓午覺… 💤'],
-    insideRestLinesEn: ['Sprinting for red packets all day is tiring… 🎩💤', 'Quick power nap before Bride B notices… 💤'],
-    yardLinesZh: ['門前個「人情信箱」隨時歡迎轉數快同紅蘿蔔！🧧📬', '整理好西裝袋巾，紳士風度滿分！🎩'],
-    yardLinesEn: ['My lucky red-packet mailbox is open 24/7! 🧧📬', 'Pocket square crisp, gentleman vibes immaculate! 🎩'],
-    leavingHomeLinesZh: ['點完人情啦！出發去教堂搵婚B！💍🐾', '西裝筆挺，結B出街接客收利是啦～ 🧧'],
-    leavingHomeLinesEn: ['Red packets tallied! Off to meet Bride B at the chapel! 💍🐾', 'Tuxedo pressed — Groom B heading back out! 🧧'],
-  },
-  {
+    homeId: 'thickFootDojo',
     rabbitId: 'ribbonWhite',
-    archStyle: 'dojoWhite',
-    exteriorScale: 1.02,
-    colliderRadius: 3.7,
-    wallColor: '#f8f5ef',
+    ownerIds: ['ribbonWhite', 'ribbonTan'],
+    archStyle: 'thickFootDojo',
+    exteriorScale: 1.12,
+    colliderRadius: 3.95,
+    wallColor: '#f6efe4',
     roofColor: '#e87858',
     trimColor: '#69432d',
-    doorColor: '#8c5638',
-    accentColor: '#fff2e6',
-    interiorWallColor: '#f7f1e6',
+    doorColor: '#7a5238',
+    accentColor: '#69a69f',
+    interiorWallColor: '#f5ede0',
     interiorFloorStyle: 'tatami',
-    rugColor: '#e87858',
-    rugAccentColor: '#fff2e6',
+    rugColor: '#69a69f',
+    rugAccentColor: '#e87858',
     bedColor: '#e87858',
-    homebodyBias: 0.5,
+    homebodyBias: 0.52,
     hobbyAnim: 'kungfuKick',
     yardAnim: 'kungfuKick',
-    homeNameZh: '白色粗腳兔武館居',
-    homeNameEn: "White Thick-Foot's Dojo Home",
-    signSubEn: 'WHITE DOJO HOME',
-    hobbyActionZh: '按 E 喺屋企練無影飛腳 🥋',
-    hobbyActionEn: 'Press E — Train Flying Kicks on Home Bag 🥋',
-    hobbyStatusZh: '哈呀！喺屋企對住沙包狂踢粗腳無影腳！🦵🔥',
-    hobbyStatusEn: 'Hi-yah! Drilling thick-foot flying kicks on the home sandbag! 🦵🔥',
-    restActionZh: '按 E 喺榻榻米被鋪休息 🛌',
-    restActionEn: 'Press E — Rest on Tatami Futon 🛌',
-    restStatusZh: '習武之兔喺榻榻米度調息養氣… 🥋💤',
-    restStatusEn: 'Resting and restoring chi on the crisp tatami futon… 🥋💤',
-    headingHomeLinesZh: ['返武館居加操三百下無影腳！🥋🏠', '出街熱完身，返屋企打木人樁去！🦵'],
-    headingHomeLinesEn: ['Heading home to drill 300 more flying kicks! 🥋🏠', 'Warmed up outside — back to my dojo home to train! 🦵'],
+    homeNameZh: '粗腳門雙子武館居',
+    homeNameEn: "Thick-Foot Twins' Dojo Home",
+    signSubEn: 'THICK-FOOT DOJO',
+    hobbyActionZh: '按 E 喺武館居練拳腳品禪茶 🥋🍵',
+    hobbyActionEn: 'Press E — Train Kung Fu & Sip Zen Tea 🥋🍵',
+    hobbyStatusZh: '哈呀！喺雙子武館居打沙包踢木人樁，練完仲有薄荷禪茶！🥋🔥',
+    hobbyStatusEn: 'Hi-yah! Drilling thick-foot combos & sipping calming mint tea! 🥋🔥',
+    restActionZh: '按 E 喺雙人榻榻米被鋪休息 🛌',
+    restActionEn: 'Press E — Rest on Double Tatami Futon 🛌',
+    restStatusZh: '粗腳門雙子武館嘅清雅榻榻米，調息養氣一流… 🥋💤',
+    restStatusEn: 'Restoring chi on the crisp double tatami futon… 🥋💤',
+    headingHomeLinesZh: ['返粗腳門雙子武館加操三百下無影腳！🥋🏠', '出街熱完身，返武館同師弟切磋去！🦵'],
+    headingHomeLinesEn: ['Heading back to our Thick-Foot dojo home for 300 flying kicks! 🥋🏠', 'Warmed up outside — back to our dojo to train! 🦵'],
     insideHobbyLinesZh: [
       '哈呀！！粗腳門無影飛腳——第一千零一下！🦵💥',
-      '喺屋企都要每日踢沙包，先保得住兔真嘅英名！🥋',
+      '同師弟住埋一間武館最正，隨時可以切磋腳法！🥋',
       '橙色波點絲帶隨風飄揚，氣勢滿分！🔥',
     ],
     insideHobbyLinesEn: [
       'Hi-yah!! Thick-Foot Flying Kick #1,001! 🦵💥',
-      'Daily home sandbag drills keep my kung fu razor sharp! 🥋',
+      'Sharing a dojo home with my twin means sparring 24/7! 🥋',
       'Orange polka-dot ribbon flying with pure martial spirit! 🔥',
     ],
     insideRestLinesZh: ['練功都要勞逸結合，喺榻榻米打個盹… 🥋💤', '呼… 調息養氣… 🌙'],
     insideRestLinesEn: ['A true martial artist balances training with rest… 🥋💤', 'Steady breathing on the tatami… 🌙'],
-    yardLinesZh: ['喺門前木人樁紮馬半個鐘，穩如泰山！🥋', '路過嘅兔仔，要不要睇我示範一招飛腳？🦵'],
-    yardLinesEn: ['Holding horse stance by my front-yard wooden dummy! 🥋', 'Hey neighbor — wanna see a flying kick demo? 🦵'],
-    leavingHomeLinesZh: ['加操完成！出街去擂台同師弟切磋！🥋🐾', '精神飽滿，白色粗腳兔出動！🔥'],
+    yardLinesZh: ['喺門前庭院紮馬半個鐘，穩如泰山！🥋', '粗腳門雙子居歡迎各位兔仔前來指教！🦵'],
+    yardLinesEn: ['Holding horse stance in our dojo courtyard! 🥋', 'Thick-Foot Twins’ Dojo welcomes friendly challengers! 🦵'],
+    leavingHomeLinesZh: ['加操完成！出街去擂台試下身手！🥋🐾', '精神飽滿，白色粗腳兔出動！🔥'],
     leavingHomeLinesEn: ['Training complete! Heading out to the ring to spar! 🥋🐾', 'Fired up and stepping out! 🔥'],
-  },
-  {
-    rabbitId: 'ribbonTan',
-    archStyle: 'dojoTan',
-    exteriorScale: 1.02,
-    colliderRadius: 3.7,
-    wallColor: '#ead9c3',
-    roofColor: '#69a69f',
-    trimColor: '#5c3f2b',
-    doorColor: '#7a5238',
-    accentColor: '#f7f4e8',
-    interiorWallColor: '#f3e8d8',
-    interiorFloorStyle: 'tatami',
-    rugColor: '#69a69f',
-    rugAccentColor: '#f7f4e8',
-    bedColor: '#69a69f',
-    homebodyBias: 0.5,
-    hobbyAnim: 'kungfuPunch',
-    yardAnim: 'kungfuPunch',
-    homeNameZh: '啡色粗腳兔宗師亭',
-    homeNameEn: "Tan Thick-Foot's Grandmaster Pavilion",
-    signSubEn: 'TAN DOJO PAVILION',
-    hobbyActionZh: '按 E 打木人樁兼品禪茶 🍵🥋',
-    hobbyActionEn: 'Press E — Practice Punches & Sip Zen Tea 🍵🥋',
-    hobbyStatusZh: '打完一套粗腳連環拳，再嘆杯薄荷禪茶～ 🥋🍵',
-    hobbyStatusEn: 'Drilling grandmaster combos followed by calming mint tea~ 🥋🍵',
-    restActionZh: '按 E 喺禪風榻榻米休息 🛌',
-    restActionEn: 'Press E — Rest on Zen Futon 🛌',
-    restStatusZh: '喺清雅竹韻榻榻米上安心歇息… 🎋💤',
-    restStatusEn: 'Resting serenely on the bamboo-scented tatami… 🎋💤',
-    headingHomeLinesZh: ['返宗師亭練拳兼沖壺熱茶靜下心～ 🍵🥋', '今日步法仲差半寸，返屋企閉關苦練！🏠'],
-    headingHomeLinesEn: ['Back to my pavilion for kung fu and Zen tea~ 🍵🥋', 'Going home to refine my footwork in peace! 🏠'],
-    insideHobbyLinesZh: [
-      '喝！！左右勾拳加掃堂粗腳——收勢要穩！🥊💥',
-      '練完功飲啖薄荷茶，薄荷綠波點絲帶都精神啲！🍵✨',
-      '粗腳門掌門人每日功課絕不馬虎！🥋',
-    ],
-    insideHobbyLinesEn: [
-      'Hah!! Left hook, right cross, thick-foot sweep — crisp finish! 🥊💥',
-      'Mint tea after training keeps a grandmaster sharp! 🍵✨',
-      'Never skipping a single form as Thick-Foot Grandmaster! 🥋',
-    ],
-    insideRestLinesZh: ['靜心入定，喺榻榻米小憩片刻… 🎋💤', '武學境界喺夢中繼續精進… 🌙'],
-    insideRestLinesEn: ['Calm mind, steady breath, peaceful tatami rest… 🎋💤', 'Refining martial forms even in dreams… 🌙'],
-    yardLinesZh: ['門前棵松樹盆景修剪得好有宗師氣派～ 🌲', '喺庭院打一套慢拳醒醒神！🥋'],
-    yardLinesEn: ['My front-yard bonsai pine radiates grandmaster calm~ 🌲', 'Running through slow forms in my courtyard! 🥋'],
-    leavingHomeLinesZh: ['閉關完畢！出去睇下師兄喺拳館定擂台！🥋🐾', '茶飲完啦，出街巡下兔國武林！✨'],
-    leavingHomeLinesEn: ['Meditation & drills done! Heading out to find my twin! 🥋🐾', 'Refreshed and stepping out into the village! ✨'],
+    perOwnerOverrides: {
+      ribbonTan: {
+        hobbyAnim: 'kungfuPunch',
+        yardAnim: 'kungfuPunch',
+        headingHomeLinesZh: ['返雙子武館練拳兼沖壺薄荷禪茶等師兄～ 🍵🥋', '今日步法仲差半寸，返武館閉關苦練！🏠'],
+        headingHomeLinesEn: ['Back to our dojo home for kung fu & mint tea~ 🍵🥋', 'Going home to refine my footwork in peace! 🏠'],
+        insideHobbyLinesZh: [
+          '喝！！左右勾拳加掃堂粗腳——收勢要穩！🥊💥',
+          '練完功飲啖薄荷茶，薄荷綠波點絲帶都精神啲！🍵✨',
+          '師兄踢沙包、我打木人樁，粗腳門永不言敗！🥋',
+        ],
+        insideHobbyLinesEn: [
+          'Hah!! Left hook, right cross, thick-foot sweep — crisp finish! 🥊💥',
+          'Mint tea after training keeps a grandmaster sharp! 🍵✨',
+          'My twin works the sandbag, I drill the wooden dummy — unstoppable! 🥋',
+        ],
+        insideRestLinesZh: ['靜心入定，喺榻榻米小憩片刻… 🎋💤', '武學境界喺夢中繼續精進… 🌙'],
+        insideRestLinesEn: ['Calm mind, steady breath, peaceful tatami rest… 🎋💤', 'Refining martial forms even in dreams… 🌙'],
+        yardLinesZh: ['門前棵松樹盆景修剪得好有宗師氣派～ 🌲', '喺雙子武館庭院打一套慢拳醒醒神！🥋'],
+        yardLinesEn: ['Our courtyard bonsai pine radiates grandmaster calm~ 🌲', 'Running through slow forms in our dojo yard! 🥋'],
+        leavingHomeLinesZh: ['閉關完畢！出去睇下大家喺拳館定擂台！🥋🐾', '茶飲完啦，出街巡下兔國武林！✨'],
+        leavingHomeLinesEn: ['Meditation & drills done! Heading out to the village! 🥋🐾', 'Refreshed and stepping out into the meadow! ✨'],
+      },
+    },
   },
   {
     rabbitId: 'shaggy',
@@ -984,12 +963,40 @@ export const RABBIT_HOME_SPECS: readonly RabbitHomeSpec[] = RAW_HOME_BLUEPRINTS.
   const rotY = Math.atan2(-pt.nx, -pt.nz);
   return {
     ...bp,
+    homeId: bp.homeId ?? bp.rabbitId,
+    ownerIds: bp.ownerIds ?? [bp.rabbitId],
     x: pt.x,
     z: pt.z,
     rotY,
   };
 });
 
-export const RABBIT_HOME_SPEC_BY_ID: Readonly<Record<string, RabbitHomeSpec>> = Object.fromEntries(
-  RABBIT_HOME_SPECS.map((s) => [s.rabbitId, s])
-);
+/** Lookup by either homeId OR any resident rabbitId! */
+export const RABBIT_HOME_SPEC_BY_ID: Readonly<Record<string, RabbitHomeSpec>> = (() => {
+  const map: Record<string, RabbitHomeSpec> = {};
+  for (const spec of RABBIT_HOME_SPECS) {
+    map[spec.homeId] = spec;
+    for (const ownerId of spec.ownerIds) {
+      map[ownerId] = spec;
+    }
+  }
+  return map;
+})();
+
+export function getRabbitHomeOwnerProfile(spec: RabbitHomeSpec, rabbitId: string) {
+  const ov = spec.perOwnerOverrides?.[rabbitId];
+  return {
+    hobbyAnim: ov?.hobbyAnim ?? spec.hobbyAnim,
+    yardAnim: ov?.yardAnim ?? spec.yardAnim,
+    headingHomeLinesZh: ov?.headingHomeLinesZh ?? spec.headingHomeLinesZh,
+    headingHomeLinesEn: ov?.headingHomeLinesEn ?? spec.headingHomeLinesEn,
+    insideHobbyLinesZh: ov?.insideHobbyLinesZh ?? spec.insideHobbyLinesZh,
+    insideHobbyLinesEn: ov?.insideHobbyLinesEn ?? spec.insideHobbyLinesEn,
+    insideRestLinesZh: ov?.insideRestLinesZh ?? spec.insideRestLinesZh,
+    insideRestLinesEn: ov?.insideRestLinesEn ?? spec.insideRestLinesEn,
+    yardLinesZh: ov?.yardLinesZh ?? spec.yardLinesZh,
+    yardLinesEn: ov?.yardLinesEn ?? spec.yardLinesEn,
+    leavingHomeLinesZh: ov?.leavingHomeLinesZh ?? spec.leavingHomeLinesZh,
+    leavingHomeLinesEn: ov?.leavingHomeLinesEn ?? spec.leavingHomeLinesEn,
+  };
+}

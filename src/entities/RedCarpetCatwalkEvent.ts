@@ -203,7 +203,8 @@ export class RedCarpetCatwalkEvent {
         p.isOnFerrisWheel ||
         p.indoorRoom !== null ||
         p.vehicleTransition !== null ||
-        p.isInStallEvent
+        p.isInStallEvent ||
+        p.isInFounderPatrolEvent
       ) {
         this.cleanupPhotographer(false);
       } else if (this.activePhotographer.mode === 'wedding') {
@@ -257,7 +258,8 @@ export class RedCarpetCatwalkEvent {
         a.isOnFerrisWheel ||
         a.indoorRoom !== null ||
         a.vehicleTransition !== null ||
-        a.isInStallEvent
+        a.isInStallEvent ||
+        a.isInFounderPatrolEvent
       ) {
         this.cleanupModel(m);
         this.activeModels.splice(i, 1);
@@ -479,6 +481,7 @@ export class RedCarpetCatwalkEvent {
         actor.isWalkingToIndoorDoor ||
         actor.vehicleTransition !== null ||
         actor.isInStallEvent ||
+        actor.isInFounderPatrolEvent ||
         actor.clothingStallServingPlayer
       ) {
         continue;
@@ -574,7 +577,8 @@ export class RedCarpetCatwalkEvent {
       actor.indoorRoom === null &&
       !actor.isWalkingToIndoorDoor &&
       actor.vehicleTransition === null &&
-      !actor.isInStallEvent
+      !actor.isInStallEvent &&
+      !actor.isInFounderPatrolEvent
     );
   }
 

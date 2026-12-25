@@ -7,6 +7,12 @@ import {
   type RabbitHomeSpec,
 } from './rabbitHomesData';
 
+export interface RabbitHomeHobbySpot {
+  pos: THREE.Vector3;
+  yaw: number;
+  isSeated: boolean;
+}
+
 export interface RabbitHomeRoomInstance {
   spec: RabbitHomeSpec;
   root: THREE.Group;
@@ -14,11 +20,13 @@ export interface RabbitHomeRoomInstance {
   doorPos: THREE.Vector3;
   isOnExitMat: (pos: THREE.Vector3) => boolean;
   restSpot: THREE.Vector3;
-  getRestSleepPos: (scale?: number, out?: THREE.Vector3) => THREE.Vector3;
+  getRestSleepPos: (scale?: number, out?: THREE.Vector3, slotIndex?: number) => THREE.Vector3;
   hobbySpot: THREE.Vector3;
   hobbyActorPos: THREE.Vector3;
   hobbyActorYaw: number;
   hobbyIsSeated: boolean;
+  /** Multiple hobby actor anchors (slot 0 & slot 1 for shared homes so roommates never overlap!). */
+  hobbyActorSpots: RabbitHomeHobbySpot[];
   roomHalfW: number;
   roomHalfD: number;
   colliders: CircleCollider[];
@@ -351,13 +359,17 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
 
   // --- LEFT SIDE: Personalized Rest Bed / Futon ---
   const bedX = -2.45;
-  const bedZ = -1.65;
+  const bedZ = -1.75;
   const isTatamiBed = spec.interiorFloorStyle === 'tatami';
   const isGiantBed = spec.archStyle === 'giantCabin';
+  const isSharedBed = spec.ownerIds.length > 1;
   const isCloudBed = spec.archStyle === 'sleepyCloud';
-  const bedW = isGiantBed ? 2.65 : isCloudBed ? 2.55 : 2.15;
-  const bedL = isGiantBed ? 2.55 : 2.3;
+  const bedW = isGiantBed || isSharedBed ? 2.65 : isCloudBed ? 2.55 : 2.15;
+  const bedL = isGiantBed || isSharedBed ? 2.75 : 2.55;
   const bedTopY = isTatamiBed ? 0.22 : isCloudBed ? 0.62 : 0.52;
+  const duvetTopY = bedTopY + (isCloudBed ? 0.2 : 0.11);
+  // Headboard sits at bedZ - bedL / 2; pillow rests cleanly in front of headboard with plenty of wall clearance
+  const bedHeadZ = bedZ - bedL / 2 + 0.34;
 
   const bedGroup = new THREE.Group();
   bedGroup.position.set(bedX, 0, bedZ);
@@ -403,8 +415,8 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
     bedGroup.add(pillow);
   }
 
-  // Bridal canopy posts for 婚B
-  if (spec.archStyle === 'bridalVilla') {
+  // Bridal canopy posts for 結B ❤️ 婚B Wedding Villa
+  if (spec.archStyle === 'weddingVilla') {
     for (const sx of [-bedW / 2, bedW / 2]) {
       for (const sz of [-bedL / 2, bedL / 2]) {
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 2.35, 8), goldMat);
@@ -452,6 +464,7 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
   let hobbyIsSeated = true;
   let hobbyActorPos = new THREE.Vector3(hx - 0.15, 0.45, hz + 1.05);
   let hobbyActorYaw = Math.PI; // Facing back toward hobby desk/station (-Z)
+  let partnerHobbySpot: RabbitHomeHobbySpot | null = null;
   let spinDisc: THREE.Object3D | null = null;
   let festiveLights: THREE.MeshStandardMaterial[] = [];
 
@@ -540,8 +553,8 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
       );
       nightlight.position.set(0.95, 0.38, -0.75);
       hobbyGroup.add(nightlight);
-      hobbyActorPos.set(hx, 0.42, hz + 0.15);
-      hobbyActorYaw = Math.PI * 0.7;
+      hobbyActorPos.set(hx, 0.52, hz + 0.85);
+      hobbyActorYaw = 0;
       hobbyIsSeated = false;
       break;
     }
@@ -718,92 +731,97 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
       break;
     }
 
-    case 'bridalVilla': {
-      // 3-tier wedding cake table + wedding album
-      const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.76, 0.75, 16), sheetMat);
-      tbl.position.set(0, 0.38, -0.35);
-      tbl.castShadow = true;
+    case 'weddingVilla': {
+      // Combined 結B ❤️ 婚B Bridal Cake & Red-Packet Lounge:
+      // Left-of-station: 婚B's 3-tier wedding cake table; Right-of-station: 結B's red-packet counting desk!
+      const cakeTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.62, 0.75, 16), sheetMat);
+      cakeTbl.position.set(-0.95, 0.38, -0.55);
+      cakeTbl.castShadow = true;
       for (let tier = 0; tier < 3; tier++) {
-        const r = 0.42 - tier * 0.1;
+        const r = 0.36 - tier * 0.085;
         const c = new THREE.Mesh(
-          new THREE.CylinderGeometry(r, r, 0.24, 16),
-          tier === 1 ? accentMat : sheetMat
+          new THREE.CylinderGeometry(r, r, 0.22, 16),
+          tier === 1 ? roofTintMat : sheetMat
         );
-        c.position.set(0, 0.88 + tier * 0.24, -0.35);
+        c.position.set(-0.95, 0.86 + tier * 0.22, -0.55);
         hobbyGroup.add(c);
       }
-      const topper = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 8, 14), goldMat);
-      topper.position.set(0, 1.62, -0.35);
-      hobbyGroup.add(tbl, topper);
-      hobbyActorPos.set(hx, 0, hz + 0.95);
-      hobbyActorYaw = Math.PI;
-      hobbyIsSeated = false;
-      break;
-    }
+      const topper = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 8, 14), goldMat);
+      topper.position.set(-0.95, 1.54, -0.55);
+      hobbyGroup.add(cakeTbl, topper);
 
-    case 'tuxedoManor': {
-      // Gentleman's red-packet counting desk + stacks of lucky 利是!
-      const desk = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.78, 0.88), darkMat);
-      desk.position.set(0, 0.39, -0.4);
+      // 結B's gentleman red-packet counting desk + lucky 利是 stacks + chair
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.76, 0.82), darkMat);
+      desk.position.set(0.55, 0.38, -0.45);
       desk.castShadow = true;
       const redMat = new THREE.MeshStandardMaterial({ color: '#d93232', roughness: 0.55 });
       for (let i = 0; i < 6; i++) {
-        const packet = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.36), redMat);
-        packet.position.set(-0.55 + (i % 3) * 0.45, 0.81 + Math.floor(i / 3) * 0.065, -0.35);
+        const packet = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.055, 0.32), redMat);
+        packet.position.set(0.12 + (i % 3) * 0.38, 0.79 + Math.floor(i / 3) * 0.06, -0.42);
         packet.rotation.y = (i - 2.5) * 0.12;
         hobbyGroup.add(packet);
       }
-      const chair = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.48, 0.72), roofTintMat);
-      chair.position.set(0, 0.24, 0.82);
+      const chair = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.46, 0.68), darkMat);
+      chair.position.set(0.55, 0.23, 0.72);
       hobbyGroup.add(desk, chair);
-      hobbyActorPos.set(hx, 0.48, hz + 0.82);
+
+      // Slot 0 (婚B): admiring wedding cake; Slot 1 (結B): seated counting red packets!
+      hobbyActorPos.set(hx - 0.95, 0, hz + 0.65);
       hobbyActorYaw = Math.PI;
-      hobbyIsSeated = true;
+      hobbyIsSeated = false;
+      partnerHobbySpot = {
+        pos: new THREE.Vector3(hx + 0.55, 0.46, hz + 0.72),
+        yaw: Math.PI,
+        isSeated: true,
+      };
       break;
     }
 
-    case 'dojoWhite': {
-      // Hanging red punching bag on wooden frame!
-      const topBar = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.14, 0.14), woodMat);
-      topBar.position.set(0, 2.35, -0.35);
-      for (const sx of [-0.78, 0.78]) {
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.35, 0.14), woodMat);
-        post.position.set(sx, 1.18, -0.35);
+    case 'thickFootDojo': {
+      // Combined 白色粗腳兔 & 啡色粗腳兔 Twin Dojo Training + Zen Tea Room:
+      // Left: Hanging red heavy punching bag for 白色粗腳兔;
+      // Right: Wooden Wing-Chun training dummy (木人樁) + Zen mint-tea table for 啡色粗腳兔!
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.12, 0.12), woodMat);
+      topBar.position.set(-0.78, 2.35, -0.5);
+      for (const sx of [-1.42, -0.14]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.35, 0.12), woodMat);
+        post.position.set(sx, 1.18, -0.5);
         hobbyGroup.add(post);
       }
       const bag = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.28, 0.3, 1.25, 14),
+        new THREE.CylinderGeometry(0.26, 0.28, 1.2, 14),
         new THREE.MeshStandardMaterial({ color: '#d44233', roughness: 0.62 })
       );
-      bag.position.set(0, 1.42, -0.35);
+      bag.position.set(-0.78, 1.44, -0.5);
       bag.castShadow = true;
       hobbyGroup.add(topBar, bag);
-      hobbyActorPos.set(hx, 0, hz + 0.78);
-      hobbyActorYaw = Math.PI;
-      hobbyIsSeated = false;
-      break;
-    }
 
-    case 'dojoTan': {
-      // Wooden training dummy + low Zen mint-tea table!
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 1.75, 10), woodMat);
-      trunk.position.set(-0.55, 0.88, -0.45);
+      // Wooden training dummy + Zen tea table
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 1.72, 10), woodMat);
+      trunk.position.set(0.58, 0.86, -0.52);
       trunk.castShadow = true;
-      const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.65, 8), woodMat);
+      const arm1 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.62, 8), woodMat);
       arm1.rotation.x = Math.PI / 2;
-      arm1.position.set(-0.68, 1.28, -0.14);
-      const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.65, 8), woodMat);
+      arm1.position.set(0.45, 1.26, -0.22);
+      const arm2 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.62, 8), woodMat);
       arm2.rotation.x = Math.PI / 2;
-      arm2.position.set(-0.42, 1.12, -0.14);
+      arm2.position.set(0.7, 1.1, -0.22);
 
-      const teaTable = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.38, 0.78), woodMat);
-      teaTable.position.set(0.65, 0.19, -0.4);
-      const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), roofTintMat);
-      teapot.position.set(0.65, 0.52, -0.4);
+      const teaTable = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, 0.68), woodMat);
+      teaTable.position.set(1.32, 0.18, 0.38);
+      const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), accentMat);
+      teapot.position.set(1.32, 0.48, 0.38);
       hobbyGroup.add(trunk, arm1, arm2, teaTable, teapot);
-      hobbyActorPos.set(hx - 0.55, 0, hz + 0.75);
+
+      // Slot 0 (白色粗腳兔): kicking punching bag; Slot 1 (啡色粗腳兔): hitting wooden dummy!
+      hobbyActorPos.set(hx - 0.78, 0, hz + 0.62);
       hobbyActorYaw = Math.PI;
       hobbyIsSeated = false;
+      partnerHobbySpot = {
+        pos: new THREE.Vector3(hx + 0.58, 0, hz + 0.62),
+        yaw: Math.PI,
+        isSeated: false,
+      };
       break;
     }
 
@@ -962,6 +980,12 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
 
   const restSpot = new THREE.Vector3(bedX + bedW / 2 + 0.65, 0, bedZ + 0.45);
   const hobbySpot = new THREE.Vector3(hx - 0.15, 0, hz + 1.25);
+  const hobbyActorSpots: RabbitHomeHobbySpot[] = [
+    { pos: hobbyActorPos.clone(), yaw: hobbyActorYaw, isSeated: hobbyIsSeated },
+  ];
+  if (partnerHobbySpot) {
+    hobbyActorSpots.push(partnerHobbySpot);
+  }
 
   return {
     spec,
@@ -975,13 +999,20 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
       );
     },
     restSpot,
-    getRestSleepPos(scale = 1, out = new THREE.Vector3()) {
-      return out.set(bedX, bedTopY + 0.22 * scale, bedZ + 0.1);
+    getRestSleepPos(scale = 1, out = new THREE.Vector3(), slotIndex = 0) {
+      const xOffset = isSharedBed ? (slotIndex === 0 ? -0.6 : 0.6) : 0;
+      // Scale-aware anchor matching CottageInterior: head & ears rest on the pillow, never touching the headboard or back wall!
+      return out.set(
+        bedX + xOffset,
+        duvetTopY + 0.27 * scale,
+        bedHeadZ + 1.66 * scale
+      );
     },
     hobbySpot,
     hobbyActorPos,
     hobbyActorYaw,
     hobbyIsSeated,
+    hobbyActorSpots,
     roomHalfW: roomW / 2 - 0.75,
     roomHalfD: roomD / 2 - 0.75,
     colliders,
@@ -1036,15 +1067,16 @@ export function createRabbitHomeInteriorManager(): RabbitHomeInteriorManager {
 
   return {
     root,
-    showHome(rabbitId: string): RabbitHomeRoomInstance {
+    showHome(homeOrRabbitId: string): RabbitHomeRoomInstance {
       if (activeRoom) {
         activeRoom.root.visible = false;
       }
-      let room = cache.get(rabbitId);
+      const spec =
+        RABBIT_HOME_SPEC_BY_ID[homeOrRabbitId] ?? Object.values(RABBIT_HOME_SPEC_BY_ID)[0];
+      let room = cache.get(spec.homeId);
       if (!room) {
-        const spec = RABBIT_HOME_SPEC_BY_ID[rabbitId] ?? Object.values(RABBIT_HOME_SPEC_BY_ID)[0];
         room = buildSingleRabbitRoom(spec);
-        cache.set(rabbitId, room);
+        cache.set(spec.homeId, room);
         root.add(room.root);
       }
       room.root.visible = true;

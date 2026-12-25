@@ -11,6 +11,7 @@ export interface RabbitHomeExteriorRecord {
   houseCenter: THREE.Vector3;
   yardRestPos: THREE.Vector3;
   yardRestYaw: number;
+  yardRestSpots: Array<{ pos: THREE.Vector3; yaw: number }>;
   setOccupied: (occupied: boolean) => void;
   update: (dt: number, elapsed: number, baseWindowFactor: number) => void;
 }
@@ -472,19 +473,42 @@ function addSignatureExteriorDetails(
       break;
     }
 
-    case 'bridalVilla': {
-      // Romantic floral wedding arch & giant golden ring garden sculpture
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.09, 8, 20, Math.PI), trimMat);
-      arch.position.set(0, 2.15, 3.7);
+    case 'weddingVilla': {
+      // Combined 結B ❤️ 婚B Romantic Villa:
+      // Floral wedding arch over porch + 3D black tuxedo bow-tie gable crest
+      // + giant golden diamond wedding ring on right lawn + lucky red-packet (利是) mailbox on left lawn!
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.09, 8, 20, Math.PI), trimMat);
+      arch.position.set(0, 2.15, 3.72);
       group.add(arch);
-      for (const sx of [-1.4, 1.4]) {
+      for (const sx of [-1.45, 1.45]) {
         const col = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 2.15, 10), trimMat);
-        col.position.set(sx, 1.08, 3.7);
+        col.position.set(sx, 1.08, 3.72);
         group.add(col);
       }
-      // Giant golden wedding ring sculpture on right lawn
+      const roseMat = new THREE.MeshStandardMaterial({ color: '#f29eb0', roughness: 0.78 });
+      for (let i = 0; i <= 4; i++) {
+        const ang = (i / 4) * Math.PI;
+        const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), roseMat);
+        bloom.position.set(Math.cos(ang) * 1.45, 2.15 + Math.sin(ang) * 1.45, 3.78);
+        group.add(bloom);
+      }
+
+      // 結B's 3D black tuxedo bow-tie crest above the roof gable
+      const bowGroup = new THREE.Group();
+      bowGroup.position.set(0, 4.32, 2.42);
+      const leftWing = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.62, 4), darkMat);
+      leftWing.rotation.z = -Math.PI / 2;
+      leftWing.position.x = -0.34;
+      const rightWing = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.62, 4), darkMat);
+      rightWing.rotation.z = Math.PI / 2;
+      rightWing.position.x = 0.34;
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), darkMat);
+      bowGroup.add(leftWing, rightWing, knot);
+      group.add(bowGroup);
+
+      // 婚B's giant golden diamond wedding ring sculpture on right lawn
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.09, 10, 20), goldMat);
-      ring.position.set(2.05, 0.72, 3.25);
+      ring.position.set(2.15, 0.72, 3.25);
       const diamond = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.2, 0),
         new THREE.MeshStandardMaterial({
@@ -494,41 +518,35 @@ function addSignatureExteriorDetails(
           roughness: 0.1,
         })
       );
-      diamond.position.set(2.05, 1.32, 3.25);
+      diamond.position.set(2.15, 1.32, 3.25);
       group.add(ring, diamond);
-      break;
-    }
 
-    case 'tuxedoManor': {
-      // Iconic 3D black bow-tie pediment over front door!
-      const bowGroup = new THREE.Group();
-      bowGroup.position.set(0, 4.3, 2.42);
-      const leftWing = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.65, 4), darkMat);
-      leftWing.rotation.z = -Math.PI / 2;
-      leftWing.position.x = -0.35;
-      const rightWing = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.65, 4), darkMat);
-      rightWing.rotation.z = Math.PI / 2;
-      rightWing.position.x = 0.35;
-      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), darkMat);
-      bowGroup.add(leftWing, rightWing, knot);
-      group.add(bowGroup);
-
-      // Lucky red-packet (利是) mailbox!
+      // 結B's lucky red-packet (利是) mailbox on left lawn
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.15, 8), darkMat);
-      post.position.set(-2.05, 0.58, 3.3);
+      post.position.set(-2.15, 0.58, 3.3);
       const laiseeBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.24), accentMat);
-      laiseeBox.position.set(-2.05, 1.32, 3.3);
+      laiseeBox.position.set(-2.15, 1.32, 3.3);
       const goldSeal = new THREE.Mesh(new THREE.CircleGeometry(0.11, 12), goldMat);
-      goldSeal.position.set(-2.05, 1.32, 3.43);
+      goldSeal.position.set(-2.15, 1.32, 3.43);
       group.add(post, laiseeBox, goldSeal);
       break;
     }
 
-    case 'dojoWhite':
-    case 'dojoTan': {
-      // Outdoor Wooden Kung-Fu Training Dummy (木人樁) on right courtyard!
+    case 'thickFootDojo': {
+      // Combined 白色粗腳兔 & 啡色粗腳兔 Twin Dojo Courtyard:
+      // Wooden Wing-Chun training dummy (木人樁) on right + barbell weights + Grandmaster bonsai pine on left
+      // + twin orange & mint-teal martial arts banners flanking the front door!
+      const orangeBannerMat = new THREE.MeshStandardMaterial({ color: '#e87858', roughness: 0.78 });
+      const mintBannerMat = new THREE.MeshStandardMaterial({ color: '#69a69f', roughness: 0.78 });
+      const bannerL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.25, 0.06), orangeBannerMat);
+      bannerL.position.set(-1.05, 1.72, 2.16);
+      const bannerR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.25, 0.06), mintBannerMat);
+      bannerR.position.set(1.05, 1.72, 2.16);
+      group.add(bannerL, bannerR);
+
+      // Wooden Kung-Fu Training Dummy (木人樁) on right courtyard
       const dummy = new THREE.Group();
-      dummy.position.set(2.05, 0.05, 3.25);
+      dummy.position.set(2.15, 0.05, 3.25);
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 1.75, 10), woodMat);
       trunk.position.y = 0.88;
       trunk.castShadow = true;
@@ -543,29 +561,27 @@ function addSignatureExteriorDetails(
       dummy.add(base, trunk, arm1, arm2);
       group.add(dummy);
 
-      // Left side: bonsai pine (Tan) or hanging red sandbag frame (White)
-      if (spec.archStyle === 'dojoTan') {
-        const pot = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.34, 0.75), darkMat);
-        pot.position.set(-2.05, 0.18, 3.2);
-        const pineTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 0.7, 8), woodMat);
-        pineTrunk.position.set(-2.05, 0.62, 3.2);
-        pineTrunk.rotation.z = 0.18;
-        const foliage = new THREE.Mesh(new THREE.SphereGeometry(0.48, 10, 8), leafMat);
-        foliage.scale.set(1.25, 0.65, 1.1);
-        foliage.position.set(-1.95, 1.05, 3.2);
-        group.add(pot, pineTrunk, foliage);
-      } else {
-        const weightBar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.95, 8), darkMat);
-        weightBar.rotation.z = Math.PI / 2;
-        weightBar.position.set(-2.0, 0.24, 3.25);
-        for (const dx of [-0.42, 0.42]) {
-          const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 10), darkMat);
-          disc.rotation.z = Math.PI / 2;
-          disc.position.set(-2.0 + dx, 0.24, 3.25);
-          group.add(disc);
-        }
-        group.add(weightBar);
+      // Left courtyard: Grandmaster bonsai pine + kung-fu training barbell
+      const pot = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.34, 0.75), darkMat);
+      pot.position.set(-2.2, 0.18, 3.1);
+      const pineTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 0.7, 8), woodMat);
+      pineTrunk.position.set(-2.2, 0.62, 3.1);
+      pineTrunk.rotation.z = 0.18;
+      const foliage = new THREE.Mesh(new THREE.SphereGeometry(0.48, 10, 8), leafMat);
+      foliage.scale.set(1.25, 0.65, 1.1);
+      foliage.position.set(-2.1, 1.05, 3.1);
+      group.add(pot, pineTrunk, foliage);
+
+      const weightBar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.92, 8), darkMat);
+      weightBar.rotation.z = Math.PI / 2;
+      weightBar.position.set(-1.35, 0.24, 3.85);
+      for (const dx of [-0.4, 0.4]) {
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 10), darkMat);
+        disc.rotation.z = Math.PI / 2;
+        disc.position.set(-1.35 + dx, 0.24, 3.85);
+        group.add(disc);
       }
+      group.add(weightBar);
       break;
     }
 
@@ -778,7 +794,7 @@ export function buildRabbitHomesExterior(
     group.add(walls);
 
     // Roof tailored to architectural style
-    if (spec.archStyle === 'dojoWhite' || spec.archStyle === 'dojoTan') {
+    if (spec.archStyle === 'thickFootDojo') {
       addPagodaRoof(group, roofMat, goldMat, 3.3);
     } else if (spec.archStyle === 'velvetLoft') {
       // Sleek modern flat roof with overhang & accent coping
@@ -940,25 +956,37 @@ export function buildRabbitHomesExterior(
       rotY: spec.rotY,
       hasBed: true,
       kind: 'rabbitHome',
+      homeId: spec.homeId,
       ownerRabbitId: spec.rabbitId,
+      ownerRabbitIds: spec.ownerIds,
     };
     cottageDoors.push(doorSpot);
 
-    // Cozy front-yard resting spot slightly to the left of the garden walkway
-    const yx = spec.x + forward.x * (3.75 * spec.exteriorScale) - right.x * (1.25 * spec.exteriorScale);
-    const yz = spec.z + forward.z * (3.75 * spec.exteriorScale) - right.z * (1.25 * spec.exteriorScale);
-    const yardRestPos = new THREE.Vector3(yx, getTerrainHeight(yx, yz), yz);
+    // Cozy front-yard resting spots (left & right of the garden walkway so roommates sit side-by-side!)
+    const yx0 = spec.x + forward.x * (3.75 * spec.exteriorScale) - right.x * (1.25 * spec.exteriorScale);
+    const yz0 = spec.z + forward.z * (3.75 * spec.exteriorScale) - right.z * (1.25 * spec.exteriorScale);
+    const yardRestPos = new THREE.Vector3(yx0, getTerrainHeight(yx0, yz0), yz0);
     const yardRestYaw = spec.rotY + 0.24;
+
+    const yx1 = spec.x + forward.x * (3.75 * spec.exteriorScale) + right.x * (1.25 * spec.exteriorScale);
+    const yz1 = spec.z + forward.z * (3.75 * spec.exteriorScale) + right.z * (1.25 * spec.exteriorScale);
+    const yardRestPos2 = new THREE.Vector3(yx1, getTerrainHeight(yx1, yz1), yz1);
+    const yardRestYaw2 = spec.rotY - 0.24;
+    const yardRestSpots = [
+      { pos: yardRestPos, yaw: yardRestYaw },
+      { pos: yardRestPos2, yaw: yardRestYaw2 },
+    ];
 
     let isOccupied = false;
 
-    records.set(spec.rabbitId, {
+    const record: RabbitHomeExteriorRecord = {
       spec,
       group,
       doorSpot,
       houseCenter: new THREE.Vector3(spec.x, y, spec.z),
       yardRestPos,
       yardRestYaw,
+      yardRestSpots,
       setOccupied(occupied: boolean) {
         isOccupied = occupied;
       },
@@ -998,7 +1026,12 @@ export function buildRabbitHomesExterior(
           p.mat.opacity = Math.sin(cycle * Math.PI) * (isOccupied ? 0.45 : 0.18);
         }
       },
-    });
+    };
+
+    records.set(spec.homeId, record);
+    for (const ownerId of spec.ownerIds) {
+      records.set(ownerId, record);
+    }
   });
 
   return records;

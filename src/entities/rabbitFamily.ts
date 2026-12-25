@@ -10,6 +10,7 @@ import { getLocale, t, type BbqFoodId } from '../i18n/translations';
 import { getTerrainHeight, POND_CENTER } from '../world/terrain';
 import { getLondonEyeFloorHeight } from '../world/LondonEyeWheel';
 import {
+  getRabbitHomeOwnerProfile,
   RABBIT_HOME_SPEC_BY_ID,
   type RabbitHomeActivityAnim,
 } from '../world/rabbitHomesData';
@@ -490,6 +491,7 @@ export interface RabbitActor {
   isReplacingBbqFood: boolean;
   isInStallEvent: boolean;
   isInCatwalkEvent: boolean;
+  isInFounderPatrolEvent: boolean;
   isInDojoRaidEvent: boolean;
   indoorRoom: IndoorRoomId | null;
   isWalkingToIndoorDoor: boolean;
@@ -671,6 +673,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isReplacingBbqFood: false,
       isInStallEvent: false,
       isInCatwalkEvent: false,
+      isInFounderPatrolEvent: false,
       isInDojoRaidEvent: false,
       indoorRoom: null,
       isWalkingToIndoorDoor: false,
@@ -738,18 +741,31 @@ export function cancelRabbitHomeRoutine(actor: RabbitActor, placeAtDoor = true):
 
 export function bindRabbitHomes(
   rabbits: RabbitActor[],
-  homes: Map<string, { doorSpot: { pos: THREE.Vector3; rotY: number }; yardRestPos: THREE.Vector3; yardRestYaw: number }>,
+  homes: Map<
+    string,
+    {
+      doorSpot: { pos: THREE.Vector3; rotY: number };
+      yardRestPos: THREE.Vector3;
+      yardRestYaw: number;
+      yardRestSpots?: Array<{ pos: THREE.Vector3; yaw: number }>;
+    }
+  >,
   activeIndex = 0
 ): void {
   rabbits.forEach((actor, idx) => {
     const id = actor.doll.config.id;
     const rec = homes.get(id);
     if (!rec) return;
-    actor.houseDoorPos.copy(rec.doorSpot.pos);
-    actor.houseYardPos.copy(rec.yardRestPos);
-    actor.houseYardYaw = rec.yardRestYaw;
-
     const spec = RABBIT_HOME_SPEC_BY_ID[id];
+    const ownerSlot = spec ? Math.max(0, spec.ownerIds.indexOf(id)) : 0;
+    const yardSlot =
+      rec.yardRestSpots && rec.yardRestSpots.length > 0
+        ? rec.yardRestSpots[ownerSlot % rec.yardRestSpots.length]
+        : { pos: rec.yardRestPos, yaw: rec.yardRestYaw };
+    actor.houseDoorPos.copy(rec.doorSpot.pos);
+    actor.houseYardPos.copy(yardSlot.pos);
+    actor.houseYardYaw = yardSlot.yaw;
+
     const bias = spec?.homebodyBias ?? 0.55;
     if (idx !== activeIndex && spec?.startHomeMode === 'inside') {
       actor.homeRoutine = 'atHomeInside';
@@ -1306,6 +1322,7 @@ export function updateRabbitInteractions(
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
+        r.isInFounderPatrolEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -1333,6 +1350,7 @@ export function updateRabbitInteractions(
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
+        r.isInFounderPatrolEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -1369,6 +1387,7 @@ export function updateRabbitInteractions(
       r.isReplacingBbqFood ||
       r.isInStallEvent ||
       r.isInCatwalkEvent ||
+      r.isInFounderPatrolEvent ||
       r.isInDojoRaidEvent ||
       r.vehicleTransition !== null ||
       r.inRingMatch ||
@@ -1408,7 +1427,9 @@ export function updateRabbitInteractions(
                 ? 'rest'
                 : 'hobby';
           activeHomeCount++;
-          const lines = locale === 'zh-TW' ? spec.headingHomeLinesZh : spec.headingHomeLinesEn;
+          const ownerProf = getRabbitHomeOwnerProfile(spec, r.doll.config.id);
+          const lines =
+            locale === 'zh-TW' ? ownerProf.headingHomeLinesZh : ownerProf.headingHomeLinesEn;
           if (lines.length > 0) {
             r.dialogueCloud.showTemporaryLine(
               lines[Math.floor(Math.random() * lines.length)],
@@ -1424,8 +1445,11 @@ export function updateRabbitInteractions(
         cancelRabbitHomeRoutine(r, true);
         continue;
       }
-      // Keep the owner home while the player is visiting inside their house!
-      if (r.homeRoutine === 'atHomeInside' && playerIndoorRabbitHomeId === r.doll.config.id) {
+      // Keep the owner(s) home while the player is visiting inside their house!
+      if (
+        r.homeRoutine === 'atHomeInside' &&
+        (playerIndoorRabbitHomeId === spec.homeId || playerIndoorRabbitHomeId === r.doll.config.id)
+      ) {
         r.homeRoutineTimer = Math.max(r.homeRoutineTimer, 12);
         continue;
       }
@@ -1438,7 +1462,9 @@ export function updateRabbitInteractions(
           r.wanderTarget.set(Math.cos(angle) * 14, 0, Math.sin(angle) * 14);
           r.pauseTimer = 0.25;
         }
-        const leaveLines = locale === 'zh-TW' ? spec.leavingHomeLinesZh : spec.leavingHomeLinesEn;
+        const ownerProf = getRabbitHomeOwnerProfile(spec, r.doll.config.id);
+        const leaveLines =
+          locale === 'zh-TW' ? ownerProf.leavingHomeLinesZh : ownerProf.leavingHomeLinesEn;
         if (leaveLines.length > 0) {
           r.dialogueCloud.showTemporaryLine(
             leaveLines[Math.floor(Math.random() * leaveLines.length)],
@@ -1560,6 +1586,7 @@ export function updateRabbitInteractions(
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
+        r.isInFounderPatrolEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -1633,6 +1660,7 @@ export function updateRabbitInteractions(
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
+        r.isInFounderPatrolEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -1703,6 +1731,7 @@ export function updateRabbitInteractions(
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
+        r.isInFounderPatrolEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -1768,6 +1797,7 @@ export function updateRabbitInteractions(
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
+        r.isInFounderPatrolEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -1835,6 +1865,7 @@ export function updateRabbitInteractions(
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
+        r.isInFounderPatrolEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -1924,6 +1955,7 @@ export function updateRabbitInteractions(
             r.isReplacingBbqFood ||
             r.isInStallEvent ||
             r.isInCatwalkEvent ||
+            r.isInFounderPatrolEvent ||
             r.indoorRoom !== null ||
             r.isWalkingToIndoorDoor ||
             r.vehicleTransition !== null ||
@@ -2002,6 +2034,7 @@ export function updateRabbitInteractions(
           r.isReplacingBbqFood ||
           r.isInStallEvent ||
           r.isInCatwalkEvent ||
+          r.isInFounderPatrolEvent ||
           r.indoorRoom !== null ||
           r.isWalkingToIndoorDoor ||
           r.vehicleTransition !== null ||
@@ -2066,6 +2099,7 @@ export function updateRabbitInteractions(
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
+        r.isInFounderPatrolEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -2111,6 +2145,7 @@ export function updateRabbitInteractions(
           r.isReplacingBbqFood ||
           r.isInStallEvent ||
           r.isInCatwalkEvent ||
+          r.isInFounderPatrolEvent ||
           r.indoorRoom !== null ||
           r.isWalkingToIndoorDoor ||
           r.vehicleTransition !== null ||
@@ -2230,6 +2265,7 @@ export function updateRabbitInteractions(
           other.indoorRoom !== null ||
           other.homeRoutine !== 'out' ||
           other.isInCatwalkEvent ||
+          other.isInFounderPatrolEvent ||
           other.isNpcDriving ||
           other.isNpcBiking ||
           other.isOnBus ||
@@ -2273,6 +2309,7 @@ export function updateRabbitInteractions(
       a.isReplacingBbqFood ||
       a.isInStallEvent ||
       a.isInCatwalkEvent ||
+      a.isInFounderPatrolEvent ||
       a.indoorRoom !== null ||
       a.isWalkingToIndoorDoor ||
       a.homeRoutine !== 'out' ||
@@ -2307,6 +2344,7 @@ export function updateRabbitInteractions(
         b.isReplacingBbqFood ||
         b.isInStallEvent ||
         b.isInCatwalkEvent ||
+        b.isInFounderPatrolEvent ||
         b.indoorRoom !== null ||
         b.isWalkingToIndoorDoor ||
         b.homeRoutine !== 'out' ||
@@ -2892,11 +2930,12 @@ export function updateAutonomousRabbit(
     actor.verticalVelocity = 0;
     actor.isGrounded = true;
 
-    applyHomeActivityAnimation(actor, spec?.yardAnim ?? 'sitting', dt, elapsed);
+    const ownerProf = spec ? getRabbitHomeOwnerProfile(spec, actor.doll.config.id) : null;
+    applyHomeActivityAnimation(actor, ownerProf?.yardAnim ?? 'sitting', dt, elapsed);
 
     actor.homeLineTimer -= dt;
-    if (actor.homeLineTimer <= 0 && spec) {
-      const lines = getLocale() === 'zh-TW' ? spec.yardLinesZh : spec.yardLinesEn;
+    if (actor.homeLineTimer <= 0 && ownerProf) {
+      const lines = getLocale() === 'zh-TW' ? ownerProf.yardLinesZh : ownerProf.yardLinesEn;
       if (lines.length > 0) {
         const line = lines[actor.homeLineIndex % lines.length];
         actor.homeLineIndex = (actor.homeLineIndex + 1) % lines.length;

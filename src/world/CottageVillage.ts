@@ -305,7 +305,9 @@ export interface CottageDoorSpot {
   hasBed: boolean;
   interiorStyle?: CottageInteriorStyle;
   kind?: 'cottage' | 'chapel' | 'gym' | 'office' | 'lobby256' | 'rabbitHome';
+  homeId?: string;
   ownerRabbitId?: string;
+  ownerRabbitIds?: string[];
 }
 
 export type ParkSpotKind = 'trampoline' | 'swing' | 'seesaw' | 'slide' | 'spinner';
@@ -1248,6 +1250,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   buildApartment256(root, colliders, cottageDoors);
   const londonEye = buildLondonEyeWheel(root, colliders);
   const rabbitHomes = buildRabbitHomesExterior(root, colliders, cottageDoors);
+  const uniqueRabbitHomes = Array.from(new Set(rabbitHomes.values()));
 
   // 13. Storybook Wrought-Iron Village Street Lamps (along plaza, lanes, cottages & landmarks)
   buildVillageStreetLamps(
@@ -2116,9 +2119,9 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         mat.opacity = Math.sin(cycle * Math.PI) * 0.52;
       }
 
-      // Update 18 personalized rabbit home exteriors (porch lamps, chimney smoke, occupied badge)
+      // Update all personalized rabbit home exteriors (porch lamps, chimney smoke, occupied badge)
       const baseWinGlow = 0.14 + Math.max(0, lastWindowFactor) * 0.85;
-      for (const homeRec of rabbitHomes.values()) {
+      for (const homeRec of uniqueRabbitHomes) {
         homeRec.update(dt, elapsed, baseWinGlow);
       }
 
@@ -4089,7 +4092,8 @@ function buildBbqArea(
     }
 
     bbqGroup.add(stool);
-    seats.push(new THREE.Vector3(wx, wy + 0.18, wz));
+    // Top surface of the pastel seat cushion: cushion.position.y (0.51) + half-height (0.04) = 0.55
+    seats.push(new THREE.Vector3(wx, wy + 0.55, wz));
   }
 
   parent.add(bbqGroup);

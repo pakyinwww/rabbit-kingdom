@@ -570,6 +570,21 @@ export interface Translations {
     weddingPhotoDoneLines: string[];
     weddingCouplePoseLines: string[];
   };
+  founderPatrol: {
+    founderName: string;
+    founderEnterLines: string[];
+    founderPatrolLines: string[];
+    founderPlazaArriveLines: string[];
+    founderSurroundedLines: string[];
+    founderCirclingLines: string[];
+    founderKickedLines: string[];
+    founderPlayerKickedLines: string[];
+    founderFarewellLines: string[];
+    rabbitSpotLines: string[];
+    rabbitCircleLines: string[];
+    rabbitKickHiLines: string[];
+    rabbitByeLines: string[];
+  };
   pushLines: Array<[string, string]>;
   ringKungfuLines: Array<[string, string]>;
   ringWeddingLines: Array<[string, string]>;
@@ -1583,6 +1598,77 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '多謝大B 2 號幫我哋影相呀～💍✨',
         '影靚啲呀大B 2 號，今日最幸福！👰🤵💕',
         '耶～花拱門下面影相真係好浪漫！💐📸',
+      ],
+    },
+    founderPatrol: {
+      founderName: '王柏然',
+      founderEnterLines: [
+        '創村元老王柏然出嚟巡村啦～戴住副花花眼鏡夠晒型！🌼😎',
+        '哈囉兔兔王國！創村夫婦之一王柏然今日嚟巡村！🏡✨',
+        '着好件風褸戴好黃花太陽眼鏡，出發巡村先～🌼🧥',
+      ],
+      founderPatrolLines: [
+        '等我巡下村入面今日有無乖乖先～👀🌼',
+        '咦，副眼鏡個價錢牌未剪添⋯⋯唔理啦當潮流！🏷️😎',
+        '兔兔王國越嚟越熱鬧，創村大佬表示好滿意～🏡✨',
+      ],
+      founderPlazaArriveLines: [
+        '哈囉各位兔仔！我係王柏然呀⋯⋯咦你哋做咩全部跑晒過嚟？🌼😅',
+        '廣場天氣咁好！各位兔仔今日過得好唔好呀～😎✨',
+        '王柏然到咗廣場啦！大家唔使咁客氣圍過嚟喎⋯⋯😅🌼',
+      ],
+      founderSurroundedLines: [
+        '喂喂喂！做咩突然團住我轉圈呀？！😵‍💫🌼',
+        '等陣先！呢個係兔村歡迎儀式定神秘陣法呀？！😂🌀',
+        '慢啲呀各位兔仔，我睇到頭都暈埋啦！！😵‍💫✨',
+      ],
+      founderCirclingLines: [
+        '轉完未呀～我副花花眼鏡都轉到花晒啦！🌼🌀',
+        '好好好大家勁整齊！轉完圈應該無事啩⋯⋯😅💨',
+        '點解我有一種唔太妙嘅預感⋯⋯個價錢牌飛緊啦！🏷️😵‍💫',
+      ],
+      founderKickedLines: [
+        '哎呀！！邊個踢我？！⋯⋯哦原來 Say Hi 呀！😵🦵',
+        '喂呀！打招呼唔使下下起飛腳啩！！😂💥',
+        '痛痛痛！Hi 返你啦！副花花眼鏡差啲飛甩！🌼😵',
+        '又嚟？！隻腳好痛呀！Hello Hello！！🥾💦',
+        '多謝你咁熱情 Say Hi⋯⋯我個小腿頂唔順啦！！😭✨',
+        '哎唷！呢腳好有力喎，Say Hi 收到晒啦！😂🦵',
+      ],
+      founderPlayerKickedLines: [
+        '哎呀！！連你都踢埋我一腳 Say Hi？！Hello 呀！😵🦵✨',
+        '喂！你呢腳特別大力喎！Hi 返你啦！😂🌼💥',
+        '痛呀！好啦收到你嘅熱情招呼，Say Hi 啦！🥾😅',
+      ],
+      founderFarewellLines: [
+        '好啦⋯⋯收齊晒大家嘅「腳底 Say Hi」，王柏然巡完村走先啦！👋🌼💦',
+        '今日巡村好開心（隻腳好痛），各位兔仔下次見 Bye Bye！👋😂',
+        '巡村任務完成！下次打招呼溫柔少少呀喂～走先啦！🏃‍♂️💨',
+      ],
+      rabbitSpotLines: [
+        '係王柏然呀！！創村大佬出巡啦！！🐰✨',
+        '王柏然嚟巡村呀！快啲一齊圍住佢！🏃‍♂️💨',
+        '睇佢副黃花太陽眼鏡仲未剪牌哈哈！🌼🏷️',
+        '各位兔仔集合！歡迎王柏然巡村！！🎉🐰',
+      ],
+      rabbitCircleLines: [
+        '團住王柏然轉圈圈～🌀🐰',
+        '轉呀轉呀轉～歡迎創村大佬巡村！🎶✨',
+        '圍住佢轉多兩個圈先，陣間準備 Say Hi！😆🐾',
+        '王柏然巡村萬歲～轉圈圈儀式開始！🌼🌀',
+      ],
+      rabbitKickHiLines: [
+        '王柏然 Hi！！🥾✨',
+        '踢你一腳 Say Hi 呀！！😆🦵',
+        'Hi 創村大佬～接招！🐾💥',
+        '好耐冇見呀王柏然！Say Hi！🥾💕',
+        '巡村辛苦晒～踢一腳打個招呼！😜🦵',
+        '哈囉王柏然！！花花眼鏡好靚呀！🌼🥾',
+      ],
+      rabbitByeLines: [
+        'Bye Bye 王柏然！下次再嚟巡村呀～👋🐰',
+        '拜拜創村大佬！記得再戴花花眼鏡嚟呀～🌼👋',
+        '巡村辛苦晒～下次再踢你 Say Hi 啦！😆✨',
       ],
     },
     bike: {
@@ -3565,6 +3651,77 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Thank you for taking our wedding photos, Big B #2~ 💍✨',
         'Make sure to get our best side, Big B #2! 👰🤵💕',
         'Yay~ Photos under the floral arch are so romantic! 💐📸',
+      ],
+    },
+    founderPatrol: {
+      founderName: 'Pak Yin',
+      founderEnterLines: [
+        'Co-founder Pak Yin reporting for village patrol! Flower shades on! 🌼😎',
+        'Hello Rabbit Kingdom! Founder Pak Yin is here to inspect the village! 🏡✨',
+        'Teal windbreaker zipped, flower sunglasses ready—patrol time! 🌼🧥',
+      ],
+      founderPatrolLines: [
+        'Checking in to see if all the bunnies are behaving today~ 👀🌼',
+        'Oops, forgot to cut the price tag off these shades... calls it fashion! 🏷️😎',
+        'Rabbit Kingdom is thriving—co-founder approves! 🏡✨',
+      ],
+      founderPlazaArriveLines: [
+        'Hey everyone! Pak Yin here—wait, why are you all sprinting at me?! 🌼😅',
+        'Lovely day in the plaza! How is everybunny doing? 😎✨',
+        'Made it to the plaza! No need to crowd around all at once... 😅🌼',
+      ],
+      founderSurroundedLines: [
+        'Whoa whoa! Why are you all circling around me?! 😵‍💫🌼',
+        'Hold on—is this a bunny welcome ritual or a magic circle?! 😂🌀',
+        'Slow down bunnies, you are making me dizzy!! 😵‍💫✨',
+      ],
+      founderCirclingLines: [
+        'Are we done spinning yet?! My flower shades are spinning too! 🌼🌀',
+        'Okay, very synchronized! Nothing weird happens next... right? 😅💨',
+        'I have a suspicious feeling... my price tag is flapping wildly! 🏷️😵‍💫',
+      ],
+      founderKickedLines: [
+        'OW!! Who kicked me?! ...Oh, that is how you say hi! 😵🦵',
+        'Hey! Does saying hi really require a flying kick?! 😂💥',
+        'Ouch! Hi back! My flower sunglasses almost flew off! 🌼😵',
+        'Another one?! My shins! Hello, hello!! 🥾💦',
+        'Thanks for the... very enthusiastic greeting! My poor legs!! 😭✨',
+        'Oof! Strong kick there—message received, hi!! 😂🦵',
+      ],
+      founderPlayerKickedLines: [
+        'OW!! Even YOU kicked me to say hi?! Well hello there! 😵🦵✨',
+        'Whoa, that kick packed a punch! Hi right back! 😂🌼💥',
+        'Ouch! Alright, loud and clear—hi to you too! 🥾😅',
+      ],
+      founderFarewellLines: [
+        'Alright... I have received everybunny\'s kick-greetings! Heading out now, bye! 👋🌼💦',
+        'Fun patrol (ow, my shins)! See you next time, bunnies! 👋😂',
+        'Patrol complete! Go easier on my legs next time—bye-bye! 🏃‍♂️💨',
+      ],
+      rabbitSpotLines: [
+        'It is Pak Yin!! Co-founder patrol time!! 🐰✨',
+        'Pak Yin is patrolling! Everybody surround him! 🏃‍♂️💨',
+        'Haha, the price tag is still on his flower sunglasses! 🌼🏷️',
+        'Assemble, bunnies! Welcome Pak Yin!! 🎉🐰',
+      ],
+      rabbitCircleLines: [
+        'Circling around Pak Yin~ 🌀🐰',
+        'Round and round we go~ Welcome back, founder! 🎶✨',
+        'A few more laps, then get ready to say hi! 😆🐾',
+        'Pak Yin patrol ritual in full spin! 🌼🌀',
+      ],
+      rabbitKickHiLines: [
+        'Hi Pak Yin!! 🥾✨',
+        'Kick to say hi!! 😆🦵',
+        'Hi co-founder~ take this! 🐾💥',
+        'Long time no see, Pak Yin! Hi! 🥾💕',
+        'Thanks for patrolling—have a friendly kick! 😜🦵',
+        'Hello Pak Yin!! Cool flower shades! 🌼🥾',
+      ],
+      rabbitByeLines: [
+        'Bye-bye Pak Yin! Come patrol again soon~ 👋🐰',
+        'See ya, founder! Bring the flower shades next time too~ 🌼👋',
+        'Great patrol—we will kick-greet you again next time! 😆✨',
       ],
     },
     bike: {
