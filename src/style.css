@@ -565,6 +565,17 @@ body,
     0 0 0 2px rgba(229, 131, 153, 0.2);
 }
 
+.rabbit-home-badge {
+  display: none;
+  font-size: 11px;
+  line-height: 1;
+  margin-left: -2px;
+}
+
+.rabbit-pill.at-home .rabbit-home-badge {
+  display: inline-block;
+}
+
 .rabbit-swatch {
   width: 18px;
   height: 18px;

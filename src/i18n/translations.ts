@@ -443,6 +443,16 @@ export interface Translations {
     standLobbySofaPrompt: string;
     lobbySofaStatus: string;
     lobbyConciergeLines: string[];
+    enterRabbitHomePrefix: string;
+    enterRabbitHomeSuffix: string;
+    exitRabbitHomePrompt: string;
+    rabbitHomeInsideStatusSuffix: string;
+    rabbitHomeYardStatusSuffix: string;
+    rabbitHomeOutStatusSuffix: string;
+    stopHobbyPrompt: string;
+    talkToHostPrefix: string;
+    talkToHostSuffix: string;
+    goHomeBtnLabel: string;
   };
   talk: {
     promptPrefix: string;
@@ -1707,6 +1717,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '批准！今日全村免費加餐脆卜卜紅蘿蔔同棉花糖！🥕🎉',
         '有咩村務隨時嚟綠色小屋搵我，吊頸兔村長二十四小時為大家服務！🏛️💪',
       ],
+      enterRabbitHomePrefix: '按 E 進入 ',
+      enterRabbitHomeSuffix: ' 🏠',
+      exitRabbitHomePrompt: '按 E 出返屋外 🌿',
+      rabbitHomeInsideStatusSuffix: ' 喺屋企休息／做緊自己嘢 🏠',
+      rabbitHomeYardStatusSuffix: ' 喺自己花園嘆緊世界 🌿',
+      rabbitHomeOutStatusSuffix: ' 而家出咗街玩 🌤️',
+      stopHobbyPrompt: '按 E 停低 🛑',
+      talkToHostPrefix: '按 E 同 ',
+      talkToHostSuffix: ' 傾偈 💬',
+      goHomeBtnLabel: '返屋企',
     },
     talk: {
       promptPrefix: '按 T 同「',
@@ -3647,6 +3667,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Approved! Extra crunchy carrots and marshmallows for the entire village today! 🥕🎉',
         'Any village business, just pop into the green cottage—Chief Bean is always on duty! 🏛️💪',
       ],
+      enterRabbitHomePrefix: 'Press E to Enter ',
+      enterRabbitHomeSuffix: ' 🏠',
+      exitRabbitHomePrompt: 'Press E to Step Outside 🌿',
+      rabbitHomeInsideStatusSuffix: ' is resting & doing their thing inside 🏠',
+      rabbitHomeYardStatusSuffix: ' is relaxing in their front yard 🌿',
+      rabbitHomeOutStatusSuffix: ' is currently out exploring 🌤️',
+      stopHobbyPrompt: 'Press E to Stop 🛑',
+      talkToHostPrefix: 'Press E to Chat with ',
+      talkToHostSuffix: ' 💬',
+      goHomeBtnLabel: 'Home',
     },
     talk: {
       promptPrefix: 'Press T to talk to ',

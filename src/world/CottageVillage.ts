@@ -15,6 +15,11 @@ import {
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
 import { buildApartment256 } from './Apartment256';
 import {
+  buildRabbitHomesExterior,
+  type RabbitHomeExteriorRecord,
+} from './RabbitHomesExterior';
+import { RABBIT_HOME_SPECS } from './rabbitHomesData';
+import {
   buildLondonEyeWheel,
   type FerrisSpeedMode,
   type LondonEyeController,
@@ -299,7 +304,8 @@ export interface CottageDoorSpot {
   rotY: number;
   hasBed: boolean;
   interiorStyle?: CottageInteriorStyle;
-  kind?: 'cottage' | 'chapel' | 'gym' | 'office' | 'lobby256';
+  kind?: 'cottage' | 'chapel' | 'gym' | 'office' | 'lobby256' | 'rabbitHome';
+  ownerRabbitId?: string;
 }
 
 export type ParkSpotKind = 'trampoline' | 'swing' | 'seesaw' | 'slide' | 'spinner';
@@ -505,6 +511,8 @@ export interface VillageWorld {
   swingSet: SwingSetData;
   seesaw: SeesawData;
   cottageDoors: CottageDoorSpot[];
+  rabbitHomes: Map<string, RabbitHomeExteriorRecord>;
+  setRabbitHomeOccupied: (rabbitId: string, occupied: boolean) => void;
   parkingSpots: VillageParkingSpots;
   londonEye: LondonEyeController;
   breakLampPost: (id: number, hitDirX: number, hitDirZ: number, impactSpeed?: number) => boolean;
@@ -1239,6 +1247,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   const parkingSpots = buildParkingLot(root, colliders, lampGlowMats);
   buildApartment256(root, colliders, cottageDoors);
   const londonEye = buildLondonEyeWheel(root, colliders);
+  const rabbitHomes = buildRabbitHomesExterior(root, colliders, cottageDoors);
 
   // 13. Storybook Wrought-Iron Village Street Lamps (along plaza, lanes, cottages & landmarks)
   buildVillageStreetLamps(
@@ -1420,6 +1429,10 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     swingSet: park.swingSet,
     seesaw: park.seesaw,
     cottageDoors,
+    rabbitHomes,
+    setRabbitHomeOccupied(rabbitId: string, occupied: boolean) {
+      rabbitHomes.get(rabbitId)?.setOccupied(occupied);
+    },
     parkingSpots,
     londonEye,
     breakLampPost(id: number, hitDirX: number, hitDirZ: number, impactSpeed = 6): boolean {
@@ -2101,6 +2114,12 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         puff.mesh.scale.setScalar(s);
         const mat = puff.mesh.material as THREE.MeshStandardMaterial;
         mat.opacity = Math.sin(cycle * Math.PI) * 0.52;
+      }
+
+      // Update 18 personalized rabbit home exteriors (porch lamps, chimney smoke, occupied badge)
+      const baseWinGlow = 0.14 + Math.max(0, lastWindowFactor) * 0.85;
+      for (const homeRec of rabbitHomes.values()) {
+        homeRec.update(dt, elapsed, baseWinGlow);
       }
 
       // Drifting clouds
@@ -3619,6 +3638,7 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
       Math.abs(z - LONDON_EYE_CENTER.z) < LONDON_EYE_CENTER.halfDepth + 4.0
     )
       continue;
+    if (RABBIT_HOME_SPECS.some((h) => Math.hypot(x - h.x, z - h.z) < 7.8)) continue;
 
     const y = getTerrainHeight(x, z) - 0.1;
     // Every ~7th tree is a soft cherry-blossom pink accent tree

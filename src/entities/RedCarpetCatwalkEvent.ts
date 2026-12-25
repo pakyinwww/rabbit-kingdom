@@ -201,6 +201,7 @@ export class RedCarpetCatwalkEvent {
         p.isNpcBiking ||
         p.isOnBus ||
         p.isOnFerrisWheel ||
+        p.indoorRoom !== null ||
         p.vehicleTransition !== null ||
         p.isInStallEvent
       ) {
@@ -254,6 +255,7 @@ export class RedCarpetCatwalkEvent {
         a.isNpcBiking ||
         a.isOnBus ||
         a.isOnFerrisWheel ||
+        a.indoorRoom !== null ||
         a.vehicleTransition !== null ||
         a.isInStallEvent
       ) {
@@ -473,6 +475,8 @@ export class RedCarpetCatwalkEvent {
         actor.isNpcBiking ||
         actor.isOnBus ||
         actor.isOnFerrisWheel ||
+        actor.indoorRoom !== null ||
+        actor.isWalkingToIndoorDoor ||
         actor.vehicleTransition !== null ||
         actor.isInStallEvent ||
         actor.clothingStallServingPlayer
@@ -567,6 +571,8 @@ export class RedCarpetCatwalkEvent {
       !actor.isNpcBiking &&
       !actor.isOnBus &&
       !actor.isOnFerrisWheel &&
+      actor.indoorRoom === null &&
+      !actor.isWalkingToIndoorDoor &&
       actor.vehicleTransition === null &&
       !actor.isInStallEvent
     );
@@ -587,6 +593,7 @@ export class RedCarpetCatwalkEvent {
         member.isNpcBiking ||
         member.isOnBus ||
         member.isOnFerrisWheel ||
+        member.indoorRoom !== null ||
         member.vehicleTransition !== null ||
         member.isInStallEvent
       ) {

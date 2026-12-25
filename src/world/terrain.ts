@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const WORLD_RADIUS = 84;
+export const WORLD_RADIUS = 98;
 export const POND_CENTER = { x: 11.2, z: 13.2 };
 export const POND_RADIUS = 3.6;
 
@@ -100,14 +100,21 @@ export function getTerrainHeight(x: number, z: number): number {
     Math.cos(x * 0.11 - z * 0.09) * 0.45;
 
   // Gentle bowl rim near the far edge of the meadow
-  const outerRise = THREE.MathUtils.smoothstep(dist, 60, 88) * 4.5;
+  const outerRise = THREE.MathUtils.smoothstep(dist, 78, 104) * 4.5;
 
   let h = Math.max(0, (hills + 1.2) * plazaBlend + outerRise);
 
-  // Smoothly level the outer ring road corridor & roadside parking lot so paving sits flush
+  // Smoothly level the outer ring road corridor, roadside landmarks & outer rabbit residential belt
   const roadDist = getRingRoadDistance(x, z);
   const roadFlat =
     1 - THREE.MathUtils.smoothstep(roadDist, RING_ROAD.width * 0.65, RING_ROAD.width * 0.65 + 7.5);
+  // Outer residential belt (~4.5..15.5 units outside the ring road) so all 18 rabbit homes sit flush
+  const normX = (x - RING_ROAD.centerX) / RING_ROAD.radiusX;
+  const normZ = (z - RING_ROAD.centerZ) / RING_ROAD.radiusZ;
+  const isOutsideRing = normX * normX + normZ * normZ > 1.0;
+  const residentialFlat = isOutsideRing
+    ? 1 - THREE.MathUtils.smoothstep(Math.abs(roadDist - 9.4), 5.2, 10.5)
+    : 0;
   const parkDx = Math.max(0, Math.abs(x - PARKING_LOT_CENTER.x) - 9.2);
   const parkDz = Math.max(0, Math.abs(z - PARKING_LOT_CENTER.z) - 6.2);
   const parkDist = Math.hypot(parkDx, parkDz);
@@ -125,7 +132,7 @@ export function getTerrainHeight(x: number, z: number): number {
   const arenaDz = Math.max(0, Math.abs(z - -41.7) - 6.8);
   const arenaDist = Math.hypot(arenaDx, arenaDz);
   const arenaFlat = 1 - THREE.MathUtils.smoothstep(arenaDist, 0.5, 6.0);
-  const flatBlend = Math.max(roadFlat, parkFlat, b256Flat, eyeFlat, arenaFlat);
+  const flatBlend = Math.max(roadFlat, residentialFlat, parkFlat, b256Flat, eyeFlat, arenaFlat);
   h *= 1 - flatBlend;
 
   // Smoothly dip terrain to form the village pond basin

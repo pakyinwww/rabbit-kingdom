@@ -171,6 +171,7 @@ export class ChristmasStallEvent {
         a.isNpcBiking ||
         a.isOnBus ||
         a.isOnFerrisWheel ||
+        a.indoorRoom !== null ||
         a.vehicleTransition !== null ||
         st.done
       ) {
@@ -246,6 +247,8 @@ export class ChristmasStallEvent {
         actor.isNpcBiking ||
         actor.isOnBus ||
         actor.isOnFerrisWheel ||
+        actor.indoorRoom !== null ||
+        actor.isWalkingToIndoorDoor ||
         actor.vehicleTransition !== null
       ) {
         continue;
