@@ -87,15 +87,15 @@ const SCHEDULE_CONFIGS: IndoorScheduleConfig[] = [
     minOutSec: 60,
     maxOutSec: 100,
   },
-  // Living Room — Say my name (sofa TV) & ROSE (MacBook)
+  // Living Room — Say my name (sofa TV — brief & rare since she spends ~90% of her time at the clothing store) & ROSE (MacBook)
   {
     rabbitId: 'chloe',
     room: 'living',
     role: 'sofa',
-    minStaySec: 55,
-    maxStaySec: 95,
-    minOutSec: 60,
-    maxOutSec: 105,
+    minStaySec: 18,
+    maxStaySec: 28,
+    minOutSec: 240,
+    maxOutSec: 360,
   },
   {
     rabbitId: 'shaggy',
@@ -266,7 +266,13 @@ export class IndoorOccupancySystem {
 
   private seedInitialOccupancy(activeIndex: number): void {
     const putIndoorsNow = (entry: IndoorEntry): void => {
-      if (entry.rabbitIndex === activeIndex || entry.actor.homeRoutine !== 'out') return;
+      if (
+        entry.rabbitIndex === activeIndex ||
+        entry.actor.homeRoutine !== 'out' ||
+        entry.actor.clothingStallState !== 'none'
+      ) {
+        return;
+      }
       const slot = this.allocateSlotForEntry(entry);
       if (slot === null) return;
       this.enterRoomImmediately(entry, slot);
@@ -292,9 +298,12 @@ export class IndoorOccupancySystem {
       }
     }
 
-    // 3. Living Room: each of Say my name & ROSE has ~55% chance to start inside (at least 1 starts inside)
+    // 3. Living Room: eligible living-room rabbits (~55% chance to start inside, skipping anyone staffing the clothing stall)
     const livingEntries = this.entries.filter(
-      (e) => e.config.room === 'living' && e.rabbitIndex !== activeIndex
+      (e) =>
+        e.config.room === 'living' &&
+        e.rabbitIndex !== activeIndex &&
+        e.actor.clothingStallState === 'none'
     );
     let livingCount = 0;
     for (const e of livingEntries) {

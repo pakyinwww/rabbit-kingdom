@@ -565,7 +565,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
     doll.root.add(dialogueCloud.sprite);
 
     const staysAtHome = config.id === 'noel';
-    const startsAtClothingStall = config.id === 'maple';
+    const startsAtClothingStall = config.id === 'chloe';
     const clothingSellerSpot = startsAtClothingStall ? getClothingStallSellerSpot() : null;
     const [x, , z] = staysAtHome
       ? [
@@ -649,7 +649,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       clothingStallState: startsAtClothingStall ? 'selling' : 'none',
       clothingStallSpotTarget: clothingSellerSpot ? clothingSellerSpot.clone() : new THREE.Vector3(),
       clothingStallSpotIndex: -1,
-      clothingStallTimer: startsAtClothingStall ? 52 : 0,
+      clothingStallTimer: startsAtClothingStall ? 115 + Math.random() * 30 : 0,
       clothingStallLineTimer: startsAtClothingStall ? 2.8 : 0,
       clothingStallCooldown: 6 + idx * 1.6,
       clothingStallServingPlayer: false,
@@ -822,7 +822,10 @@ export function cancelRabbitHomeRoutine(actor: RabbitActor, placeAtDoor = true):
   clearHomeActivityProps(actor);
   const spec = RABBIT_HOME_SPEC_BY_ID[actor.doll.config.id];
   const bias = spec?.homebodyBias ?? 0.55;
-  actor.homeRoutineTimer = 36 + (1 - bias) * 44 + Math.random() * 20;
+  actor.homeRoutineTimer =
+    actor.doll.config.id === 'chloe'
+      ? 220 + Math.random() * 100
+      : 36 + (1 - bias) * 44 + Math.random() * 20;
   if (wasInside) {
     actor.doll.root.visible = true;
     if (placeAtDoor) {
@@ -891,7 +894,10 @@ export function bindRabbitHomes(
     } else {
       actor.homeRoutine = 'out';
       actor.currentHomeTargetId = null;
-      actor.homeRoutineTimer = 18 + (1 - bias) * 38 + idx * 2.8 + Math.random() * 16;
+      actor.homeRoutineTimer =
+        id === 'chloe'
+          ? 200 + Math.random() * 80
+          : 18 + (1 - bias) * 38 + idx * 2.8 + Math.random() * 16;
     }
   });
 }
@@ -1086,8 +1092,7 @@ export function cancelNpcPlazaBench(
 }
 
 const CLOTHING_STALL_SELLER_IDS = new Set(['chloe', 'maple', 'velvet']);
-let clothingStallNextShiftTimer = 14.0;
-let lastClothingSellerId: string | null = 'maple';
+let clothingStallNextShiftTimer = 9.0;
 
 export function prepareRabbitForPhoto(
   actor: RabbitActor,
@@ -1541,6 +1546,13 @@ export function updateRabbitInteractions(
       if (busyWithSpecial || r.indoorRoom !== null || r.isWalkingToIndoorDoor) continue;
       // 聖誕兔 only heads home for a cozy break when nobody is ordering mulled wine at the stall
       if (r.staysAtHome && (activeMulledWineCount > 0 || !stallIntact || r.noelPourTimer > 0)) {
+        continue;
+      }
+      // Say my name (chloe) spends ~90% of her time staffing the clothing store; don't yank her away mid-shift
+      if (
+        r.doll.config.id === 'chloe' &&
+        (r.clothingStallState === 'walkingToSell' || r.clothingStallState === 'selling')
+      ) {
         continue;
       }
       r.homeRoutineTimer -= dt * (1 + nightFactor * 0.7);
@@ -2226,27 +2238,29 @@ export function updateRabbitInteractions(
           candidates.push(r);
         }
         if (candidates.length > 0) {
-          const mapleCandidate = candidates.find((c) => c.doll.config.id === 'maple') ?? null;
-          const nonRepeat = candidates.filter((c) => c.doll.config.id !== lastClothingSellerId);
-          const pool = nonRepeat.length > 0 ? nonRepeat : candidates;
-          // Give 花裙兔 (maple) priority whenever she wasn't the last seller so she spends ~50% of her time at the stall
+          const chloeCandidate = candidates.find((c) => c.doll.config.id === 'chloe') ?? null;
+          const others = candidates.filter((c) => c.doll.config.id !== 'chloe');
+          // Say my name (chloe) spends ~90% of her time staffing the clothing store;
+          // occasionally (~10%) let 花裙兔 (maple) or 黑裙兔 (velvet) cover a short shift while she takes a breather.
           const chosen =
-            mapleCandidate && lastClothingSellerId !== 'maple' && Math.random() < 0.78
-              ? mapleCandidate
-              : pool[Math.floor(Math.random() * pool.length)];
+            chloeCandidate && (others.length === 0 || Math.random() < 0.9)
+              ? chloeCandidate
+              : others[Math.floor(Math.random() * others.length)];
           chosen.clothingStallState = 'walkingToSell';
           chosen.clothingStallSpotTarget.copy(clothingStallSellerSpot);
           chosen.clothingStallSpotIndex = -1;
           chosen.clothingStallTimer =
-            chosen.doll.config.id === 'maple'
-              ? 48 + Math.random() * 14
-              : 32 + Math.random() * 12;
+            chosen.doll.config.id === 'chloe'
+              ? 115 + Math.random() * 35
+              : 22 + Math.random() * 10;
           chosen.clothingStallLineTimer = 0;
-          lastClothingSellerId = chosen.doll.config.id;
           activeClothingSeller = chosen;
-          clothingStallNextShiftTimer = 6 + Math.random() * 6;
+          clothingStallNextShiftTimer =
+            chosen.doll.config.id === 'chloe'
+              ? 8 + Math.random() * 6
+              : 3 + Math.random() * 3;
         } else {
-          clothingStallNextShiftTimer = 5.0;
+          clothingStallNextShiftTimer = 4.0;
         }
       }
     }
@@ -3173,13 +3187,19 @@ export function updateAutonomousRabbit(
       if (Math.random() < goInsideProb) {
         actor.homeRoutine = 'atHomeInside';
         actor.indoorRoom = 'rabbitHome';
-        actor.homeRoutineTimer = 36 + bias * 40 + Math.random() * 20;
+        actor.homeRoutineTimer =
+          actor.doll.config.id === 'chloe'
+            ? 18 + Math.random() * 10
+            : 36 + bias * 40 + Math.random() * 20;
         actor.doll.root.position.copy(targetDoor);
         actor.doll.root.visible = false;
         return;
       } else {
         actor.homeRoutine = 'atHomeYard';
-        actor.homeRoutineTimer = 26 + bias * 28 + Math.random() * 16;
+        actor.homeRoutineTimer =
+          actor.doll.config.id === 'chloe'
+            ? 14 + Math.random() * 8
+            : 26 + bias * 28 + Math.random() * 16;
       }
     }
 
