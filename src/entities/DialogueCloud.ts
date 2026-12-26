@@ -11,7 +11,8 @@ export type DialogueCloudSide = 'top' | 'left' | 'right';
 function renderCloudTexture(
   text: string,
   accentHex: string,
-  side: DialogueCloudSide = 'top'
+  side: DialogueCloudSide = 'top',
+  urgent = false
 ): THREE.CanvasTexture {
   const width = 512;
   const height = 220;
@@ -24,6 +25,76 @@ function renderCloudTexture(
 
   const ox = side === 'right' ? 28 : side === 'left' ? -28 : 0;
   const oy = side === 'top' ? 0 : 12;
+
+  if (urgent) {
+    // Dramatic spiky comic-book shout burst for panicking/screaming moments!
+    ctx.save();
+    ctx.shadowColor = 'rgba(210, 38, 48, 0.34)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 5;
+
+    const cx = width / 2 + ox;
+    const cy = 96 + oy;
+    const spikes = 18;
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const ang = (i / (spikes * 2)) * Math.PI * 2;
+      const isOuter = i % 2 === 0;
+      const rx = isOuter ? 236 : 196;
+      const ry = isOuter ? 78 : 56;
+      const px = cx + Math.cos(ang) * rx;
+      const py = cy + Math.sin(ang) * ry;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#fff5f3';
+    ctx.fill();
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#e53935';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // Sharp shout pointer down to the screaming rabbit
+    if (side === 'top') {
+      ctx.beginPath();
+      ctx.moveTo(234, 154);
+      ctx.lineTo(256, 206);
+      ctx.lineTo(278, 154);
+      ctx.closePath();
+      ctx.fillStyle = '#fff5f3';
+      ctx.fill();
+      ctx.lineWidth = 5.5;
+      ctx.strokeStyle = '#e53935';
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = '#c41824';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const textX = cx;
+    if (text.length > 22) {
+      ctx.font = '900 20px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
+      const splitAt = Math.ceil(text.length / 2);
+      const spaceIdx = text.indexOf(' ', splitAt - 4);
+      const cut = spaceIdx > 4 && spaceIdx < text.length - 4 ? spaceIdx : splitAt;
+      const line1 = text.slice(0, cut).trim();
+      const line2 = text.slice(cut).trim();
+      ctx.fillText(line1, textX, 82 + oy, 355);
+      ctx.fillText(line2, textX, 112 + oy, 355);
+    } else {
+      ctx.font = '900 29px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
+      ctx.fillText(text, textX, 98 + oy, 350);
+    }
+    ctx.restore();
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.needsUpdate = true;
+    return texture;
+  }
 
   // Soft drop shadow
   ctx.save();
@@ -158,6 +229,7 @@ export class DialogueCloud {
   private verticalOffset = 0;
   private lyingDownGetter: (() => boolean) | null = null;
   private lyingBlend = 0;
+  private urgentMode = false;
 
   constructor(rabbitId: string, accentHex: string, scale = 1, seed = 1) {
     this.rabbitId = rabbitId;
@@ -219,19 +291,25 @@ export class DialogueCloud {
     }
     if (this.currentText.length > 0) {
       const oldMap = this.material.map;
-      this.material.map = renderCloudTexture(this.currentText, this.accentHex, this.sideMode);
+      this.material.map = renderCloudTexture(
+        this.currentText,
+        this.accentHex,
+        this.sideMode,
+        this.urgentMode
+      );
       this.material.needsUpdate = true;
       oldMap?.dispose();
     }
   }
 
-  private setText(text: string, bumpSeq = true): void {
+  private setText(text: string, bumpSeq = true, urgent = false): void {
     this.currentText = text;
+    this.urgentMode = urgent;
     if (bumpSeq) {
       this.displaySeq++;
     }
     const oldMap = this.material.map;
-    this.material.map = renderCloudTexture(text, this.accentHex, this.sideMode);
+    this.material.map = renderCloudTexture(text, this.accentHex, this.sideMode, urgent);
     this.material.needsUpdate = true;
     oldMap?.dispose();
   }
@@ -288,9 +366,17 @@ export class DialogueCloud {
 
   /** Immediately pops up a custom line (e.g. during a hug or playful plushie fight). */
   public showTemporaryLine(text: string, duration = 3.8): void {
-    this.setText(text);
+    this.setText(text, true, false);
     this.visiblePhase = true;
     this.phaseTimer = duration;
+  }
+
+  /** Pops up a dramatic spiky comic shout bubble (e.g. caught showering in the bathroom!). */
+  public showScreamLine(text: string, duration = 4.2): void {
+    this.setText(text, true, true);
+    this.visiblePhase = true;
+    this.phaseTimer = duration;
+    this.currentScale = Math.max(this.currentScale, 0.72);
   }
 
   /** Immediately hides the dialogue cloud and keeps it quiet for `quietDuration` seconds. */
@@ -427,7 +513,7 @@ export class DialogueCloud {
 
   private applyTransform(elapsed: number, dt = 0.016): void {
     const aspect = 512 / 220;
-    const baseHeight = this.sideMode === 'top' ? 0.92 : 0.84;
+    const baseHeight = (this.sideMode === 'top' ? 0.92 : 0.84) * (this.urgentMode ? 1.24 : 1);
     const s = this.currentScale;
     this.sprite.scale.set(baseHeight * aspect * s, baseHeight * s, 1);
 
@@ -438,7 +524,12 @@ export class DialogueCloud {
     // When lying flat (sleeping in bed/bench/yard), keep the cloud comfortably low & centered over the head!
     const lyingY = 0.78 + 0.34 * this.dollScale + this.verticalOffset;
     const yBase = THREE.MathUtils.lerp(standingY, lyingY, this.lyingBlend);
-    this.sprite.position.y = yBase + Math.sin(elapsed * 2.4 + this.lineIndex) * 0.05;
+    const shakeX = this.urgentMode ? Math.sin(elapsed * 42) * 0.055 : 0;
+    const bobY = this.urgentMode
+      ? Math.cos(elapsed * 36) * 0.045
+      : Math.sin(elapsed * 2.4 + this.lineIndex) * 0.05;
+    this.sprite.position.x = shakeX;
+    this.sprite.position.y = yBase + bobY;
     this.sprite.position.z = THREE.MathUtils.lerp(0, -1.15 * this.dollScale, this.lyingBlend);
     this.material.opacity = THREE.MathUtils.clamp(s * 1.15, 0, 1);
   }

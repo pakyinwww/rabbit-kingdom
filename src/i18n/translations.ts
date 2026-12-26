@@ -431,6 +431,7 @@ export interface Translations {
     sitDiningPrompt: string;
     standDiningPrompt: string;
     diningStatus: string;
+    weirdDiningStatus: string;
     kitchenDinerLines: Record<string, string[]>;
     kitchenCookLines: string[];
     enterBathroomPrompt: string;
@@ -441,6 +442,12 @@ export interface Translations {
     enterBathPrompt: string;
     exitBathPrompt: string;
     bathStatus: string;
+    bathroomShower: {
+      initialScreamLines: string[];
+      lingerScreamLines: string[];
+      playerSorryLines: string[];
+      tubOccupiedStatus: string;
+    };
     enterOfficePrompt: string;
     exitOfficePrompt: string;
     greetChiefPrompt: string;
@@ -597,6 +604,8 @@ export interface Translations {
     bedOccupiedHint: string;
     treadmillOccupiedHint: string;
     sofaOccupiedHint: string;
+    kitchenDiningOccupiedHint: string;
+    kitchenWeirdCookOccupiedHint: string;
     botherBtnHint: string;
     treadmillSpeedUpBtnHint: string;
     bedPhone: {
@@ -612,6 +621,18 @@ export interface Translations {
     };
     sofaTvAliens: {
       founderIdleLines: string[];
+      rabbitBotherLines: string[];
+      founderReactLines: string[];
+    };
+    kitchenDining: {
+      founderIdleLines: string[];
+      exchanges: Array<{ founderLine: string; rabbitReply: string }>;
+      rabbitBotherLines: string[];
+      founderReactLines: string[];
+    };
+    kitchenWeirdCook: {
+      founderCookLines: string[];
+      rabbitWeirdReactLines: string[];
       rabbitBotherLines: string[];
       founderReactLines: string[];
     };
@@ -1715,6 +1736,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       bedOccupiedHint: '王柏然訓咗喺床禁緊電話 📱（按 P / K 騷擾佢，或按 T 傾偈！）',
       treadmillOccupiedHint: '王柏然喺跑步機行緊步 🏃‍♂️（按 P / K 騷擾佢，或按 T 傾偈！）',
       sofaOccupiedHint: '王柏然訓咗喺梳化睇緊外星人 👽📺（按 P / K 騷擾佢，或按 T 傾偈！）',
+      kitchenDiningOccupiedHint: '王柏然喺入面同兔仔一齊食嘢傾緊偈 🍲💬（入去坐低一齊食啦！）',
+      kitchenWeirdCookOccupiedHint: '王柏然喺廚房煮緊奇怪暗黑料理 👨‍🍳🧪（兔仔食到變晒奇怪樣！）',
       botherBtnHint: '按 P / K 騷擾王柏然 👋',
       treadmillSpeedUpBtnHint: '按 P / K 幫跑步機加速 🏃‍♂️💨',
       bedPhone: {
@@ -1777,6 +1800,72 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           '唔准轉台！！呢集講緊神秘外星人超精彩㗎！！🛸😱',
           '行開少少呀兔仔～你對長耳仔遮住咗成架 UFO 啦！！😂🐰',
           '哎呀！！唔好趁我睇外星人睇到入神嚟偷襲我隻腳呀！！😵💦',
+        ],
+      },
+      kitchenDining: {
+        founderIdleLines: [
+          '今日同大家一齊喺村中心開餐傾偈真係超開心呀～🍲🌼',
+          '嘩呢煲紅蘿蔔粟米湯好香呀！兔仔們快啲夾多啲嘢食！🥕😋',
+          '巡完村坐低同大家一齊食飯吹水最治癒～🍽️💛',
+        ],
+        exchanges: [
+          {
+            founderLine: '今日呢煲紅蘿蔔湯好甜呀！大家喺兔村玩得開唔開心呀？🍲🌼',
+            rabbitReply: '超開心呀王柏然！不過陣間食飽可唔可以唔好又走去睇外星人呀哈哈！🐰😂',
+          },
+          {
+            founderLine: '喂最後一個黃金牛角包邊個想要呀？我唔客氣夾先㗎啦！🥐😎',
+            rabbitReply: '唔好呀王柏然！一人一半先公平㗎嘛～快啲切開啦！🥐😆',
+          },
+          {
+            founderLine: '講真，呢度飯堂煮嘅嘢比 BBQ 爐仲好味喎，又唔會燒燶！😋✨',
+            rabbitReply: '梗係啦！木咀兔仲唔使成日跑過嚟換食材添哈哈～🍢🐰',
+          },
+          {
+            founderLine: '下星期兔村不如搞個美食嘉年華，大家想食咩甜品呀？🍰🎉',
+            rabbitReply: '紅蘿蔔蛋糕同棉花糖山！！王柏然你要請客呀！🥕🍡💛',
+          },
+          {
+            founderLine: '坐低食飯終於冇人踢我隻腳 Say Hi，好感動呀……😂🍽️',
+            rabbitReply: '唔講猶自可，陣間食完飯出到門口我哋補返一腳先！🥾😜',
+          },
+        ],
+        rabbitBotherLines: [
+          '偷夾王柏然碗入面最大嚿紅蘿蔔先！🥕😜',
+          '王柏然食飯仲戴住副黃花太陽眼鏡睇唔睇到菜㗎？🌼😂',
+          '喺枱底輕輕踢你一腳 Say Hi～🥾😆',
+        ],
+        founderReactLines: [
+          '喂！！邊個偷夾我碗入面嚿紅蘿蔔呀？！還返嚟呀！！😂🥕',
+          '食飯都要戴住花花眼鏡先夠型㗎嘛！……喂唔好喺枱底踢我呀！😵🌼',
+          '哎呀！！食緊飯差啲咬到條脷，比我安心食完呢碗先得唔得！😂🍚',
+        ],
+      },
+      kitchenWeirdCook: {
+        founderCookLines: [
+          '王柏然暗黑大廚登場！今日特製：榴槤朱古力芥末紅蘿蔔發光湯！！👨‍🍳🧪✨',
+          '落多兩匙薄荷牙膏、三隻皮蛋同神秘紫菜章魚觸手……香到震呀！🐙💚',
+          '我發明咗「芝士臭豆腐士多啤梨咖喱彩虹燉鍋」，兔仔們快啲試啖！！🌈🍲',
+          '放心食啦！雖然煲湯發緊螢光綠，但肯定充滿創村大佬嘅愛心呀！😎💚',
+          '點解大家食完塊面怪怪地嘅？係咪好食到講唔出嘢呀哈哈！👨‍🍳❓',
+        ],
+        rabbitWeirdReactLines: [
+          '嘔！！呢個係榴槤溝薄荷牙膏味？！我塊面抽筋變晒形啦！！🤢🌀',
+          '救命呀！！又酸又辣又臭豆腐⋯⋯我對眼變咗蚊香轉緊圈呀！！😵‍💫💚',
+          '王柏然你落咗咩入去呀！！我條脷伸咗出嚟縮唔返入去啦！！👅⚡',
+          '嗚呀⋯⋯塊面皺埋一嚿好似吞咗十個檸檬咁！！😖💜',
+          '唔好再叫我食第二啖呀！！我個樣已經崩壞到認唔出係兔仔啦！！😱🧪',
+          '呢啖發光紫菜皮蛋湯令我懷疑兔生⋯⋯頭上面出晒黑線呀！！💀🌀',
+        ],
+        rabbitBotherLines: [
+          '王柏然求下你熄火啦！！全村兔仔食到變晒怪樣啦！！😱🍳',
+          '收返把煮飯殼啦！唔准再落薄荷牙膏同榴槤落煲湯度！！🚫🧪',
+          '踢你一腳阻止暗黑料理！！還返大B 2號大廚俾我哋呀！！🥾💥',
+        ],
+        founderReactLines: [
+          '喂唔好攔住我！！我仲未落最後一味「芥末棉花糖」呀！！👨‍🍳💦',
+          '哎呀！！撞親我隻手差啲成樽紫菜粉倒晒入去！！😵🧪',
+          '明明係創意融合料理嚟㗎！再俾多次機會我試多一煲啦哈哈！😂🍲',
         ],
       },
     },
@@ -1882,6 +1971,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sitDiningPrompt: '按 E 坐低一齊食嘢 🍽️',
       standDiningPrompt: '按 E 食飽起身 🍽️',
       diningStatus: '坐喺餐桌開心食緊嘢～ 🥕🍲',
+      weirdDiningStatus: '食咗王柏然嘅暗黑料理… 個樣變晒奇怪樣啦！！🤢😵‍💫',
       kitchenDinerLines: {
         heartie: [
           '大B 開餐啦！呢煲紅蘿蔔粟米湯好香甜呀～🍲🥕',
@@ -1917,6 +2007,27 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       enterBathPrompt: '按 E 浸泡泡浴 🛁🫧',
       exitBathPrompt: '按 E 抹乾起身 🛁',
       bathStatus: '暖笠笠泡泡浴好舒服呀～ 🛁🫧✨',
+      bathroomShower: {
+        initialScreamLines: [
+          '呀啊啊啊啊啊啊！！唔好入嚟呀！！我沖緊涼呀！！😱🚿💦',
+          '嘩呀呀呀！！邊個開門呀！！快啲出去呀！！🙈🛁💥',
+          '救命呀！！偷睇兔仔沖涼呀！！唔好望過嚟呀！！😱💦',
+          '呀——！！入洗手間唔識敲門㗎咩！！快啲出返去！！🚿😭💢',
+          '喂呀！！我頭上面仲滿晒泡泡！！快啲閂門出去呀！！🫧😱',
+        ],
+        lingerScreamLines: [
+          '仲企喺度做咩呀！！快啲返出廚房呀！！💢🚿',
+          '唔好行過嚟呀！！我要掟番梘泡泡過嚟㗎啦！！🫧😱',
+          '遮住眼呀！！快啲出去等我沖完涼先！！🙈💦',
+          '呀啊啊！！再唔出去我叫吊頸兔村長捉你呀！！🚨🛁',
+        ],
+        playerSorryLines: [
+          '嘩！！對唔住！！我唔知入面有人沖緊涼！！🙈💦',
+          '哎呀唔好意思！！我即刻轉身出去！！😱💨',
+          '哇！！冇見到冇見到！我乜都睇唔到！！🫣🚪',
+        ],
+        tubOccupiedStatus: '有人沖緊涼大叫緊！！快啲返出廚房啦 😱🚿',
+      },
       enterOfficePrompt: '按 E 進入村長辦公室 🏛️',
       exitOfficePrompt: '按 E 離開村長辦公室 🌿',
       enterLobby256Prompt: '按 E 進入 256 Residence 大堂 🏢',
@@ -3849,6 +3960,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       bedOccupiedHint: 'Pak Yin is lying on the bed scrolling his phone 📱 (Press P/K to bother, T to chat!)',
       treadmillOccupiedHint: 'Pak Yin is walking on the treadmill 🏃‍♂️ (Press P/K to bother, T to chat!)',
       sofaOccupiedHint: 'Pak Yin is lounging on the sofa watching Aliens 👽📺 (Press P/K to bother, T to chat!)',
+      kitchenDiningOccupiedHint: 'Pak Yin is eating & chatting with bunnies inside 🍲💬 (Come join the table!)',
+      kitchenWeirdCookOccupiedHint: 'Pak Yin is cooking bizarre mystery food inside 👨‍🍳🧪 (Bunnies are making weird faces!)',
       botherBtnHint: 'Press P / K to Bother Pak Yin 👋',
       treadmillSpeedUpBtnHint: 'Press P / K to Speed Up Treadmill 🏃‍♂️💨',
       bedPhone: {
@@ -3911,6 +4024,72 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           'Do NOT change the channel!! This alien episode is getting good!! 🛸😱',
           'Scoot over, bunny—your long ears are blocking the whole flying saucer!! 😂🐰',
           'OW!! Stop poking my feet right during the alien reveal!! 😵💦',
+        ],
+      },
+      kitchenDining: {
+        founderIdleLines: [
+          'Eating and chatting with the bunnies in the village center is the best~ 🍲🌼',
+          'Mmm this carrot & corn soup smells heavenly! Dig in, everybunny! 🥕😋',
+          'Nothing beats a cozy meal and village gossip after patrol~ 🍽️💛',
+        ],
+        exchanges: [
+          {
+            founderLine: 'This carrot soup is so sweet! Having fun in Rabbit Kingdom today? 🍲🌼',
+            rabbitReply: 'So much fun, Pak Yin! Just promise you will not ditch us for Alien TV after! 🐰😂',
+          },
+          {
+            founderLine: 'Hey, who wants the last golden croissant? Going once, going twice! 🥐😎',
+            rabbitReply: 'Hold on, Pak Yin! Split it fifty-fifty so it is fair!! 🥐😆',
+          },
+          {
+            founderLine: 'Honestly, this dining table beats the BBQ pit—nothing gets burnt here! 😋✨',
+            rabbitReply: 'True! And Clover does not have to sprint over with fresh trays haha~ 🍢🐰',
+          },
+          {
+            founderLine: 'Should we throw a Rabbit Kingdom food festival next week? Any requests? 🍰🎉',
+            rabbitReply: 'Carrot cake and a marshmallow mountain!! Your treat, Pak Yin! 🥕🍡💛',
+          },
+          {
+            founderLine: 'Finally sitting down for dinner without getting kick-greeted on my shins... 😂🍽️',
+            rabbitReply: 'Do not jinx it—we can always give you an extra hi-kick after dessert! 🥾😜',
+          },
+        ],
+        rabbitBotherLines: [
+          'Sneak-stealing the biggest carrot chunk from Pak Yin’s bowl! 🥕😜',
+          'Can you even see your food through those yellow flower shades?! 🌼😂',
+          'Secret under-the-table kick to say hi~ 🥾😆',
+        ],
+        founderReactLines: [
+          'HEY!! Who just stole my best carrot piece?! Give it back!! 😂🥕',
+          'Flower shades stay ON during dinner for style! ...Hey, no kicking under the table! 😵🌼',
+          'Ow!! Almost bit my tongue—let me finish one peaceful bowl of rice! 😂🍚',
+        ],
+      },
+      kitchenWeirdCook: {
+        founderCookLines: [
+          'Chef Pak Yin’s experimental special: Glowing Durian-Chocolate-Wasabi Carrot Soup!! 👨‍🍳🧪✨',
+          'Two scoops of mint toothpaste, century eggs, and mystery purple tentacles... aroma overload! 🐙💚',
+          'Presenting my Cheese Stinky-Tofu Strawberry Curry Rainbow Stew—try a bite, bunnies!! 🌈🍲',
+          'Don’t worry about the neon-green glow—it is packed with co-founder love! 😎💚',
+          'Wait, why are all your faces twisting like that? Is it TOO delicious for words?! 👨‍🍳❓',
+        ],
+        rabbitWeirdReactLines: [
+          'BLEH!! Durian mixed with mint toothpaste?! My whole face is cramping up!! 🤢🌀',
+          'HELP!! Sour, spicy, AND stinky tofu... my eyes turned into spinning spirals!! 😵‍💫💚',
+          'Pak Yin what did you put in this?! My tongue is stuck sticking out!! 👅⚡',
+          'Gah... my face scrunched up like I swallowed ten whole lemons!! 😖💜',
+          'Please no second helping!! My face is so warped nobody will recognize me!! 😱🧪',
+          'One sip of glowing seaweed-egg stew and my soul left my ears!! 💀🌀',
+        ],
+        rabbitBotherLines: [
+          'Pak Yin PLEASE turn off the stove!! Everybunny’s face is turning bizarre!! 😱🍳',
+          'Drop the ladle! No more toothpaste and durian in the soup pot!! 🚫🧪',
+          'Emergency hi-kick to stop the dark cuisine!! Bring Chef Big B #2 back!! 🥾💥',
+        ],
+        founderReactLines: [
+          'Hey don’t stop me!! I haven’t even added the wasabi marshmallows yet!! 👨‍🍳💦',
+          'Whoa!! You bumped my arm and I dumped the whole mystery spice jar in!! 😵🧪',
+          'It’s avant-garde fusion cuisine! Give my next glowing stew a chance haha! 😂🍲',
         ],
       },
     },
@@ -4012,6 +4191,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sitDiningPrompt: 'Press E to Sit & Eat 🍽️',
       standDiningPrompt: 'Press E to Stand Up 🍽️',
       diningStatus: 'Happily eating at the dining table~ 🥕🍲',
+      weirdDiningStatus: 'Ate Pak Yin’s bizarre cooking… your face went totally weird!! 🤢😵‍💫',
       kitchenDinerLines: {
         heartie: [
           'Dinner time! This carrot & corn soup smells amazing~ 🍲🥕',
@@ -4047,6 +4227,27 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       enterBathPrompt: 'Press E to Take a Bubble Bath 🛁🫧',
       exitBathPrompt: 'Press E to Step Out of Tub 🛁',
       bathStatus: 'Soaking in a warm bubbly bath~ 🛁🫧✨',
+      bathroomShower: {
+        initialScreamLines: [
+          'AAAAAHHHHHH!! DO NOT COME IN!! I AM SHOWERING!! 😱🚿💦',
+          'EEEK!! WHO OPENED THE DOOR?! GET OUT RIGHT NOW!! 🙈🛁💥',
+          'HELP!! BUNNY SHOWER INTRUDER!! DON’T LOOK OVER HERE!! 😱💦',
+          'WAAAH!! DON’T YOU KNOCK BEFORE ENTERING THE BATHROOM?! 🚿😭💢',
+          'HEY!! I STILL HAVE SHAMPOO FOAM ALL OVER MY HEAD!! OUT!! 🫧😱',
+        ],
+        lingerScreamLines: [
+          'WHY ARE YOU STILL STANDING THERE?! BACK TO THE KITCHEN!! 💢🚿',
+          'DON’T COME CLOSER!! I WILL THROW SOAP BUBBLES AT YOU!! 🫧😱',
+          'COVER YOUR EYES!! WAIT OUTSIDE UNTIL I FINISH SHOWERING!! 🙈💦',
+          'AAAAH!! LEAVE NOW OR I AM CALLING CHIEF BEAN!! 🚨🛁',
+        ],
+        playerSorryLines: [
+          'WHOA!! SORRY!! I didn’t know someone was showering!! 🙈💦',
+          'Eek my bad!! Turning right back around!! 😱💨',
+          'I saw NOTHING!! Heading right back out!! 🫣🚪',
+        ],
+        tubOccupiedStatus: 'Someone is screaming in the shower!! Back out to the kitchen! 😱🚿',
+      },
       enterOfficePrompt: "Press E to Enter Chief's Office 🏛️",
       exitOfficePrompt: "Press E to Leave Chief's Office 🌿",
       enterLobby256Prompt: 'Press E to Enter 256 Residence Lobby 🏢',

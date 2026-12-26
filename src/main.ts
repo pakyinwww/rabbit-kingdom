@@ -63,7 +63,8 @@ import { BbqFoodReplaceRoutine } from './entities/BbqFoodReplaceRoutine';
 import { ChristmasStallEvent } from './entities/ChristmasStallEvent';
 import { RedCarpetCatwalkEvent } from './entities/RedCarpetCatwalkEvent';
 import { FounderPatrolEvent } from './entities/FounderPatrolEvent';
-import { FounderIndoorManager } from './entities/FounderIndoorManager';
+import { FounderIndoorManager, type FounderIndoorSpot } from './entities/FounderIndoorManager';
+import { BathroomShowerManager } from './entities/BathroomShowerManager';
 import { DojoRaidEvent, type DojoRaidCameraDirective } from './entities/DojoRaidEvent';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
@@ -295,18 +296,46 @@ function init(): void {
   const catwalkEvent = new RedCarpetCatwalkEvent(rabbits, village.colliders);
   const founderPatrolEvent = new FounderPatrolEvent(village.root, rabbits, village.colliders);
   const founderIndoor = new FounderIndoorManager(interior, rabbits);
+  const bathroomShower = new BathroomShowerManager(interior, rabbits);
   if (import.meta.env.DEV) {
     const devParams = new URLSearchParams(window.location.search);
     const devSpot = devParams.get('founderSpot');
-    if (devSpot === 'bedPhone' || devSpot === 'treadmill' || devSpot === 'sofaTvAliens') {
+    if (
+      devSpot === 'bedPhone' ||
+      devSpot === 'treadmill' ||
+      devSpot === 'sofaTvAliens' ||
+      devSpot === 'kitchenDining' ||
+      devSpot === 'kitchenWeirdCook'
+    ) {
       founderIndoor.setSpotForDev(devSpot);
       founderPatrolEvent.delayNextPatrol(180);
     }
+    const devBather = devParams.get('bathroomBather');
+    if (devBather) {
+      bathroomShower.setBatherForDev(devBather === '1' || devBather === 'true' ? 'any' : devBather);
+    }
     (window as unknown as Record<string, unknown>).__setFounderIndoorSpot = (
-      spot: 'none' | 'bedPhone' | 'treadmill' | 'sofaTvAliens'
+      spot: FounderIndoorSpot
     ) => {
       founderPatrolEvent.cancelAll();
       founderIndoor.setSpotForDev(spot);
+    };
+    (window as unknown as Record<string, unknown>).__setBathroomBather = (
+      rabbitId: string | null
+    ) => {
+      bathroomShower.setBatherForDev(rabbitId);
+    };
+    (window as unknown as Record<string, unknown>).__enterKitchenRoom = (
+      goToBathroom = false
+    ) => {
+      const kitchenDoor = village.cottageDoors.find(
+        (d) => d.kind === 'cottage' && d.interiorStyle === 'kitchen'
+      );
+      if (!kitchenDoor) return false;
+      if (isIndoors) exitCottage();
+      enterCottage(kitchenDoor);
+      if (goToBathroom) enterKitchenBathroom();
+      return true;
     };
   }
   const dojoRaidEvent = new DojoRaidEvent(
@@ -1183,6 +1212,23 @@ function init(): void {
           logRabbitSpeech(pest, line, 'cloud');
         }
       }
+      for (const comp of founderIndoor.getExtraKitchenCompanionActors()) {
+        if (comp.doll.root.visible && comp.dialogueCloud.isVisiblyShowing()) {
+          const line = comp.dialogueCloud.consumeUnloggedLine();
+          if (line) {
+            logRabbitSpeech(comp, line, 'cloud');
+          }
+        }
+      }
+    }
+    if (isIndoors && currentCottageIsBathroom) {
+      const bather = bathroomShower.getActiveBather();
+      if (bather && bather.doll.root.visible && bather.dialogueCloud.isVisiblyShowing()) {
+        const line = bather.dialogueCloud.consumeUnloggedLine();
+        if (line) {
+          logRabbitSpeech(bather, line, 'cloud');
+        }
+      }
     }
   }
 
@@ -1732,6 +1778,7 @@ function init(): void {
     const seat = interior.diningSeats[playerDiningSeatIndex];
     playerDiningSeatIndex = -1;
     const actor = rabbits[activeIndex];
+    actor.doll.setSweating(false);
     if (seat) {
       actor.doll.root.position.copy(seat.standPos);
       actor.doll.root.rotation.set(0, seat.faceYaw, 0);
@@ -1749,12 +1796,18 @@ function init(): void {
     nearDiningSeatIndex = -1;
     nearToilet = false;
     nearBathtub = false;
+    const busyKitchenActors: RabbitActor[] = [];
     for (const diner of kitchenNpcDiners) {
-      rabbits[diner.rabbitIndex].doll.root.visible = false;
+      const dActor = rabbits[diner.rabbitIndex];
+      dActor.doll.root.visible = false;
+      busyKitchenActors.push(dActor);
     }
     if (kitchenChefCooking && kitchenChefIndex >= 0) {
       rabbits[kitchenChefIndex].doll.root.visible = false;
+      busyKitchenActors.push(rabbits[kitchenChefIndex]);
     }
+    busyKitchenActors.push(...founderIndoor.getExtraKitchenCompanionActors());
+    founderIndoor.setHiddenForBathroom(true);
     interior.setRoomStyle('bathroom');
     const actor = rabbits[activeIndex];
     actor.velocity.set(0, 0, 0);
@@ -1762,6 +1815,10 @@ function init(): void {
     actor.isGrounded = true;
     actor.doll.root.position.copy(interior.spawnPos);
     actor.doll.root.rotation.set(0, Math.PI, 0);
+    const caughtBather = bathroomShower.onEnterBathroom(actor, busyKitchenActors);
+    if (caughtBather) {
+      playerFounderGreetCloudTimer = 3.8;
+    }
     updateCottageHudText();
   }
 
@@ -1769,6 +1826,7 @@ function init(): void {
     if (!isIndoors || !currentCottageIsBathroom) return;
     standFromToilet();
     exitBathtub();
+    bathroomShower.onExitBathroom();
     currentCottageIsBathroom = false;
     currentCottageIsKitchen = true;
     nearToilet = false;
@@ -1781,6 +1839,7 @@ function init(): void {
     if (kitchenChefCooking && kitchenChefIndex >= 0) {
       rabbits[kitchenChefIndex].doll.root.visible = true;
     }
+    founderIndoor.setHiddenForBathroom(false);
     const actor = rabbits[activeIndex];
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
@@ -1818,8 +1877,9 @@ function init(): void {
   }
 
   function enterBathtub(): void {
-    if (!isIndoors || !currentCottageIsBathroom || isTakingBath) return;
+    if (!isIndoors || !currentCottageIsBathroom || isTakingBath || bathroomShower.isTubOccupied()) return;
     isTakingBath = true;
+    interior.setShowerRunning(true);
     const actor = rabbits[activeIndex];
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
@@ -1837,6 +1897,7 @@ function init(): void {
   function exitBathtub(): void {
     if (!isTakingBath) return;
     isTakingBath = false;
+    interior.setShowerRunning(false);
     const actor = rabbits[activeIndex];
     actor.doll.root.position.copy(interior.bathStandPos);
     actor.doll.root.rotation.set(0, -Math.PI / 2, 0);
@@ -2447,10 +2508,26 @@ function init(): void {
       } else if (currentCottageIsKitchen) {
         interior.setTvOn(false);
         interior.setMacbookOpen(false, true);
+        const founderKitchenSpot = founderWillOccupyThisCottage
+          ? founderIndoor.getCurrentSpot()
+          : 'none';
+        const reserveFounderSeat = founderKitchenSpot === 'kitchenDining';
+        const founderTakesStove = founderKitchenSpot === 'kitchenWeirdCook';
+        const usedSeats = new Set<number>(reserveFounderSeat ? [0] : []);
+        const maxNpcDiners = reserveFounderSeat ? 2 : 3;
+
         // Show whichever diners are genuinely inside the kitchen right now!
         const dinerOccupants = roomOccupants.filter((o) => o.role === 'diner');
+        const seatPriority = reserveFounderSeat ? [1, 2, 3] : [0, 1, 2, 3];
         dinerOccupants.forEach((occ, i) => {
-          const seatIndex = occ.slotIndex >= 0 ? occ.slotIndex : i;
+          if (kitchenNpcDiners.length >= maxNpcDiners) return;
+          let seatIndex = occ.slotIndex >= 0 ? occ.slotIndex : i;
+          if (usedSeats.has(seatIndex)) {
+            const alt = seatPriority.find((s) => !usedSeats.has(s));
+            if (alt === undefined) return;
+            seatIndex = alt;
+          }
+          usedSeats.add(seatIndex);
           const diner = occ.actor;
           diner.doll.root.visible = true;
           placeActorOnDiningSeat(diner, seatIndex);
@@ -2461,10 +2538,11 @@ function init(): void {
             lineTimer: 1.8 + i * 2.8 + Math.random() * 1.6,
             lineIndex: Math.floor(Math.random() * 4),
           });
+          indoorOccupiedForFounder.push(diner);
         });
-        // Show 大B 2號 (peachy) cooking at the stove only if genuinely inside the kitchen!
+        // Show 大B 2號 (peachy) cooking at the stove only if genuinely inside AND 王柏然 isn't cooking weird food there!
         const chefOcc = roomOccupants.find((o) => o.role === 'chef');
-        if (chefOcc) {
+        if (chefOcc && !founderTakesStove) {
           const chef = chefOcc.actor;
           kitchenChefCooking = true;
           chef.doll.root.visible = true;
@@ -2474,16 +2552,32 @@ function init(): void {
           chef.doll.setCookingSpatulaVisible(true);
           kitchenChefLineTimer = 2.0 + Math.random() * 1.5;
           kitchenChefLineIndex = Math.floor(Math.random() * 5);
+          indoorOccupiedForFounder.push(chef);
         }
+        founderIndoor.onEnterCottage(
+          roomStyle,
+          rabbits[activeIndex],
+          indoorOccupiedForFounder,
+          founderPatrolEvent.isActive(),
+          Array.from(usedSeats)
+        );
       } else {
         interior.setTvOn(false);
+        founderIndoor.onEnterCottage(
+          roomStyle,
+          rabbits[activeIndex],
+          indoorOccupiedForFounder,
+          founderPatrolEvent.isActive()
+        );
       }
-      founderIndoor.onEnterCottage(
-        roomStyle,
-        rabbits[activeIndex],
-        indoorOccupiedForFounder,
-        founderPatrolEvent.isActive()
-      );
+      if (currentCottageIsLiving) {
+        founderIndoor.onEnterCottage(
+          roomStyle,
+          rabbits[activeIndex],
+          indoorOccupiedForFounder,
+          founderPatrolEvent.isActive()
+        );
+      }
     }
     scene.fog = null;
     scene.background = indoorBg;
@@ -2562,6 +2656,7 @@ function init(): void {
     if (dialogueBox.isTalkingToFounder()) {
       dialogueBox.close();
     }
+    bathroomShower.onExitBathroom();
     founderIndoor.onExitCottage();
     nearTalkFounder = false;
     indoorOccupancy.onPlayerExitRoom(exitedRoom);
@@ -2732,6 +2827,8 @@ function init(): void {
         } else {
           exitCottage();
         }
+      } else if (currentCottageIsBathroom && bathroomShower.isTubOccupied()) {
+        exitBathroomToKitchen();
       }
     } else if (nearDoor) {
       enterCottage(nearDoor);
@@ -2855,7 +2952,9 @@ function init(): void {
         cottageStatusEl.textContent = tr.cottage.macbookStatus;
       } else if (playerDiningSeatIndex >= 0) {
         cottageActionBtn.textContent = tr.cottage.standDiningPrompt;
-        cottageStatusEl.textContent = tr.cottage.diningStatus;
+        cottageStatusEl.textContent = founderIndoor.isWeirdCookingActive()
+          ? tr.cottage.weirdDiningStatus
+          : tr.cottage.diningStatus;
       } else if (isUsingToilet) {
         cottageActionBtn.textContent = tr.cottage.standToiletPrompt;
         cottageStatusEl.textContent = tr.cottage.toiletStatus;
@@ -2895,7 +2994,13 @@ function init(): void {
         cottageActionBtn.textContent = currentCottageIsBathroom
           ? tr.cottage.exitBathroomPrompt
           : tr.cottage.exitPrompt;
-        cottageStatusEl.textContent = '';
+        cottageStatusEl.textContent =
+          currentCottageIsBathroom && bathroomShower.isTubOccupied()
+            ? tr.cottage.bathroomShower.tubOccupiedStatus
+            : '';
+      } else if (currentCottageIsBathroom && bathroomShower.isTubOccupied()) {
+        cottageActionBtn.textContent = tr.cottage.exitBathroomPrompt;
+        cottageStatusEl.textContent = tr.cottage.bathroomShower.tubOccupiedStatus;
       }
     } else if (nearDoor) {
       if (nearDoor.kind === 'rabbitHome' && (nearDoor.homeId || nearDoor.ownerRabbitId)) {
@@ -2954,7 +3059,11 @@ function init(): void {
               ? tr.founderIndoor.bedOccupiedHint
               : spot === 'treadmill'
                 ? tr.founderIndoor.treadmillOccupiedHint
-                : tr.founderIndoor.sofaOccupiedHint;
+                : spot === 'kitchenDining'
+                  ? tr.founderIndoor.kitchenDiningOccupiedHint
+                  : spot === 'kitchenWeirdCook'
+                    ? tr.founderIndoor.kitchenWeirdCookOccupiedHint
+                    : tr.founderIndoor.sofaOccupiedHint;
         } else {
           cottageStatusEl.textContent = '';
         }
@@ -9564,6 +9673,7 @@ function init(): void {
           typing: true,
         });
       } else if (playerDiningSeatIndex >= 0) {
+        const playerWeirdFace = founderIndoor.getWeirdFaceForActor(activeActor);
         activeActor.doll.updateAnimation({
           dt,
           elapsed,
@@ -9573,7 +9683,9 @@ function init(): void {
           isGrounded: true,
           justLanded: false,
           sitting: true,
-          eating: true,
+          eating: playerWeirdFace === 'none',
+          weirdFace: playerWeirdFace,
+          dizzy: playerWeirdFace !== 'none' ? 0.42 : 0,
         });
       } else if (isUsingToilet || isTakingBath) {
         activeActor.doll.updateAnimation({
@@ -9585,6 +9697,7 @@ function init(): void {
           isGrounded: true,
           justLanded: false,
           sitting: true,
+          bathing: isTakingBath,
         });
       } else if (isIndoorTalking) {
         const talkingNpc = dialogueBox.getNpc();
@@ -10362,14 +10475,19 @@ function init(): void {
           Math.hypot(p.x - interior.toiletSeatPos.x, p.z - interior.toiletSeatPos.z) < 1.45;
         nearBathtub =
           currentCottageIsBathroom &&
+          !bathroomShower.isTubOccupied() &&
           !isUsingToilet &&
           !isTakingBath &&
           !nearToilet &&
           Math.hypot(p.x - interior.bathStandPos.x, p.z - interior.bathStandPos.z) < 1.65;
         let closestDiningSeat = -1;
         if (currentCottageIsKitchen && playerDiningSeatIndex < 0 && !nearClockDoor) {
+          const founderDiningSeat = founderIndoor.getFounderDiningSeatIndex();
+          const extraCompanionSeats = founderIndoor.getExtraKitchenCompanionSeats();
           let bestDist = 2.15;
           for (const seat of interior.diningSeats) {
+            if (seat.index === founderDiningSeat) continue;
+            if (extraCompanionSeats.includes(seat.index)) continue;
             if (kitchenNpcDiners.some((d) => d.seatIndex === seat.index)) continue;
             const d = Math.hypot(p.x - seat.seatPos.x, p.z - seat.seatPos.z);
             if (d < bestDist) {
@@ -10430,7 +10548,8 @@ function init(): void {
             nearToilet ||
             nearBathtub ||
             nearDiningSeatIndex >= 0 ||
-            nearIndoorExit
+            nearIndoorExit ||
+            (currentCottageIsBathroom && bathroomShower.isTubOccupied())
           )
         );
 
@@ -10448,7 +10567,7 @@ function init(): void {
               members: livingSeated,
             });
           }
-        } else if (currentCottageIsKitchen) {
+        } else if (currentCottageIsKitchen && !founderIndoor.isPlayerInSameRoom()) {
           const diningSeated: RabbitActor[] = [];
           if (playerDiningSeatIndex >= 0) diningSeated.push(activeActor);
           for (const diner of kitchenNpcDiners) {
@@ -10519,8 +10638,10 @@ function init(): void {
 
         if (currentCottageIsKitchen && kitchenNpcDiners.length > 0) {
           const dinerLineMap = t().cottage.kitchenDinerLines;
+          const founderLeadingKitchen = founderIndoor.isPlayerInSameRoom();
           for (const diner of kitchenNpcDiners) {
             const bunny = rabbits[diner.rabbitIndex];
+            const wf = founderIndoor.getWeirdFaceForActor(bunny);
             bunny.doll.updateAnimation({
               dt,
               elapsed,
@@ -10530,9 +10651,11 @@ function init(): void {
               isGrounded: true,
               justLanded: false,
               sitting: true,
-              eating: true,
+              eating: wf === 'none',
+              weirdFace: wf,
+              dizzy: wf !== 'none' ? 0.42 : 0,
             });
-            if (!seatedChatter.isInSeatedGroup(bunny)) {
+            if (!founderLeadingKitchen && !seatedChatter.isInSeatedGroup(bunny)) {
               diner.lineTimer -= dt;
               if (diner.lineTimer <= 0) {
                 const lines = dinerLineMap[bunny.doll.config.id] ?? dinerLineMap.heartie ?? [];
@@ -10544,15 +10667,30 @@ function init(): void {
                 diner.lineTimer = 6.2 + Math.random() * 4.2;
               }
             }
-            bunny.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+            bunny.dialogueCloud.update(dt, elapsed, false, 0, founderLeadingKitchen, false);
           }
         }
 
         if (playerFounderGreetCloudTimer > 0) {
           playerFounderGreetCloudTimer = Math.max(0, playerFounderGreetCloudTimer - dt);
         }
-        founderIndoor.updateIndoor(dt, elapsed, isNight);
+        const kitchenSeatedNpcActors = currentCottageIsKitchen
+          ? kitchenNpcDiners.map((d) => rabbits[d.rabbitIndex])
+          : [];
+        founderIndoor.updateIndoor(
+          dt,
+          elapsed,
+          isNight,
+          kitchenSeatedNpcActors,
+          activeActor,
+          currentCottageIsKitchen && playerDiningSeatIndex >= 0
+        );
         founderIndoor.updateSchedule(dt, founderPatrolEvent.isActive());
+        if (currentCottageIsBathroom) {
+          bathroomShower.updateBathroom(dt, elapsed, p, isNight);
+        } else {
+          bathroomShower.updateSchedule(dt);
+        }
 
         const isNearIndoorFounder =
           !isIndoorTalking &&
@@ -10568,12 +10706,18 @@ function init(): void {
         }
         talkPromptEl.classList.toggle('hidden', !nearTalkFounder || isIndoorTalking);
 
+        const showPlayerIndoorCloud =
+          seatedChatter.isPlayerSpeaking(activeActor) ||
+          playerFounderGreetCloudTimer > 0 ||
+          (currentCottageIsKitchen &&
+            playerDiningSeatIndex >= 0 &&
+            founderIndoor.isPlayerInSameRoom());
         activeActor.dialogueCloud.update(
           dt,
           elapsed,
-          !seatedChatter.isPlayerSpeaking(activeActor) && playerFounderGreetCloudTimer <= 0,
+          !showPlayerIndoorCloud,
           0,
-          false,
+          showPlayerIndoorCloud,
           false
         );
 
@@ -12503,6 +12647,7 @@ function init(): void {
     );
     founderPatrolEvent.resolvePlayerCollision(activePos, 0.45);
     founderIndoor.updateSchedule(dt, founderPatrolEvent.isActive());
+    bathroomShower.updateSchedule(dt);
     lampRepair.updateSchedule(dt, isActorFreeForLampRepair);
     bbqReplace.updateSchedule(dt, isActorFreeForBbqReplace);
 
@@ -13000,6 +13145,21 @@ function init(): void {
 
     // Record any rabbit speech clouds that are visibly on-screen in this frame
     recordVisibleDialogueClouds();
+  }
+
+  if (import.meta.env.DEV) {
+    const devRoom = new URLSearchParams(window.location.search).get('devRoom');
+    if (devRoom === 'kitchen' || devRoom === 'bathroom') {
+      const kitchenDoor = village.cottageDoors.find(
+        (d) => d.kind === 'cottage' && d.interiorStyle === 'kitchen'
+      );
+      if (kitchenDoor) {
+        enterCottage(kitchenDoor);
+        if (devRoom === 'bathroom') {
+          enterKitchenBathroom();
+        }
+      }
+    }
   }
 
   animate();
