@@ -138,6 +138,8 @@ export class LampRepairRoutine {
     if (
       actor.knockedDownTimer > 0 ||
       actor.talkingToPlayer ||
+      actor.giftingWithPlayer ||
+      actor.giftReactionTimer > 0 ||
       actor.photoPoseActive ||
       actor.isNpcDriving ||
       actor.isNpcBiking ||

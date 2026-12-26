@@ -195,6 +195,8 @@ export class RedCarpetCatwalkEvent {
         p === activeActor ||
         p.knockedDownTimer > 0 ||
         p.talkingToPlayer ||
+        p.giftingWithPlayer ||
+        p.giftReactionTimer > 0 ||
         p.photoPoseActive ||
         p.inRingMatch ||
         p.isNpcDriving ||
@@ -250,6 +252,8 @@ export class RedCarpetCatwalkEvent {
         a === activeActor ||
         a.knockedDownTimer > 0 ||
         a.talkingToPlayer ||
+        a.giftingWithPlayer ||
+        a.giftReactionTimer > 0 ||
         a.photoPoseActive ||
         a.inRingMatch ||
         a.isNpcDriving ||
@@ -471,6 +475,8 @@ export class RedCarpetCatwalkEvent {
       if (
         actor.knockedDownTimer > 0 ||
         actor.talkingToPlayer ||
+        actor.giftingWithPlayer ||
+        actor.giftReactionTimer > 0 ||
         actor.photoPoseActive ||
         actor.inRingMatch ||
         actor.isNpcDriving ||
@@ -568,6 +574,8 @@ export class RedCarpetCatwalkEvent {
       actor !== activeActor &&
       actor.knockedDownTimer <= 0 &&
       !actor.talkingToPlayer &&
+      !actor.giftingWithPlayer &&
+      actor.giftReactionTimer <= 0 &&
       !actor.photoPoseActive &&
       !actor.inRingMatch &&
       !actor.isNpcDriving &&
@@ -591,6 +599,8 @@ export class RedCarpetCatwalkEvent {
       if (
         member.knockedDownTimer > 0 ||
         member.talkingToPlayer ||
+        member.giftingWithPlayer ||
+        member.giftReactionTimer > 0 ||
         member.photoPoseActive ||
         member.inRingMatch ||
         member.isNpcDriving ||
@@ -937,6 +947,8 @@ export class RedCarpetCatwalkEvent {
     if (
       bride.knockedDownTimer > 0 ||
       bride.talkingToPlayer ||
+      bride.giftingWithPlayer ||
+      bride.giftReactionTimer > 0 ||
       bride.photoPoseActive ||
       bride.inRingMatch ||
       bride.isNpcDriving ||

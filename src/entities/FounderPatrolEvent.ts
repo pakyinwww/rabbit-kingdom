@@ -365,6 +365,8 @@ export class FounderPatrolEvent {
         a === activeActor ||
         a.knockedDownTimer > 0 ||
         a.talkingToPlayer ||
+        a.giftingWithPlayer ||
+        a.giftReactionTimer > 0 ||
         a.photoPoseActive ||
         a.inRingMatch ||
         a.isNpcDriving ||
@@ -807,6 +809,8 @@ export class FounderPatrolEvent {
         r.indoorRoom !== null ||
         !r.doll.root.visible ||
         r.talkingToPlayer ||
+        r.giftingWithPlayer ||
+        r.giftReactionTimer > 0 ||
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
@@ -866,6 +870,8 @@ export class FounderPatrolEvent {
         !r.doll.root.visible ||
         r.knockedDownTimer > 0 ||
         r.talkingToPlayer ||
+        r.giftingWithPlayer ||
+        r.giftReactionTimer > 0 ||
         r.photoPoseActive ||
         r.inRingMatch ||
         r.isNpcDriving ||

@@ -597,6 +597,9 @@ export class DojoRaidEvent {
       r.pushTimer = 0;
       r.dizzy = 0;
       r.talkingToPlayer = false;
+      r.giftingWithPlayer = false;
+      r.giftReactionTimer = 0;
+      r.giftReactionHopTimer = 0;
       r.photoPoseActive = false;
       r.isInDojoRaidEvent = true;
       r.velocity.set(0, 0, 0);

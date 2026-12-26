@@ -534,6 +534,8 @@ export class IndoorOccupancySystem {
         if (
           ctx.isGatheringEventActive ||
           actor.talkingToPlayer ||
+          actor.giftingWithPlayer ||
+          actor.giftReactionTimer > 0 ||
           actor.photoPoseActive ||
           actor.knockedDownTimer > 0 ||
           actor.isNpcDriving ||

@@ -1803,6 +1803,9 @@ export function updateRabbitInteractions(
       const r = rabbits[i];
       if (
         r.staysAtHome ||
+        r.talkingToPlayer ||
+        r.giftingWithPlayer ||
+        r.giftReactionTimer > 0 ||
         r.photoPoseActive ||
         r.chapelDutyActive ||
         r.isNpcDriving ||
@@ -1877,6 +1880,9 @@ export function updateRabbitInteractions(
 
       if (
         r.staysAtHome ||
+        r.talkingToPlayer ||
+        r.giftingWithPlayer ||
+        r.giftReactionTimer > 0 ||
         r.photoPoseActive ||
         r.chapelDutyActive ||
         r.isNpcDriving ||
@@ -1948,6 +1954,9 @@ export function updateRabbitInteractions(
       const r = rabbits[i];
       if (
         r.staysAtHome ||
+        r.talkingToPlayer ||
+        r.giftingWithPlayer ||
+        r.giftReactionTimer > 0 ||
         r.photoPoseActive ||
         r.chapelDutyActive ||
         r.isNpcDriving ||
@@ -2014,6 +2023,9 @@ export function updateRabbitInteractions(
       const r = rabbits[i];
       if (
         r.staysAtHome ||
+        r.talkingToPlayer ||
+        r.giftingWithPlayer ||
+        r.giftReactionTimer > 0 ||
         r.photoPoseActive ||
         r.chapelDutyActive ||
         r.isNpcDriving ||
@@ -2082,6 +2094,9 @@ export function updateRabbitInteractions(
       const r = rabbits[i];
       if (
         r.staysAtHome ||
+        r.talkingToPlayer ||
+        r.giftingWithPlayer ||
+        r.giftReactionTimer > 0 ||
         r.photoPoseActive ||
         r.chapelDutyActive ||
         r.isNpcDriving ||

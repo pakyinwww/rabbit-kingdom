@@ -165,6 +165,8 @@ export class ChristmasStallEvent {
         a === activeActor ||
         a.knockedDownTimer > 0 ||
         a.talkingToPlayer ||
+        a.giftingWithPlayer ||
+        a.giftReactionTimer > 0 ||
         a.photoPoseActive ||
         a.inRingMatch ||
         a.isNpcDriving ||
@@ -241,6 +243,8 @@ export class ChristmasStallEvent {
       if (
         actor.knockedDownTimer > 0 ||
         actor.talkingToPlayer ||
+        actor.giftingWithPlayer ||
+        actor.giftReactionTimer > 0 ||
         actor.photoPoseActive ||
         actor.inRingMatch ||
         actor.isNpcDriving ||

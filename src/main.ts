@@ -1352,22 +1352,37 @@ function init(): void {
 
   function isRabbitAvailableForTalk(target: RabbitActor): boolean {
     const player = rabbits[activeIndex];
+    const ferrisSt = ferrisRiders.get(target);
+    const ridingFerris = target.isOnFerrisWheel && ferrisSt?.phase !== 'queued';
     return (
       target !== player &&
       target.indoorRoom === null &&
       !target.isNpcDriving &&
       !target.isNpcBiking &&
       !target.isOnBus &&
+      !ridingFerris &&
       target.vehicleTransition === null &&
       !target.inRingMatch &&
       target.knockedDownTimer <= 0
     );
   }
 
+  function cancelNpcFerrisQueue(target: RabbitActor): void {
+    const st = ferrisRiders.get(target);
+    if (!st || st.phase !== 'queued') return;
+    ferrisRiders.delete(target);
+    const qIdx = ferrisQueue.indexOf(target);
+    if (qIdx !== -1) {
+      ferrisQueue.splice(qIdx, 1);
+    }
+    target.isOnFerrisWheel = false;
+  }
+
   function startTalkingTo(target: RabbitActor | null): void {
     if (!target || !canPlayerStartTalk() || !isRabbitAvailableForTalk(target)) return;
     const player = rabbits[activeIndex];
 
+    cancelNpcFerrisQueue(target);
     indoorOccupancy.abortDoorWalk(target, 16);
     if (lampRepair.isActiveFor(target)) {
       lampRepair.cancel(target);
@@ -4199,7 +4214,7 @@ function init(): void {
     for (let i = 0; i < rabbits.length; i++) {
       if (i === activeIndex) continue;
       const r = rabbits[i];
-      if (r.staysAtHome || r.indoorRoom !== null || r.isWalkingToIndoorDoor || r.photoPoseActive || r.chapelDutyActive) continue;
+      if (r.staysAtHome || r.indoorRoom !== null || r.isWalkingToIndoorDoor || r.photoPoseActive || r.chapelDutyActive || r.talkingToPlayer || r.giftingWithPlayer || r.giftReactionTimer > 0) continue;
       if (
         r.interactionMode !== 'none' ||
         r.inRingMatch ||
@@ -5561,6 +5576,9 @@ function init(): void {
             r.indoorRoom === null &&
             !r.isWalkingToIndoorDoor &&
             !r.chapelDutyActive &&
+            !r.talkingToPlayer &&
+            !r.giftingWithPlayer &&
+            r.giftReactionTimer <= 0 &&
             !r.photoPoseActive &&
             !r.isNpcDriving &&
             !r.isNpcBiking &&
@@ -8435,6 +8453,7 @@ function init(): void {
   });
 
   function pauseNpcForGiftInteraction(target: RabbitActor): void {
+    cancelNpcFerrisQueue(target);
     indoorOccupancy.abortDoorWalk(target, 16);
     if (lampRepair.isActiveFor(target)) {
       lampRepair.cancel(target);
@@ -9346,7 +9365,9 @@ function init(): void {
         startTalkingToNearest();
       }
     } else if (e.code === 'KeyG' && !e.repeat) {
-      if (playerBusRole !== 'none') {
+      if (nearTalkRabbit && canPlayerStartTalk()) {
+        startGiftingTo(nearTalkRabbit);
+      } else if (playerBusRole !== 'none') {
         boardNearbyBunniesOntoBus(4);
       } else if (playerSpinnerSeatIndex >= 0 || nearSpinner) {
         inviteBunnyToSpinner();
@@ -9362,8 +9383,6 @@ function init(): void {
         inviteBunnyToMulledWine();
       } else if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
         callAllRabbitsToFerrisWheel();
-      } else if (nearTalkRabbit) {
-        startGiftingTo(nearTalkRabbit);
       }
     } else if (e.code === 'KeyR' && !e.repeat) {
       if (playerBusRole !== 'none' || nearBus) {
@@ -9456,7 +9475,7 @@ function init(): void {
   }
 
   canvas.addEventListener('click', (e) => {
-    if (dialogueBox.isOpen() || isWeddingPhotoActive || isPolaroidOpen() || isSettingsOpen()) return;
+    if (dialogueBox.isOpen() || isGiftPickerOpen() || isWeddingPhotoActive || isPolaroidOpen() || isSettingsOpen()) return;
     if (!followCamera.wasClick()) return;
     if (isIndoors && currentIndoorKind === 'cottage' && founderIndoor.isPlayerInSameRoom()) {
       const rect = canvas.getBoundingClientRect();
@@ -12285,7 +12304,7 @@ function init(): void {
       if (founderPos && founderPos.distanceTo(activePos) < 4.0) {
         isNearFounder = true;
       }
-      let bestDist = 3.35;
+      let bestDist = 3.85;
       for (let i = 0; i < rabbits.length; i++) {
         if (i === activeIndex) continue;
         const r = rabbits[i];
@@ -12527,7 +12546,30 @@ function init(): void {
       if (dojoRaidEvent.isActiveFor(actor)) {
         dojoRaidEvent.updateActor(actor, dt, elapsed);
       } else if (!isPlayer) {
-        if (actor.isWalkingToIndoorDoor && actor.homeRoutine !== 'walkingHome') {
+        if (
+          (actor.talkingToPlayer || actor.giftingWithPlayer || actor.giftReactionTimer > 0) &&
+          !actor.isNpcDriving &&
+          !actor.isNpcBiking &&
+          !actor.isOnBus &&
+          !actor.isOnFerrisWheel &&
+          !actor.vehicleTransition
+        ) {
+          updateAutonomousRabbit(
+            actor,
+            dt,
+            elapsed,
+            village.colliders,
+            village.bbqSpot,
+            village.slidePath,
+            thorScarf.isLightningFor(actor),
+            activePos,
+            {
+              tossDuckFood: village.tossDuckFood,
+              spawnPondRipple: village.spawnPondRipple,
+            },
+            village.plazaBench
+          );
+        } else if (actor.isWalkingToIndoorDoor && actor.homeRoutine !== 'walkingHome') {
           // Movement & walk animation driven by indoorOccupancy.update
         } else if (actor.vehicleTransition) {
           updateVehicleTransition(actor, dt, elapsed);
