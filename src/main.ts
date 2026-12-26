@@ -1818,6 +1818,8 @@ function init(): void {
     const caughtBather = bathroomShower.onEnterBathroom(actor, busyKitchenActors);
     if (caughtBather) {
       playerFounderGreetCloudTimer = 3.8;
+      // Gently frame the bathtub so the screaming rabbit is immediately in clear view!
+      followCamera.yaw = -0.28;
     }
     updateCottageHudText();
   }

@@ -169,6 +169,7 @@ export class BathroomShowerManager {
     chosen.doll.setSelected(false);
     chosen.doll.setBathingMode(true);
     chosen.doll.setSweating(true);
+    chosen.dialogueCloud.setVerticalOffset(-0.34);
     this.interior.setShowerRunning(true);
 
     const tubPos = this.interior.bathSeatPos;
@@ -279,6 +280,7 @@ export class BathroomShowerManager {
     if (this.activeBather && this.savedTransform) {
       this.activeBather.doll.setBathingMode(false);
       this.activeBather.doll.setSweating(false);
+      this.activeBather.dialogueCloud.setVerticalOffset(0);
       this.activeBather.doll.root.position.copy(this.savedTransform.pos);
       this.activeBather.doll.root.rotation.copy(this.savedTransform.rot);
       this.activeBather.doll.root.visible = this.savedTransform.visible;
