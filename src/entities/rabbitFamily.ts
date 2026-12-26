@@ -1727,6 +1727,12 @@ export function updateRabbitInteractions(
           idxB !== activeIndex &&
           !a.photoPoseActive &&
           !b.photoPoseActive &&
+          !a.talkingToPlayer &&
+          !a.giftingWithPlayer &&
+          a.giftReactionTimer <= 0 &&
+          !b.talkingToPlayer &&
+          !b.giftingWithPlayer &&
+          b.giftReactionTimer <= 0 &&
           a.indoorRoom === null &&
           !a.isWalkingToIndoorDoor &&
           b.indoorRoom === null &&
@@ -2491,6 +2497,9 @@ export function updateRabbitInteractions(
     if (
       isNewlywed &&
       !blockedByCatwalk &&
+      !a.talkingToPlayer &&
+      !a.giftingWithPlayer &&
+      a.giftReactionTimer <= 0 &&
       !a.photoPoseActive &&
       !a.chapelDutyActive &&
       !nearBoxingRing &&
