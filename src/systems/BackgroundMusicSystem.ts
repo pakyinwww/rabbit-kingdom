@@ -1,6 +1,6 @@
-import dayOutdoorBgmUrl from '../assets/audio/day-outdoor-bgm.m4a?url';
-import nightOutdoorBgmUrl from '../assets/audio/night-outdoor-bgm.m4a?url';
-import proposalBgmUrl from '../assets/audio/proposal-bgm.m4a?url';
+import dayOutdoorBgmUrl from '../assets/audio/day-outdoor-bgm.mp3?url';
+import nightOutdoorBgmUrl from '../assets/audio/night-outdoor-bgm.mp3?url';
+import proposalBgmUrl from '../assets/audio/proposal-bgm.mp3?url';
 
 export type BgmTrackId = 'dayOutdoor' | 'nightOutdoor' | 'proposal';
 
