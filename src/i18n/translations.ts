@@ -63,6 +63,9 @@ export interface Translations {
     qualityHintLow: string;
     qualityHintMedium: string;
     qualityHintHigh: string;
+    bgmLabel: string;
+    bgmOn: string;
+    bgmOff: string;
     actionPadLabel: string;
     actionPadReset: string;
     actionPadShowOn: string;
@@ -712,6 +715,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       qualityHintLow: '關閉即時陰影與動態路燈光源，最省電最流暢',
       qualityHintMedium: '平衡畫質與流暢度，適合手機日常遊玩',
       qualityHintHigh: '高解析度與柔和陰影，適合電腦或高階裝置',
+      bgmLabel: '🎵 背景音樂',
+      bgmOn: '🎵 戶外背景音樂：開啟',
+      bgmOff: '🔇 戶外背景音樂：關閉',
       actionPadLabel: '🐾 肉球動作按鍵',
       actionPadReset: '↺ 恢復預設',
       actionPadShowOn: '🐾 顯示肉球按鍵：開啟',
@@ -3048,6 +3054,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       qualityHintLow: 'Shadows & dynamic lamp lights off — smoothest on phones',
       qualityHintMedium: 'Balanced visuals & frame rate for mobile devices',
       qualityHintHigh: 'Sharp resolution & soft shadows for desktop / flagship devices',
+      bgmLabel: '🎵 Background Music',
+      bgmOn: '🎵 Outdoor Music: ON',
+      bgmOff: '🔇 Outdoor Music: OFF',
       actionPadLabel: '🐾 Paw Action Buttons',
       actionPadReset: '↺ Reset',
       actionPadShowOn: '🐾 Show Paw Pad: ON',

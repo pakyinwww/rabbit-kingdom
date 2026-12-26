@@ -114,6 +114,7 @@ import {
   QUALITY_STORAGE_KEY,
   type QualityPreset,
 } from './config/performance';
+import { BackgroundMusicSystem } from './systems/BackgroundMusicSystem';
 
 const TIME_MODE_STORAGE_KEY = 'rabbit-kingdom-time-mode';
 
@@ -599,6 +600,9 @@ function init(): void {
   const qualityOptionButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[data-quality-preset]')
   );
+  const settingsBgmLabelEl = document.getElementById('settings-bgm-label') as HTMLElement;
+  const bgmToggleBtn = document.getElementById('bgm-toggle-btn') as HTMLButtonElement;
+  const bgmSystem = new BackgroundMusicSystem();
   const settingsActionPadLabelEl = document.getElementById('settings-action-pad-label') as HTMLElement;
   const actionPadResetBtn = document.getElementById('action-pad-reset-btn') as HTMLButtonElement;
   const actionPadVisibleBtn = document.getElementById('action-pad-visible-btn') as HTMLButtonElement;
@@ -8872,6 +8876,12 @@ function init(): void {
     }
     settingsQualityHintEl.textContent = qualityHintMap[qualityPreset];
 
+    settingsBgmLabelEl.textContent = tr.settings.bgmLabel;
+    const bgmEnabled = bgmSystem.isEnabled();
+    bgmToggleBtn.textContent = bgmEnabled ? tr.settings.bgmOn : tr.settings.bgmOff;
+    bgmToggleBtn.classList.toggle('active', bgmEnabled);
+    bgmToggleBtn.setAttribute('aria-pressed', String(bgmEnabled));
+
     settingsActionPadLabelEl.textContent = tr.settings.actionPadLabel;
     actionPadResetBtn.textContent = tr.settings.actionPadReset;
     actionPadVisibleBtn.textContent = actionPadVisible
@@ -9010,6 +9020,10 @@ function init(): void {
       }
     });
   }
+  bgmToggleBtn.addEventListener('click', () => {
+    bgmSystem.toggle();
+    updateSettingsHud();
+  });
 
   // --- Customizable 4-Button Bunny Paw Action Pad ---
   const ACTION_PAD_SLOTS_STORAGE_KEY = 'rabbit-kingdom:action-pad-slots';
@@ -9672,6 +9686,7 @@ function init(): void {
 
     const activeActor = rabbits[activeIndex];
     const isNight = activeTimeOfDay === 'night';
+    bgmSystem.update(dt, isIndoors ? null : isNight ? 'nightOutdoor' : 'dayOutdoor');
 
     // Advance post-dismount collision immunity timers & sync night-time gear for all bunnies
     for (const r of rabbits) {
