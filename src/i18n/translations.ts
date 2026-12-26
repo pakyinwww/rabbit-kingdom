@@ -66,6 +66,8 @@ export interface Translations {
     bgmLabel: string;
     bgmOn: string;
     bgmOff: string;
+    voiceTtsOn: string;
+    voiceTtsOff: string;
     actionPadLabel: string;
     actionPadReset: string;
     actionPadShowOn: string;
@@ -724,6 +726,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       bgmLabel: '🎵 背景音樂',
       bgmOn: '🎵 背景音樂：開啟',
       bgmOff: '🔇 背景音樂：關閉',
+      voiceTtsOn: '🗣️ 兔仔配音：開啟',
+      voiceTtsOff: '🔇 兔仔配音：關閉',
       actionPadLabel: '🐾 肉球動作按鍵',
       actionPadReset: '↺ 恢復預設',
       actionPadShowOn: '🐾 顯示肉球按鍵：開啟',
@@ -3069,6 +3073,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       bgmLabel: '🎵 Background Music',
       bgmOn: '🎵 Background Music: ON',
       bgmOff: '🔇 Background Music: OFF',
+      voiceTtsOn: '🗣️ Rabbit Voices: ON',
+      voiceTtsOff: '🔇 Rabbit Voices: OFF',
       actionPadLabel: '🐾 Paw Action Buttons',
       actionPadReset: '↺ Reset',
       actionPadShowOn: '🐾 Show Paw Pad: ON',

@@ -115,6 +115,7 @@ import {
   type QualityPreset,
 } from './config/performance';
 import { BackgroundMusicSystem, type BgmTrackId } from './systems/BackgroundMusicSystem';
+import { VoiceTtsSystem } from './systems/VoiceTtsSystem';
 
 const TIME_MODE_STORAGE_KEY = 'rabbit-kingdom-time-mode';
 
@@ -602,7 +603,9 @@ function init(): void {
   );
   const settingsBgmLabelEl = document.getElementById('settings-bgm-label') as HTMLElement;
   const bgmToggleBtn = document.getElementById('bgm-toggle-btn') as HTMLButtonElement;
+  const voiceTtsToggleBtn = document.getElementById('voice-tts-toggle-btn') as HTMLButtonElement;
   const bgmSystem = new BackgroundMusicSystem();
+  const voiceTtsSystem = new VoiceTtsSystem();
   const settingsActionPadLabelEl = document.getElementById('settings-action-pad-label') as HTMLElement;
   const actionPadResetBtn = document.getElementById('action-pad-reset-btn') as HTMLButtonElement;
   const actionPadVisibleBtn = document.getElementById('action-pad-visible-btn') as HTMLButtonElement;
@@ -1304,11 +1307,13 @@ function init(): void {
     },
     onLineShown: (speaker, text) => {
       logRabbitSpeech(speaker, text, 'dialogue');
+      voiceTtsSystem.playLine(speaker.doll.config.id, getLocale(), text);
     },
     onChoicePicked: (player, text) => {
       logRabbitSpeech(player, text, 'dialogue');
     },
     onClose: (npc, farewellCloud) => {
+      voiceTtsSystem.stop();
       npc.talkingToPlayer = false;
       playerController.clearQueuedActions();
       if (isIndoors && currentIndoorKind === 'office') {
@@ -8889,6 +8894,13 @@ function init(): void {
     bgmToggleBtn.classList.toggle('active', bgmEnabled);
     bgmToggleBtn.setAttribute('aria-pressed', String(bgmEnabled));
 
+    const voiceTtsEnabled = voiceTtsSystem.isEnabled();
+    voiceTtsToggleBtn.textContent = voiceTtsEnabled
+      ? tr.settings.voiceTtsOn
+      : tr.settings.voiceTtsOff;
+    voiceTtsToggleBtn.classList.toggle('active', voiceTtsEnabled);
+    voiceTtsToggleBtn.setAttribute('aria-pressed', String(voiceTtsEnabled));
+
     settingsActionPadLabelEl.textContent = tr.settings.actionPadLabel;
     actionPadResetBtn.textContent = tr.settings.actionPadReset;
     actionPadVisibleBtn.textContent = actionPadVisible
@@ -9086,6 +9098,10 @@ function init(): void {
   }
   bgmToggleBtn.addEventListener('click', () => {
     bgmSystem.toggle();
+    updateSettingsHud();
+  });
+  voiceTtsToggleBtn.addEventListener('click', () => {
+    voiceTtsSystem.toggle();
     updateSettingsHud();
   });
 
