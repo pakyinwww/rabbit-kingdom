@@ -1234,6 +1234,19 @@ function init(): void {
         }
       }
     }
+    if (isIndoors && currentCottageIsKitchen) {
+      const walkoutActor = bathroomShower.getKitchenWalkoutActor();
+      if (
+        walkoutActor &&
+        walkoutActor.doll.root.visible &&
+        walkoutActor.dialogueCloud.isVisiblyShowing()
+      ) {
+        const line = walkoutActor.dialogueCloud.consumeUnloggedLine();
+        if (line) {
+          logRabbitSpeech(walkoutActor, line, 'cloud');
+        }
+      }
+    }
   }
 
   const dialogueBox = new DialogueBox({
@@ -1847,7 +1860,7 @@ function init(): void {
     if (!isIndoors || !currentCottageIsBathroom) return;
     standFromToilet();
     exitBathtub();
-    bathroomShower.onExitBathroom();
+    bathroomShower.onExitBathroom(true);
     currentCottageIsBathroom = false;
     currentCottageIsKitchen = true;
     nearToilet = false;
@@ -1867,6 +1880,8 @@ function init(): void {
     actor.isGrounded = true;
     actor.doll.root.position.copy(interior.clockDoorReturnPos);
     actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+    // Frame the dining table & kitchen area immediately when stepping back out of the bathroom!
+    followCamera.yaw = 0.25;
     updateCottageHudText();
   }
 
@@ -2677,7 +2692,7 @@ function init(): void {
     if (dialogueBox.isTalkingToFounder()) {
       dialogueBox.close();
     }
-    bathroomShower.onExitBathroom();
+    bathroomShower.onExitBathroom(false);
     founderIndoor.onExitCottage();
     nearTalkFounder = false;
     indoorOccupancy.onPlayerExitRoom(exitedRoom);
@@ -10737,6 +10752,9 @@ function init(): void {
         if (currentCottageIsBathroom) {
           bathroomShower.updateBathroom(dt, elapsed, p, isNight);
         } else {
+          if (currentCottageIsKitchen) {
+            bathroomShower.updateKitchenWalkout(dt, elapsed, isNight);
+          }
           bathroomShower.updateSchedule(dt);
         }
 

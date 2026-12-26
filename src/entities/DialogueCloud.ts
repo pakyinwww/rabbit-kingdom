@@ -11,8 +11,7 @@ export type DialogueCloudSide = 'top' | 'left' | 'right';
 function renderCloudTexture(
   text: string,
   accentHex: string,
-  side: DialogueCloudSide = 'top',
-  urgent = false
+  side: DialogueCloudSide = 'top'
 ): THREE.CanvasTexture {
   const width = 512;
   const height = 220;
@@ -25,103 +24,6 @@ function renderCloudTexture(
 
   const ox = side === 'right' ? 28 : side === 'left' ? -28 : 0;
   const oy = side === 'top' ? 0 : 12;
-
-  if (urgent) {
-    // Cute fluffy pastel blush cloud with soft sakura-pink scalloped rim (kept cleanly inside 512x220!)
-    const drawFluffyBlushCloud = () => {
-      ctx.beginPath();
-      ctx.arc(102 + ox, 102 + oy, 42, 0, Math.PI * 2);
-      ctx.arc(162 + ox, 72 + oy, 46, 0, Math.PI * 2);
-      ctx.arc(256 + ox, 66 + oy, 50, 0, Math.PI * 2);
-      ctx.arc(350 + ox, 72 + oy, 46, 0, Math.PI * 2);
-      ctx.arc(410 + ox, 102 + oy, 42, 0, Math.PI * 2);
-      ctx.arc(362 + ox, 130 + oy, 39, 0, Math.PI * 2);
-      ctx.arc(256 + ox, 134 + oy, 42, 0, Math.PI * 2);
-      ctx.arc(150 + ox, 130 + oy, 39, 0, Math.PI * 2);
-      ctx.closePath();
-    };
-
-    // Soft rose-tinted pastel shadow & outer pastel sakura-pink outline halo
-    ctx.save();
-    ctx.shadowColor = 'rgba(235, 136, 164, 0.28)';
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetY = 4;
-    ctx.fillStyle = '#f6a5bd';
-    ctx.lineWidth = 9;
-    ctx.strokeStyle = '#f6a5bd';
-    ctx.lineJoin = 'round';
-    drawFluffyBlushCloud();
-    ctx.stroke();
-    ctx.fill();
-    ctx.restore();
-
-    // Soft creamy strawberry-milk cloud fill inside the pastel outline
-    ctx.save();
-    const grad = ctx.createLinearGradient(0, 20 + oy, 0, 176 + oy);
-    grad.addColorStop(0, '#fff9fb');
-    grad.addColorStop(1, '#ffedf2');
-    ctx.fillStyle = grad;
-    drawFluffyBlushCloud();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.roundRect(76 + ox, 60 + oy, 360, 88, 44);
-    ctx.fill();
-
-    // Cute soft trailing bubble puffs at the bottom (matching the storybook cloud style!)
-    if (side === 'top') {
-      ctx.shadowColor = 'rgba(235, 136, 164, 0.22)';
-      ctx.shadowBlur = 6;
-      ctx.shadowOffsetY = 2;
-      ctx.fillStyle = '#fff5f8';
-      ctx.strokeStyle = '#f6a5bd';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.arc(246, 186, 10.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(235, 205, 6.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Tiny cute pastel blush dot accents on both sides
-    ctx.save();
-    ctx.fillStyle = '#ff9bb8';
-    ctx.beginPath();
-    ctx.arc(92 + ox, 104 + oy, 6, 0, Math.PI * 2);
-    ctx.arc(width - 92 + ox, 104 + oy, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Warm cozy berry-brown text (cute & crisp, never harsh!)
-    ctx.save();
-    ctx.fillStyle = '#7d314b';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const textX = width / 2 + ox;
-    if (text.length > 22) {
-      ctx.font = '800 19px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
-      const splitAt = Math.ceil(text.length / 2);
-      const spaceIdx = text.indexOf(' ', splitAt - 4);
-      const cut = spaceIdx > 4 && spaceIdx < text.length - 4 ? spaceIdx : splitAt;
-      const line1 = text.slice(0, cut).trim();
-      const line2 = text.slice(cut).trim();
-      ctx.fillText(line1, textX, 90 + oy, 320);
-      ctx.fillText(line2, textX, 118 + oy, 320);
-    } else {
-      ctx.font = '800 26px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
-      ctx.fillText(text, textX, 104 + oy, 316);
-    }
-    ctx.restore();
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.needsUpdate = true;
-    return texture;
-  }
 
   // Soft drop shadow
   ctx.save();
@@ -256,7 +158,6 @@ export class DialogueCloud {
   private verticalOffset = 0;
   private lyingDownGetter: (() => boolean) | null = null;
   private lyingBlend = 0;
-  private urgentMode = false;
 
   constructor(rabbitId: string, accentHex: string, scale = 1, seed = 1) {
     this.rabbitId = rabbitId;
@@ -283,6 +184,7 @@ export class DialogueCloud {
     this.sprite.position.set(0, this.baseY, 0);
     this.sprite.scale.set(0.001, 0.001, 1);
     this.sprite.visible = false;
+    this.sprite.renderOrder = 10;
     // Prevent raycasting clicks on the dialogue cloud from intercepting clicks awkwardly
     this.sprite.raycast = () => {};
   }
@@ -318,25 +220,19 @@ export class DialogueCloud {
     }
     if (this.currentText.length > 0) {
       const oldMap = this.material.map;
-      this.material.map = renderCloudTexture(
-        this.currentText,
-        this.accentHex,
-        this.sideMode,
-        this.urgentMode
-      );
+      this.material.map = renderCloudTexture(this.currentText, this.accentHex, this.sideMode);
       this.material.needsUpdate = true;
       oldMap?.dispose();
     }
   }
 
-  private setText(text: string, bumpSeq = true, urgent = false): void {
+  private setText(text: string, bumpSeq = true): void {
     this.currentText = text;
-    this.urgentMode = urgent;
     if (bumpSeq) {
       this.displaySeq++;
     }
     const oldMap = this.material.map;
-    this.material.map = renderCloudTexture(text, this.accentHex, this.sideMode, urgent);
+    this.material.map = renderCloudTexture(text, this.accentHex, this.sideMode);
     this.material.needsUpdate = true;
     oldMap?.dispose();
   }
@@ -393,14 +289,14 @@ export class DialogueCloud {
 
   /** Immediately pops up a custom line (e.g. during a hug or playful plushie fight). */
   public showTemporaryLine(text: string, duration = 3.8): void {
-    this.setText(text, true, false);
+    this.setText(text, true);
     this.visiblePhase = true;
     this.phaseTimer = duration;
   }
 
-  /** Pops up a dramatic spiky comic shout bubble (e.g. caught showering in the bathroom!). */
+  /** Immediately pops up a startled line using the regular cozy cloud & font style. */
   public showScreamLine(text: string, duration = 4.2): void {
-    this.setText(text, true, true);
+    this.setText(text, true);
     this.visiblePhase = true;
     this.phaseTimer = duration;
     this.currentScale = Math.max(this.currentScale, 0.72);
@@ -540,7 +436,7 @@ export class DialogueCloud {
 
   private applyTransform(elapsed: number, dt = 0.016): void {
     const aspect = 512 / 220;
-    const baseHeight = (this.sideMode === 'top' ? 0.92 : 0.84) * (this.urgentMode ? 1.08 : 1);
+    const baseHeight = this.sideMode === 'top' ? 0.92 : 0.84;
     const s = this.currentScale;
     this.sprite.scale.set(baseHeight * aspect * s, baseHeight * s, 1);
 
@@ -551,12 +447,8 @@ export class DialogueCloud {
     // When lying flat (sleeping in bed/bench/yard), keep the cloud comfortably low & centered over the head!
     const lyingY = 0.78 + 0.34 * this.dollScale + this.verticalOffset;
     const yBase = THREE.MathUtils.lerp(standingY, lyingY, this.lyingBlend);
-    const shakeX = this.urgentMode ? Math.sin(elapsed * 20) * 0.025 : 0;
-    const bobY = this.urgentMode
-      ? Math.abs(Math.sin(elapsed * 12)) * 0.05
-      : Math.sin(elapsed * 2.4 + this.lineIndex) * 0.05;
-    this.sprite.position.x = shakeX;
-    this.sprite.position.y = yBase + bobY;
+    this.sprite.position.x = 0;
+    this.sprite.position.y = yBase + Math.sin(elapsed * 2.4 + this.lineIndex) * 0.05;
     this.sprite.position.z = THREE.MathUtils.lerp(0, -1.15 * this.dollScale, this.lyingBlend);
     this.material.opacity = THREE.MathUtils.clamp(s * 1.15, 0, 1);
   }

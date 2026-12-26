@@ -3015,19 +3015,18 @@ export class RabbitDoll {
     });
 
     const specs: Array<{ x: number; y: number; rotZ: number; mat: THREE.Material }> = [
-      { x: -0.34, y: 0.96, rotZ: 0.32, mat: pinkMat },
-      { x: 0.0, y: 1.12, rotZ: 0, mat: yellowMat },
-      { x: 0.34, y: 0.96, rotZ: -0.32, mat: pinkMat },
+      { x: -0.46, y: 0.68, rotZ: 0.42, mat: pinkMat },
+      { x: 0.46, y: 0.68, rotZ: -0.42, mat: yellowMat },
     ];
     this.screamMarks = [];
     specs.forEach((sp, i) => {
       const mark = new THREE.Group();
-      const bar = new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.15, 6, 8), sp.mat);
-      bar.position.y = 0.08;
-      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), sp.mat);
-      dot.position.y = -0.07;
+      const bar = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.11, 6, 8), sp.mat);
+      bar.position.y = 0.06;
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), sp.mat);
+      dot.position.y = -0.055;
       mark.add(bar, dot);
-      mark.position.set(sp.x, sp.y, 0.1);
+      mark.position.set(sp.x, sp.y, 0.06);
       mark.rotation.z = sp.rotZ;
       burst.add(mark);
       this.screamMarks.push({ group: mark, baseX: sp.x, baseY: sp.y, phase: i * 1.9 });

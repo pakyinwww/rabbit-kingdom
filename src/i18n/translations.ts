@@ -446,12 +446,14 @@ export interface Translations {
       initialScreamLines: string[];
       lingerScreamLines: string[];
       playerSorryLines: string[];
+      walkoutLines: string[];
       tubOccupiedStatus: string;
     };
     bathroomToilet: {
       initialScreamLines: string[];
       lingerScreamLines: string[];
       playerSorryLines: string[];
+      walkoutLines: string[];
       toiletOccupiedStatus: string;
     };
     enterOfficePrompt: string;
@@ -2006,7 +2008,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '小心啲睇火～陣間仲有牛角包出爐添！🥐🔥',
       ],
       enterBathroomPrompt: '按 E 開鐘門入廁所 🛁🚽',
-      exitBathroomPrompt: '按 E 返出廚房 🍳',
+      exitBathroomPrompt: '按 E 返出飯廳／廚房 🍽️',
       sitToiletPrompt: '按 E 坐馬桶 🚽',
       standToiletPrompt: '按 E 沖廁起身 🚽✨',
       toiletStatus: '去緊廁所中… 唔好偷睇呀 🚽😳',
@@ -2032,7 +2034,12 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           '哎呀唔好意思！！我即刻轉身出去！！😱💨',
           '哇！！冇見到冇見到！我乜都睇唔到！！🫣🚪',
         ],
-        tubOccupiedStatus: '有人沖緊涼大叫緊！！快啲返出廚房啦 😱🚿',
+        walkoutLines: [
+          '沖完涼香噴噴～經過飯廳出返草地先！🫧🐰',
+          '好尷尬呀頭先俾人撞見沖涼⋯⋯快啲行過飯廳先！🙈💦',
+          '抹乾晒毛毛啦～各位慢慢食，我行返出去先！✨',
+        ],
+        tubOccupiedStatus: '有人沖緊涼大叫緊！！快啲返出飯廳啦 😱🚿',
       },
       bathroomToilet: {
         initialScreamLines: [
@@ -2046,14 +2053,19 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           '仲企喺度望？！快啲幫我閂返道門出去呀！！🚪😱',
           '唔好行埋嚟馬桶呀！！我未扯完廁紙呀！！🧻🙈',
           '呀啊啊！！唔准同其他兔仔講我唔記得鎖門呀！！🚽💦',
-          '快啲返出廚房啦！！我以後一定記得鎖門呀！！😭🚪',
+          '快啲返出飯廳啦！！我以後一定記得鎖門呀！！😭🚪',
         ],
         playerSorryLines: [
           '嘩！！對唔住！！我唔知你坐緊馬桶唔記得鎖門！！🙈💨',
           '哎呀唔好意思！！我即刻幫你閂返門出去！！🚪😱',
           '我乜都冇見到！！當冇發生過呀！！🫣💦',
         ],
-        toiletOccupiedStatus: '有兔仔去緊廁所唔記得鎖門！！快啲返出廚房啦 🚽😱',
+        walkoutLines: [
+          '好瘀呀唔記得鎖門⋯⋯扮無事行過飯廳出返去先！🙈💨',
+          '洗完手啦～下次一定記得鎖好洗手間門！🧼🐰',
+          '唔好望住我啦⋯⋯快啲經過餐桌返出草地！😳✨',
+        ],
+        toiletOccupiedStatus: '有兔仔去緊廁所唔記得鎖門！！快啲返出飯廳啦 🚽😱',
       },
       enterOfficePrompt: '按 E 進入村長辦公室 🏛️',
       exitOfficePrompt: '按 E 離開村長辦公室 🌿',
@@ -4247,7 +4259,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Keeping an eye on the stove—warm croissants coming up next! 🥐🔥',
       ],
       enterBathroomPrompt: 'Press E to Open Clock Door to Bathroom 🛁🚽',
-      exitBathroomPrompt: 'Press E to Return to Kitchen 🍳',
+      exitBathroomPrompt: 'Press E to Return to Dining / Kitchen 🍽️',
       sitToiletPrompt: 'Press E to Sit on Toilet 🚽',
       standToiletPrompt: 'Press E to Flush & Stand Up 🚽✨',
       toiletStatus: 'Using the toilet… no peeking! 🚽😳',
@@ -4273,7 +4285,12 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           'Eek my bad!! Turning right back around!! 😱💨',
           'I saw NOTHING!! Heading right back out!! 🫣🚪',
         ],
-        tubOccupiedStatus: 'Someone is screaming in the shower!! Back out to the kitchen! 😱🚿',
+        walkoutLines: [
+          'All fresh and fluffy~ walking past the dining room back outside! 🫧🐰',
+          'So awkward getting walked in on... hurrying past the dining table! 🙈💦',
+          'All dried off~ enjoy your meal, everybunny! ✨',
+        ],
+        tubOccupiedStatus: 'Someone is screaming in the shower!! Back out to the dining room! 😱🚿',
       },
       bathroomToilet: {
         initialScreamLines: [
@@ -4287,14 +4304,19 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           'Why are you still standing there?! Close the door behind you!! 🚪😱',
           'Don’t come near the toilet!! I’m still grabbing toilet paper!! 🧻🙈',
           'AAAAH!! Promise not to tell the other bunnies I forgot to lock!! 🚽💦',
-          'Back to the kitchen!! I’ll remember to lock next time!! 😭🚪',
+          'Back to the dining room!! I’ll remember to lock next time!! 😭🚪',
         ],
         playerSorryLines: [
           'WHOA!! Sorry!! Didn’t know you forgot to lock the door!! 🙈💨',
           'Eek my bad!! Closing the door right behind me!! 🚪😱',
           'I saw NOTHING!! Pretend I was never here!! 🫣💦',
         ],
-        toiletOccupiedStatus: 'A bunny forgot to lock the door on the toilet!! Back to the kitchen! 🚽😱',
+        walkoutLines: [
+          'So embarrassing forgetting the lock... casually walking past the dining table! 🙈💨',
+          'Hands washed~ definitely locking the door next time! 🧼🐰',
+          'Don’t mind me... sneaking right past the dining room outside! 😳✨',
+        ],
+        toiletOccupiedStatus: 'A bunny forgot to lock the door on the toilet!! Back to the dining room! 🚽😱',
       },
       enterOfficePrompt: "Press E to Enter Chief's Office 🏛️",
       exitOfficePrompt: "Press E to Leave Chief's Office 🌿",

@@ -31,13 +31,29 @@ interface SavedBatherTransform {
   visible: boolean;
 }
 
+interface KitchenWalkoutState {
+  actor: RabbitActor;
+  activity: BathroomActivity;
+  saved: SavedBatherTransform;
+  phase: 'waiting' | 'walking';
+  waitTimer: number;
+  waypointIndex: number;
+}
+
+const DINING_EXIT_WAYPOINTS: Array<[number, number]> = [
+  [-2.55, 1.45],
+  [-0.95, 2.25],
+  [0.0, 3.25],
+];
+
 /**
  * Manages occasional village rabbits inside the village-center cottage's bathroom:
  * - `'shower'`: taking a foamy shower inside the bathtub
  * - `'toilet'`: using the toilet and forgetting to lock the door!
  *
  * If anyone walks in while a rabbit is using the bathroom, the rabbit panics,
- * hops in shock, and shouts with a cute flustered pastel cloud bubble!
+ * hops in shock, and shouts! When leaving the bathroom back into the dining/kitchen room,
+ * the rabbit steps out of the clock door and walks right past the dining table to exit.
  */
 export class BathroomShowerManager {
   private readonly interior: CottageInterior;
@@ -53,6 +69,7 @@ export class BathroomShowerManager {
   private activeActivity: BathroomActivity = 'shower';
   private savedTransform: SavedBatherTransform | null = null;
   private inBathroomWithBather = false;
+  private walkout: KitchenWalkoutState | null = null;
 
   private screamRepeatTimer = 0;
   private proximityPanicCooldown = 0;
@@ -123,6 +140,10 @@ export class BathroomShowerManager {
     return this.inBathroomWithBather ? this.activeBather : null;
   }
 
+  public getKitchenWalkoutActor(): RabbitActor | null {
+    return this.walkout && this.walkout.phase === 'walking' ? this.walkout.actor : null;
+  }
+
   public updateSchedule(dt: number): void {
     if (this.inBathroomWithBather || this.forcedDevBatherId) return;
     this.scheduleTimer -= dt;
@@ -146,6 +167,7 @@ export class BathroomShowerManager {
     activeActor: RabbitActor,
     busyKitchenActors: RabbitActor[]
   ): boolean {
+    this.cleanupWalkout();
     this.cleanupBather();
     this.inBathroomWithBather = false;
 
@@ -197,7 +219,7 @@ export class BathroomShowerManager {
     if (this.activeActivity === 'shower') {
       // Place the showering bunny inside the bathtub right under the running showerhead!
       chosen.doll.setBathingMode(true);
-      chosen.dialogueCloud.setVerticalOffset(-0.34);
+      chosen.dialogueCloud.setVerticalOffset(-0.08);
       this.interior.setShowerRunning(true);
 
       const tubPos = this.interior.bathSeatPos;
@@ -216,7 +238,7 @@ export class BathroomShowerManager {
     } else {
       // Sitting on the toilet after forgetting to lock the bathroom door!
       chosen.doll.setBathingMode(false);
-      chosen.dialogueCloud.setVerticalOffset(-0.28);
+      chosen.dialogueCloud.setVerticalOffset(-0.12);
       this.interior.setShowerRunning(false);
 
       const toiletPos = this.interior.toiletSeatPos;
@@ -236,8 +258,45 @@ export class BathroomShowerManager {
     return true;
   }
 
-  /** Restores the showering bunny cleanly when the player exits the bathroom or cottage. */
-  public onExitBathroom(): void {
+  /**
+   * Called when the player exits the bathroom (to the kitchen/dining area, or fully out of the cottage).
+   * When returning to the dining/kitchen area after catching a rabbit in the bathroom, the rabbit
+   * finishes up briefly and walks out of the clock door right past the dining table to the front exit!
+   */
+  public onExitBathroom(returningToKitchen = false): void {
+    if (returningToKitchen && this.inBathroomWithBather && this.activeBather && this.savedTransform) {
+      const actor = this.activeBather;
+      const saved = this.savedTransform;
+      const activity = this.activeActivity;
+      actor.doll.setBathingMode(false);
+      actor.doll.setSweating(false);
+      actor.doll.root.visible = false;
+      actor.dialogueCloud.setVerticalOffset(0);
+      actor.dialogueCloud.hideImmediately(0.3);
+
+      this.activeBather = null;
+      this.savedTransform = null;
+      this.inBathroomWithBather = false;
+      this.hopOffset = 0;
+      this.hopVel = 0;
+      this.interior.setShowerRunning(false);
+
+      this.walkout = {
+        actor,
+        activity,
+        saved,
+        phase: 'waiting',
+        waitTimer: 1.8,
+        waypointIndex: 0,
+      };
+      if (!this.forcedDevBatherId) {
+        this.scheduledBatherId = null;
+        this.scheduleTimer = 28 + Math.random() * 20;
+      }
+      return;
+    }
+
+    this.cleanupWalkout();
     this.cleanupBather();
     this.interior.setShowerRunning(false);
     this.inBathroomWithBather = false;
@@ -245,6 +304,86 @@ export class BathroomShowerManager {
     if (!this.forcedDevBatherId && this.scheduledBatherId !== null) {
       this.scheduleTimer = Math.min(this.scheduleTimer, 22 + Math.random() * 14);
     }
+  }
+
+  /** Animates the bathroom rabbit stepping out of the clock door and walking across the dining area to exit! */
+  public updateKitchenWalkout(dt: number, elapsed: number, isNight: boolean): void {
+    const w = this.walkout;
+    if (!w) return;
+
+    if (w.phase === 'waiting') {
+      w.waitTimer -= dt;
+      if (w.waitTimer <= 0) {
+        w.phase = 'walking';
+        w.waypointIndex = 0;
+        w.actor.doll.root.visible = true;
+        w.actor.doll.setSelected(false);
+        w.actor.doll.root.position.copy(this.interior.clockDoorReturnPos);
+        w.actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+        const lines =
+          w.activity === 'toilet'
+            ? t().cottage.bathroomToilet.walkoutLines
+            : t().cottage.bathroomShower.walkoutLines;
+        w.actor.dialogueCloud.showTemporaryLine(pickLine(lines), 4.0);
+      }
+      return;
+    }
+
+    const wp = DINING_EXIT_WAYPOINTS[w.waypointIndex];
+    if (!wp) {
+      this.cleanupWalkout();
+      return;
+    }
+
+    const pos = w.actor.doll.root.position;
+    const dx = wp[0] - pos.x;
+    const dz = wp[1] - pos.z;
+    const dist = Math.hypot(dx, dz);
+    const speed = 2.15;
+
+    if (dist <= 0.22) {
+      w.waypointIndex++;
+      if (w.waypointIndex >= DINING_EXIT_WAYPOINTS.length) {
+        this.cleanupWalkout();
+        return;
+      }
+    } else {
+      const step = Math.min(dist, speed * dt);
+      pos.x += (dx / dist) * step;
+      pos.z += (dz / dist) * step;
+      pos.y = 0;
+      const targetYaw = Math.atan2(dx, dz);
+      const diff = Math.atan2(
+        Math.sin(targetYaw - w.actor.doll.root.rotation.y),
+        Math.cos(targetYaw - w.actor.doll.root.rotation.y)
+      );
+      w.actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+    }
+
+    w.actor.doll.updateAnimation({
+      dt,
+      elapsed,
+      speed,
+      maxSpeed: 3.4,
+      verticalVelocity: 0,
+      isGrounded: true,
+      justLanded: false,
+      expression: w.activity === 'toilet' ? 'blush' : 'happy',
+    });
+    w.actor.dialogueCloud.update(dt, elapsed, false, 0, true, isNight);
+  }
+
+  private cleanupWalkout(): void {
+    if (!this.walkout) return;
+    const { actor, saved } = this.walkout;
+    actor.doll.setBathingMode(false);
+    actor.doll.setSweating(false);
+    actor.dialogueCloud.setVerticalOffset(0);
+    actor.doll.root.position.copy(saved.pos);
+    actor.doll.root.rotation.copy(saved.rot);
+    actor.doll.root.visible = saved.visible;
+    actor.dialogueCloud.hideImmediately(0.4);
+    this.walkout = null;
   }
 
   public updateBathroom(
