@@ -1731,24 +1731,20 @@ body,
   filter: brightness(1.05);
 }
 
+.talk-btn.hidden {
+  display: none;
+}
+
 .talk-btn.gift {
   background: linear-gradient(135deg, #f6b65e, #e58355);
   color: #ffffff;
   box-shadow: 0 3px 10px rgba(229, 131, 85, 0.34);
 }
 
-.talk-btn.gift.hidden {
-  display: none;
-}
-
 .talk-btn.bother {
   background: linear-gradient(135deg, #ff9d5c, #f06d5d);
   color: #ffffff;
   box-shadow: 0 3px 10px rgba(240, 109, 93, 0.36);
-}
-
-.talk-btn.bother.hidden {
-  display: none;
 }
 
 .talk-btn.secondary {
