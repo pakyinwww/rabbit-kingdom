@@ -192,6 +192,7 @@ function buildV3TaggedCantonese(rawText, profile) {
 function collectDialogueLines(targetRabbits, locale = 'zh-TW') {
   const dialoguesMod = loadTsModule('src/i18n/dialogues.ts');
   const founderMod = loadTsModule('src/i18n/founderWangDialogues.ts');
+  const translationsMod = loadTsModule('src/i18n/translations.ts');
 
   const {
     PAIR_DIALOGUES,
@@ -202,6 +203,7 @@ function collectDialogueLines(targetRabbits, locale = 'zh-TW') {
     normalizeLine,
   } = dialoguesMod;
   const { FOUNDER_WANG_DIALOGUES, normalizeFounderLine } = founderMod;
+  const tr = translationsMod.TRANSLATIONS[locale];
 
   const targetSet = new Set(targetRabbits);
   const seen = new Map(); // key -> { rabbitId, locale, text, source }
@@ -231,6 +233,9 @@ function collectDialogueLines(targetRabbits, locale = 'zh-TW') {
         if (line.speaker === 'npc') addLine(npcId, line.text, source);
         else if (playerId) addLine(playerId, line.text, source);
       }
+    }
+    if (script.farewellCloud) {
+      addLine(npcId, script.farewellCloud, `${source}:farewell`);
     }
   }
 
@@ -281,6 +286,25 @@ function collectDialogueLines(targetRabbits, locale = 'zh-TW') {
           }
         }
       });
+    }
+  }
+
+  // 4. Character-specific floating speech clouds in translations.ts
+  if (tr) {
+    const cloudPools = [
+      ['rabbitLines', tr.rabbitLines],
+      ['kitchenDinerLines', tr.cottage?.kitchenDinerLines],
+      ['photoPoseLines', tr.photo?.rabbitPoseLines],
+      ['photoSnapLines', tr.photo?.rabbitSnapLines],
+    ];
+    for (const [poolName, pool] of cloudPools) {
+      if (!pool) continue;
+      for (const rabbitId of targetRabbits) {
+        const lines = pool[rabbitId] ?? [];
+        for (const text of lines) {
+          addLine(rabbitId, text, `cloud:${poolName}:${rabbitId}`);
+        }
+      }
     }
   }
 
@@ -446,9 +470,6 @@ async function main() {
       console.log(
         `[${completed}/${plan.length}] ${job.profile.displayName} (${(audioBuf.length / 1024).toFixed(1)} KB): ${job.ttsText}`
       );
-      if (generatedCount % 10 === 0) {
-        writeManifest(manifest);
-      }
     }
   }
 

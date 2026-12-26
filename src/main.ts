@@ -1182,6 +1182,15 @@ function init(): void {
     });
   }
 
+  function tryPlayCloudTts(actor: RabbitActor, text: string): void {
+    if (dialogueBox.isOpen()) return;
+    const player = rabbits[activeIndex];
+    const dist = isIndoors
+      ? 0
+      : actor.doll.root.position.distanceTo(player.doll.root.position);
+    voiceTtsSystem.playCloudLine(actor.doll.config.id, getLocale(), text, dist);
+  }
+
   function recordVisibleDialogueClouds(): void {
     for (let i = 0; i < rabbits.length; i++) {
       const actor = rabbits[i];
@@ -1201,6 +1210,7 @@ function init(): void {
         const line = actor.dialogueCloud.consumeUnloggedLine();
         if (line) {
           logRabbitSpeech(actor, line, 'cloud');
+          tryPlayCloudTts(actor, line);
         }
       }
     }
@@ -1256,6 +1266,7 @@ function init(): void {
         const line = pest.dialogueCloud.consumeUnloggedLine();
         if (line) {
           logRabbitSpeech(pest, line, 'cloud');
+          tryPlayCloudTts(pest, line);
         }
       }
       for (const comp of founderIndoor.getExtraKitchenCompanionActors()) {
@@ -1263,6 +1274,7 @@ function init(): void {
           const line = comp.dialogueCloud.consumeUnloggedLine();
           if (line) {
             logRabbitSpeech(comp, line, 'cloud');
+            tryPlayCloudTts(comp, line);
           }
         }
       }

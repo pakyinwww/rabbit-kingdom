@@ -3,6 +3,10 @@ import { TTS_MANIFEST } from '../data/ttsManifest';
 
 const VOICE_TTS_ENABLED_STORAGE_KEY = 'rabbit-kingdom:voice-tts-enabled';
 const VOICE_TTS_VOLUME = 0.92;
+const CLOUD_TTS_MAX_VOLUME = 0.78;
+const CLOUD_TTS_MIN_VOLUME = 0.26;
+const CLOUD_TTS_NEAR_DISTANCE = 5;
+const CLOUD_TTS_MAX_DISTANCE = 14;
 
 function loadInitialVoiceTtsEnabled(): boolean {
   try {
@@ -50,6 +54,10 @@ export class VoiceTtsSystem {
     return this.enabled;
   }
 
+  public isPlaying(): boolean {
+    return Boolean(this.currentAudio && !this.currentAudio.paused && !this.currentAudio.ended);
+  }
+
   public stop(): void {
     if (!this.currentAudio) return;
     try {
@@ -61,10 +69,7 @@ export class VoiceTtsSystem {
     this.currentAudio = null;
   }
 
-  public playLine(rabbitId: string, locale: Locale, text: string): boolean {
-    this.stop();
-    if (!this.enabled || document.hidden) return false;
-
+  private playWithVolume(rabbitId: string, locale: Locale, text: string, volume: number): boolean {
     const key = `${rabbitId}|${locale}|${text}`;
     const relPath = TTS_MANIFEST[key];
     if (!relPath) return false;
@@ -76,12 +81,11 @@ export class VoiceTtsSystem {
     if (!audio) {
       audio = new Audio(url);
       audio.preload = 'auto';
-      audio.volume = VOICE_TTS_VOLUME;
       this.audioCache.set(url, audio);
     } else {
       audio.currentTime = 0;
-      audio.volume = VOICE_TTS_VOLUME;
     }
+    audio.volume = Math.max(0, Math.min(1, volume));
 
     this.currentAudio = audio;
     const playPromise = audio.play();
@@ -91,5 +95,32 @@ export class VoiceTtsSystem {
       });
     }
     return true;
+  }
+
+  public playLine(rabbitId: string, locale: Locale, text: string): boolean {
+    this.stop();
+    if (!this.enabled || document.hidden) return false;
+    return this.playWithVolume(rabbitId, locale, text, VOICE_TTS_VOLUME);
+  }
+
+  public playCloudLine(
+    rabbitId: string,
+    locale: Locale,
+    text: string,
+    distanceToPlayer: number
+  ): boolean {
+    if (!this.enabled || document.hidden || this.isPlaying()) return false;
+    if (distanceToPlayer > CLOUD_TTS_MAX_DISTANCE) return false;
+
+    const t = Math.max(
+      0,
+      Math.min(
+        1,
+        (distanceToPlayer - CLOUD_TTS_NEAR_DISTANCE) /
+          (CLOUD_TTS_MAX_DISTANCE - CLOUD_TTS_NEAR_DISTANCE)
+      )
+    );
+    const volume = CLOUD_TTS_MAX_VOLUME + (CLOUD_TTS_MIN_VOLUME - CLOUD_TTS_MAX_VOLUME) * t;
+    return this.playWithVolume(rabbitId, locale, text, volume);
   }
 }
