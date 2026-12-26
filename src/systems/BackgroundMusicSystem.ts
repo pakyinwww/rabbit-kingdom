@@ -1,8 +1,21 @@
 import dayOutdoorBgmUrl from '../assets/audio/day-outdoor-bgm.mp3?url';
 import nightOutdoorBgmUrl from '../assets/audio/night-outdoor-bgm.mp3?url';
 import proposalBgmUrl from '../assets/audio/proposal-bgm.mp3?url';
+import dojoRaidBgmUrl from '../assets/audio/dojo-raid-bgm.mp3?url';
+import cozyIndoorBgmUrl from '../assets/audio/cozy-indoor-bgm.mp3?url';
+import chapelBgmUrl from '../assets/audio/chapel-bgm.mp3?url';
+import gymBgmUrl from '../assets/audio/gym-bgm.mp3?url';
+import officeBgmUrl from '../assets/audio/office-bgm.mp3?url';
 
-export type BgmTrackId = 'dayOutdoor' | 'nightOutdoor' | 'proposal';
+export type BgmTrackId =
+  | 'dayOutdoor'
+  | 'nightOutdoor'
+  | 'proposal'
+  | 'dojoRaid'
+  | 'cozyIndoor'
+  | 'chapel'
+  | 'gym'
+  | 'office';
 
 const BGM_ENABLED_STORAGE_KEY = 'rabbit-kingdom:bgm-enabled';
 const MAX_BGM_VOLUME = 0.45;
@@ -13,6 +26,11 @@ const TRACK_URLS: Record<BgmTrackId, string> = {
   dayOutdoor: dayOutdoorBgmUrl,
   nightOutdoor: nightOutdoorBgmUrl,
   proposal: proposalBgmUrl,
+  dojoRaid: dojoRaidBgmUrl,
+  cozyIndoor: cozyIndoorBgmUrl,
+  chapel: chapelBgmUrl,
+  gym: gymBgmUrl,
+  office: officeBgmUrl,
 };
 
 interface TrackState {
@@ -39,9 +57,14 @@ export class BackgroundMusicSystem {
   constructor() {
     this.enabled = loadInitialBgmEnabled();
     this.tracks = {
-      dayOutdoor: this.createTrack(TRACK_URLS.dayOutdoor),
-      nightOutdoor: this.createTrack(TRACK_URLS.nightOutdoor),
-      proposal: this.createTrack(TRACK_URLS.proposal),
+      dayOutdoor: this.createTrack(TRACK_URLS.dayOutdoor, 'auto'),
+      nightOutdoor: this.createTrack(TRACK_URLS.nightOutdoor, 'auto'),
+      proposal: this.createTrack(TRACK_URLS.proposal, 'none'),
+      dojoRaid: this.createTrack(TRACK_URLS.dojoRaid, 'none'),
+      cozyIndoor: this.createTrack(TRACK_URLS.cozyIndoor, 'none'),
+      chapel: this.createTrack(TRACK_URLS.chapel, 'none'),
+      gym: this.createTrack(TRACK_URLS.gym, 'none'),
+      office: this.createTrack(TRACK_URLS.office, 'none'),
     };
 
     const unlockHandler = (): void => {
@@ -72,10 +95,10 @@ export class BackgroundMusicSystem {
     });
   }
 
-  private createTrack(url: string): TrackState {
+  private createTrack(url: string, preload: 'auto' | 'metadata' | 'none' = 'none'): TrackState {
     const audio = new Audio(url);
     audio.loop = true;
-    audio.preload = 'auto';
+    audio.preload = preload;
     audio.volume = 0;
     return {
       audio,
@@ -121,15 +144,18 @@ export class BackgroundMusicSystem {
     const prevDesired = this.desiredTrack;
     this.desiredTrack = desiredTrack;
 
-    // Always start the proposal movie soundtrack from the beginning when entering it
-    if (desiredTrack === 'proposal' && prevDesired !== 'proposal') {
-      const proposalTrack = this.tracks.proposal;
+    // Always start movie soundtracks from the beginning when entering them
+    if (
+      (desiredTrack === 'proposal' || desiredTrack === 'dojoRaid') &&
+      prevDesired !== desiredTrack
+    ) {
+      const movieTrack = this.tracks[desiredTrack];
       try {
-        proposalTrack.audio.currentTime = 0;
+        movieTrack.audio.currentTime = 0;
       } catch {
         // ignore if audio metadata is not loaded yet
       }
-      proposalTrack.volume = 0;
+      movieTrack.volume = 0;
     }
 
     const activeId = this.enabled && !document.hidden ? desiredTrack : null;

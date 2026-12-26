@@ -114,7 +114,7 @@ import {
   QUALITY_STORAGE_KEY,
   type QualityPreset,
 } from './config/performance';
-import { BackgroundMusicSystem } from './systems/BackgroundMusicSystem';
+import { BackgroundMusicSystem, type BgmTrackId } from './systems/BackgroundMusicSystem';
 
 const TIME_MODE_STORAGE_KEY = 'rabbit-kingdom-time-mode';
 
@@ -608,6 +608,13 @@ function init(): void {
   const actionPadVisibleBtn = document.getElementById('action-pad-visible-btn') as HTMLButtonElement;
   const actionPadSlotListEl = document.getElementById('action-pad-slot-list') as HTMLElement;
   const settingsActionPadHintEl = document.getElementById('settings-action-pad-hint') as HTMLElement;
+  const settingsResetAllLabelEl = document.getElementById('settings-reset-all-label') as HTMLElement;
+  const settingsResetAllBtn = document.getElementById('settings-reset-all-btn') as HTMLButtonElement;
+  const settingsResetConfirmEl = document.getElementById('settings-reset-confirm') as HTMLElement;
+  const settingsResetConfirmTextEl = document.getElementById('settings-reset-confirm-text') as HTMLElement;
+  const settingsResetConfirmBtn = document.getElementById('settings-reset-confirm-btn') as HTMLButtonElement;
+  const settingsResetCancelBtn = document.getElementById('settings-reset-cancel-btn') as HTMLButtonElement;
+  const settingsResetAllHintEl = document.getElementById('settings-reset-all-hint') as HTMLElement;
   const actionSlotLabelEls: Record<ActionPadSlotId, HTMLElement> = {
     main: document.getElementById('action-slot-label-main') as HTMLElement,
     toe1: document.getElementById('action-slot-label-toe1') as HTMLElement,
@@ -8891,6 +8898,12 @@ function init(): void {
     actionPadVisibleBtn.setAttribute('aria-pressed', String(actionPadVisible));
     actionPadSlotListEl.classList.toggle('is-dimmed', !actionPadVisible);
     settingsActionPadHintEl.textContent = tr.settings.actionPadHint;
+    settingsResetAllLabelEl.textContent = tr.settings.resetAllLabel;
+    settingsResetAllBtn.textContent = tr.settings.resetAllBtn;
+    settingsResetConfirmTextEl.textContent = tr.settings.resetAllConfirmText;
+    settingsResetConfirmBtn.textContent = tr.settings.resetAllConfirmBtn;
+    settingsResetCancelBtn.textContent = tr.settings.resetAllCancelBtn;
+    settingsResetAllHintEl.textContent = tr.settings.resetAllHint;
 
     const slotLabelMap: Record<ActionPadSlotId, string> = {
       main: tr.settings.actionSlotMain,
@@ -8969,13 +8982,64 @@ function init(): void {
     updateSettingsHud();
   }
 
+  function setResetAllConfirmOpen(open: boolean): void {
+    settingsResetConfirmEl.classList.toggle('hidden', !open);
+    settingsResetAllBtn.classList.toggle('hidden', open);
+  }
+
+  function clearAllCookiesAndStorage(): void {
+    try {
+      const cookies = document.cookie ? document.cookie.split(';') : [];
+      const hostParts = window.location.hostname.split('.');
+      const pathParts = window.location.pathname.split('/').filter(Boolean);
+      const paths = ['/'];
+      let currentPath = '';
+      for (const segment of pathParts) {
+        currentPath += `/${segment}`;
+        paths.push(currentPath);
+      }
+      const domains: Array<string | null> = [null];
+      if (window.location.hostname) {
+        domains.push(window.location.hostname);
+        for (let i = 0; i < hostParts.length - 1; i++) {
+          domains.push(`.${hostParts.slice(i).join('.')}`);
+        }
+      }
+      for (const rawCookie of cookies) {
+        const eqIdx = rawCookie.indexOf('=');
+        const name = (eqIdx >= 0 ? rawCookie.slice(0, eqIdx) : rawCookie).trim();
+        if (!name) continue;
+        for (const path of paths) {
+          for (const domain of domains) {
+            const domainAttr = domain ? `; domain=${domain}` : '';
+            document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0; path=${path}${domainAttr}`;
+          }
+        }
+      }
+    } catch {
+      // ignore cookie errors
+    }
+    try {
+      window.localStorage.clear();
+    } catch {
+      // ignore storage errors
+    }
+    try {
+      window.sessionStorage.clear();
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   function openSettingsModal(): void {
     closeGiftPicker();
+    setResetAllConfirmOpen(false);
     settingsModalEl.classList.remove('hidden');
     updateSettingsHud();
   }
 
   function closeSettingsModal(): void {
+    setResetAllConfirmOpen(false);
     settingsModalEl.classList.add('hidden');
     updateSettingsHud();
   }
@@ -9109,6 +9173,19 @@ function init(): void {
 
   actionPadResetBtn.addEventListener('click', () => {
     applyActionPadConfig({ ...DEFAULT_ACTION_PAD_CONFIG });
+  });
+
+  settingsResetAllBtn.addEventListener('click', () => {
+    setResetAllConfirmOpen(true);
+  });
+
+  settingsResetCancelBtn.addEventListener('click', () => {
+    setResetAllConfirmOpen(false);
+  });
+
+  settingsResetConfirmBtn.addEventListener('click', () => {
+    clearAllCookiesAndStorage();
+    window.location.reload();
   });
 
   for (const slotId of ACTION_PAD_SLOTS) {
@@ -9686,16 +9763,25 @@ function init(): void {
 
     const activeActor = rabbits[activeIndex];
     const isNight = activeTimeOfDay === 'night';
-    bgmSystem.update(
-      dt,
+    const desiredBgmTrack: BgmTrackId =
       ferrisProposal.phase !== 'idle'
         ? 'proposal'
-        : isIndoors
-          ? null
-          : isNight
-            ? 'nightOutdoor'
-            : 'dayOutdoor'
-    );
+        : dojoRaidEvent.isActive()
+          ? 'dojoRaid'
+          : isWeddingPhotoActive
+            ? 'chapel'
+            : isIndoors
+              ? currentIndoorKind === 'chapel'
+                ? 'chapel'
+                : currentIndoorKind === 'gym'
+                  ? 'gym'
+                  : currentIndoorKind === 'office'
+                    ? 'office'
+                    : 'cozyIndoor'
+              : isNight
+                ? 'nightOutdoor'
+                : 'dayOutdoor';
+    bgmSystem.update(dt, desiredBgmTrack);
 
     // Advance post-dismount collision immunity timers & sync night-time gear for all bunnies
     for (const r of rabbits) {
