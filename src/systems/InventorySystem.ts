@@ -276,14 +276,20 @@ export class InventorySystem {
     return def;
   }
 
-  /** Transfers 1 item from one rabbit (backpack or an equipped slot) into another rabbit's backpack. */
+  /**
+   * Transfers 1 item from one rabbit (backpack or an equipped slot) to another rabbit.
+   * When `autoEquip` is true and the item is equipment, the recipient immediately puts it on
+   * (returning any previously worn item in that slot into the recipient's backpack).
+   */
   public giftItem(
     fromRabbitId: string,
     toRabbitId: string,
     itemId: string,
-    fromSlot?: EquipmentSlot
+    fromSlot?: EquipmentSlot,
+    autoEquip = false
   ): boolean {
-    if (fromRabbitId === toRabbitId || !ITEMS[itemId]) return false;
+    const def = ITEMS[itemId];
+    if (fromRabbitId === toRabbitId || !def) return false;
     const fromState = this.getState(fromRabbitId);
 
     if (fromSlot) {
@@ -299,9 +305,19 @@ export class InventorySystem {
     }
 
     const toState = this.getState(toRabbitId);
-    const toEntry = toState.backpack.find((e) => e.itemId === itemId);
-    if (toEntry) toEntry.count += 1;
-    else toState.backpack.push({ itemId, count: 1 });
+    if (autoEquip && def.category === 'equipment' && def.slot) {
+      const prevId = toState.equipped[def.slot];
+      if (prevId && ITEMS[prevId]) {
+        const prevEntry = toState.backpack.find((e) => e.itemId === prevId);
+        if (prevEntry) prevEntry.count += 1;
+        else toState.backpack.push({ itemId: prevId, count: 1 });
+      }
+      toState.equipped[def.slot] = itemId;
+    } else {
+      const toEntry = toState.backpack.find((e) => e.itemId === itemId);
+      if (toEntry) toEntry.count += 1;
+      else toState.backpack.push({ itemId, count: 1 });
+    }
 
     this.emitChange(fromRabbitId);
     this.emitChange(toRabbitId);

@@ -37,6 +37,7 @@ export interface DialogueBoxCallbacks {
   onLineShown?: (speaker: RabbitActor, text: string) => void;
   onChoicePicked?: (player: RabbitActor, text: string) => void;
   onClose?: (npc: RabbitActor, farewellCloud?: string) => void;
+  onGiftRequested?: (npc: RabbitActor) => void;
   onFounderReact?: (kicked: boolean) => void;
   onFounderLineShown?: (text: string) => void;
   onFounderClose?: (farewellCloud?: string) => void;
@@ -48,6 +49,7 @@ export class DialogueBox {
   private readonly swatchEl: HTMLElement;
   private readonly speakerNameEl: HTMLElement;
   private readonly pairBadgeEl: HTMLElement;
+  private readonly giftBtn: HTMLButtonElement | null;
   private readonly closeBtn: HTMLButtonElement;
   private readonly textEl: HTMLElement;
   private readonly hintEl: HTMLElement;
@@ -89,10 +91,19 @@ export class DialogueBox {
     this.swatchEl = document.getElementById('dialogue-swatch') as HTMLElement;
     this.speakerNameEl = document.getElementById('dialogue-speaker-name') as HTMLElement;
     this.pairBadgeEl = document.getElementById('dialogue-pair-badge') as HTMLElement;
+    this.giftBtn = document.getElementById('dialogue-gift-btn') as HTMLButtonElement | null;
     this.closeBtn = document.getElementById('dialogue-close-btn') as HTMLButtonElement;
     this.textEl = document.getElementById('dialogue-text') as HTMLElement;
     this.hintEl = document.getElementById('dialogue-hint') as HTMLElement;
     this.choicesEl = document.getElementById('dialogue-choices') as HTMLElement;
+
+    this.giftBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this.mode !== 'standard' || !this.npc) return;
+      const target = this.npc;
+      this.close(true);
+      this.callbacks.onGiftRequested?.(target);
+    });
 
     this.closeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -100,7 +111,11 @@ export class DialogueBox {
     });
 
     this.cardEl.addEventListener('click', (e) => {
-      if ((e.target as HTMLElement).closest('.dialogue-choice-btn, .dialogue-close-btn')) {
+      if (
+        (e.target as HTMLElement).closest(
+          '.dialogue-choice-btn, .dialogue-close-btn, .dialogue-gift-btn'
+        )
+      ) {
         return;
       }
       this.advance();
@@ -181,8 +196,16 @@ export class DialogueBox {
     this.currentChatIndex = this.pickNextChatIndex(key);
 
     this.loadScript(this.currentChatIndex);
+    this.syncGiftBtnVisibility();
     this.rootEl.classList.remove('hidden');
     this.callbacks.onNpcReact?.(npc);
+  }
+
+  private syncGiftBtnVisibility(): void {
+    if (!this.giftBtn) return;
+    const canGift = this.mode === 'standard' && this.npc !== null && Boolean(this.callbacks.onGiftRequested);
+    this.giftBtn.textContent = t().talk.dialogueGiftBtn;
+    this.giftBtn.classList.toggle('hidden', !canGift);
   }
 
   private pickNextFounderChatIndex(key: string): number {
@@ -228,6 +251,7 @@ export class DialogueBox {
     this.currentChatIndex = this.pickNextFounderChatIndex(key);
 
     this.loadFounderScript(this.currentChatIndex);
+    this.syncGiftBtnVisibility();
     this.rootEl.classList.remove('hidden');
     this.callbacks.onFounderReact?.(false);
   }
@@ -306,6 +330,7 @@ export class DialogueBox {
     this.closeBtn.title = t().talk.escHint;
 
     this.showCurrentLine();
+    this.syncGiftBtnVisibility();
     this.rootEl.classList.remove('hidden');
     this.callbacks.onNpcReact?.(chief);
   }
@@ -346,7 +371,7 @@ export class DialogueBox {
     if (this.mode === 'founderWang' && line.speaker !== 'player') {
       this.speakerNameEl.textContent = tr.founderPatrol.founderName;
       this.swatchEl.style.background = '#f5c71a';
-      this.swatchEl.style.setProperty('--shirt-color', '#4b8ca4');
+      this.swatchEl.style.setProperty('--shirt-color', '#22262e');
       this.cardEl.classList.remove('player-speaking');
     } else {
       const speakerActor = line.speaker === 'player' ? this.player : this.npc!;
@@ -735,6 +760,7 @@ export class DialogueBox {
     this.pairBadgeEl.textContent = t().talk.pairBadge;
     this.pairBadgeEl.classList.toggle('hidden', !isPairSpecial);
     this.closeBtn.title = t().talk.escHint;
+    this.syncGiftBtnVisibility();
 
     if (this.phase === 'opening' || this.phase === 'choices') {
       const openings = getScriptOpenings(script);
@@ -884,10 +910,10 @@ export class DialogueBox {
     }
   }
 
-  public close(): void {
+  public close(suppressFarewell = false): void {
     if (!this.isOpen()) return;
     if (this.mode === 'founderWang') {
-      const farewell = this.founderScript?.farewellCloud;
+      const farewell = suppressFarewell ? undefined : this.founderScript?.farewellCloud;
       this.mode = 'standard';
       this.player = null;
       this.npc = null;
@@ -896,12 +922,13 @@ export class DialogueBox {
       this.lines = [];
       this.rootEl.classList.add('hidden');
       this.choicesEl.innerHTML = '';
+      this.syncGiftBtnVisibility();
       this.callbacks.onFounderClose?.(farewell);
       return;
     }
     const finishedNpc = this.npc!;
-    let farewell = this.script?.farewellCloud;
-    if (this.mode === 'chiefOffice') {
+    let farewell = suppressFarewell ? undefined : this.script?.farewellCloud;
+    if (!suppressFarewell && this.mode === 'chiefOffice') {
       const clouds = this.getOfficePack().farewellClouds;
       if (clouds.length > 0) {
         farewell = clouds[this.officeFarewellIndex % clouds.length];
@@ -918,6 +945,7 @@ export class DialogueBox {
     this.lines = [];
     this.rootEl.classList.add('hidden');
     this.choicesEl.innerHTML = '';
+    this.syncGiftBtnVisibility();
 
     this.callbacks.onClose?.(finishedNpc, farewell);
   }

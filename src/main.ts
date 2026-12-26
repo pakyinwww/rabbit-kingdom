@@ -79,6 +79,7 @@ import {
 import { DialogueBox } from './ui/DialogueBox';
 import { DialogueLog, type DialogueLogKind } from './ui/DialogueLog';
 import { BackpackModal } from './ui/BackpackModal';
+import { GiftPicker } from './ui/GiftPicker';
 import { SeatedChatterSystem, type SeatedGroup } from './systems/SeatedChatterSystem';
 import {
   getDoorRoomId,
@@ -332,7 +333,7 @@ function init(): void {
 
   function tryBotherFounderWithHands(): boolean {
     const player = rabbits[activeIndex];
-    if (dialogueBox.isOpen() || isWeddingPhotoActive) return false;
+    if (dialogueBox.isOpen() || isGiftPickerOpen() || isWeddingPhotoActive) return false;
     if (isIndoors) {
       if (
         currentIndoorKind === 'cottage' &&
@@ -380,7 +381,7 @@ function init(): void {
 
   function triggerPlayerShove(): void {
     const player = rabbits[activeIndex];
-    if (dialogueBox.isOpen() || isWeddingPhotoActive) return;
+    if (dialogueBox.isOpen() || isGiftPickerOpen() || isWeddingPhotoActive) return;
     if (isIndoors) {
       tryBotherFounderWithHands();
       return;
@@ -439,7 +440,7 @@ function init(): void {
 
   const mobileControls = new MobileControls({
     onHopOrHonk: () => {
-      if (dialogueBox.isOpen() || isPolaroidOpen() || isSettingsOpen()) return;
+      if (dialogueBox.isOpen() || isGiftPickerOpen() || isPolaroidOpen() || isSettingsOpen()) return;
       if (isWeddingPhotoActive) {
         snapWeddingPhoto();
       } else if (isDriving || isBiking || playerBusRole === 'driver') {
@@ -451,6 +452,7 @@ function init(): void {
     onToggleHelicopter: () => {
       if (
         !dialogueBox.isOpen() &&
+        !isGiftPickerOpen() &&
         !isPolaroidOpen() &&
         !isSettingsOpen() &&
         !isWeddingPhotoActive &&
@@ -465,6 +467,7 @@ function init(): void {
     onKungFu: () => {
       if (
         !dialogueBox.isOpen() &&
+        !isGiftPickerOpen() &&
         !isPolaroidOpen() &&
         !isSettingsOpen() &&
         !isWeddingPhotoActive &&
@@ -621,6 +624,7 @@ function init(): void {
   const talkPromptEl = document.getElementById('talk-prompt') as HTMLElement;
   const talkActionBtn = document.getElementById('talk-action-btn') as HTMLButtonElement;
   const talkBotherBtn = document.getElementById('talk-bother-btn') as HTMLButtonElement;
+  const talkGiftBtn = document.getElementById('talk-gift-btn') as HTMLButtonElement;
   const talkSwitchBtn = document.getElementById('talk-switch-btn') as HTMLButtonElement;
   const photoPromptEl = document.getElementById('photo-prompt') as HTMLElement;
   const photoToggleBtn = document.getElementById('photo-toggle-btn') as HTMLButtonElement;
@@ -1205,6 +1209,9 @@ function init(): void {
         npc.dialogueCloud.showTemporaryLine(farewellCloud, 4.2);
       }
     },
+    onGiftRequested: (npc) => {
+      startGiftingTo(npc);
+    },
     onFounderReact: (kicked) => {
       if (isIndoors && founderIndoor.isPlayerInSameRoom()) {
         founderIndoor.reactToPlayerChat(kicked);
@@ -1250,9 +1257,12 @@ function init(): void {
       if (nearTalkRabbit) {
         const localizedName =
           tr.rabbitNames[nearTalkRabbit.doll.config.id] ?? nearTalkRabbit.doll.config.name;
+        talkGiftBtn.textContent = `${tr.talk.giftPrefix}${localizedName}${tr.talk.giftSuffix}`;
+        talkGiftBtn.classList.remove('hidden');
         talkSwitchBtn.textContent = `${tr.talk.switchPrefix}${localizedName}${tr.talk.switchSuffix}`;
         talkSwitchBtn.classList.remove('hidden');
       } else {
+        talkGiftBtn.classList.add('hidden');
         talkSwitchBtn.classList.add('hidden');
       }
       return;
@@ -1262,12 +1272,14 @@ function init(): void {
     const localizedName =
       tr.rabbitNames[nearTalkRabbit.doll.config.id] ?? nearTalkRabbit.doll.config.name;
     talkActionBtn.textContent = `${tr.talk.promptPrefix}${localizedName}${tr.talk.promptSuffix}`;
+    talkGiftBtn.textContent = `${tr.talk.giftPrefix}${localizedName}${tr.talk.giftSuffix}`;
+    talkGiftBtn.classList.remove('hidden');
     talkSwitchBtn.textContent = `${tr.talk.switchPrefix}${localizedName}${tr.talk.switchSuffix}`;
     talkSwitchBtn.classList.remove('hidden');
   }
 
   function canPlayerStartTalk(): boolean {
-    if (dialogueBox.isOpen() || isWeddingPhotoActive) return false;
+    if (dialogueBox.isOpen() || isGiftPickerOpen() || isWeddingPhotoActive) return false;
     const player = rabbits[activeIndex];
     return !(
       isIndoors ||
@@ -1395,6 +1407,7 @@ function init(): void {
     if (
       isIndoors ||
       dialogueBox.isOpen() ||
+      isGiftPickerOpen() ||
       isWeddingPhotoActive ||
       isPolaroidOpen() ||
       isSettingsOpen() ||
@@ -1412,6 +1425,7 @@ function init(): void {
   talkBotherBtn.addEventListener('click', () => {
     tryBotherFounderWithHands();
   });
+  talkGiftBtn.addEventListener('click', () => startGiftingTo(nearTalkRabbit));
   talkSwitchBtn.addEventListener('click', switchToNearestRabbit);
 
   let isIndoors = false;
@@ -2147,6 +2161,7 @@ function init(): void {
     if (isIndoors) return;
     exitWeddingPhoto();
     dialogueBox.close();
+    closeGiftPicker();
     exitCar(true);
     exitBike(true);
     exitBus(true);
@@ -3088,6 +3103,8 @@ function init(): void {
       !actor.isWalkingToIndoorDoor &&
       !actor.photoPoseActive &&
       !actor.talkingToPlayer &&
+      !actor.giftingWithPlayer &&
+      actor.giftReactionTimer <= 0 &&
       actor.interactionMode === 'none' &&
       !actor.inRingMatch &&
       actor.bbqState === 'none' &&
@@ -3115,6 +3132,8 @@ function init(): void {
       !actor.isWalkingToIndoorDoor &&
       !actor.photoPoseActive &&
       !actor.talkingToPlayer &&
+      !actor.giftingWithPlayer &&
+      actor.giftReactionTimer <= 0 &&
       actor.interactionMode === 'none' &&
       !actor.inRingMatch &&
       !actor.isNpcDriving &&
@@ -3141,6 +3160,8 @@ function init(): void {
       !heartieActor.isWalkingToIndoorDoor &&
       !heartieActor.photoPoseActive &&
       !heartieActor.talkingToPlayer &&
+      !heartieActor.giftingWithPlayer &&
+      heartieActor.giftReactionTimer <= 0 &&
       heartieActor.interactionMode === 'none' &&
       !heartieActor.inRingMatch &&
       heartieActor.bbqState === 'none' &&
@@ -3165,6 +3186,8 @@ function init(): void {
       !actor.photoPoseActive &&
       !actor.chapelDutyActive &&
       !actor.talkingToPlayer &&
+      !actor.giftingWithPlayer &&
+      actor.giftReactionTimer <= 0 &&
       actor.interactionMode === 'none' &&
       !actor.inRingMatch &&
       actor.bbqState === 'none' &&
@@ -4519,6 +4542,7 @@ function init(): void {
   function startDojoRaid(): void {
     if (dojoRaidEvent.isActive() || isProposalCinematicActive() || isIndoors) return;
     if (dialogueBox.isOpen()) dialogueBox.close();
+    closeGiftPicker();
     if (isWeddingPhotoActive) exitWeddingPhoto();
     if (ferrisProposal.phase !== 'idle') cancelFerrisProposal(false);
     catwalkEvent.cancelAll();
@@ -6129,6 +6153,8 @@ function init(): void {
         r.staysAtHome ||
         r.mulledWineState !== 'none' ||
         r.talkingToPlayer ||
+        r.giftingWithPlayer ||
+        r.giftReactionTimer > 0 ||
         r.photoPoseActive ||
         r.inRingMatch ||
         r.isNpcDriving ||
@@ -7455,6 +7481,8 @@ function init(): void {
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.talkingToPlayer ||
+        r.giftingWithPlayer ||
+        r.giftReactionTimer > 0 ||
         r.photoPoseActive ||
         r.isNpcDriving ||
         r.isNpcBiking ||
@@ -7845,6 +7873,10 @@ function init(): void {
     if (index < 0 || index >= rabbits.length) return;
     exitWeddingPhoto();
     dialogueBox.close();
+    closeGiftPicker();
+    rabbits[index].giftingWithPlayer = false;
+    rabbits[index].giftReactionTimer = 0;
+    rabbits[index].giftReactionHopTimer = 0;
     if (isIndoors) {
       exitCottage();
     }
@@ -8281,53 +8313,154 @@ function init(): void {
       }
     },
     onGiftItem: (fromRabbitId, toRabbitId, itemId, fromSlot?: EquipmentSlot) => {
-      if (!inventory.giftItem(fromRabbitId, toRabbitId, itemId, fromSlot)) return;
-      const fromActor = rabbits.find((r) => r.doll.config.id === fromRabbitId);
-      const toActor = rabbits.find((r) => r.doll.config.id === toRabbitId);
-      const locale = getLocale();
-      const tr = t().inventory;
-      const def = getItemDef(itemId);
-      if (fromActor) {
-        if (fromActor === rabbits[activeIndex]) {
-          showPlayerBbqBubble(`${tr.giftedBubble} (${getItemName(itemId, locale)})`, 3.4);
-        } else {
-          fromActor.dialogueCloud.showTemporaryLine(
-            `${tr.giftedBubble} (${getItemName(itemId, locale)})`,
-            3.4
-          );
-        }
-      }
-      if (toActor) {
-        const canEatGift =
-          def?.category === 'consumable' &&
-          toActor.bbqState === 'none' &&
-          toActor.pondState === 'none' &&
-          toActor.parkState === 'none' &&
-          toActor.mulledWineState === 'none' &&
-          toActor.plazaBenchState === 'none' &&
-          !toActor.isNpcDriving &&
-          !toActor.isNpcBiking &&
-          !toActor.isOnBus &&
-          !toActor.isOnFerrisWheel &&
-          !toActor.inRingMatch &&
-          toActor.knockedDownTimer <= 0;
-        if (canEatGift) {
-          backpackModal.close();
-          startRabbitSnackEat(toActor, itemId, 4.0);
-        } else if (toActor.isGrounded) {
-          toActor.verticalVelocity = 3.5;
-          toActor.isGrounded = false;
-        }
-        const reaction =
-          def?.giftReaction?.[locale] ??
-          tr.receivedGiftLines[Math.floor(Math.random() * tr.receivedGiftLines.length)];
-        toActor.dialogueCloud.showTemporaryLine(reaction, 4.2);
-      }
+      performGiftItem(fromRabbitId, toRabbitId, itemId, fromSlot);
     },
     onOpenChange: () => {
       updateInventoryHud();
     },
   });
+
+  function pauseNpcForGiftInteraction(target: RabbitActor): void {
+    indoorOccupancy.abortDoorWalk(target, 16);
+    if (lampRepair.isActiveFor(target)) {
+      lampRepair.cancel(target);
+    }
+    if (bbqReplace.isActiveFor(target)) {
+      bbqReplace.cancel(target);
+    }
+    if (stallEvent.isActiveFor(target)) {
+      stallEvent.releaseActor(target);
+    }
+    if (catwalkEvent.isActiveFor(target)) {
+      catwalkEvent.releaseActor(target);
+    }
+    if (founderPatrolEvent.isActiveFor(target)) {
+      founderPatrolEvent.releaseActor(target);
+    }
+    cancelNpcBbq(target);
+    cancelNpcPark(target);
+    cancelNpcPond(target);
+    cancelNpcMulledWine(target);
+    cancelNpcClothingStall(target);
+    cancelNpcPlazaBench(target, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
+    if (target.interactionMode !== 'none') {
+      clearInteraction(target, false);
+    }
+    target.laiseeTimer = 0;
+    target.laiseeTargetPos = null;
+  }
+
+  function performGiftItem(
+    fromRabbitId: string,
+    toRabbitId: string,
+    itemId: string,
+    fromSlot?: EquipmentSlot
+  ): void {
+    const def = getItemDef(itemId);
+    const isEquipment = def?.category === 'equipment' && Boolean(def.slot);
+    if (!inventory.giftItem(fromRabbitId, toRabbitId, itemId, fromSlot, isEquipment)) return;
+
+    const fromActor = rabbits.find((r) => r.doll.config.id === fromRabbitId);
+    const toActor = rabbits.find((r) => r.doll.config.id === toRabbitId);
+    const locale = getLocale();
+    const tr = t().inventory;
+
+    // Always auto-close gifting UI immediately so the player can watch the recipient's reaction!
+    giftPicker.close();
+    backpackModal.close();
+
+    if (fromActor) {
+      if (fromActor === rabbits[activeIndex]) {
+        showPlayerBbqBubble(`${tr.giftedBubble} (${getItemName(itemId, locale)})`, 3.4);
+      } else {
+        fromActor.dialogueCloud.showTemporaryLine(
+          `${tr.giftedBubble} (${getItemName(itemId, locale)})`,
+          3.4
+        );
+      }
+    }
+
+    if (toActor) {
+      toActor.giftingWithPlayer = false;
+      const isFreeOnFoot =
+        toActor.indoorRoom === null &&
+        !toActor.isNpcDriving &&
+        !toActor.isNpcBiking &&
+        !toActor.isOnBus &&
+        !toActor.isOnFerrisWheel &&
+        !toActor.inRingMatch &&
+        toActor.vehicleTransition === null &&
+        toActor.knockedDownTimer <= 0;
+      const canEatGift =
+        def?.category === 'consumable' &&
+        isFreeOnFoot &&
+        toActor.bbqState === 'none' &&
+        toActor.pondState === 'none' &&
+        toActor.parkState === 'none' &&
+        toActor.mulledWineState === 'none' &&
+        toActor.plazaBenchState === 'none';
+
+      if (canEatGift) {
+        pauseNpcForGiftInteraction(toActor);
+        toActor.giftReactionTimer = 4.0;
+        toActor.giftReactionHopTimer = 0;
+        toActor.doll.snapExpression('happy', 4.0);
+        startRabbitSnackEat(toActor, itemId, 4.0);
+      } else {
+        if (isFreeOnFoot) {
+          pauseNpcForGiftInteraction(toActor);
+          toActor.giftReactionTimer = 3.2;
+          toActor.giftReactionHopTimer = 0.85;
+          toActor.doll.snapExpression('happy', 3.2);
+        }
+        if (toActor.isGrounded) {
+          toActor.verticalVelocity = 3.6;
+          toActor.isGrounded = false;
+        }
+      }
+
+      const reactionPool = isEquipment ? tr.receivedEquipGiftLines : tr.receivedGiftLines;
+      const reaction =
+        def?.giftReaction?.[locale] ??
+        reactionPool[Math.floor(Math.random() * reactionPool.length)];
+      toActor.dialogueCloud.showTemporaryLine(reaction, 4.2);
+    }
+  }
+
+  const giftPicker = new GiftPicker(inventory, {
+    getFromRabbitId: () => rabbits[activeIndex].doll.config.id,
+    onSelectGift: (fromRabbitId, toActor, itemId, fromSlot) => {
+      performGiftItem(fromRabbitId, toActor.doll.config.id, itemId, fromSlot);
+    },
+    onClose: (target) => {
+      target.giftingWithPlayer = false;
+      playerController.clearQueuedActions();
+    },
+  });
+
+  function isGiftPickerOpen(): boolean {
+    return giftPicker.isOpen();
+  }
+
+  function closeGiftPicker(): void {
+    giftPicker.close();
+  }
+
+  function startGiftingTo(target: RabbitActor | null): void {
+    if (!target || !canPlayerStartTalk() || !isRabbitAvailableForTalk(target)) return;
+    if (isSettingsOpen()) closeSettingsModal();
+    backpackModal.close();
+    clothingShopModal.close();
+    const player = rabbits[activeIndex];
+    pauseNpcForGiftInteraction(target);
+    target.giftingWithPlayer = true;
+    target.giftReactionTimer = 0;
+    target.giftReactionHopTimer = 0;
+    target.doll.snapExpression('blush', 2.5);
+    player.velocity.set(0, 0, 0);
+    playerController.clearQueuedActions();
+    giftPicker.open(target);
+  }
 
   inventory.onChange((rabbitId) => {
     const actor = rabbits.find((r) => r.doll.config.id === rabbitId);
@@ -8343,12 +8476,14 @@ function init(): void {
   backpackBtn.addEventListener('click', () => {
     if (isSettingsOpen()) closeSettingsModal();
     clothingShopModal.close();
+    giftPicker.close();
     backpackModal.toggleTab('backpack');
   });
 
   equipmentBtn.addEventListener('click', () => {
     if (isSettingsOpen()) closeSettingsModal();
     clothingShopModal.close();
+    giftPicker.close();
     backpackModal.toggleTab('equipment');
   });
 
@@ -8443,6 +8578,7 @@ function init(): void {
     stopMulledWine();
     if (isSettingsOpen()) closeSettingsModal();
     backpackModal.close();
+    giftPicker.close();
     rabbits[activeIndex].velocity.set(0, 0, 0);
     clothingShopModal.openShop();
   }
@@ -8584,6 +8720,7 @@ function init(): void {
   }
 
   function openSettingsModal(): void {
+    closeGiftPicker();
     settingsModalEl.classList.remove('hidden');
     updateSettingsHud();
   }
@@ -8797,6 +8934,7 @@ function init(): void {
     updateInventoryHud();
     updateClothingStallHudText();
     backpackModal.refresh();
+    giftPicker.refresh();
     dialogueBox.refreshLocale();
     dialogueLog.refreshLocale();
   }
@@ -9016,6 +9154,14 @@ function init(): void {
       return;
     }
 
+    if (giftPicker.isOpen()) {
+      if (e.code === 'Escape' || (e.code === 'KeyG' && !e.repeat)) {
+        e.preventDefault();
+        giftPicker.close();
+      }
+      return;
+    }
+
     if (isWeddingPhotoActive) {
       if (e.code === 'Escape' || (e.code === 'KeyE' && !e.repeat)) {
         e.preventDefault();
@@ -9102,6 +9248,8 @@ function init(): void {
         inviteBunnyToMulledWine();
       } else if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
         callAllRabbitsToFerrisWheel();
+      } else if (nearTalkRabbit) {
+        startGiftingTo(nearTalkRabbit);
       }
     } else if (e.code === 'KeyR' && !e.repeat) {
       if (playerBusRole !== 'none' || nearBus) {
@@ -9306,6 +9454,7 @@ function init(): void {
     mobileControls.setMode(controlMode, playerController.isHelicopterToggled());
     const suppressMobileControls =
       dialogueBox.isOpen() ||
+      giftPicker.isOpen() ||
       isWeddingPhotoActive ||
       isSleeping ||
       isRunningTreadmill ||
@@ -10624,7 +10773,7 @@ function init(): void {
             for (let i = 0; i < rabbits.length; i++) {
               if (i === activeIndex) continue;
               const r = rabbits[i];
-              if (r.staysAtHome || r.indoorRoom !== null || r.isWalkingToIndoorDoor || r.photoPoseActive || r.chapelDutyActive || r.talkingToPlayer) continue;
+              if (r.staysAtHome || r.indoorRoom !== null || r.isWalkingToIndoorDoor || r.photoPoseActive || r.chapelDutyActive || r.talkingToPlayer || r.giftingWithPlayer || r.giftReactionTimer > 0) continue;
               if (
                 r.interactionMode !== 'none' ||
                 r.inRingMatch ||
@@ -10738,7 +10887,7 @@ function init(): void {
             for (let i = 0; i < rabbits.length; i++) {
               if (i === activeIndex) continue;
               const r = rabbits[i];
-              if (r.staysAtHome || r.indoorRoom !== null || r.isWalkingToIndoorDoor || r.photoPoseActive || r.chapelDutyActive || r.talkingToPlayer) continue;
+              if (r.staysAtHome || r.indoorRoom !== null || r.isWalkingToIndoorDoor || r.photoPoseActive || r.chapelDutyActive || r.talkingToPlayer || r.giftingWithPlayer || r.giftReactionTimer > 0) continue;
               if (
                 r.interactionMode !== 'none' ||
                 r.inRingMatch ||
@@ -10883,7 +11032,7 @@ function init(): void {
             for (let i = 0; i < rabbits.length; i++) {
               if (i === activeIndex) continue;
               const r = rabbits[i];
-              if (r.staysAtHome || r.indoorRoom !== null || r.isWalkingToIndoorDoor || r.photoPoseActive || r.chapelDutyActive || r.talkingToPlayer) continue;
+              if (r.staysAtHome || r.indoorRoom !== null || r.isWalkingToIndoorDoor || r.photoPoseActive || r.chapelDutyActive || r.talkingToPlayer || r.giftingWithPlayer || r.giftReactionTimer > 0) continue;
               if (
                 r.interactionMode !== 'none' ||
                 r.inRingMatch ||
@@ -10941,6 +11090,7 @@ function init(): void {
 
     dialogueBox.update(dt);
     const isTalking = dialogueBox.isOpen();
+    const isGifting = giftPicker.isOpen();
 
     if (activeActor.vehicleTransition) {
       updateVehicleTransition(activeActor, dt, elapsed);
@@ -11002,11 +11152,12 @@ function init(): void {
         justLanded,
         expression: activeActor.photoPoseArrived ? (isCouple ? 'blush' : 'happy') : 'happy',
       });
-    } else if (isTalking) {
-      const talkingNpc = dialogueBox.getNpc();
-      const talkPos = dialogueBox.isTalkingToFounder()
-        ? founderPatrolEvent.getFounderPosition()
-        : talkingNpc?.doll.root.position ?? null;
+    } else if (isTalking || isGifting) {
+      const talkingNpc = isGifting ? giftPicker.getTarget() : dialogueBox.getNpc();
+      const talkPos =
+        !isGifting && dialogueBox.isTalkingToFounder()
+          ? founderPatrolEvent.getFounderPosition()
+          : talkingNpc?.doll.root.position ?? null;
       activeActor.velocity.set(0, 0, 0);
       if (talkPos) {
         const dx = talkPos.x - activeActor.doll.root.position.x;
@@ -11032,7 +11183,7 @@ function init(): void {
         isGrounded: true,
         justLanded: false,
         kungfu: playerChatKickTimer > 0 ? 'kick' : 'none',
-        expression: playerChatKickTimer > 0 ? 'happy' : undefined,
+        expression: isGifting || playerChatKickTimer > 0 ? 'happy' : undefined,
       });
     } else if (playerSpinnerKnockedTimer > 0) {
       // Player bunny was flung off the merry-go-round — tumble through the air and lie dizzy on the ground!
@@ -11975,7 +12126,7 @@ function init(): void {
         nearWeddingPhoto = true;
       }
     }
-    photoPromptEl.classList.toggle('hidden', isTalking || !(isWeddingPhotoActive || nearWeddingPhoto));
+    photoPromptEl.classList.toggle('hidden', isTalking || isGifting || !(isWeddingPhotoActive || nearWeddingPhoto));
 
     // Nearby rabbit & founder conversation / switch prompt (shown when on foot)
     let closestTalkTarget: RabbitActor | null = null;
@@ -12006,7 +12157,7 @@ function init(): void {
     }
     talkPromptEl.classList.toggle(
       'hidden',
-      (!nearTalkRabbit && !nearTalkFounder) || isWeddingPhotoActive
+      (!nearTalkRabbit && !nearTalkFounder) || isWeddingPhotoActive || isGifting
     );
 
     if (isRoasting) {

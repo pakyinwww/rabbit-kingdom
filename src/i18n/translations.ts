@@ -97,11 +97,16 @@ export interface Translations {
     consumableTag: string;
     giftHint: string;
     giftReadyPrefix: string;
+    quickGiftTitlePrefix: string;
+    quickGiftHint: string;
+    quickGiftEmpty: string;
+    wornTag: string;
     outfitBarePlush: string;
     obtainedPrefix: string;
     rareFoundPrefix: string;
     giftedBubble: string;
     receivedGiftLines: string[];
+    receivedEquipGiftLines: string[];
     slots: {
       head: string;
       neckFace: string;
@@ -465,6 +470,9 @@ export interface Translations {
   talk: {
     promptPrefix: string;
     promptSuffix: string;
+    giftPrefix: string;
+    giftSuffix: string;
+    dialogueGiftBtn: string;
     switchPrefix: string;
     switchSuffix: string;
     nextHint: string;
@@ -690,6 +698,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       consumableTag: '美食',
       giftHint: '行近其他兔仔即可直接送禮 🎁',
       giftReadyPrefix: '✨ 可送禮對象：',
+      quickGiftTitlePrefix: '🎁 送禮物畀 ',
+      quickGiftHint: '點一下即送，裝備會即場試著 ✨',
+      quickGiftEmpty: '背包暫時未有可送嘅物品～',
+      wornTag: '穿著中',
       outfitBarePlush: '純毛絨素體（未著衫 🐰）',
       obtainedPrefix: '收到入袋：',
       rareFoundPrefix: '🌟 發現稀有寶物：',
@@ -698,6 +710,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '嘩！送畀我㗎？好多謝你呀！💕',
         '好鐘意呀！我會好好收埋喺背包入面！✨',
         '你真係最好嘅兔兔朋友～🎁💖',
+      ],
+      receivedEquipGiftLines: [
+        '嘩！即刻試著上身先～好唔好睇呀？✨💖',
+        '好鐘意呀！即刻戴上畀你睇下襯唔襯！🎀💕',
+        '多謝你送畀我呀！著上身即刻覺得好開心～🎁✨',
       ],
       slots: {
         head: '頭飾',
@@ -1937,6 +1954,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     talk: {
       promptPrefix: '按 T 同「',
       promptSuffix: '」傾偈 💬',
+      giftPrefix: '按 G 送禮畀「',
+      giftSuffix: '」 🎁',
+      dialogueGiftBtn: '🎁 送禮',
       switchPrefix: '按 Q 換成「',
       switchSuffix: '」 🐰',
       nextHint: '點擊 / 空白鍵 繼續 ▾',
@@ -2820,6 +2840,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       consumableTag: 'Treat',
       giftHint: 'Walk near another bunny to gift items 🎁',
       giftReadyPrefix: '✨ Ready to gift: ',
+      quickGiftTitlePrefix: '🎁 Gift to ',
+      quickGiftHint: 'Tap to gift — gear is tried on right away ✨',
+      quickGiftEmpty: 'No items to gift right now~',
+      wornTag: 'Worn',
       outfitBarePlush: 'Bare plush bunny (no outfit 🐰)',
       obtainedPrefix: 'Added to bag: ',
       rareFoundPrefix: '🌟 Rare treasure found: ',
@@ -2828,6 +2852,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Whoa, for me?! Thank you so much! 💕',
         'I love it! Keeping it safe in my backpack! ✨',
         'You are the sweetest bunny friend ever! 🎁💖',
+      ],
+      receivedEquipGiftLines: [
+        'Whoa, putting it on right away—how do I look?! ✨💖',
+        'I love it! Trying it on for you right now! 🎀💕',
+        'Thank you so much! It feels so cozy on me~ 🎁✨',
       ],
       slots: {
         head: 'Head',
@@ -4049,6 +4078,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     talk: {
       promptPrefix: 'Press T to talk to ',
       promptSuffix: ' 💬',
+      giftPrefix: 'Press G to gift ',
+      giftSuffix: ' 🎁',
+      dialogueGiftBtn: '🎁 Gift',
       switchPrefix: 'Press Q to switch to ',
       switchSuffix: ' 🐰',
       nextHint: 'Click / Space to continue ▾',

@@ -515,6 +515,12 @@ export interface RabbitActor {
   currentHomeTargetId: string | null;
   currentHomeDoorPos: THREE.Vector3;
   talkingToPlayer: boolean;
+  /** True while the player has the Quick Gift Picker open for this rabbit (pauses & faces player). */
+  giftingWithPlayer: boolean;
+  /** Seconds remaining for the face-to-face gift-received reaction before resuming autonomous wandering. */
+  giftReactionTimer: number;
+  /** Delayed follow-up celebratory hop timer during gift reaction. */
+  giftReactionHopTimer: number;
   photoPoseActive: boolean;
   photoPoseTarget: THREE.Vector3;
   photoPoseYaw: number;
@@ -703,6 +709,9 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       currentHomeTargetId: null,
       currentHomeDoorPos: new THREE.Vector3(x, y, z),
       talkingToPlayer: false,
+      giftingWithPlayer: false,
+      giftReactionTimer: 0,
+      giftReactionHopTimer: 0,
       photoPoseActive: false,
       photoPoseTarget: new THREE.Vector3(),
       photoPoseYaw: 0,
@@ -1444,6 +1453,8 @@ export function updateRabbitInteractions(
     if (r.clothingStallState === 'walkingToSell' || r.clothingStallState === 'selling') {
       if (
         r.talkingToPlayer ||
+        r.giftingWithPlayer ||
+        r.giftReactionTimer > 0 ||
         r.photoPoseActive ||
         r.isNpcDriving ||
         r.isNpcBiking ||
@@ -1509,6 +1520,8 @@ export function updateRabbitInteractions(
 
     const busyWithSpecial =
       r.talkingToPlayer ||
+      r.giftingWithPlayer ||
+      r.giftReactionTimer > 0 ||
       r.photoPoseActive ||
       r.isNpcDriving ||
       r.isNpcBiking ||
@@ -2127,6 +2140,8 @@ export function updateRabbitInteractions(
     noelActor.noelPourTimer <= 0 &&
     !noelActor.isInStallEvent &&
     !noelActor.talkingToPlayer &&
+    !noelActor.giftingWithPlayer &&
+    noelActor.giftReactionTimer <= 0 &&
     !noelActor.photoPoseActive &&
     !noelActor.isNpcDriving &&
     !noelActor.isNpcBiking &&
@@ -2159,6 +2174,8 @@ export function updateRabbitInteractions(
           if (
             r.staysAtHome ||
             r.talkingToPlayer ||
+            r.giftingWithPlayer ||
+            r.giftReactionTimer > 0 ||
             r.photoPoseActive ||
             r.chapelDutyActive ||
             r.isNpcDriving ||
@@ -2238,6 +2255,8 @@ export function updateRabbitInteractions(
         if (
           r.staysAtHome ||
           r.talkingToPlayer ||
+          r.giftingWithPlayer ||
+          r.giftReactionTimer > 0 ||
           r.photoPoseActive ||
           r.chapelDutyActive ||
           r.isNpcDriving ||
@@ -2304,6 +2323,8 @@ export function updateRabbitInteractions(
       if (r.plazaBenchState === 'none') continue;
       if (
         r.talkingToPlayer ||
+        r.giftingWithPlayer ||
+        r.giftReactionTimer > 0 ||
         r.photoPoseActive ||
         r.isNpcDriving ||
         r.isNpcBiking ||
@@ -2349,6 +2370,8 @@ export function updateRabbitInteractions(
         if (
           r.staysAtHome ||
           r.talkingToPlayer ||
+          r.giftingWithPlayer ||
+          r.giftReactionTimer > 0 ||
           r.photoPoseActive ||
           r.chapelDutyActive ||
           r.isNpcDriving ||
@@ -2514,6 +2537,8 @@ export function updateRabbitInteractions(
     if (
       a.staysAtHome ||
       a.talkingToPlayer ||
+      a.giftingWithPlayer ||
+      a.giftReactionTimer > 0 ||
       a.photoPoseActive ||
       a.isNpcDriving ||
       a.isNpcBiking ||
@@ -2549,6 +2574,8 @@ export function updateRabbitInteractions(
       if (
         b.staysAtHome ||
         b.talkingToPlayer ||
+        b.giftingWithPlayer ||
+        b.giftReactionTimer > 0 ||
         b.photoPoseActive ||
         b.isNpcDriving ||
         b.isNpcBiking ||
@@ -2937,7 +2964,7 @@ export function updateAutonomousRabbit(
   plazaBench?: PlazaBenchData
 ): void {
   const pos = actor.doll.root.position;
-  if (actor.talkingToPlayer) {
+  if (actor.talkingToPlayer || actor.giftingWithPlayer || actor.giftReactionTimer > 0) {
     actor.velocity.set(0, 0, 0);
     if (playerPos) {
       const dx = playerPos.x - pos.x;
@@ -2951,7 +2978,29 @@ export function updateAutonomousRabbit(
         actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
       }
     }
-    // Allow happy little reaction hops while chatting!
+
+    if (actor.giftReactionTimer > 0) {
+      actor.giftReactionTimer = Math.max(0, actor.giftReactionTimer - dt);
+    }
+    if (actor.giftReactionHopTimer > 0) {
+      actor.giftReactionHopTimer = Math.max(0, actor.giftReactionHopTimer - dt);
+      if (actor.giftReactionHopTimer === 0 && actor.isGrounded && actor.snackEatTimer <= 0) {
+        actor.verticalVelocity = 3.2;
+        actor.isGrounded = false;
+      }
+    }
+    if (actor.snackEatTimer > 0) {
+      actor.snackEatTimer = Math.max(0, actor.snackEatTimer - dt);
+      if (actor.snackEatTimer === 0) {
+        cancelRabbitSnackEat(actor);
+        if (actor.isGrounded) {
+          actor.verticalVelocity = 3.0;
+          actor.isGrounded = false;
+        }
+      }
+    }
+
+    // Allow happy little reaction hops while chatting or receiving gifts!
     const groundY = actor.staysAtHome ? actor.homePos.y : getTerrainHeight(pos.x, pos.z);
     let justLanded = false;
     if (!actor.isGrounded || actor.verticalVelocity > 0) {
@@ -2966,6 +3015,20 @@ export function updateAutonomousRabbit(
     } else {
       pos.y = groundY;
     }
+
+    const isSnackEating = actor.snackEatTimer > 0 && !actor.snackEatIsDrink;
+    const isSnackDrinking = actor.snackEatTimer > 0 && actor.snackEatIsDrink;
+    const snackEatProgress =
+      isSnackEating && actor.snackEatDuration > 0
+        ? 1 - actor.snackEatTimer / actor.snackEatDuration
+        : 0;
+    const giftExpression =
+      actor.giftReactionTimer > 0
+        ? 'happy'
+        : actor.giftingWithPlayer
+          ? 'blush'
+          : undefined;
+
     actor.doll.updateAnimation({
       dt,
       elapsed,
@@ -2974,6 +3037,10 @@ export function updateAutonomousRabbit(
       verticalVelocity: actor.verticalVelocity,
       isGrounded: actor.isGrounded,
       justLanded,
+      expression: giftExpression,
+      eating: isSnackEating,
+      eatProgress: snackEatProgress,
+      drinkingMulledWine: isSnackDrinking,
     });
     return;
   }

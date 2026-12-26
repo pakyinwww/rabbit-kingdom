@@ -218,6 +218,7 @@
         <div class="talk-prompt hidden" id="talk-prompt">
           <button type="button" class="talk-btn" id="talk-action-btn">按 T 傾偈 💬</button>
           <button type="button" class="talk-btn bother hidden" id="talk-bother-btn">按 P / K 騷擾王柏然 👋</button>
+          <button type="button" class="talk-btn gift hidden" id="talk-gift-btn">按 G 送禮 🎁</button>
           <button type="button" class="talk-btn secondary" id="talk-switch-btn">按 Q 換成兔仔 🐰</button>
         </div>
       </div>
@@ -372,11 +373,29 @@
               <span class="dialogue-speaker-name" id="dialogue-speaker-name"></span>
               <span class="dialogue-pair-badge hidden" id="dialogue-pair-badge">✨ 特別對話</span>
             </div>
-            <button type="button" class="dialogue-close-btn" id="dialogue-close-btn" aria-label="Close">✕</button>
+            <div class="dialogue-header-actions">
+              <button type="button" class="dialogue-gift-btn hidden" id="dialogue-gift-btn">🎁 送禮</button>
+              <button type="button" class="dialogue-close-btn" id="dialogue-close-btn" aria-label="Close">✕</button>
+            </div>
           </div>
           <p class="dialogue-text" id="dialogue-text"></p>
           <div class="dialogue-choices hidden" id="dialogue-choices"></div>
           <div class="dialogue-hint" id="dialogue-hint">點擊 / 空白鍵 繼續 ▾</div>
+        </div>
+      </section>
+
+      <section class="gift-picker hidden" id="gift-picker" role="dialog" aria-label="Quick gift picker">
+        <div class="gift-picker-card">
+          <div class="gift-picker-head">
+            <div class="gift-picker-target">
+              <span class="rabbit-swatch" id="gift-picker-swatch"></span>
+              <span class="gift-picker-title" id="gift-picker-title">🎁 送禮物</span>
+            </div>
+            <div class="gift-picker-filters" id="gift-picker-filters" role="tablist"></div>
+            <button type="button" class="gift-picker-close-btn" id="gift-picker-close-btn" aria-label="Close">✕</button>
+          </div>
+          <div class="gift-picker-tray" id="gift-picker-tray"></div>
+          <p class="gift-picker-hint" id="gift-picker-hint">點一下即送，裝備會即場試著 ✨</p>
         </div>
       </section>
 
