@@ -27,66 +27,93 @@ function renderCloudTexture(
   const oy = side === 'top' ? 0 : 12;
 
   if (urgent) {
-    // Dramatic spiky comic-book shout burst for panicking/screaming moments!
-    ctx.save();
-    ctx.shadowColor = 'rgba(210, 38, 48, 0.34)';
-    ctx.shadowBlur = 16;
-    ctx.shadowOffsetY = 5;
-
-    const cx = width / 2 + ox;
-    const cy = 96 + oy;
-    const spikes = 18;
-    ctx.beginPath();
-    for (let i = 0; i < spikes * 2; i++) {
-      const ang = (i / (spikes * 2)) * Math.PI * 2;
-      const isOuter = i % 2 === 0;
-      const rx = isOuter ? 236 : 196;
-      const ry = isOuter ? 78 : 56;
-      const px = cx + Math.cos(ang) * rx;
-      const py = cy + Math.sin(ang) * ry;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fillStyle = '#fff5f3';
-    ctx.fill();
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = '#e53935';
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-
-    // Sharp shout pointer down to the screaming rabbit
-    if (side === 'top') {
+    // Cute fluffy pastel blush cloud with soft sakura-pink scalloped rim for flustered/startled moments!
+    const drawFluffyBlushCloud = () => {
       ctx.beginPath();
-      ctx.moveTo(234, 154);
-      ctx.lineTo(256, 206);
-      ctx.lineTo(278, 154);
+      ctx.arc(98 + ox, 98 + oy, 46, 0, Math.PI * 2);
+      ctx.arc(158 + ox, 62 + oy, 52, 0, Math.PI * 2);
+      ctx.arc(256 + ox, 54 + oy, 58, 0, Math.PI * 2);
+      ctx.arc(354 + ox, 62 + oy, 52, 0, Math.PI * 2);
+      ctx.arc(414 + ox, 98 + oy, 46, 0, Math.PI * 2);
+      ctx.arc(366 + ox, 132 + oy, 43, 0, Math.PI * 2);
+      ctx.arc(256 + ox, 138 + oy, 48, 0, Math.PI * 2);
+      ctx.arc(146 + ox, 132 + oy, 43, 0, Math.PI * 2);
       ctx.closePath();
-      ctx.fillStyle = '#fff5f3';
+    };
+
+    // Soft rose-tinted pastel shadow & outer pastel sakura-pink outline halo
+    ctx.save();
+    ctx.shadowColor = 'rgba(235, 136, 164, 0.28)';
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 6;
+    ctx.fillStyle = '#f6a5bd';
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#f6a5bd';
+    ctx.lineJoin = 'round';
+    drawFluffyBlushCloud();
+    ctx.stroke();
+    ctx.fill();
+    ctx.restore();
+
+    // Soft creamy strawberry-milk cloud fill inside the pastel outline
+    ctx.save();
+    const grad = ctx.createLinearGradient(0, 26 + oy, 0, 174 + oy);
+    grad.addColorStop(0, '#fff9fb');
+    grad.addColorStop(1, '#ffedf2');
+    ctx.fillStyle = grad;
+    drawFluffyBlushCloud();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(72 + ox, 50 + oy, 368, 98, 49);
+    ctx.fill();
+
+    // Cute soft trailing bubble puffs at the bottom (matching the storybook cloud style!)
+    if (side === 'top') {
+      ctx.shadowColor = 'rgba(235, 136, 164, 0.22)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 3;
+      ctx.fillStyle = '#fff5f8';
+      ctx.strokeStyle = '#f6a5bd';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(246, 180, 13, 0, Math.PI * 2);
       ctx.fill();
-      ctx.lineWidth = 5.5;
-      ctx.strokeStyle = '#e53935';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(234, 203, 7.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
     }
     ctx.restore();
 
+    // Tiny cute pastel blush dot accents on both sides
     ctx.save();
-    ctx.fillStyle = '#c41824';
+    ctx.fillStyle = '#ff9bb8';
+    ctx.beginPath();
+    ctx.arc(90 + ox, 100 + oy, 6.5, 0, Math.PI * 2);
+    ctx.arc(width - 90 + ox, 100 + oy, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Warm cozy berry-brown text (cute & crisp, never harsh!)
+    ctx.save();
+    ctx.fillStyle = '#7d314b';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const textX = cx;
+    const textX = width / 2 + ox;
     if (text.length > 22) {
-      ctx.font = '900 20px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
+      ctx.font = '800 20px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
       const splitAt = Math.ceil(text.length / 2);
       const spaceIdx = text.indexOf(' ', splitAt - 4);
       const cut = spaceIdx > 4 && spaceIdx < text.length - 4 ? spaceIdx : splitAt;
       const line1 = text.slice(0, cut).trim();
       const line2 = text.slice(cut).trim();
-      ctx.fillText(line1, textX, 82 + oy, 355);
-      ctx.fillText(line2, textX, 112 + oy, 355);
+      ctx.fillText(line1, textX, 85 + oy, 326);
+      ctx.fillText(line2, textX, 115 + oy, 326);
     } else {
-      ctx.font = '900 29px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
-      ctx.fillText(text, textX, 98 + oy, 350);
+      ctx.font = '800 27px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
+      ctx.fillText(text, textX, 101 + oy, 322);
     }
     ctx.restore();
 
@@ -513,7 +540,7 @@ export class DialogueCloud {
 
   private applyTransform(elapsed: number, dt = 0.016): void {
     const aspect = 512 / 220;
-    const baseHeight = (this.sideMode === 'top' ? 0.92 : 0.84) * (this.urgentMode ? 1.24 : 1);
+    const baseHeight = (this.sideMode === 'top' ? 0.92 : 0.84) * (this.urgentMode ? 1.08 : 1);
     const s = this.currentScale;
     this.sprite.scale.set(baseHeight * aspect * s, baseHeight * s, 1);
 
@@ -524,9 +551,9 @@ export class DialogueCloud {
     // When lying flat (sleeping in bed/bench/yard), keep the cloud comfortably low & centered over the head!
     const lyingY = 0.78 + 0.34 * this.dollScale + this.verticalOffset;
     const yBase = THREE.MathUtils.lerp(standingY, lyingY, this.lyingBlend);
-    const shakeX = this.urgentMode ? Math.sin(elapsed * 42) * 0.055 : 0;
+    const shakeX = this.urgentMode ? Math.sin(elapsed * 20) * 0.025 : 0;
     const bobY = this.urgentMode
-      ? Math.cos(elapsed * 36) * 0.045
+      ? Math.abs(Math.sin(elapsed * 12)) * 0.05
       : Math.sin(elapsed * 2.4 + this.lineIndex) * 0.05;
     this.sprite.position.x = shakeX;
     this.sprite.position.y = yBase + bobY;

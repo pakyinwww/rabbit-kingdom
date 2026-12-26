@@ -3000,23 +3000,23 @@ export class RabbitDoll {
   private ensureScreamBurst(): THREE.Group {
     if (this.screamBurstGroup) return this.screamBurstGroup;
     const burst = new THREE.Group();
-    const redMat = new THREE.MeshStandardMaterial({
-      color: '#ff3b3b',
-      emissive: '#ff1f2d',
-      emissiveIntensity: 0.55,
-      roughness: 0.25,
+    const pinkMat = new THREE.MeshStandardMaterial({
+      color: '#ff9bb8',
+      emissive: '#f4729a',
+      emissiveIntensity: 0.35,
+      roughness: 0.3,
     });
     const yellowMat = new THREE.MeshStandardMaterial({
-      color: '#ffd93d',
-      emissive: '#ffae00',
-      emissiveIntensity: 0.5,
-      roughness: 0.25,
+      color: '#ffe07d',
+      emissive: '#f6c244',
+      emissiveIntensity: 0.35,
+      roughness: 0.3,
     });
 
     const specs: Array<{ x: number; y: number; rotZ: number; mat: THREE.Material }> = [
-      { x: -0.34, y: 0.96, rotZ: 0.32, mat: redMat },
+      { x: -0.34, y: 0.96, rotZ: 0.32, mat: pinkMat },
       { x: 0.0, y: 1.12, rotZ: 0, mat: yellowMat },
-      { x: 0.34, y: 0.96, rotZ: -0.32, mat: redMat },
+      { x: 0.34, y: 0.96, rotZ: -0.32, mat: pinkMat },
     ];
     this.screamMarks = [];
     specs.forEach((sp, i) => {
