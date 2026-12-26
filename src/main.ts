@@ -1252,7 +1252,10 @@ function init(): void {
     if (nearTalkFounder) {
       const founderName = tr.founderPatrol.founderName;
       talkActionBtn.textContent = `${tr.talk.promptPrefix}${founderName}${tr.talk.promptSuffix}`;
-      talkBotherBtn.textContent = tr.founderIndoor.botherBtnHint;
+      talkBotherBtn.textContent =
+        isIndoors && founderIndoor.getCurrentSpot() === 'treadmill'
+          ? tr.founderIndoor.treadmillSpeedUpBtnHint
+          : tr.founderIndoor.botherBtnHint;
       talkBotherBtn.classList.remove('hidden');
       if (nearTalkRabbit) {
         const localizedName =

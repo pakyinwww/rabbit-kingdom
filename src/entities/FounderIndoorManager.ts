@@ -68,6 +68,10 @@ export class FounderIndoorManager {
   private soloLineTimer = 3.2;
   private playerBotherCooldown = 0;
 
+  // Comedic treadmill speed-up -> roll-onto-floor sequence!
+  private treadmillFallPhase: 'none' | 'turboSprint' | 'tumbleOff' | 'onFloor' | 'getUp' = 'none';
+  private treadmillFallTimer = 0;
+
   // Cheeky NPC rabbit bothering 王柏然 inside the cottage
   private pestActor: RabbitActor | null = null;
   private pestSaved: SavedPestTransform | null = null;
@@ -157,6 +161,13 @@ export class FounderIndoorManager {
     if (talking) {
       this.pendingFounderReplyTimer = -1;
       this.pendingFounderReplyText = '';
+      if (this.spot === 'treadmill' && this.treadmillFallPhase !== 'none') {
+        this.treadmillFallPhase = 'none';
+        this.treadmillFallTimer = 0;
+        this.interior.setTreadmillSpeedMultiplier(1.0);
+        this.founder.root.position.copy(this.interior.treadmillRunPos);
+        this.founder.root.rotation.set(0, this.interior.treadmillRunYaw, 0);
+      }
     }
   }
 
@@ -185,7 +196,19 @@ export class FounderIndoorManager {
     };
   }
 
-  /** Lets the player rabbit bother/poke/kick 王柏然 while he's chilling indoors! */
+  /** Triggers the hilarious turbo treadmill speed-up -> roll-onto-floor gag! */
+  private triggerTreadmillSpeedUpTumble(): boolean {
+    if (this.spot !== 'treadmill' || this.treadmillFallPhase !== 'none') return false;
+    this.treadmillFallPhase = 'turboSprint';
+    this.treadmillFallTimer = 0;
+    this.interior.setTreadmillRunning(true);
+    this.interior.setTreadmillSpeedMultiplier(3.8);
+    this.founder.triggerKickReaction();
+    this.soloLineTimer = 7.5;
+    return true;
+  }
+
+  /** Lets the player rabbit bother/poke 王柏然 (or speed up his treadmill!) while indoors. */
   public tryPlayerBother(player: RabbitActor): boolean {
     if (!this.isPlayerInSameRoom() || this.talkingToPlayer) return false;
     if (this.playerBotherCooldown > 0) return false;
@@ -196,15 +219,20 @@ export class FounderIndoorManager {
     const pPos = player.doll.root.position;
     player.doll.root.rotation.y = Math.atan2(anchor.x - pPos.x, anchor.z - pPos.z);
 
-    this.founder.triggerKickReaction();
     const tr = t().founderIndoor;
     if (this.spot === 'bedPhone') {
+      this.founder.triggerKickReaction();
       player.dialogueCloud.showTemporaryLine(pickLine(tr.bedPhone.rabbitBotherLines), 3.4);
       this.founder.dialogueCloud.showTemporaryLine(pickLine(tr.bedPhone.founderReactLines), 3.8);
     } else if (this.spot === 'treadmill') {
       player.dialogueCloud.showTemporaryLine(pickLine(tr.treadmill.rabbitBotherLines), 3.4);
-      this.founder.dialogueCloud.showTemporaryLine(pickLine(tr.treadmill.founderReactLines), 3.8);
+      if (this.triggerTreadmillSpeedUpTumble()) {
+        this.founder.dialogueCloud.showTemporaryLine(pickLine(tr.treadmill.founderReactLines), 3.2);
+      } else {
+        this.founder.triggerKickReaction();
+      }
     } else if (this.spot === 'sofaTvAliens') {
+      this.founder.triggerKickReaction();
       player.dialogueCloud.showTemporaryLine(pickLine(tr.sofaTvAliens.rabbitBotherLines), 3.4);
       this.founder.dialogueCloud.showTemporaryLine(pickLine(tr.sofaTvAliens.founderReactLines), 3.8);
     }
@@ -256,6 +284,8 @@ export class FounderIndoorManager {
     this.cleanupPest();
     this.playerInFounderRoom = false;
     this.talkingToPlayer = false;
+    this.treadmillFallPhase = 'none';
+    this.treadmillFallTimer = 0;
     this.pendingFounderReplyTimer = -1;
     this.pendingFounderReplyText = '';
 
@@ -317,6 +347,7 @@ export class FounderIndoorManager {
   public onExitCottage(): void {
     this.cleanupPest();
     if (this.spot === 'treadmill') {
+      this.interior.setTreadmillSpeedMultiplier(1.0);
       this.interior.setTreadmillRunning(false);
     }
     if (this.spot === 'sofaTvAliens') {
@@ -326,6 +357,8 @@ export class FounderIndoorManager {
     this.founder.dialogueCloud.hideImmediately(1.0);
     this.playerInFounderRoom = false;
     this.talkingToPlayer = false;
+    this.treadmillFallPhase = 'none';
+    this.treadmillFallTimer = 0;
     this.pendingFounderReplyTimer = -1;
     this.pendingFounderReplyText = '';
   }
@@ -335,12 +368,94 @@ export class FounderIndoorManager {
     if (!this.playerInFounderRoom || !this.founder.root.visible) return;
 
     let pose: FounderWangPose = 'idle';
+    let moveSpeed = 0;
+    let tumblePitch: number | undefined = undefined;
+
     if (this.spot === 'bedPhone') {
       pose = 'bedPhone';
     } else if (this.spot === 'treadmill') {
-      pose = 'treadmillWalk';
       if (!this.interior.isTreadmillRunning()) {
         this.interior.setTreadmillRunning(true);
+      }
+      const runPos = this.interior.treadmillRunPos;
+      const runYaw = this.interior.treadmillRunYaw;
+
+      if (this.treadmillFallPhase === 'none') {
+        pose = 'treadmillWalk';
+        moveSpeed = 2.4;
+        this.founder.root.position.copy(runPos);
+        this.founder.root.rotation.set(0, runYaw, 0);
+      } else if (this.treadmillFallPhase === 'turboSprint') {
+        this.treadmillFallTimer += dt;
+        const p = THREE.MathUtils.clamp(this.treadmillFallTimer / 0.72, 0, 1);
+        pose = 'treadmillSprint';
+        moveSpeed = 6.5;
+        // Belt drags him slightly toward the rear roller while he sprints frantically!
+        this.founder.root.position.set(
+          runPos.x + Math.sin(elapsed * 28) * 0.04,
+          runPos.y,
+          THREE.MathUtils.lerp(runPos.z, runPos.z + 0.62, p * p)
+        );
+        this.founder.root.rotation.set(0, runYaw, 0);
+        if (this.treadmillFallTimer >= 0.72) {
+          this.treadmillFallPhase = 'tumbleOff';
+          this.treadmillFallTimer = 0;
+        }
+      } else if (this.treadmillFallPhase === 'tumbleOff') {
+        this.treadmillFallTimer += dt;
+        const p = THREE.MathUtils.clamp(this.treadmillFallTimer / 0.64, 0, 1);
+        pose = 'treadmillFallen';
+        const startZ = runPos.z + 0.62;
+        const landZ = runPos.z + 2.15;
+        const arcY = Math.sin(p * Math.PI) * 0.56;
+        const baseY = THREE.MathUtils.lerp(runPos.y, 0.26, p);
+        this.founder.root.position.set(
+          runPos.x,
+          baseY + arcY,
+          THREE.MathUtils.lerp(startZ, landZ, p)
+        );
+        this.founder.root.rotation.set(0, runYaw, 0);
+        // Smooth full comical roll backward off the belt onto his back!
+        tumblePitch = -p * Math.PI * 2.5;
+        if (this.treadmillFallTimer >= 0.64) {
+          this.treadmillFallPhase = 'onFloor';
+          this.treadmillFallTimer = 0;
+          this.interior.setTreadmillSpeedMultiplier(1.0);
+          this.founder.triggerKickReaction();
+          this.founder.dialogueCloud.showTemporaryLine(
+            pickLine(t().founderIndoor.treadmill.founderFallenLines),
+            3.6
+          );
+          this.pendingFounderReplyTimer = -1;
+          this.pendingFounderReplyText = '';
+        }
+      } else if (this.treadmillFallPhase === 'onFloor') {
+        this.treadmillFallTimer += dt;
+        pose = 'treadmillFallen';
+        this.founder.root.position.set(runPos.x, 0.26, runPos.z + 2.15);
+        this.founder.root.rotation.set(0, runYaw, 0);
+        if (this.treadmillFallTimer >= 1.65) {
+          this.treadmillFallPhase = 'getUp';
+          this.treadmillFallTimer = 0;
+        }
+      } else if (this.treadmillFallPhase === 'getUp') {
+        this.treadmillFallTimer += dt;
+        const p = THREE.MathUtils.clamp(this.treadmillFallTimer / 0.9, 0, 1);
+        const smooth = p * p * (3 - 2 * p);
+        pose = 'walk';
+        moveSpeed = 2.8;
+        // Stand back up & step back onto the treadmill belt!
+        this.founder.root.position.set(
+          runPos.x,
+          THREE.MathUtils.lerp(0.0, runPos.y, smooth),
+          THREE.MathUtils.lerp(runPos.z + 2.15, runPos.z, smooth)
+        );
+        this.founder.root.rotation.set(0, runYaw, 0);
+        if (this.treadmillFallTimer >= 0.9) {
+          this.treadmillFallPhase = 'none';
+          this.treadmillFallTimer = 0;
+          this.founder.root.position.copy(runPos);
+        }
       }
     } else if (this.spot === 'sofaTvAliens') {
       pose = 'sofaTv';
@@ -350,7 +465,8 @@ export class FounderIndoorManager {
       dt,
       elapsed,
       pose,
-      moveSpeed: pose === 'treadmillWalk' ? 2.4 : 0,
+      moveSpeed,
+      tumblePitch,
     });
 
     if (this.talkingToPlayer) {
@@ -479,18 +595,26 @@ export class FounderIndoorManager {
         pushing = true;
         if (!this.pestHitTriggered && this.pestActionDuration <= 0.4) {
           this.pestHitTriggered = true;
-          this.founder.triggerKickReaction();
           const copy = this.getSpotCopy();
-          if (copy) {
-            this.pendingFounderReplyText = pickLine(copy.founderReactLines);
-            this.pendingFounderReplyTimer = 0.42;
-            this.soloLineTimer = Math.max(this.soloLineTimer, 6.2);
+          if (this.spot === 'treadmill') {
+            if (this.triggerTreadmillSpeedUpTumble() && copy) {
+              this.pendingFounderReplyText = pickLine(copy.founderReactLines);
+              this.pendingFounderReplyTimer = 0.22;
+              this.soloLineTimer = Math.max(this.soloLineTimer, 7.5);
+            }
+          } else {
+            this.founder.triggerKickReaction();
+            if (copy) {
+              this.pendingFounderReplyText = pickLine(copy.founderReactLines);
+              this.pendingFounderReplyTimer = 0.42;
+              this.soloLineTimer = Math.max(this.soloLineTimer, 6.2);
+            }
           }
         }
       } else {
         this.pestActionTimer -= dt;
-        if (this.pestActionTimer <= 0) {
-          this.pestActionTimer = 5.2 + Math.random() * 3.0;
+        if (this.pestActionTimer <= 0 && this.treadmillFallPhase === 'none') {
+          this.pestActionTimer = this.spot === 'treadmill' ? 6.8 + Math.random() * 3.0 : 5.2 + Math.random() * 3.0;
           this.pestActionDuration = 0.58;
           this.pestHitTriggered = false;
           this.pestHopVel = 3.2;

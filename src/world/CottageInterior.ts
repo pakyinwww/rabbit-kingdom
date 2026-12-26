@@ -54,6 +54,9 @@ export interface CottageInterior {
   isMacbookOpen: () => boolean;
   setTreadmillRunning: (running: boolean) => void;
   isTreadmillRunning: () => boolean;
+  setTreadmillSpeedMultiplier: (mult: number) => void;
+  setWeirdFoodMode: (weird: boolean) => void;
+  setShowerRunning: (running: boolean) => void;
   getColliders: () => CircleCollider[];
   setSleepingVisual: (sleeping: boolean) => void;
   update: (dt: number, elapsed: number, isSleeping: boolean, cameraPos?: THREE.Vector3) => void;
@@ -1864,6 +1867,7 @@ function buildKitchenDiningFurniture(
   kitchenCookYaw: number;
   clockDoorSpot: THREE.Vector3;
   clockDoorReturnPos: THREE.Vector3;
+  setWeirdFoodMode: (weird: boolean) => void;
   updateKitchen: (dt: number, elapsed: number) => void;
 } {
   const group = new THREE.Group();
@@ -2028,13 +2032,61 @@ function buildKitchenDiningFurniture(
   potBody.position.set(ovenX + 0.24, counterH + 0.13, counterZ + 0.12);
   potBody.castShadow = true;
   group.add(potBody);
+  const stewTopMat = new THREE.MeshStandardMaterial({
+    color: '#e68c45',
+    emissive: '#000000',
+    emissiveIntensity: 0,
+    roughness: 0.45,
+  });
   const stewTop = new THREE.Mesh(
     new THREE.CylinderGeometry(0.17, 0.17, 0.02, 14),
-    new THREE.MeshStandardMaterial({ color: '#e68c45', roughness: 0.45 })
+    stewTopMat
   );
   stewTop.position.set(ovenX + 0.24, counterH + 0.225, counterZ + 0.12);
   group.add(stewTop);
   addSteamSource(group, ovenX + 0.24, counterH + 0.28, counterZ + 0.12, 3);
+
+  // Weird dark-cuisine props on the stove pot (visible only when 王柏然 is cooking bizarre food!)
+  const weirdStoveGroup = new THREE.Group();
+  weirdStoveGroup.position.set(ovenX + 0.24, counterH + 0.23, counterZ + 0.12);
+  const toxicGreenMat = new THREE.MeshStandardMaterial({
+    color: '#7ef043',
+    emissive: '#47b818',
+    emissiveIntensity: 0.65,
+    roughness: 0.28,
+  });
+  const neonPurpleMat = new THREE.MeshStandardMaterial({
+    color: '#9d4edd',
+    emissive: '#6e22b8',
+    emissiveIntensity: 0.55,
+    roughness: 0.35,
+  });
+  const weirdStoveBubbles: Array<{ mesh: THREE.Mesh; baseX: number; baseZ: number; phase: number }> = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const b = new THREE.Mesh(
+      new THREE.SphereGeometry(0.036 + (i % 2) * 0.014, 10, 8),
+      i % 2 === 0 ? toxicGreenMat : neonPurpleMat
+    );
+    const bx = Math.cos(a) * 0.08;
+    const bz = Math.sin(a) * 0.08;
+    b.position.set(bx, 0.02, bz);
+    weirdStoveGroup.add(b);
+    weirdStoveBubbles.push({ mesh: b, baseX: bx, baseZ: bz, phase: i * 1.1 });
+  }
+  // Curled purple mystery tentacle poking right out of the stove pot!
+  const stoveTentacle = new THREE.Mesh(
+    new THREE.TorusGeometry(0.085, 0.024, 8, 16, Math.PI * 1.15),
+    neonPurpleMat
+  );
+  stoveTentacle.position.set(0.05, 0.06, -0.02);
+  stoveTentacle.rotation.set(0.3, 0.6, 0.2);
+  weirdStoveGroup.add(stoveTentacle);
+  const weirdStoveLight = new THREE.PointLight('#9bff5e', 1.4, 4.5, 1.8);
+  weirdStoveLight.position.set(0, 0.26, 0);
+  weirdStoveGroup.add(weirdStoveLight);
+  weirdStoveGroup.visible = false;
+  group.add(weirdStoveGroup);
 
   // Glass lid resting beside the pot
   const lidGlass = new THREE.Mesh(
@@ -2367,13 +2419,91 @@ function buildKitchenDiningFurniture(
   );
   soupPot.position.set(0, tableH + 0.09, 0);
   soupPot.castShadow = true;
+  const soupSurfaceMat = new THREE.MeshStandardMaterial({
+    color: '#f3be5a',
+    emissive: '#000000',
+    emissiveIntensity: 0,
+    roughness: 0.35,
+  });
   const soupSurface = new THREE.Mesh(
     new THREE.CylinderGeometry(0.21, 0.21, 0.02, 14),
-    new THREE.MeshStandardMaterial({ color: '#f3be5a', roughness: 0.35 })
+    soupSurfaceMat
   );
   soupSurface.position.set(0, tableH + 0.175, 0);
   diningTable.add(soupPot, soupSurface);
   addSteamSource(diningTable, 0, tableH + 0.24, 0, 3);
+
+  // Weird dark-cuisine dining centerpiece overlay (bubbling toxic stew, purple tentacle, eyeball-olive, mutant buns!)
+  const weirdTableGroup = new THREE.Group();
+  const weirdTableBubbles: Array<{ mesh: THREE.Mesh; baseX: number; baseZ: number; phase: number }> = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const wb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.038 + (i % 2) * 0.014, 10, 8),
+      i % 2 === 0 ? toxicGreenMat : neonPurpleMat
+    );
+    const bx = Math.cos(a) * 0.1;
+    const bz = Math.sin(a) * 0.1;
+    wb.position.set(bx, tableH + 0.2, bz);
+    weirdTableGroup.add(wb);
+    weirdTableBubbles.push({ mesh: wb, baseX: bx, baseZ: bz, phase: i * 1.2 + 0.5 });
+  }
+  const tableTentacle = new THREE.Mesh(
+    new THREE.TorusGeometry(0.09, 0.024, 8, 16, Math.PI * 1.1),
+    neonPurpleMat
+  );
+  tableTentacle.position.set(-0.04, tableH + 0.24, 0.03);
+  tableTentacle.rotation.set(0.25, -0.5, 0.35);
+  weirdTableGroup.add(tableTentacle);
+  // Silly cartoon eyeball-olive floating in the weird soup!
+  const eyeWhite = new THREE.Mesh(
+    new THREE.SphereGeometry(0.042, 10, 8),
+    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2 })
+  );
+  eyeWhite.position.set(0.07, tableH + 0.21, -0.04);
+  const eyePupil = new THREE.Mesh(
+    new THREE.SphereGeometry(0.02, 8, 8),
+    new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.2 })
+  );
+  eyePupil.position.set(0.07, tableH + 0.242, -0.025);
+  weirdTableGroup.add(eyeWhite, eyePupil);
+  // Weird glowing purple/lime/charcoal mutant toppings on the bread & salad plates
+  const mutantColors = ['#9b4dff', '#72f03c', '#2a2638'];
+  [
+    [-0.64, tableH + 0.09, -0.01],
+    [-0.48, tableH + 0.09, 0.0],
+    [-0.56, tableH + 0.09, 0.12],
+  ].forEach(([mx, my, mz], i) => {
+    const blob = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.068, 0),
+      new THREE.MeshStandardMaterial({
+        color: mutantColors[i],
+        emissive: mutantColors[i],
+        emissiveIntensity: 0.35,
+        roughness: 0.4,
+      })
+    );
+    blob.position.set(mx, my, mz);
+    weirdTableGroup.add(blob);
+  });
+  const weirdJellyMat = new THREE.MeshStandardMaterial({
+    color: '#3be8c4',
+    emissive: '#14a88b',
+    emissiveIntensity: 0.45,
+    roughness: 0.2,
+  });
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.075), weirdJellyMat);
+    cube.position.set(0.56 + Math.cos(a) * 0.08, tableH + 0.14, 0.02 + Math.sin(a) * 0.08);
+    cube.rotation.set(0.4 * i, 0.5 * i, 0.3);
+    weirdTableGroup.add(cube);
+  }
+  const weirdTableLight = new THREE.PointLight('#a6ff5e', 1.35, 4.2, 1.8);
+  weirdTableLight.position.set(0, tableH + 0.48, 0);
+  weirdTableGroup.add(weirdTableLight);
+  weirdTableGroup.visible = false;
+  diningTable.add(weirdTableGroup);
 
   // Shared plate of golden buns / croissants
   const breadPlate = new THREE.Mesh(
@@ -2435,6 +2565,7 @@ function buildKitchenDiningFurniture(
   ];
 
   const diningSeats: DiningSeatSpot[] = [];
+  const foodFillMats: Array<{ mat: THREE.MeshStandardMaterial; normalColor: string }> = [];
 
   chairDefs.forEach((cd, idx) => {
     // Chair mesh
@@ -2485,12 +2616,17 @@ function buildKitchenDiningFurniture(
     );
     bowl.position.set(0, 0.045, 0);
     bowl.castShadow = true;
+    const normalFoodColor = idx % 2 === 0 ? '#fff6e0' : '#f4cf7a';
+    const foodFillMat = new THREE.MeshStandardMaterial({
+      color: normalFoodColor,
+      emissive: '#000000',
+      emissiveIntensity: 0,
+      roughness: 0.78,
+    });
+    foodFillMats.push({ mat: foodFillMat, normalColor: normalFoodColor });
     const foodFill = new THREE.Mesh(
       new THREE.SphereGeometry(0.125, 10, 8),
-      new THREE.MeshStandardMaterial({
-        color: idx % 2 === 0 ? '#fff6e0' : '#f4cf7a',
-        roughness: 0.78,
-      })
+      foodFillMat
     );
     foodFill.scale.set(1, 0.45, 1);
     foodFill.position.set(0, 0.082, 0);
@@ -2573,17 +2709,71 @@ function buildKitchenDiningFurniture(
   kitchenCounterLight.position.set(1.0, 2.05, counterZ + 0.45);
   group.add(kitchenCounterLight);
 
+  let weirdFoodMode = false;
+
+  function setWeirdFoodMode(weird: boolean): void {
+    weirdFoodMode = weird;
+    weirdStoveGroup.visible = weird;
+    weirdTableGroup.visible = weird;
+    if (weird) {
+      stewTopMat.color.set('#7ee841');
+      stewTopMat.emissive.set('#4eb81a');
+      stewTopMat.emissiveIntensity = 0.6;
+      soupSurfaceMat.color.set('#964be6');
+      soupSurfaceMat.emissive.set('#621fb0');
+      soupSurfaceMat.emissiveIntensity = 0.55;
+      foodFillMats.forEach((f, idx) => {
+        const isGreen = idx % 2 === 0;
+        f.mat.color.set(isGreen ? '#85ec48' : '#a855f7');
+        f.mat.emissive.set(isGreen ? '#46a814' : '#6b21a8');
+        f.mat.emissiveIntensity = 0.45;
+      });
+      steamPuffs.forEach((sp, i) => {
+        sp.mat.color.set(i % 2 === 0 ? '#a8ff66' : '#d28eff');
+      });
+    } else {
+      stewTopMat.color.set('#e68c45');
+      stewTopMat.emissive.set('#000000');
+      stewTopMat.emissiveIntensity = 0;
+      soupSurfaceMat.color.set('#f3be5a');
+      soupSurfaceMat.emissive.set('#000000');
+      soupSurfaceMat.emissiveIntensity = 0;
+      foodFillMats.forEach((f) => {
+        f.mat.color.set(f.normalColor);
+        f.mat.emissive.set('#000000');
+        f.mat.emissiveIntensity = 0;
+      });
+      steamPuffs.forEach((sp) => {
+        sp.mat.color.set('#ffffff');
+      });
+    }
+  }
+
   function updateKitchen(_dt: number, elapsed: number): void {
     for (const sp of steamPuffs) {
-      const cycle = (elapsed * 0.52 + sp.phase) % 1;
+      const cycle = (elapsed * (weirdFoodMode ? 0.72 : 0.52) + sp.phase) % 1;
       sp.mesh.position.set(
-        sp.ox + Math.sin(elapsed * 2.2 + sp.phase * 6.2) * 0.055,
-        sp.oy + cycle * 0.48,
-        sp.oz + Math.cos(elapsed * 1.9 + sp.phase * 5.0) * 0.045
+        sp.ox + Math.sin(elapsed * 2.2 + sp.phase * 6.2) * (weirdFoodMode ? 0.095 : 0.055),
+        sp.oy + cycle * (weirdFoodMode ? 0.68 : 0.48),
+        sp.oz + Math.cos(elapsed * 1.9 + sp.phase * 5.0) * (weirdFoodMode ? 0.075 : 0.045)
       );
-      const scale = 0.65 + cycle * 1.1;
+      const scale = (weirdFoodMode ? 0.85 : 0.65) + cycle * (weirdFoodMode ? 1.4 : 1.1);
       sp.mesh.scale.setScalar(scale);
-      sp.mat.opacity = Math.sin(cycle * Math.PI) * 0.38;
+      sp.mat.opacity = Math.sin(cycle * Math.PI) * (weirdFoodMode ? 0.58 : 0.38);
+    }
+    if (weirdFoodMode) {
+      for (const b of weirdStoveBubbles) {
+        const pop = 0.75 + Math.abs(Math.sin(elapsed * 4.5 + b.phase)) * 0.55;
+        b.mesh.scale.setScalar(pop);
+        b.mesh.position.y = 0.015 + Math.abs(Math.sin(elapsed * 3.8 + b.phase)) * 0.05;
+      }
+      for (const b of weirdTableBubbles) {
+        const pop = 0.75 + Math.abs(Math.sin(elapsed * 4.2 + b.phase)) * 0.55;
+        b.mesh.scale.setScalar(pop);
+        b.mesh.position.y = tableH + 0.195 + Math.abs(Math.sin(elapsed * 3.5 + b.phase)) * 0.045;
+      }
+      stoveTentacle.rotation.z = 0.2 + Math.sin(elapsed * 3.4) * 0.25;
+      tableTentacle.rotation.z = 0.35 + Math.cos(elapsed * 3.1) * 0.22;
     }
   }
 
@@ -2606,6 +2796,7 @@ function buildKitchenDiningFurniture(
     kitchenCookYaw,
     clockDoorSpot,
     clockDoorReturnPos,
+    setWeirdFoodMode,
     updateKitchen,
   };
 }
@@ -2670,6 +2861,7 @@ function buildBathroomFurniture(
   toiletStandPos: THREE.Vector3;
   bathSeatPos: THREE.Vector3;
   bathStandPos: THREE.Vector3;
+  setShowerRunning: (running: boolean) => void;
   updateBathroom: (dt: number, elapsed: number) => void;
 } {
   const group = new THREE.Group();
@@ -3027,6 +3219,75 @@ function buildBathroomFurniture(
   bathBucket.position.set(tubX + 0.2, 0.24, tubZ + tubL / 2 - 0.5);
   group.add(bathBucket);
 
+  // Cute bobbing yellow rubber ducky on the bathwater!
+  const duckyGroup = new THREE.Group();
+  const duckYellowMat = new THREE.MeshStandardMaterial({ color: '#ffd43b', roughness: 0.35 });
+  const duckBeakMat = new THREE.MeshStandardMaterial({ color: '#ff7b29', roughness: 0.45 });
+  const duckBody = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), duckYellowMat);
+  duckBody.scale.set(1.0, 0.78, 1.25);
+  const duckHead = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), duckYellowMat);
+  duckHead.position.set(0, 0.095, 0.085);
+  const duckBeak = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.06, 8), duckBeakMat);
+  duckBeak.rotation.x = Math.PI / 2;
+  duckBeak.position.set(0, 0.09, 0.155);
+  duckyGroup.add(duckBody, duckHead, duckBeak);
+  duckyGroup.position.set(tubX - 0.45, 0.61, tubZ + 0.95);
+  duckyGroup.rotation.y = 0.6;
+  group.add(duckyGroup);
+
+  // Animated Shower Water Spray Streams from the chrome showerhead down into the tub!
+  const showerSprayGroup = new THREE.Group();
+  showerSprayGroup.visible = false;
+  const sprayOriginX = tubX - 0.15;
+  const sprayOriginY = 2.66;
+  const sprayOriginZ = backZ + 0.42;
+  const dropletGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.24, 5);
+  const showerDrops: Array<{
+    mesh: THREE.Mesh;
+    mat: THREE.MeshBasicMaterial;
+    phase: number;
+    dx: number;
+    dz: number;
+  }> = [];
+  for (let i = 0; i < 22; i++) {
+    const ang = (i / 22) * Math.PI * 2 + (i % 3) * 0.4;
+    const spread = 0.08 + (i % 4) * 0.09;
+    const dMat = new THREE.MeshBasicMaterial({
+      color: '#cceeff',
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+    });
+    const dMesh = new THREE.Mesh(dropletGeo, dMat);
+    showerSprayGroup.add(dMesh);
+    showerDrops.push({
+      mesh: dMesh,
+      mat: dMat,
+      phase: (i * 0.17) % 1,
+      dx: Math.cos(ang) * spread,
+      dz: Math.sin(ang) * spread + 0.65,
+    });
+  }
+  // Expanding water splash ring on the bathwater surface under the shower
+  const splashRingMat = new THREE.MeshBasicMaterial({
+    color: '#e8f9ff',
+    transparent: true,
+    opacity: 0.55,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const splashRing = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.26, 20), splashRingMat);
+  splashRing.rotation.x = -Math.PI / 2;
+  splashRing.position.set(sprayOriginX, 0.6, sprayOriginZ + 0.62);
+  showerSprayGroup.add(splashRing);
+  group.add(showerSprayGroup);
+
+  let showerRunning = false;
+  function setShowerRunning(running: boolean): void {
+    showerRunning = running;
+    showerSprayGroup.visible = running;
+  }
+
   // --- 7. Left-Wall Chrome Heated Towel Rail with Piggy Towel, Bunny-Ear Headband & Tote Bag! ---
   const railX = -roomW / 2 + 0.22;
   const railZ = -0.6;
@@ -3099,14 +3360,18 @@ function buildBathroomFurniture(
   const bathStandPos = new THREE.Vector3(tubX - tubW / 2 - 0.82, 0, tubZ + 0.55);
 
   function updateBathroom(_dt: number, elapsed: number): void {
+    duckyGroup.position.y = 0.605 + Math.sin(elapsed * 2.6) * 0.018;
+    duckyGroup.rotation.z = Math.sin(elapsed * 2.1) * 0.12;
+    duckyGroup.rotation.y = 0.6 + Math.sin(elapsed * 0.85) * 0.25;
+
     for (const b of bubbles) {
       const bob = Math.sin(elapsed * 2.2 + b.phase) * 0.03;
-      const floatUp = ((elapsed * 0.28 + b.phase) % 1);
+      const floatUp = ((elapsed * (showerRunning ? 0.45 : 0.28) + b.phase) % 1);
       if (b.phase % 2.1 < 0.7) {
         // Rising floating soap bubbles above the tub
         b.mesh.position.set(
           b.bx + Math.sin(elapsed * 1.8 + b.phase) * 0.08,
-          0.64 + floatUp * 0.95,
+          0.64 + floatUp * (showerRunning ? 1.25 : 0.95),
           b.bz + Math.cos(elapsed * 1.5 + b.phase) * 0.06
         );
         b.mesh.scale.setScalar(0.6 + Math.sin(floatUp * Math.PI) * 0.65);
@@ -3114,6 +3379,21 @@ function buildBathroomFurniture(
         // Bobbing foam clusters on the water surface
         b.mesh.position.set(b.bx, b.by + bob, b.bz);
       }
+    }
+
+    if (showerRunning) {
+      for (const d of showerDrops) {
+        const t = (elapsed * 2.1 + d.phase) % 1;
+        const x = sprayOriginX + d.dx * t;
+        const y = THREE.MathUtils.lerp(sprayOriginY, 0.62, t);
+        const z = sprayOriginZ + d.dz * t;
+        d.mesh.position.set(x, y, z);
+        d.mesh.rotation.x = 0.28;
+        d.mat.opacity = Math.sin(t * Math.PI) * 0.68;
+      }
+      const ripple = (elapsed * 2.4) % 1;
+      splashRing.scale.setScalar(0.7 + ripple * 1.65);
+      splashRingMat.opacity = (1 - ripple) * 0.62;
     }
   }
 
@@ -3128,6 +3408,7 @@ function buildBathroomFurniture(
     toiletStandPos,
     bathSeatPos,
     bathStandPos,
+    setShowerRunning,
     updateBathroom,
   };
 }
@@ -3279,6 +3560,7 @@ function buildBedroomTreadmill(): {
   treadmillRunYaw: number;
   setRunning: (running: boolean) => void;
   isRunning: () => boolean;
+  setSpeedMultiplier: (mult: number) => void;
   update: (dt: number, elapsed: number) => void;
 } {
   const group = new THREE.Group();
@@ -3463,14 +3745,20 @@ function buildBedroomTreadmill(): {
   const treadmillRunYaw = Math.PI;
 
   let running = false;
+  let speedMultiplier = 1.0;
   let runTime = 0;
   let screenAccum = 0;
+
+  function setSpeedMultiplier(mult: number): void {
+    speedMultiplier = THREE.MathUtils.clamp(mult, 0.5, 5.0);
+  }
 
   function setRunning(next: boolean): void {
     if (running === next) return;
     running = next;
     screenMat.emissiveIntensity = running ? 0.72 : 0.32;
     if (!running) {
+      speedMultiplier = 1.0;
       runTime = 0;
       screenAccum = 0;
       screenController.drawStandby();
@@ -3483,7 +3771,7 @@ function buildBedroomTreadmill(): {
     if (!running) return;
     runTime += dt;
     // Scroll running belt backward (+Z direction relative to runner facing -Z)
-    beltTex.offset.y = (beltTex.offset.y + dt * 1.95) % 1;
+    beltTex.offset.y = (beltTex.offset.y + dt * 1.95 * speedMultiplier) % 1;
     screenAccum += dt;
     if (screenAccum >= 0.2) {
       screenAccum = 0;
@@ -3499,6 +3787,7 @@ function buildBedroomTreadmill(): {
     treadmillRunYaw,
     setRunning,
     isRunning: () => running,
+    setSpeedMultiplier,
     update,
   };
 }
@@ -3813,6 +4102,15 @@ export function buildCottageInterior(): CottageInterior {
     },
     isTreadmillRunning() {
       return bedroomTreadmill.isRunning();
+    },
+    setTreadmillSpeedMultiplier(mult: number) {
+      bedroomTreadmill.setSpeedMultiplier(mult);
+    },
+    setWeirdFoodMode(weird: boolean) {
+      kitchenRoom.setWeirdFoodMode(weird);
+    },
+    setShowerRunning(running: boolean) {
+      bathroomRoom.setShowerRunning(running);
     },
     getColliders() {
       if (currentStyle === 'bedroom') return bedroomTreadmill.colliders;

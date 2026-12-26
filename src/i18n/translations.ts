@@ -598,6 +598,7 @@ export interface Translations {
     treadmillOccupiedHint: string;
     sofaOccupiedHint: string;
     botherBtnHint: string;
+    treadmillSpeedUpBtnHint: string;
     bedPhone: {
       founderIdleLines: string[];
       rabbitBotherLines: string[];
@@ -607,6 +608,7 @@ export interface Translations {
       founderIdleLines: string[];
       rabbitBotherLines: string[];
       founderReactLines: string[];
+      founderFallenLines: string[];
     };
     sofaTvAliens: {
       founderIdleLines: string[];
@@ -1714,6 +1716,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       treadmillOccupiedHint: '王柏然喺跑步機行緊步 🏃‍♂️（按 P / K 騷擾佢，或按 T 傾偈！）',
       sofaOccupiedHint: '王柏然訓咗喺梳化睇緊外星人 👽📺（按 P / K 騷擾佢，或按 T 傾偈！）',
       botherBtnHint: '按 P / K 騷擾王柏然 👋',
+      treadmillSpeedUpBtnHint: '按 P / K 幫跑步機加速 🏃‍♂️💨',
       bedPhone: {
         founderIdleLines: [
           '訓喺張床度碌下手機先～唔知今日有咩好笑片睇 📱😌',
@@ -1747,9 +1750,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         ],
         founderReactLines: [
           '喂！！唔准亂撳個加速掣呀，我會飛出去㗎！！😱🏃‍♂️',
-          '唔好拎住香腸喺跑步機前面晃嚟晃去呀好邪惡！！😂🌭',
-          '哎呀差啲跣腳！俾我靜靜地行完呢十分鐘得唔得！！💦🏃‍♂️',
-          '連行跑步機都要俾兔仔騷擾，條村太熱情啦！！😵✨',
+          '慢啲慢啲！！太快啦我要趕唔切跑啦！！😂💨',
+          '哎呀！！加速到最高速，我差啲企唔穩呀！！💦🏃‍♂️',
+          '停呀！！再快啲我真係會碌落地㗎！！😱✨',
+        ],
+        founderFallenLines: [
+          '哎呀！！真係碌咗落地呀！！邊個幫我撳加速㗎！！😵💫',
+          '痛死我啦……頭暈晒！下次唔准再亂撳跑步機加速掣！！🤕💦',
+          '咕嚕咕嚕碌落地下……好彩張木地板唔算太硬！😂💫',
         ],
       },
       sofaTvAliens: {
@@ -3842,6 +3850,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       treadmillOccupiedHint: 'Pak Yin is walking on the treadmill 🏃‍♂️ (Press P/K to bother, T to chat!)',
       sofaOccupiedHint: 'Pak Yin is lounging on the sofa watching Aliens 👽📺 (Press P/K to bother, T to chat!)',
       botherBtnHint: 'Press P / K to Bother Pak Yin 👋',
+      treadmillSpeedUpBtnHint: 'Press P / K to Speed Up Treadmill 🏃‍♂️💨',
       bedPhone: {
         founderIdleLines: [
           'Scrolling my phone in bed~ wonder what funny clips are trending 📱😌',
@@ -3874,10 +3883,15 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           'Boop! Reaching for the turbo speed button~ 👆😜',
         ],
         founderReactLines: [
-          'WHOA!! Do NOT press the speed-up button—I will fly right off!! 😱🏃‍♂️',
-          'Stop waving BBQ skewers in front of the treadmill!! 😂🌭',
-          'Whoa almost tripped! Let me finish ten calm minutes of walking!! 💦🏃‍♂️',
-          'Not even cardio time is safe from bunny mischief!! 😵✨',
+          'WHOA!! Do NOT press the speed-up button—I am gonna fly right off!! 😱🏃‍♂️',
+          'Slow down!! Too fast, my legs cannot keep up!! 😂💨',
+          'Whoa—max turbo speed!! I am losing my balance!! 💦🏃‍♂️',
+          'STOP!! Any faster and I am rolling straight onto the floor!! 😱✨',
+        ],
+        founderFallenLines: [
+          'OW!! I actually rolled right off onto the floor!! Who hit turbo?! 😵💫',
+          'Oof... seeing stars! No more touching the treadmill speed button!! 🤕💦',
+          'Tumbled clean off the belt... good thing these floorboards are cozy! 😂💫',
         ],
       },
       sofaTvAliens: {

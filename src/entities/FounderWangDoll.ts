@@ -12,13 +12,19 @@ export type FounderWangPose =
   | 'leave'
   | 'bedPhone'
   | 'treadmillWalk'
-  | 'sofaTv';
+  | 'treadmillSprint'
+  | 'treadmillFallen'
+  | 'sofaTv'
+  | 'diningEat'
+  | 'weirdCook';
 
 export interface FounderWangUpdateOptions {
   dt: number;
   elapsed: number;
   pose: FounderWangPose;
   moveSpeed?: number;
+  /** Optional explicit forward/backward roll angle (radians) when tumbling off the treadmill! */
+  tumblePitch?: number;
 }
 
 interface KickStarParticle {
@@ -141,8 +147,7 @@ function createJacketTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Generates a subtle warm peach face texture with light realistic stubble dots
- * around the upper lip & chin (just like the reference photo!) and soft rosy cheeks.
+ * Generates a clean, smooth warm peach face texture with soft rosy cheeks.
  */
 function createFaceTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -168,32 +173,6 @@ function createFaceTexture(): THREE.CanvasTexture {
   };
   drawBlush(cx - 54, 286);
   drawBlush(cx + 54, 286);
-
-  // Subtle light moustache & chin stubble dots (matching the photo!)
-  ctx.fillStyle = 'rgba(84, 60, 46, 0.32)';
-  let seed = 4219;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  // Upper lip stubble
-  for (let i = 0; i < 42; i++) {
-    const sx = cx + (rand() - 0.5) * 68;
-    const sy = 310 + (rand() - 0.5) * 14;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 1.3 + rand() * 0.9, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // Chin stubble
-  for (let i = 0; i < 65; i++) {
-    const ang = rand() * Math.PI * 2;
-    const rad = Math.sqrt(rand());
-    const sx = cx + Math.cos(ang) * rad * 44;
-    const sy = 358 + Math.sin(ang) * rad * 22;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 1.3 + rand() * 0.9, 0, Math.PI * 2);
-    ctx.fill();
-  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -360,6 +339,9 @@ export class FounderWangDoll {
   private readonly leftLegPivot: THREE.Group;
   private readonly rightLegPivot: THREE.Group;
   private readonly phoneGroup: THREE.Group;
+  private readonly chefHatGroup: THREE.Group;
+  private readonly ladleGroup: THREE.Group;
+  private readonly chopsticksGroup: THREE.Group;
 
   private readonly hitBurstGroup: THREE.Group;
   private readonly hitStars: KickStarParticle[] = [];
@@ -902,6 +884,75 @@ export class FounderWangDoll {
     this.phoneGroup.visible = false;
     this.rightArmPivot.add(this.phoneGroup);
 
+    // --- TILTED PUFFY WHITE CHEF TOQUE HAT (shown when 王柏然 is cooking weird food!) ---
+    this.chefHatGroup = new THREE.Group();
+    this.chefHatGroup.position.set(0, 0.56, -0.01);
+    this.chefHatGroup.rotation.z = -0.1;
+    const chefWhiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.72 });
+    const chefBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.25, 0.14, 18),
+      chefWhiteMat
+    );
+    chefBand.position.y = 0.06;
+    chefBand.castShadow = true;
+    const chefPuffMain = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), chefWhiteMat);
+    chefPuffMain.position.y = 0.26;
+    chefPuffMain.scale.set(1.12, 0.85, 1.05);
+    chefPuffMain.castShadow = true;
+    this.chefHatGroup.add(chefBand, chefPuffMain);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), chefWhiteMat);
+      puff.position.set(Math.cos(a) * 0.15, 0.3, Math.sin(a) * 0.15);
+      this.chefHatGroup.add(puff);
+    }
+    this.chefHatGroup.visible = false;
+    this.headGroup.add(this.chefHatGroup);
+
+    // --- WOODEN COOKING LADLE WITH GLOWING GREEN MYSTERY DROP (for 'weirdCook' pose!) ---
+    this.ladleGroup = new THREE.Group();
+    this.ladleGroup.position.set(0.02, -0.52, 0.08);
+    this.ladleGroup.rotation.set(Math.PI * 0.42, 0, 0.08);
+    const ladleWoodMat = new THREE.MeshStandardMaterial({ color: '#c89258', roughness: 0.7 });
+    const ladleHandle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.016, 0.018, 0.56, 8),
+      ladleWoodMat
+    );
+    ladleHandle.position.y = 0.24;
+    const ladleBowl = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), ladleWoodMat);
+    ladleBowl.scale.set(1.1, 0.52, 1.15);
+    ladleBowl.position.set(0, 0.53, 0.02);
+    const mysteryGoo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.052, 10, 8),
+      new THREE.MeshStandardMaterial({
+        color: '#84f043',
+        emissive: '#47b818',
+        emissiveIntensity: 0.65,
+        roughness: 0.25,
+      })
+    );
+    mysteryGoo.position.set(0, 0.56, 0.02);
+    mysteryGoo.scale.set(1, 0.55, 1);
+    this.ladleGroup.add(ladleHandle, ladleBowl, mysteryGoo);
+    this.ladleGroup.visible = false;
+    this.rightArmPivot.add(this.ladleGroup);
+
+    // --- WARM WOODEN CHOPSTICKS (for 'diningEat' seated dining pose!) ---
+    this.chopsticksGroup = new THREE.Group();
+    this.chopsticksGroup.position.set(0.02, -0.51, 0.06);
+    this.chopsticksGroup.rotation.set(Math.PI * 0.45, 0, -0.12);
+    for (const offset of [-0.015, 0.015]) {
+      const stick = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.006, 0.009, 0.34, 6),
+        ladleWoodMat
+      );
+      stick.position.set(offset, 0.14, 0);
+      stick.rotation.z = offset * 1.4;
+      this.chopsticksGroup.add(stick);
+    }
+    this.chopsticksGroup.visible = false;
+    this.rightArmPivot.add(this.chopsticksGroup);
+
     // --- LEGS (Dark trousers + cozy sneakers) ---
     const buildLeg = (side: number): THREE.Group => {
       const pivot = new THREE.Group();
@@ -978,7 +1029,7 @@ export class FounderWangDoll {
   }
 
   public update(opts: FounderWangUpdateOptions): void {
-    const { dt, elapsed, pose, moveSpeed = 0 } = opts;
+    const { dt, elapsed, pose, moveSpeed = 0, tumblePitch } = opts;
     this.animTime += dt;
 
     if (this.flinchTimer > 0) {
@@ -1013,18 +1064,31 @@ export class FounderWangDoll {
       }
     }
 
-    // Mouth expression: surprised "O" right when getting kicked!
-    this.mouthSmile.visible = !isFlinching;
-    this.mouthShock.visible = isFlinching;
+    // Mouth expression: surprised "O" when getting kicked, panicked sprinting, or fallen on floor!
+    const isPanicked =
+      isFlinching ||
+      pose === 'treadmillSprint' ||
+      pose === 'treadmillFallen' ||
+      tumblePitch !== undefined;
+    this.mouthSmile.visible = !isPanicked;
+    this.mouthShock.visible = isPanicked;
 
     // Base animation targets
-    const isLying = pose === 'bedPhone' || pose === 'sofaTv';
-    const targetLie = isLying ? -Math.PI / 2 : 0;
-    this.lieAngle = THREE.MathUtils.lerp(this.lieAngle, targetLie, 1 - Math.exp(-12 * dt));
-    this.visualRoot.rotation.x = this.lieAngle;
-    this.dialogueCloud.setVerticalOffset(isLying ? -1.25 : 0);
+    const isLying = pose === 'bedPhone' || pose === 'sofaTv' || pose === 'treadmillFallen';
+    if (tumblePitch !== undefined) {
+      this.lieAngle = tumblePitch;
+      this.visualRoot.rotation.x = tumblePitch;
+    } else {
+      const targetLie = isLying ? -Math.PI / 2 : 0;
+      this.lieAngle = THREE.MathUtils.lerp(this.lieAngle, targetLie, 1 - Math.exp(-12 * dt));
+      this.visualRoot.rotation.x = this.lieAngle;
+    }
+    this.dialogueCloud.setVerticalOffset(isLying || tumblePitch !== undefined ? -1.25 : 0);
 
     this.phoneGroup.visible = pose === 'bedPhone';
+    this.chefHatGroup.visible = pose === 'weirdCook';
+    this.ladleGroup.visible = pose === 'weirdCook';
+    this.chopsticksGroup.visible = pose === 'diningEat';
 
     let bodyY = 1.02;
     let bodyRotX = 0;
@@ -1040,28 +1104,54 @@ export class FounderWangDoll {
     let leftLegX = 0;
     let rightLegX = 0;
 
-    if (pose === 'walk' || pose === 'leave' || pose === 'treadmillWalk') {
-      const rate =
-        pose === 'treadmillWalk' ? 7.6 : Math.max(5.5, moveSpeed * 3.1);
+    if (pose === 'walk' || pose === 'leave' || pose === 'treadmillWalk' || pose === 'treadmillSprint') {
+      const isTurbo = pose === 'treadmillSprint';
+      const rate = isTurbo
+        ? 22.0
+        : pose === 'treadmillWalk'
+          ? 7.6
+          : Math.max(5.5, moveSpeed * 3.1);
       this.walkPhase += dt * rate;
       const swing = Math.sin(this.walkPhase);
-      bodyY = 1.02 + Math.abs(swing) * (pose === 'treadmillWalk' ? 0.065 : 0.055);
-      bodyRotZ = swing * 0.04;
-      bodyRotX = pose === 'treadmillWalk' ? 0.08 : 0.04;
-      leftLegX = swing * (pose === 'treadmillWalk' ? 0.62 : 0.56);
-      rightLegX = -swing * (pose === 'treadmillWalk' ? 0.62 : 0.56);
-      leftArmX = pose === 'treadmillWalk' ? -0.35 - swing * 0.42 : -swing * 0.45;
-      rightArmX = pose === 'treadmillWalk' ? -0.35 + swing * 0.42 : swing * 0.45;
-      // Friendly looking around while patrolling (or checking treadmill console)
-      headRotY =
-        pose === 'treadmillWalk'
-          ? Math.sin(elapsed * 1.1) * 0.12
-          : Math.sin(elapsed * 1.4) * 0.24;
+      bodyY = 1.02 + Math.abs(swing) * (isTurbo ? 0.14 : pose === 'treadmillWalk' ? 0.065 : 0.055);
+      bodyRotZ = swing * (isTurbo ? 0.14 : 0.04);
+      bodyRotX = isTurbo ? -0.18 : pose === 'treadmillWalk' ? 0.08 : 0.04;
+      leftLegX = swing * (isTurbo ? 1.15 : pose === 'treadmillWalk' ? 0.62 : 0.56);
+      rightLegX = -swing * (isTurbo ? 1.15 : pose === 'treadmillWalk' ? 0.62 : 0.56);
+      if (isTurbo) {
+        // Panicked arms flailing wildly trying not to fly off the turbo treadmill!
+        leftArmX = -1.75 + swing * 0.65;
+        rightArmX = -1.75 - swing * 0.65;
+        leftArmZ = 0.72;
+        rightArmZ = -0.72;
+        headRotX = -0.14;
+        headRotZ = swing * 0.14;
+      } else {
+        leftArmX = pose === 'treadmillWalk' ? -0.35 - swing * 0.42 : -swing * 0.45;
+        rightArmX = pose === 'treadmillWalk' ? -0.35 + swing * 0.42 : swing * 0.45;
+        headRotY =
+          pose === 'treadmillWalk'
+            ? Math.sin(elapsed * 1.1) * 0.12
+            : Math.sin(elapsed * 1.4) * 0.24;
+      }
       if (pose === 'leave') {
         // Wave goodbye while strolling away!
         rightArmX = -2.45;
         rightArmZ = -0.35 + Math.sin(elapsed * 11) * 0.28;
       }
+    } else if (pose === 'treadmillFallen') {
+      // Sprawled comically on the wooden floor after rolling off the sped-up treadmill!
+      const flail = Math.sin(elapsed * 11.5);
+      bodyY = 1.02;
+      bodyRotZ = flail * 0.07;
+      headRotZ = -flail * 0.16;
+      headRotX = 0.15;
+      leftArmX = -1.05 + flail * 0.35;
+      rightArmX = -1.05 - flail * 0.35;
+      leftArmZ = 0.68;
+      rightArmZ = -0.68;
+      leftLegX = -0.25 + flail * 0.3;
+      rightLegX = -0.25 - flail * 0.3;
     } else if (pose === 'bedPhone') {
       // Lying cozily on his back scrolling his glowing smartphone!
       const scrollTap = Math.sin(elapsed * 7.5);
@@ -1089,6 +1179,45 @@ export class FounderWangDoll {
       rightArmZ = 0.24;
       leftLegX = -0.22;
       rightLegX = 0.08 + Math.sin(elapsed * 1.7) * 0.06;
+    } else if (pose === 'diningEat') {
+      // Cozy seated dining & chatting pose at the kitchen table!
+      const eatCycle = (elapsed * 0.72) % 1;
+      const lift =
+        eatCycle > 0.16 && eatCycle < 0.62
+          ? Math.sin(((eatCycle - 0.16) / 0.46) * Math.PI)
+          : 0;
+      const chatGesture = Math.sin(elapsed * 3.4);
+      bodyY = 0.78 + Math.sin(elapsed * 2.2) * 0.012;
+      bodyRotX = 0.08 + lift * 0.05;
+      headRotY = Math.sin(elapsed * 1.45) * 0.34;
+      headRotX = 0.06 - lift * 0.1;
+      headRotZ = Math.sin(elapsed * 2.1) * 0.07;
+      // Legs bent neatly forward on the dining chair
+      leftLegX = -1.42;
+      rightLegX = -1.42;
+      // Right hand lifts chopsticks to eat, left hand gestures warmly while chatting!
+      rightArmX = THREE.MathUtils.lerp(-0.92, -1.58, lift);
+      rightArmZ = THREE.MathUtils.lerp(-0.14, 0.24, lift);
+      leftArmX = -0.85 + chatGesture * 0.16;
+      leftArmZ = 0.26 + Math.abs(chatGesture) * 0.1;
+    } else if (pose === 'weirdCook') {
+      // Proudly stirring a bubbling neon mystery pot at the stove & glancing back at the rabbits!
+      const stir = Math.sin(elapsed * 6.8);
+      const stirCos = Math.cos(elapsed * 6.8);
+      const lookBackCycle = (elapsed * 0.26) % 1;
+      const glancingBack = lookBackCycle > 0.68 && lookBackCycle < 0.94;
+      bodyY = 1.02 + Math.abs(stir) * 0.025;
+      bodyRotX = 0.08;
+      bodyRotY = glancingBack ? 0.55 : Math.sin(elapsed * 1.6) * 0.08;
+      bodyRotZ = stir * 0.045;
+      headRotY = glancingBack ? 0.78 : Math.sin(elapsed * 2.2) * 0.16;
+      headRotX = glancingBack ? -0.04 : 0.14;
+      headRotZ = stirCos * 0.06;
+      // Right hand stirs vigorously in big circles, left hand sprinkles mystery seasoning!
+      rightArmX = -1.28 + stir * 0.24;
+      rightArmZ = -0.14 + stirCos * 0.22;
+      leftArmX = -1.12 + Math.sin(elapsed * 11.5) * 0.16;
+      leftArmZ = 0.28 + Math.sin(elapsed * 5.2) * 0.12;
     } else if (pose === 'surrounded') {
       // Looking around amused & dizzy as all the rabbits circle around him!
       const bob = Math.sin(elapsed * 5.2);
