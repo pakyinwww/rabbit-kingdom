@@ -1,0 +1,665 @@
+import * as THREE from 'three';
+import { t } from '../i18n/translations';
+import {
+  resolveCircleCollisions,
+  type CircleCollider,
+  type CottageDoorSpot,
+} from '../world/CottageVillage';
+import { getTerrainHeight } from '../world/terrain';
+import {
+  cancelNpcBbq,
+  cancelNpcClothingStall,
+  cancelNpcMulledWine,
+  cancelNpcPark,
+  cancelNpcPlazaBench,
+  cancelNpcPond,
+  clearInteraction,
+  stepRabbitTowardTarget,
+  type RabbitActor,
+} from './rabbitFamily';
+
+export type ChiefLecturePhase = 'idle' | 'chasing' | 'escorting' | 'lecturingInside';
+
+interface SavedActorState {
+  pos: THREE.Vector3;
+  rot: THREE.Euler;
+  visible: boolean;
+}
+
+function pickLine(lines: string[]): string {
+  return lines[Math.floor(Math.random() * lines.length)];
+}
+
+/**
+ * Coordinates the comedic event where Village Chief 吊頸兔 (`bean`) catches naughty
+ * 訓覺兔 (`bluebell`) outdoors, escorts him to the Chief's Office, and lectures him
+ * sternly behind the executive desk while 訓覺兔 sweats, bows, and tries not to doze off!
+ */
+export class ChiefLectureEvent {
+  public readonly chief: RabbitActor | null;
+  public readonly sleepy: RabbitActor | null;
+  private readonly officeDoor: CottageDoorSpot | null;
+  private readonly colliders: CircleCollider[];
+
+  private phase: ChiefLecturePhase = 'idle';
+  private timer = 0;
+  private phaseElapsed = 0;
+  private lineTimer = 0;
+
+  // Indoor lecture state (when player visits the Chief's Office during 'lecturingInside')
+  private playerInOffice = false;
+  private sleepySavedForOffice: SavedActorState | null = null;
+  private exchangeIndex = 0;
+  private exchangeStep: 'chief' | 'sleepy' | 'pause' = 'chief';
+  private exchangeTimer = 1.6;
+  private chiefScoldPulse = 0;
+  private sleepyDozeMode = false;
+  private sleepyHopOffset = 0;
+  private sleepyHopVel = 0;
+
+  constructor(
+    rabbits: RabbitActor[],
+    doors: CottageDoorSpot[],
+    colliders: CircleCollider[],
+    initialActiveIndex = 0
+  ) {
+    this.chief = rabbits.find((r) => r.doll.config.id === 'bean') ?? null;
+    this.sleepy = rabbits.find((r) => r.doll.config.id === 'bluebell') ?? null;
+    this.officeDoor = doors.find((d) => d.kind === 'office') ?? null;
+    this.colliders = colliders;
+
+    const chiefIdx = this.chief ? rabbits.indexOf(this.chief) : -1;
+    const sleepyIdx = this.sleepy ? rabbits.indexOf(this.sleepy) : -1;
+
+    // Seed with ~50% chance 訓覺兔 is already being lectured inside the Chief's Office so players can discover it right away!
+    if (
+      this.chief &&
+      this.sleepy &&
+      this.officeDoor &&
+      chiefIdx !== initialActiveIndex &&
+      sleepyIdx !== initialActiveIndex &&
+      Math.random() < 0.5
+    ) {
+      this.enterLecturingInside(false);
+    } else {
+      this.phase = 'idle';
+      this.timer = 38 + Math.random() * 28;
+    }
+  }
+
+  public getPhase(): ChiefLecturePhase {
+    return this.phase;
+  }
+
+  public isLecturingInside(): boolean {
+    return this.phase === 'lecturingInside';
+  }
+
+  public isActiveOutdoors(): boolean {
+    return this.phase === 'chasing' || this.phase === 'escorting';
+  }
+
+  public isActiveFor(actor: RabbitActor): boolean {
+    if (this.phase === 'idle') return false;
+    return actor === this.chief || actor === this.sleepy;
+  }
+
+  /** Dev helper to jump directly into `'inside'` or `'outdoor'` lecture mode for QA. */
+  public triggerForDev(
+    mode: 'inside' | 'outdoor',
+    isPlayerIndoors: boolean,
+    prepareActor?: (actor: RabbitActor) => void
+  ): void {
+    if (!this.chief || !this.sleepy || !this.officeDoor) return;
+    this.cancel(isPlayerIndoors);
+    prepareActor?.(this.chief);
+    prepareActor?.(this.sleepy);
+    if (mode === 'inside') {
+      this.enterLecturingInside(isPlayerIndoors);
+      this.timer = 180;
+    } else {
+      this.startOutdoorCatch(isPlayerIndoors);
+    }
+  }
+
+  /** Safely aborts the event (e.g. if player switches to 吊頸兔 or 訓覺兔, or a major gathering starts). */
+  public cancel(isPlayerIndoors: boolean): void {
+    if (this.phase === 'idle') return;
+    if (this.playerInOffice) {
+      this.onExitOffice();
+    }
+    if (this.chief) {
+      this.chief.doll.setSweating(false);
+      if (this.phase === 'lecturingInside' && this.officeDoor) {
+        this.placeOutsideOfficeDoor(this.chief, -0.55, isPlayerIndoors);
+      }
+      if (this.chief.indoorRoom === 'office' && this.phase === 'lecturingInside') {
+        this.chief.indoorRoom = null;
+      }
+    }
+    if (this.sleepy) {
+      this.sleepy.doll.setSweating(false);
+      if (this.phase === 'lecturingInside' && this.officeDoor) {
+        this.placeOutsideOfficeDoor(this.sleepy, 0.55, isPlayerIndoors);
+      }
+      if (this.sleepy.indoorRoom === 'office') {
+        this.sleepy.indoorRoom = null;
+      }
+    }
+    this.phase = 'idle';
+    this.timer = 55 + Math.random() * 35;
+    this.phaseElapsed = 0;
+  }
+
+  /** Called right when the player enters the Chief's Office! */
+  public onEnterOffice(
+    activeActor: RabbitActor,
+    placeChiefInChair: (actor: RabbitActor) => void
+  ): boolean {
+    this.playerInOffice = false;
+    this.sleepySavedForOffice = null;
+    if (
+      this.phase !== 'lecturingInside' ||
+      !this.chief ||
+      !this.sleepy ||
+      activeActor === this.chief ||
+      activeActor === this.sleepy
+    ) {
+      return false;
+    }
+
+    this.playerInOffice = true;
+
+    // Position 吊頸兔 behind the executive desk
+    this.chief.doll.root.visible = true;
+    this.chief.doll.setSelected(false);
+    placeChiefInChair(this.chief);
+
+    // Position 訓覺兔 standing sheepishly right in front of the desk (slightly left so player can approach desk too!)
+    this.sleepySavedForOffice = {
+      pos: this.sleepy.doll.root.position.clone(),
+      rot: this.sleepy.doll.root.rotation.clone(),
+      visible: this.sleepy.doll.root.visible,
+    };
+    this.sleepy.doll.root.visible = true;
+    this.sleepy.doll.setSelected(false);
+    this.sleepy.doll.setSweating(true);
+    this.sleepy.doll.root.position.set(-0.52, 0, -0.45);
+    this.sleepy.doll.root.rotation.set(0, Math.PI, 0);
+
+    const exchanges = t().chiefLecture.officeExchanges;
+    this.exchangeIndex = Math.floor(Math.random() * Math.max(1, exchanges.length));
+    this.exchangeStep = 'chief';
+    this.exchangeTimer = 0.35;
+    this.chiefScoldPulse = 0;
+    this.sleepyDozeMode = false;
+    this.sleepyHopOffset = 0;
+    this.sleepyHopVel = 0;
+    return true;
+  }
+
+  /** Called when the player exits the Chief's Office. */
+  public onExitOffice(): void {
+    if (!this.playerInOffice) return;
+    this.playerInOffice = false;
+    if (this.sleepy) {
+      this.sleepy.doll.setSweating(false);
+      if (this.sleepySavedForOffice) {
+        this.sleepy.doll.root.position.copy(this.sleepySavedForOffice.pos);
+        this.sleepy.doll.root.rotation.copy(this.sleepySavedForOffice.rot);
+        this.sleepy.doll.root.visible = this.sleepySavedForOffice.visible;
+      } else {
+        this.sleepy.doll.root.visible = false;
+      }
+      this.sleepy.dialogueCloud.hideImmediately(0.3);
+    }
+    this.sleepySavedForOffice = null;
+    this.sleepyHopOffset = 0;
+    this.sleepyHopVel = 0;
+    this.sleepyDozeMode = false;
+    // Keep them inside for a short grace period so they don't instantly pop outside right behind the player
+    if (this.phase === 'lecturingInside') {
+      this.timer = Math.max(this.timer, 24 + Math.random() * 14);
+    }
+  }
+
+  public isPlayerInOfficeWithLecture(): boolean {
+    return this.playerInOffice && this.phase === 'lecturingInside';
+  }
+
+  /** Per-frame update while the player is inside the Chief's Office watching the lecture! */
+  public updateOffice(
+    dt: number,
+    elapsed: number,
+    isTalkingToPlayer: boolean,
+    isNight: boolean,
+    placeChiefInChair: (actor: RabbitActor) => void
+  ): void {
+    if (!this.playerInOffice || this.phase !== 'lecturingInside' || !this.chief || !this.sleepy) {
+      return;
+    }
+
+    placeChiefInChair(this.chief);
+
+    if (this.sleepyHopOffset > 0 || this.sleepyHopVel > 0) {
+      this.sleepyHopVel -= 22 * dt;
+      this.sleepyHopOffset += this.sleepyHopVel * dt;
+      if (this.sleepyHopOffset <= 0) {
+        this.sleepyHopOffset = 0;
+        this.sleepyHopVel = 0;
+      }
+    }
+
+    if (this.chiefScoldPulse > 0) {
+      this.chiefScoldPulse = Math.max(0, this.chiefScoldPulse - dt);
+    }
+
+    // Gentle nervous fidgeting in front of the Chief's desk!
+    const fidgetX = this.sleepyDozeMode ? 0 : Math.sin(elapsed * 2.4) * 0.05;
+    this.sleepy.doll.root.position.set(-0.52 + fidgetX, this.sleepyHopOffset, -0.45);
+    this.sleepy.doll.root.rotation.set(0, Math.PI + Math.sin(elapsed * 1.8) * 0.08, 0);
+
+    if (!isTalkingToPlayer) {
+      this.exchangeTimer -= dt;
+      if (this.exchangeTimer <= 0) {
+        const exchanges = t().chiefLecture.officeExchanges;
+        const ex = exchanges[this.exchangeIndex % exchanges.length];
+        if (ex) {
+          if (this.exchangeStep === 'chief') {
+            this.chief.dialogueCloud.showTemporaryLine(ex.chiefLine, 4.1);
+            this.chiefScoldPulse = 1.4;
+            this.sleepyDozeMode = Boolean(ex.sleepyDozes);
+            if (ex.startlesSleepy) {
+              this.sleepyHopVel = 3.2;
+            }
+            this.exchangeStep = 'sleepy';
+            this.exchangeTimer = 3.2;
+          } else if (this.exchangeStep === 'sleepy') {
+            this.sleepy.dialogueCloud.showTemporaryLine(ex.sleepyReply, 4.0);
+            if (ex.sleepyDozes) {
+              this.sleepyDozeMode = true;
+            } else {
+              this.sleepyDozeMode = false;
+              this.sleepyHopVel = 2.0;
+            }
+            this.exchangeStep = 'pause';
+            this.exchangeTimer = 3.8;
+          } else {
+            this.exchangeIndex = (this.exchangeIndex + 1) % exchanges.length;
+            this.exchangeStep = 'chief';
+            this.exchangeTimer = 1.6 + Math.random() * 1.2;
+            this.sleepyDozeMode = false;
+          }
+        }
+      }
+    }
+
+    // Keep both speakers strictly on the lecture script (never blurt unrelated solo/photo lines!)
+    this.chief.dialogueCloud.deferRandomLine(2.5);
+    this.sleepy.dialogueCloud.deferRandomLine(2.5);
+
+    this.chief.doll.updateAnimation({
+      dt,
+      elapsed,
+      speed: 0,
+      maxSpeed: 4.5,
+      verticalVelocity: 0,
+      isGrounded: true,
+      justLanded: false,
+      sitting: true,
+      pushing: !isTalkingToPlayer && this.chiefScoldPulse > 0,
+      expression: isTalkingToPlayer ? 'happy' : 'angry',
+    });
+    this.chief.dialogueCloud.update(dt, elapsed, isTalkingToPlayer, 0, false, isNight);
+
+    this.sleepy.doll.updateAnimation({
+      dt,
+      elapsed,
+      speed: 0,
+      maxSpeed: 4.0,
+      verticalVelocity: this.sleepyHopVel,
+      isGrounded: this.sleepyHopOffset <= 0.01,
+      justLanded: false,
+      expression: this.sleepyHopOffset > 0.04 ? 'surprised' : this.sleepyDozeMode ? 'sleepy' : 'blush',
+    });
+    this.sleepy.dialogueCloud.update(dt, elapsed, false, 0, false, isNight);
+  }
+
+  /** Advances background schedule, outdoor chase/escort, and indoor lecture completion. */
+  public update(
+    dt: number,
+    elapsed: number,
+    opts: {
+      isPlayerIndoors: boolean;
+      isPlayerInOffice: boolean;
+      activeActor: RabbitActor;
+      isBusyGlobal: boolean;
+      isNight: boolean;
+      canStartForActor: (actor: RabbitActor) => boolean;
+      prepareActorForChase: (actor: RabbitActor) => void;
+    }
+  ): void {
+    if (!this.chief || !this.sleepy || !this.officeDoor) return;
+
+    // Abort cleanly if player switched to either rabbit
+    if (
+      this.phase !== 'idle' &&
+      (opts.activeActor === this.chief || opts.activeActor === this.sleepy)
+    ) {
+      this.cancel(opts.isPlayerIndoors);
+      return;
+    }
+
+    if (this.phase === 'lecturingInside') {
+      if (opts.isPlayerInOffice) {
+        // Never release them while the player is inside the Chief's Office watching!
+        this.timer = Math.max(this.timer, 24);
+        return;
+      }
+      this.timer -= dt;
+      if (this.timer <= 0) {
+        this.finishLecturingAndStepOut(opts.isPlayerIndoors);
+      }
+      return;
+    }
+
+    if (opts.isPlayerIndoors) {
+      return;
+    }
+
+    if (opts.isBusyGlobal) {
+      if (this.phase !== 'idle') {
+        this.cancel(false);
+      }
+      return;
+    }
+
+    if (this.phase === 'idle') {
+      this.timer -= dt;
+      if (this.timer <= 0) {
+        const canSleepy =
+          opts.activeActor !== this.sleepy && opts.canStartForActor(this.sleepy);
+        const canChief =
+          opts.activeActor !== this.chief &&
+          (this.chief.indoorRoom === 'office' || opts.canStartForActor(this.chief));
+        if (canSleepy && canChief) {
+          opts.prepareActorForChase(this.chief);
+          opts.prepareActorForChase(this.sleepy);
+          this.startOutdoorCatch(false);
+        } else {
+          this.timer = 14 + Math.random() * 10;
+        }
+      }
+      return;
+    }
+
+    this.phaseElapsed += dt;
+    if (this.phaseElapsed > 42) {
+      // Safety timeout so nobody ever gets stuck on an obstacle
+      this.enterLecturingInside(false);
+      return;
+    }
+
+    const chief = this.chief;
+    const sleepy = this.sleepy;
+
+    if (this.phase === 'chasing') {
+      const cPos = chief.doll.root.position;
+      const sPos = sleepy.doll.root.position;
+      const dx = sPos.x - cPos.x;
+      const dz = sPos.z - cPos.z;
+      const dist = Math.hypot(dx, dz);
+
+      if (dist <= 1.55) {
+        // Caught 訓覺兔!! Transition to escorting back to the Chief's Office!
+        this.phase = 'escorting';
+        this.phaseElapsed = 0;
+        this.lineTimer = 3.8;
+        const tr = t().chiefLecture;
+        chief.dialogueCloud.showTemporaryLine(pickLine(tr.catchLines), 4.0);
+        sleepy.dialogueCloud.showTemporaryLine(pickLine(tr.caughtLines), 4.0);
+        return;
+      }
+
+      // 吊頸兔 sprints energetically after 訓覺兔!
+      const chiefSpeed = stepRabbitTowardTarget(
+        chief,
+        sPos.x,
+        sPos.z,
+        4.15,
+        dt,
+        8.5,
+        this.colliders
+      );
+      cPos.y = getTerrainHeight(cPos.x, cPos.z);
+      chief.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: chiefSpeed,
+        maxSpeed: 3.4,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+        expression: 'angry',
+      });
+
+      // 訓覺兔 shuffles away nervously (slower than 吊頸兔 so Chief always catches him!)
+      const awayX = dist > 0.01 ? dx / dist : 1;
+      const awayZ = dist > 0.01 ? dz / dist : 0;
+      const fleeSpeed = stepRabbitTowardTarget(
+        sleepy,
+        sPos.x + awayX * 3.0,
+        sPos.z + awayZ * 3.0,
+        1.85,
+        dt,
+        6.5,
+        this.colliders
+      );
+      sPos.y = getTerrainHeight(sPos.x, sPos.z);
+      sleepy.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: fleeSpeed,
+        maxSpeed: 3.4,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+        sneaking: true,
+        expression: 'surprised',
+      });
+
+      this.lineTimer -= dt;
+      if (this.lineTimer <= 0) {
+        const tr = t().chiefLecture;
+        chief.dialogueCloud.showTemporaryLine(pickLine(tr.chaseChiefLines), 3.6);
+        sleepy.dialogueCloud.showTemporaryLine(pickLine(tr.chaseSleepyLines), 3.6);
+        this.lineTimer = 4.6;
+      }
+      return;
+    }
+
+    if (this.phase === 'escorting') {
+      const doorPos = this.officeDoor.pos;
+      const sPos = sleepy.doll.root.position;
+      const cPos = chief.doll.root.position;
+
+      const sDist = Math.hypot(doorPos.x - sPos.x, doorPos.z - sPos.z);
+      const cDist = Math.hypot(doorPos.x - cPos.x, doorPos.z - cPos.z);
+
+      if (sDist <= 1.6 && cDist <= 2.35) {
+        this.enterLecturingInside(false);
+        return;
+      }
+
+      // 訓覺兔 trudges reluctantly toward the Chief's Office door
+      const sSpeed = stepRabbitTowardTarget(
+        sleepy,
+        doorPos.x,
+        doorPos.z,
+        2.35,
+        dt,
+        7.0,
+        this.colliders
+      );
+      sPos.y = getTerrainHeight(sPos.x, sPos.z);
+      sleepy.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: sSpeed,
+        maxSpeed: 3.4,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+        expression: 'blush',
+      });
+
+      // 吊頸兔 marches right behind/beside 訓覺兔 making sure he doesn't escape!
+      const toDoorX = sDist > 0.01 ? (doorPos.x - sPos.x) / sDist : 0;
+      const toDoorZ = sDist > 0.01 ? (doorPos.z - sPos.z) / sDist : 1;
+      const escortTargetX = sPos.x - toDoorX * 1.05 - toDoorZ * 0.45;
+      const escortTargetZ = sPos.z - toDoorZ * 1.05 + toDoorX * 0.45;
+      const cSpeed = stepRabbitTowardTarget(
+        chief,
+        escortTargetX,
+        escortTargetZ,
+        2.85,
+        dt,
+        8.0,
+        this.colliders
+      );
+      cPos.y = getTerrainHeight(cPos.x, cPos.z);
+      chief.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: cSpeed,
+        maxSpeed: 3.4,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+        expression: 'angry',
+      });
+
+      this.lineTimer -= dt;
+      if (this.lineTimer <= 0) {
+        const tr = t().chiefLecture;
+        chief.dialogueCloud.showTemporaryLine(pickLine(tr.escortChiefLines), 3.6);
+        sleepy.dialogueCloud.showTemporaryLine(pickLine(tr.escortSleepyLines), 3.6);
+        this.lineTimer = 4.8;
+      }
+    }
+  }
+
+  private startOutdoorCatch(isPlayerIndoors: boolean): void {
+    if (!this.chief || !this.sleepy || !this.officeDoor) return;
+
+    for (const actor of [this.chief, this.sleepy]) {
+      cancelNpcBbq(actor);
+      cancelNpcPark(actor);
+      cancelNpcPond(actor);
+      cancelNpcMulledWine(actor);
+      cancelNpcClothingStall(actor);
+      cancelNpcPlazaBench(actor);
+      if (actor.interactionMode !== 'none' || actor.inRingMatch) {
+        clearInteraction(actor, false);
+      }
+      actor.indoorRoom = null;
+      actor.isWalkingToIndoorDoor = false;
+      actor.velocity.set(0, 0, 0);
+    }
+
+    if (!this.chief.doll.root.visible) {
+      this.placeOutsideOfficeDoor(this.chief, 0, isPlayerIndoors);
+    }
+    this.chief.doll.root.visible = !isPlayerIndoors;
+    this.sleepy.doll.root.visible = !isPlayerIndoors;
+    this.sleepy.doll.setSweating(true);
+
+    this.phase = 'chasing';
+    this.phaseElapsed = 0;
+    this.lineTimer = 4.2;
+
+    const tr = t().chiefLecture;
+    this.chief.dialogueCloud.showTemporaryLine(pickLine(tr.chaseChiefLines), 4.0);
+    this.sleepy.dialogueCloud.showTemporaryLine(pickLine(tr.chaseSleepyLines), 4.0);
+  }
+
+  private enterLecturingInside(_isPlayerIndoors: boolean): void {
+    if (!this.chief || !this.sleepy || !this.officeDoor) return;
+    this.phase = 'lecturingInside';
+    this.phaseElapsed = 0;
+    this.timer = 65 + Math.random() * 35;
+
+    for (const actor of [this.chief, this.sleepy]) {
+      cancelNpcBbq(actor);
+      cancelNpcPark(actor);
+      cancelNpcPond(actor);
+      cancelNpcMulledWine(actor);
+      cancelNpcClothingStall(actor);
+      cancelNpcPlazaBench(actor);
+      if (actor.interactionMode !== 'none' || actor.inRingMatch) {
+        clearInteraction(actor, false);
+      }
+      actor.indoorRoom = 'office';
+      actor.isWalkingToIndoorDoor = false;
+      actor.velocity.set(0, 0, 0);
+      actor.doll.root.position.copy(this.officeDoor.pos);
+      actor.doll.root.visible = false;
+      actor.doll.setSweating(false);
+      actor.dialogueCloud.hideImmediately(0.2);
+    }
+  }
+
+  private finishLecturingAndStepOut(isPlayerIndoors: boolean): void {
+    if (!this.chief || !this.sleepy || !this.officeDoor) return;
+    this.phase = 'idle';
+    this.phaseElapsed = 0;
+    this.timer = 65 + Math.random() * 40;
+
+    this.chief.indoorRoom = null;
+    this.sleepy.indoorRoom = null;
+    this.chief.doll.setSweating(false);
+    this.sleepy.doll.setSweating(false);
+
+    this.placeOutsideOfficeDoor(this.chief, -0.65, isPlayerIndoors);
+    this.placeOutsideOfficeDoor(this.sleepy, 0.65, isPlayerIndoors);
+
+    if (!isPlayerIndoors) {
+      const tr = t().chiefLecture;
+      this.chief.dialogueCloud.showTemporaryLine(pickLine(tr.afterChiefLines), 4.2);
+      this.sleepy.dialogueCloud.showTemporaryLine(pickLine(tr.afterSleepyLines), 4.2);
+    }
+  }
+
+  private placeOutsideOfficeDoor(
+    actor: RabbitActor,
+    lateralOffset: number,
+    isPlayerIndoors: boolean
+  ): void {
+    if (!this.officeDoor) return;
+    const door = this.officeDoor;
+    const fwdX = Math.sin(door.rotY);
+    const fwdZ = Math.cos(door.rotY);
+    const rightX = Math.cos(door.rotY);
+    const rightZ = -Math.sin(door.rotY);
+
+    const sx = door.pos.x + fwdX * 0.75 + rightX * lateralOffset;
+    const sz = door.pos.z + fwdZ * 0.75 + rightZ * lateralOffset;
+    actor.doll.root.position.set(sx, getTerrainHeight(sx, sz), sz);
+    resolveCircleCollisions(actor.doll.root.position, 0.45, this.colliders);
+    actor.doll.root.position.y = getTerrainHeight(
+      actor.doll.root.position.x,
+      actor.doll.root.position.z
+    );
+    actor.doll.root.rotation.set(0, door.rotY, 0);
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.pauseTimer = 0.4;
+    actor.wanderTarget.set(
+      sx + fwdX * (3.2 + Math.random() * 2.0),
+      getTerrainHeight(sx + fwdX * 3.5, sz + fwdZ * 3.5),
+      sz + fwdZ * (3.2 + Math.random() * 2.0)
+    );
+    actor.doll.root.visible = !isPlayerIndoors;
+  }
+}

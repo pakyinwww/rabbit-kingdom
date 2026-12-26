@@ -65,6 +65,7 @@ import { RedCarpetCatwalkEvent } from './entities/RedCarpetCatwalkEvent';
 import { FounderPatrolEvent } from './entities/FounderPatrolEvent';
 import { FounderIndoorManager, type FounderIndoorSpot } from './entities/FounderIndoorManager';
 import { BathroomShowerManager, type BathroomActivity } from './entities/BathroomShowerManager';
+import { ChiefLectureEvent } from './entities/ChiefLectureEvent';
 import { DojoRaidEvent, type DojoRaidCameraDirective } from './entities/DojoRaidEvent';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
@@ -297,6 +298,14 @@ function init(): void {
   const founderPatrolEvent = new FounderPatrolEvent(village.root, rabbits, village.colliders);
   const founderIndoor = new FounderIndoorManager(interior, rabbits);
   const bathroomShower = new BathroomShowerManager(interior, rabbits);
+  const chiefLecture = new ChiefLectureEvent(rabbits, village.cottageDoors, village.colliders, 0);
+  if (chiefLecture.isLecturingInside()) {
+    if (chiefLecture.sleepy) {
+      indoorOccupancy.claimIndoorActorForPlayer(chiefLecture.sleepy);
+      chiefLecture.sleepy.indoorRoom = 'office';
+      chiefLecture.sleepy.doll.root.visible = false;
+    }
+  }
   if (import.meta.env.DEV) {
     const devParams = new URLSearchParams(window.location.search);
     const devSpot = devParams.get('founderSpot');
@@ -317,6 +326,12 @@ function init(): void {
       const id = !devBather || devBather === '1' || devBather === 'true' ? 'any' : devBather;
       bathroomShower.setBatherForDev(id, mode);
     }
+    const devChiefLecture = devParams.get('chiefLecture');
+    if (devChiefLecture === 'inside' || devChiefLecture === 'outdoor') {
+      chiefLecture.triggerForDev(devChiefLecture, false, (a) => {
+        indoorOccupancy.exitIndoorToOutdoor(a, false, village.colliders, 45);
+      });
+    }
     (window as unknown as Record<string, unknown>).__setFounderIndoorSpot = (
       spot: FounderIndoorSpot
     ) => {
@@ -328,6 +343,13 @@ function init(): void {
       activity: BathroomActivity = 'shower'
     ) => {
       bathroomShower.setBatherForDev(rabbitId, activity);
+    };
+    (window as unknown as Record<string, unknown>).__triggerChiefLecture = (
+      mode: 'inside' | 'outdoor'
+    ) => {
+      chiefLecture.triggerForDev(mode, isIndoors, (a) => {
+        indoorOccupancy.exitIndoorToOutdoor(a, isIndoors, village.colliders, 45);
+      });
     };
     (window as unknown as Record<string, unknown>).__enterKitchenRoom = (
       goToBathroom = false
@@ -870,6 +892,9 @@ function init(): void {
     if (founderPatrolEvent.isActiveFor(actor)) {
       founderPatrolEvent.releaseActor(actor);
     }
+    if (chiefLecture.isActiveFor(actor)) {
+      chiefLecture.cancel(isIndoors);
+    }
     if (actor.vehicleTransition) {
       actor.vehicleTransition = null;
     }
@@ -1247,6 +1272,16 @@ function init(): void {
         }
       }
     }
+    if (isIndoors && currentIndoorKind === 'office' && chiefLecture.isPlayerInOfficeWithLecture()) {
+      for (const a of [chiefLecture.chief, chiefLecture.sleepy]) {
+        if (a && a.doll.root.visible && a.dialogueCloud.isVisiblyShowing()) {
+          const line = a.dialogueCloud.consumeUnloggedLine();
+          if (line) {
+            logRabbitSpeech(a, line, 'cloud');
+          }
+        }
+      }
+    }
   }
 
   const dialogueBox = new DialogueBox({
@@ -1415,6 +1450,9 @@ function init(): void {
     }
     if (founderPatrolEvent.isActiveFor(target)) {
       founderPatrolEvent.releaseActor(target);
+    }
+    if (chiefLecture.isActiveFor(target)) {
+      chiefLecture.cancel(isIndoors);
     }
     cancelNpcBbq(target);
     cancelNpcPark(target);
@@ -2471,15 +2509,24 @@ function init(): void {
         lounger.doll.setSelected(false);
       }
     } else if (isOffice) {
-      // 吊頸兔 (bean) sits behind the desk only when actually on duty inside the office!
-      const chiefOcc = roomOccupants.find((o) => o.role === 'chief');
-      if (chiefOcc) {
-        const chief = chiefOcc.actor;
+      // Check if Village Chief 吊頸兔 is currently lecturing naughty 訓覺兔 inside the office!
+      const lectureInOffice = chiefLecture.onEnterOffice(
+        rabbits[activeIndex],
+        placeActorInChiefChair
+      );
+      if (lectureInOffice) {
         chiefNpcAtDesk = true;
-        chief.doll.root.visible = true;
-        placeActorInChiefChair(chief);
-        chief.doll.setSelected(false);
-        chiefNpcLineTimer = 1.4;
+      } else {
+        // 吊頸兔 (bean) sits behind the desk only when actually on duty inside the office!
+        const chiefOcc = roomOccupants.find((o) => o.role === 'chief');
+        if (chiefOcc) {
+          const chief = chiefOcc.actor;
+          chiefNpcAtDesk = true;
+          chief.doll.root.visible = true;
+          placeActorInChiefChair(chief);
+          chief.doll.setSelected(false);
+          chiefNpcLineTimer = 1.4;
+        }
       }
     } else if (isGym) {
       // Show whichever 粗腳兔 masters are actually training inside the Boxing Gym right now!
@@ -2638,7 +2685,12 @@ function init(): void {
                 : interior.spawnPos
     );
     actor.doll.root.rotation.set(0, Math.PI, 0);
-    followCamera.yaw = isChapel || isGym || isOffice || isLobby256 || isRabbitHome ? 0 : 0.25;
+    followCamera.yaw =
+      isOffice && chiefLecture.isPlayerInOfficeWithLecture()
+        ? 0.34
+        : isChapel || isGym || isOffice || isLobby256 || isRabbitHome
+          ? 0
+          : 0.25;
     followCamera.pitch = isChapel ? 0.32 : isGym ? 0.34 : isOffice || isLobby256 || isRabbitHome ? 0.28 : 0.42;
     updateCottageHudText();
   }
@@ -2692,6 +2744,7 @@ function init(): void {
     if (dialogueBox.isTalkingToFounder()) {
       dialogueBox.close();
     }
+    chiefLecture.onExitOffice();
     bathroomShower.onExitBathroom(false);
     founderIndoor.onExitCottage();
     nearTalkFounder = false;
@@ -3089,6 +3142,11 @@ function init(): void {
                   : tr.cottage.enterPrompt;
         const doorStyle = nearDoor.interiorStyle;
         if (
+          nearDoor.kind === 'office' &&
+          chiefLecture.isLecturingInside()
+        ) {
+          cottageStatusEl.textContent = tr.chiefLecture.doorOccupiedHint;
+        } else if (
           nearDoor.kind === 'cottage' &&
           doorStyle &&
           !founderPatrolEvent.isActive() &&
@@ -3249,6 +3307,7 @@ function init(): void {
 
   function isActorFreeForLampRepair(actor: RabbitActor): boolean {
     if (rabbits[activeIndex] === actor) return false;
+    if (chiefLecture.isActiveFor(actor)) return false;
     return (
       !actor.staysAtHome &&
       actor.homeRoutine === 'out' &&
@@ -3330,6 +3389,7 @@ function init(): void {
 
   function isActorFreeToGoIndoors(actor: RabbitActor): boolean {
     if (rabbits[activeIndex] === actor) return false;
+    if (chiefLecture.isActiveFor(actor)) return false;
     if (ferrisProposal.phase !== 'idle' && actor === ferrisProposal.chunchun) return false;
     return (
       !actor.staysAtHome &&
@@ -8174,6 +8234,9 @@ function init(): void {
     if (founderPatrolEvent.isActiveFor(targetActor)) {
       founderPatrolEvent.releaseActor(targetActor);
     }
+    if (chiefLecture.isActiveFor(targetActor)) {
+      chiefLecture.cancel(isIndoors);
+    }
     if (targetActor.vehicleTransition) {
       targetActor.vehicleTransition = null;
     }
@@ -8506,6 +8569,9 @@ function init(): void {
     }
     if (founderPatrolEvent.isActiveFor(target)) {
       founderPatrolEvent.releaseActor(target);
+    }
+    if (chiefLecture.isActiveFor(target)) {
+      chiefLecture.cancel(isIndoors);
     }
     cancelNpcBbq(target);
     cancelNpcPark(target);
@@ -9670,6 +9736,18 @@ function init(): void {
         colliders: village.colliders,
         canStartGoingIndoors: isActorFreeToGoIndoors,
       });
+      chiefLecture.update(dt, elapsed, {
+        isPlayerIndoors: true,
+        isPlayerInOffice: currentIndoorKind === 'office',
+        activeActor,
+        isBusyGlobal: false,
+        isNight,
+        canStartForActor: isActorFreeToGoIndoors,
+        prepareActorForChase: (actor) => {
+          cancelRoutines(actor);
+          indoorOccupancy.exitIndoorToOutdoor(actor, true, village.colliders, 45);
+        },
+      });
       // Cozy indoor bedroom loop
       dialogueBox.update(dt);
       const isIndoorTalking = dialogueBox.isOpen();
@@ -10359,7 +10437,15 @@ function init(): void {
           isIndoorTalking || !(isSittingInChiefChair || nearChiefDesk || nearIndoorExit)
         );
 
-        if (chiefNpcAtDesk && chiefNpcIndex >= 0) {
+        if (chiefLecture.isPlayerInOfficeWithLecture()) {
+          chiefLecture.updateOffice(
+            dt,
+            elapsed,
+            isIndoorTalking,
+            isNight,
+            placeActorInChiefChair
+          );
+        } else if (chiefNpcAtDesk && chiefNpcIndex >= 0) {
           const chief = rabbits[chiefNpcIndex];
           placeActorInChiefChair(chief);
           chief.doll.updateAnimation({
@@ -12672,6 +12758,8 @@ function init(): void {
           catwalkEvent.updateActor(actor, dt, elapsed);
         } else if (founderPatrolEvent.isActiveFor(actor)) {
           founderPatrolEvent.updateActor(actor, dt, elapsed);
+        } else if (chiefLecture.isActiveOutdoors() && chiefLecture.isActiveFor(actor)) {
+          // Animated & escorted by ChiefLectureEvent outdoors
         } else if (actor.isOnFerrisWheel) {
           // Managed by London Eye queue & capsule sync
         } else {
@@ -12746,6 +12834,23 @@ function init(): void {
     founderPatrolEvent.resolvePlayerCollision(activePos, 0.45);
     founderIndoor.updateSchedule(dt, founderPatrolEvent.isActive());
     bathroomShower.updateSchedule(dt);
+    chiefLecture.update(dt, elapsed, {
+      isPlayerIndoors: false,
+      isPlayerInOffice: false,
+      activeActor,
+      isBusyGlobal:
+        isWeddingPhotoActive ||
+        dojoRaidEvent.isActive() ||
+        founderPatrolEvent.isActive() ||
+        stallEvent.isActive() ||
+        isProposalCinematicActive(),
+      isNight,
+      canStartForActor: isActorFreeToGoIndoors,
+      prepareActorForChase: (actor) => {
+        cancelRoutines(actor);
+        indoorOccupancy.exitIndoorToOutdoor(actor, false, village.colliders, 45);
+      },
+    });
     lampRepair.updateSchedule(dt, isActorFreeForLampRepair);
     bbqReplace.updateSchedule(dt, isActorFreeForBbqReplace);
 
@@ -13256,6 +13361,11 @@ function init(): void {
         if (devRoom === 'bathroom') {
           enterKitchenBathroom();
         }
+      }
+    } else if (devRoom === 'office') {
+      const officeDoor = village.cottageDoors.find((d) => d.kind === 'office');
+      if (officeDoor) {
+        enterCottage(officeDoor);
       }
     }
   }

@@ -645,6 +645,23 @@ export interface Translations {
       founderReactLines: string[];
     };
   };
+  chiefLecture: {
+    doorOccupiedHint: string;
+    chaseChiefLines: string[];
+    chaseSleepyLines: string[];
+    catchLines: string[];
+    caughtLines: string[];
+    escortChiefLines: string[];
+    escortSleepyLines: string[];
+    afterChiefLines: string[];
+    afterSleepyLines: string[];
+    officeExchanges: Array<{
+      chiefLine: string;
+      sleepyReply: string;
+      sleepyDozes?: boolean;
+      startlesSleepy?: boolean;
+    }>;
+  };
   pushLines: Array<[string, string]>;
   ringKungfuLines: Array<[string, string]>;
   ringWeddingLines: Array<[string, string]>;
@@ -2881,6 +2898,73 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       '大車欺負細車呀！！💥',
       '我架車識飛啦！！✈️😂',
     ],
+    chiefLecture: {
+      doorOccupiedHint: '吊頸兔村長捉咗訓覺兔入村長室訓緊話 📋😤（入去睇下！）',
+      chaseChiefLines: [
+        '訓覺兔！！企喺度唔好走！！跟我返村長室訓話！！😤🏛️',
+        '又係你訓覺兔！成日做壞事，村長今日一定要好好教育你！！📋💢',
+        '咪再跑啦訓覺兔！我細粒但係跑得超快㗎！！💨🐰',
+      ],
+      chaseSleepyLines: [
+        '嘩！！村長點解細細粒跑得咁快㗎！！救命呀！！😱💦',
+        '我只係借條被訓一陣啫⋯⋯唔好捉我去訓話呀！！🙈💨',
+        '呼哈⋯⋯可唔可以等我訓完晏覺先聽村長訓話呀！！😪🏃',
+      ],
+      catchLines: [
+        '捉到你啦訓覺兔！！即刻跟村長返村長室檢討！！🏛️😤',
+        '走唔甩㗎啦！乖乖地跟本村長入辦公室聽訓話！！📋🐰',
+      ],
+      caughtLines: [
+        '唔好拉我隻耳仔呀村長⋯⋯我去村長室就係啦 😣💦',
+        '唉又俾吊頸兔村長捉正⋯⋯今晚又要寫悔過書啦 😭📝',
+      ],
+      escortChiefLines: [
+        '行快兩步！陣間喺創村夫婦幅相前面好好反省！！🏛️😠',
+        '今次唔聽足三十分鐘訓話，唔准返廣場木凳訓覺！！📋💢',
+      ],
+      escortSleepyLines: [
+        '好眼訓呀⋯⋯邊行邊瞌眼瞓得唔得㗎村長⋯⋯😪💦',
+        '我下次真係唔敢再去偷聖誕禮物同偷訓人哋張床啦⋯⋯🙈',
+      ],
+      afterChiefLines: [
+        '訓話完畢！記住下次唔准再做壞事呀訓覺兔！！📋🐰',
+        '再俾我發現你偷禮物或者偷訓人哋張床，罰抄村規一百次！！😤✨',
+      ],
+      afterSleepyLines: [
+        '終於聽完村長訓話啦⋯⋯快啲返廣場木凳補眠先 😪💤',
+        '對耳仔聽訓話聽到軟晒⋯⋯下次一定乖（大概係啦）🙈💨',
+      ],
+      officeExchanges: [
+        {
+          chiefLine: '訓覺兔！！昨晚你又戴住面罩去聖誕兔個檔口偷禮物，仲諗住賴貓？！🥷🎄💢',
+          sleepyReply: '唔、唔係偷呀村長⋯⋯我係幫聖誕兔試下啲禮物重唔重啫⋯⋯😅💦',
+          startlesSleepy: true,
+        },
+        {
+          chiefLine: '仲有！！今朝又有街坊投訴你偷偷地走入人哋間屋偷訓人哋張床！！🛏️😤',
+          sleepyReply: '因為人哋張被真係好暖好軟熟嘛⋯⋯唔小心就訓著咗 🙈💤',
+        },
+        {
+          chiefLine: '你睇下我身後創村夫婦幅相！我哋條村咁和諧，點可以俾你日日周圍搗蛋？！🖼️📋',
+          sleepyReply: '對唔住呀村長⋯⋯我對住創村夫婦發誓，聽日先再曳——唔係，以後都乖！💦🐰',
+        },
+        {
+          chiefLine: '喂！！訓覺兔！！我同你訓緊話你居然企喺度瞌眼瞓？！醒呀！！💢😤',
+          sleepyReply: '嚇！！我有聽呀村長！！呼哈⋯⋯好似真係有少少眼訓 😪😱',
+          sleepyDozes: true,
+          startlesSleepy: true,
+        },
+        {
+          chiefLine: '上次你仲揮住條紅格頸巾召喚雷神閃電，嚇到成個廣場啲兔仔彈起！！⚡😠',
+          sleepyReply: '嗰條係雷神披風嘛⋯⋯我諗住表演下魔術啫 🧣😅',
+        },
+        {
+          chiefLine: '今日罰你寫五百字《兔兔乖乖守則》反省書，寫完要蓋村長大印先准走！！💮📝',
+          sleepyReply: '五、五百字？！我寫到第五個字就會訓著㗎啦村長！！😭💤',
+          sleepyDozes: true,
+        },
+      ],
+    },
     pushLines: [
       ['嘿嘿！推你落地！😈', '哎呀！！邊個推我？！😵'],
       ['輕輕推一推～💨', '嘩呀！跌咗落草地啦！💦'],
@@ -5060,6 +5144,73 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       'Big bus bullying tiny vehicles!! 💥',
       'Guess my ride is an airplane now!! ✈️😂',
     ],
+    chiefLecture: {
+      doorOccupiedHint: "Chief Bean hauled Bluebell inside for a stern lecture 📋😤 (Peek inside!)",
+      chaseChiefLines: [
+        "Bluebell!! Freeze right there!! You're coming to the Chief's Office for a lecture!! 😤🏛️",
+        'Caught red-handed again, Bluebell! Time for a proper Village Chief scolding!! 📋💢',
+        'Stop sneaking away, Bluebell! I may be tiny, but I sprint super fast!! 💨🐰',
+      ],
+      chaseSleepyLines: [
+        'Whoa!! How is the tiny Chief so fast?! Help!! 😱💦',
+        'I was just borrowing a cozy blanket for a tiny nap... no office lecture please!! 🙈💨',
+        'Yawn... can we do the scolding AFTER my afternoon nap, Chief?! 😪🏃',
+      ],
+      catchLines: [
+        "Gotcha, Bluebell!! March straight to the Chief's Office right now!! 🏛️😤",
+        'No escaping this time! Come reflect on your mischief in my office!! 📋🐰',
+      ],
+      caughtLines: [
+        'Okay okay I am coming, Chief... please let go of my ear 😣💦',
+        'Busted by Chief Bean again... time to write another apology essay 😭📝',
+      ],
+      escortChiefLines: [
+        'Pick up the pace! You are reflecting right under the Founders portrait!! 🏛️😠',
+        'No plaza bench naps until you sit through a full thirty-minute lecture!! 📋💢',
+      ],
+      escortSleepyLines: [
+        'So sleepy... can I nap-walk on the way there, Chief...? 😪💦',
+        'I promise I will not sneak gifts or steal cozy beds anymore... probably 🙈',
+      ],
+      afterChiefLines: [
+        'Lecture dismissed! No more mischief in Rabbit Kingdom, Bluebell!! 📋🐰',
+        'One more stolen gift or bed trespass and it is 100 lines of village rules!! 😤✨',
+      ],
+      afterSleepyLines: [
+        'Finally survived the lecture... straight back to the plaza bench for a nap 😪💤',
+        'My ears are wilted from all that scolding... I will be good (mostly) 🙈💨',
+      ],
+      officeExchanges: [
+        {
+          chiefLine: 'Bluebell!! Sneaking into Noel’s Christmas stall in your bandit mask AGAIN?! 🥷🎄💢',
+          sleepyReply: 'I wasn’t stealing, Chief... I was just testing how heavy the gift boxes were... 😅💦',
+          startlesSleepy: true,
+        },
+        {
+          chiefLine: 'AND neighbors reported you sneaking into their cottages to nap in THEIR beds!! 🛏️😤',
+          sleepyReply: 'Their blankets are just so soft and warm... I accidentally drifted off 🙈💤',
+        },
+        {
+          chiefLine: 'Look at the Founding Couple’s portrait behind me! How can you cause mischief in our cozy village?! 🖼️📋',
+          sleepyReply: 'Sorry Chief... I swear to the Founders I will behave—starting tomorrow! Er, today! 💦🐰',
+        },
+        {
+          chiefLine: 'HEY!! Bluebell!! Are you actually DOZING OFF mid-lecture?! WAKE UP!! 💢😤',
+          sleepyReply: 'EEK!! I am totally listening, Chief!! *yawn* ...okay maybe a tiny bit sleepy 😪😱',
+          sleepyDozes: true,
+          startlesSleepy: true,
+        },
+        {
+          chiefLine: 'And waving your red scarf to summon Thor lightning startled the entire plaza!! ⚡😠',
+          sleepyReply: 'It’s the mighty Shawl of Thor... I was just putting on a little magic show 🧣😅',
+        },
+        {
+          chiefLine: 'Today you owe me a 500-word reflection essay stamped with the official Chief Seal!! 💮📝',
+          sleepyReply: 'F-five hundred words?! I will fall asleep by word number five, Chief!! 😭💤',
+          sleepyDozes: true,
+        },
+      ],
+    },
     pushLines: [
       ['Hehe! *shove!* 😈', 'Whoa!! Who pushed me?! 😵'],
       ['Just a tiny nudge~ 💨', 'Ack! Flat on the grass! 💦'],
