@@ -138,6 +138,7 @@ export class DialogueCloud {
   private readonly material: THREE.SpriteMaterial;
   private readonly rabbitId: string;
   private readonly accentHex: string;
+  private readonly dollScale: number;
   private readonly baseY: number;
 
   private lineIndex = 0;
@@ -155,10 +156,13 @@ export class DialogueCloud {
   private isNight = false;
   private sideMode: DialogueCloudSide = 'top';
   private verticalOffset = 0;
+  private lyingDownGetter: (() => boolean) | null = null;
+  private lyingBlend = 0;
 
   constructor(rabbitId: string, accentHex: string, scale = 1, seed = 1) {
     this.rabbitId = rabbitId;
     this.accentHex = accentHex;
+    this.dollScale = scale;
     this.baseY = 2.62 * scale;
     const lines = this.getLines();
     this.lineIndex = Math.floor(Math.random() * lines.length);
@@ -343,7 +347,7 @@ export class DialogueCloud {
         this.sprite.visible = false;
         this.material.opacity = 0;
       } else {
-        this.applyTransform(elapsed);
+        this.applyTransform(elapsed, dt);
       }
       return;
     }
@@ -369,7 +373,7 @@ export class DialogueCloud {
         this.sprite.visible = false;
         this.material.opacity = 0;
       } else {
-        this.applyTransform(elapsed);
+        this.applyTransform(elapsed, dt);
       }
       return;
     }
@@ -417,13 +421,25 @@ export class DialogueCloud {
     this.verticalOffset = offset;
   }
 
-  private applyTransform(elapsed: number): void {
+  public bindLyingDownGetter(getter: () => boolean): void {
+    this.lyingDownGetter = getter;
+  }
+
+  private applyTransform(elapsed: number, dt = 0.016): void {
     const aspect = 512 / 220;
     const baseHeight = this.sideMode === 'top' ? 0.92 : 0.84;
     const s = this.currentScale;
     this.sprite.scale.set(baseHeight * aspect * s, baseHeight * s, 1);
-    const yBase = (this.sideMode === 'top' ? this.baseY : this.baseY * 0.52) + this.verticalOffset;
+
+    const targetLying = this.lyingDownGetter?.() ? 1 : 0;
+    this.lyingBlend = THREE.MathUtils.lerp(this.lyingBlend, targetLying, 1 - Math.exp(-10 * dt));
+
+    const standingY = (this.sideMode === 'top' ? this.baseY : this.baseY * 0.52) + this.verticalOffset;
+    // When lying flat (sleeping in bed/bench/yard), keep the cloud comfortably low & centered over the head!
+    const lyingY = 0.78 + 0.34 * this.dollScale + this.verticalOffset;
+    const yBase = THREE.MathUtils.lerp(standingY, lyingY, this.lyingBlend);
     this.sprite.position.y = yBase + Math.sin(elapsed * 2.4 + this.lineIndex) * 0.05;
+    this.sprite.position.z = THREE.MathUtils.lerp(0, -1.15 * this.dollScale, this.lyingBlend);
     this.material.opacity = THREE.MathUtils.clamp(s * 1.15, 0, 1);
   }
 }

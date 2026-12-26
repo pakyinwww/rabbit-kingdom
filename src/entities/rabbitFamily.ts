@@ -555,6 +555,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       config.scale ?? 1,
       config.seed ?? idx + 1
     );
+    dialogueCloud.bindLyingDownGetter(() => doll.isLyingDown());
     doll.root.add(dialogueCloud.sprite);
 
     const staysAtHome = config.id === 'noel';

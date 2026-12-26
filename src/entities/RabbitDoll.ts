@@ -1314,6 +1314,11 @@ export class RabbitDoll {
     this.selectionRing.visible = selected;
   }
 
+  /** True while the rabbit is lying flat (sleeping in bed/bench/yard or knocked down). */
+  public isLyingDown(): boolean {
+    return this.visualRoot.rotation.x < -0.6;
+  }
+
   private getDefaultSleepBlanketStyle(): SleepBlanketStyle {
     const spec = RABBIT_HOME_SPEC_BY_ID[this.config.id];
     if (spec) return getHomeBedBlanketStyle(spec);
