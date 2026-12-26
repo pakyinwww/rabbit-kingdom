@@ -377,7 +377,6 @@ function init(): void {
     () => {
       cameraFlashEl.classList.add('active');
       window.setTimeout(() => cameraFlashEl.classList.remove('active'), 160);
-      sfxSystem.playImpact();
     }
   );
   const mulledWineSpots = getChristmasStallDrinkSpots();
@@ -616,7 +615,31 @@ function init(): void {
 
   playerController.onHop = () => sfxSystem.playHop();
   playerController.onFootstep = (indoor, sprinting) => sfxSystem.playFootstep(indoor, sprinting);
-  playerController.onKungFuKick = () => sfxSystem.playImpact();
+  playerController.onKungFuKick = () => {
+    sfxSystem.playKungFuWhoosh();
+    sfxSystem.playKungFuPunch(0.75);
+  };
+
+  dojoRaidEvent.onSoundCue = (cue) => {
+    if (cue === 'gong') {
+      sfxSystem.playKungFuGong();
+    } else if (cue === 'whoosh') {
+      sfxSystem.playKungFuWhoosh();
+    } else if (cue === 'punch') {
+      sfxSystem.playKungFuPunch();
+    } else if (cue === 'heavyKO') {
+      sfxSystem.playKungFuPunch(1.0);
+      sfxSystem.playImpact();
+    } else if (cue === 'woodSmash') {
+      sfxSystem.playWoodSmash();
+      sfxSystem.playKungFuPunch(0.8);
+    } else if (cue === 'stinkBlast') {
+      sfxSystem.playStinkBlast();
+    } else if (cue === 'victoryCheer') {
+      sfxSystem.playKungFuGong(0.85);
+      sfxSystem.playApplause(0.95);
+    }
+  };
 
   catwalkEvent.onCameraFlash = (fx, fz) => {
     if (isIndoors) return;
@@ -4677,6 +4700,11 @@ function init(): void {
         text: line.text,
         kind: 'dialogue',
       });
+      if (isBigBSpeaking) {
+        voiceTtsSystem.playLine('heartie', getLocale(), line.text);
+      } else {
+        voiceTtsSystem.stop();
+      }
     }
     if (instantReveal) {
       ferrisProposal.introRevealedChars = line.text.length;
@@ -6053,6 +6081,7 @@ function init(): void {
           ferrisProposal.subStage = 0;
           bigB.doll.setProposalRingVisible(true);
           bigB.dialogueCloud.showTemporaryLine(tr.proposeTopAskLine, 4.4);
+          voiceTtsSystem.playLine('heartie', getLocale(), tr.proposeTopAskLine);
           updateFerrisHudText();
         }
       } else if (ferrisProposal.phase === 'proposing') {
@@ -6062,6 +6091,7 @@ function init(): void {
           ferrisProposal.timer = 0;
           ferrisProposal.subStage = 0;
           chunchun.dialogueCloud.showTemporaryLine(tr.proposeTopYesLine, 4.4);
+          voiceTtsSystem.playLine('willow', getLocale(), tr.proposeTopYesLine);
           updateFerrisHudText();
         }
       } else if (ferrisProposal.phase === 'accepted') {
@@ -6069,19 +6099,20 @@ function init(): void {
         if (ferrisProposal.subStage === 0 && ferrisProposal.timer >= 3.2) {
           ferrisProposal.subStage = 1;
           bigB.dialogueCloud.showTemporaryLine(tr.proposeTopBigBHappyLine, 3.8);
+          voiceTtsSystem.playLine('heartie', getLocale(), tr.proposeTopBigBHappyLine);
         } else if (ferrisProposal.subStage === 1 && ferrisProposal.timer >= 6.4) {
           ferrisProposal.subStage = 2;
           chunchun.dialogueCloud.showTemporaryLine(tr.proposeTopPromiseLine, 3.8);
+          voiceTtsSystem.playLine('willow', getLocale(), tr.proposeTopPromiseLine);
         }
         if (village.londonEye.isCapsuleAtBoardingGate(ferrisProposal.capsuleIndex, 0.35)) {
           ferrisProposal.phase = 'forgot';
           ferrisProposal.timer = 0;
           ferrisProposal.subStage = 0;
           bigB.doll.setProposalRingVisible(false);
-          chunchun.dialogueCloud.showTemporaryLine(
-            pickFerrisLine(tr.proposeBottomForgetLines),
-            4.4
-          );
+          const forgetLine = pickFerrisLine(tr.proposeBottomForgetLines);
+          chunchun.dialogueCloud.showTemporaryLine(forgetLine, 4.4);
+          voiceTtsSystem.playLine('willow', getLocale(), forgetLine);
           updateFerrisHudText();
         }
       } else if (ferrisProposal.phase === 'forgot') {
@@ -6089,10 +6120,12 @@ function init(): void {
         if (ferrisProposal.subStage === 0 && ferrisProposal.timer >= 2.5) {
           ferrisProposal.subStage = 1;
           bigB.dialogueCloud.showTemporaryLine(tr.proposeBottomBigBShockLine, 4.4);
+          voiceTtsSystem.playLine('heartie', getLocale(), tr.proposeBottomBigBShockLine);
         } else if (ferrisProposal.subStage === 1 && ferrisProposal.timer >= 5.2) {
           ferrisProposal.subStage = 2;
           detachNpcFromFerrisWheel(chunchun, true);
           chunchun.dialogueCloud.showTemporaryLine(tr.proposeBottomChunChunLeaveLine, 3.6);
+          voiceTtsSystem.playLine('willow', getLocale(), tr.proposeBottomChunChunLeaveLine);
           chunchun.pauseTimer = 1.2;
           ferrisProposal.phase = 'idle';
           ferrisProposal.bigB = null;

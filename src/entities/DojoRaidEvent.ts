@@ -15,6 +15,15 @@ import {
 import type { KungFuPose, RabbitExpression } from './RabbitDoll';
 import { StinkyDogDoll, type StinkyDogPose } from './StinkyDogDoll';
 
+export type DojoRaidSoundCue =
+  | 'gong'
+  | 'whoosh'
+  | 'punch'
+  | 'heavyKO'
+  | 'woodSmash'
+  | 'stinkBlast'
+  | 'victoryCheer';
+
 export type DojoRaidBeatId =
   | 'arrival'
   | 'plaque'
@@ -170,6 +179,7 @@ export class DojoRaidEvent {
   private readonly colliders: CircleCollider[];
   private readonly rabbits: RabbitActor[];
   private readonly onImpactFlash: () => void;
+  public onSoundCue: ((cue: DojoRaidSoundCue) => void) | null = null;
 
   private readonly barnaby: RabbitActor | null;
   private readonly sleepyTraitor: RabbitActor | null;
@@ -784,8 +794,10 @@ export class DojoRaidEvent {
         this.thickFootTwin.dialogueCloud.showTemporaryLine(tr.bubbles.twinAlert, 4.0);
       }
     } else if (beat === 'plaque') {
+      this.onSoundCue?.('gong');
       this.whiteDog.dialogueCloud.showTemporaryLine(tr.bubbles.whitePlaque, 4.0);
     } else if (beat === 'blackDogEnter') {
+      this.onSoundCue?.('whoosh');
       this.blackDog.dialogueCloud.showTemporaryLine(tr.bubbles.blackTaunt, 4.0);
     } else if (beat === 'barnabyStepUp') {
       if (this.barnaby) {
@@ -844,6 +856,7 @@ export class DojoRaidEvent {
       }
       this.petalGroup.visible = true;
     } else if (beat === 'finalKO') {
+      this.onSoundCue?.('whoosh');
       this.triggeredFinalImpact = false;
       this.thrownFlowerGroup.visible = false;
       this.blackDog.root.rotation.set(0, yawToward(this.blackDog.root.position, rc.x + 1.0, rc.z), 0);
@@ -854,6 +867,7 @@ export class DojoRaidEvent {
       }
       this.petalGroup.visible = true;
     } else if (beat === 'smashPlaque') {
+      this.onSoundCue?.('whoosh');
       this.triggeredPlaqueSmash = false;
       // Black Dog has already been kicked out of the city!
       this.blackDog.root.visible = false;
@@ -864,6 +878,7 @@ export class DojoRaidEvent {
       }
       this.petalGroup.visible = true;
     } else if (beat === 'victory') {
+      this.onSoundCue?.('victoryCheer');
       this.thrownFlowerGroup.visible = false;
       this.blackDog.root.visible = false;
       if (this.thickFootHero) {
@@ -923,6 +938,7 @@ export class DojoRaidEvent {
     if (showBarnabyBubble && this.barnaby) {
       this.barnaby.dialogueCloud.showTemporaryLine(t().dojoRaid.bubbles.barnabyKO, 4.4);
     }
+    this.onSoundCue?.('stinkBlast');
   }
 
   private triggerPlaqueSmash(): void {
@@ -932,6 +948,7 @@ export class DojoRaidEvent {
     this.shardsGroup.visible = true;
     this.cameraShake = 0.42;
     this.onImpactFlash();
+    this.onSoundCue?.('woodSmash');
 
     const plaqueWorldPos = new THREE.Vector3();
     this.whiteDog.plaqueAnchor.getWorldPosition(plaqueWorldPos);
@@ -959,6 +976,7 @@ export class DojoRaidEvent {
     this.triggeredFinalImpact = true;
     this.cameraShake = 0.48;
     this.onImpactFlash();
+    this.onSoundCue?.('heavyKO');
     this.blackDog.dialogueCloud.showTemporaryLine(t().dojoRaid.bubbles.blackKO, 4.2);
   }
 
@@ -1142,6 +1160,8 @@ export class DojoRaidEvent {
       if (!this.triggeredClash1 && this.beatTimer >= 0.75) {
         this.triggeredClash1 = true;
         this.cameraShake = 0.14;
+        this.onSoundCue?.('whoosh');
+        this.onSoundCue?.('punch');
       }
       const swing = Math.sin(this.beatTimer * 5.2);
       this.blackDog.root.position.set(blackRingSpotX + Math.max(0, swing) * 0.75, rc.y, blackRingSpotZ);
@@ -1155,6 +1175,7 @@ export class DojoRaidEvent {
       if (!this.triggeredClash1 && this.beatTimer >= 0.65) {
         this.triggeredClash1 = true;
         this.cameraShake = 0.18;
+        this.onSoundCue?.('punch');
         if (this.thickFootHero) {
           this.thickFootHero.dialogueCloud.showTemporaryLine(t().dojoRaid.bubbles.heroKiai3, 1.5);
         }
@@ -1162,6 +1183,7 @@ export class DojoRaidEvent {
       if (!this.triggeredClash2 && this.beatTimer >= 1.15) {
         this.triggeredClash2 = true;
         this.cameraShake = 0.22;
+        this.onSoundCue?.('punch');
         // Black Dog panics when driven onto the back foot and yells the dance-studio line!
         this.blackDog.dialogueCloud.showTemporaryLine(t().dojoRaid.bubbles.sleepyDanceStudio, 4.0);
       }

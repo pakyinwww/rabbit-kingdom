@@ -13,6 +13,11 @@ import thunderUrl from '../assets/audio/sfx/thunder.mp3?url';
 import showerWaterUrl from '../assets/audio/sfx/shower-water.mp3?url';
 import toiletFlushUrl from '../assets/audio/sfx/toilet-flush.mp3?url';
 import applauseUrl from '../assets/audio/sfx/applause.mp3?url';
+import kungfuWhooshUrl from '../assets/audio/sfx/kungfu-whoosh.mp3?url';
+import kungfuPunchUrl from '../assets/audio/sfx/kungfu-punch.mp3?url';
+import woodSmashUrl from '../assets/audio/sfx/wood-smash.mp3?url';
+import kungfuGongUrl from '../assets/audio/sfx/kungfu-gong.mp3?url';
+import stinkBlastUrl from '../assets/audio/sfx/stink-blast.mp3?url';
 
 interface PitchableAudio extends HTMLAudioElement {
   mozPreservesPitch?: boolean;
@@ -66,6 +71,11 @@ export class SoundEffectsSystem {
     this.registerPool('thunder', thunderUrl, 1);
     this.registerPool('toiletFlush', toiletFlushUrl, 1);
     this.registerPool('applause', applauseUrl, 1);
+    this.registerPool('kungfuWhoosh', kungfuWhooshUrl, 2);
+    this.registerPool('kungfuPunch', kungfuPunchUrl, 3);
+    this.registerPool('woodSmash', woodSmashUrl, 1);
+    this.registerPool('kungfuGong', kungfuGongUrl, 1);
+    this.registerPool('stinkBlast', stinkBlastUrl, 2);
 
     this.showerAudio = new Audio(showerWaterUrl);
     this.showerAudio.loop = true;
@@ -222,5 +232,25 @@ export class SoundEffectsSystem {
 
   public playApplause(volumeScale = 1.0): void {
     this.play('applause', 0.4 * volumeScale, 1.5, 0.97, 1.03);
+  }
+
+  public playKungFuWhoosh(volumeScale = 1.0): void {
+    this.play('kungfuWhoosh', 0.5 * volumeScale, 0.08, 0.9, 1.15);
+  }
+
+  public playKungFuPunch(volumeScale = 1.0): void {
+    this.play('kungfuPunch', 0.58 * volumeScale, 0.08, 0.88, 1.14);
+  }
+
+  public playWoodSmash(volumeScale = 1.0): void {
+    this.play('woodSmash', 0.62 * volumeScale, 0.2, 0.94, 1.06);
+  }
+
+  public playKungFuGong(volumeScale = 1.0): void {
+    this.play('kungfuGong', 0.48 * volumeScale, 0.8, 0.97, 1.03);
+  }
+
+  public playStinkBlast(volumeScale = 1.0): void {
+    this.play('stinkBlast', 0.5 * volumeScale, 0.25, 0.92, 1.08);
   }
 }

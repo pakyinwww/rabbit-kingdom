@@ -138,3 +138,24 @@ All gameplay sound effects in `sfx/` are licensed under **CC0 1.0 Universal (Pub
 - `sfx/applause.mp3` — **Small applause** by *Breviceps*  
   Source: https://freesound.org/people/Breviceps/sounds/462362/  
   License: CC0 1.0
+
+## Kung Fu Movie (`DojoRaidEvent`)
+- `sfx/kungfu-whoosh.mp3` — **Swinging staff whoosh (strong) 04.wav** by *Nightflame*  
+  Source: https://freesound.org/people/Nightflame/sounds/422513/  
+  License: CC0 1.0
+
+- `sfx/kungfu-punch.mp3` — **Kung Fu punch 5** by *peridactyloptrix*  
+  Source: https://freesound.org/people/peridactyloptrix/sounds/210897/  
+  License: CC0 1.0
+
+- `sfx/wood-smash.mp3` — **Table Smash** by *NeoSpica*  
+  Source: https://freesound.org/people/NeoSpica/sounds/434146/  
+  License: CC0 1.0
+
+- `sfx/kungfu-gong.mp3` — **Gong.wav** by *Yin_Yang_Jake007*  
+  Source: https://freesound.org/people/Yin_Yang_Jake007/sounds/406109/  
+  License: CC0 1.0
+
+- `sfx/stink-blast.mp3` — **fart 02** by *WhatChaDoin*  
+  Source: https://freesound.org/people/WhatChaDoin/sounds/864777/  
+  License: CC0 1.0
