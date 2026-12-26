@@ -1,7 +1,8 @@
 import dayOutdoorBgmUrl from '../assets/audio/day-outdoor-bgm.m4a?url';
 import nightOutdoorBgmUrl from '../assets/audio/night-outdoor-bgm.m4a?url';
+import proposalBgmUrl from '../assets/audio/proposal-bgm.m4a?url';
 
-export type BgmTrackId = 'dayOutdoor' | 'nightOutdoor';
+export type BgmTrackId = 'dayOutdoor' | 'nightOutdoor' | 'proposal';
 
 const BGM_ENABLED_STORAGE_KEY = 'rabbit-kingdom:bgm-enabled';
 const MAX_BGM_VOLUME = 0.45;
@@ -11,6 +12,7 @@ const FADE_OUT_DURATION = 0.8;
 const TRACK_URLS: Record<BgmTrackId, string> = {
   dayOutdoor: dayOutdoorBgmUrl,
   nightOutdoor: nightOutdoorBgmUrl,
+  proposal: proposalBgmUrl,
 };
 
 interface TrackState {
@@ -39,6 +41,7 @@ export class BackgroundMusicSystem {
     this.tracks = {
       dayOutdoor: this.createTrack(TRACK_URLS.dayOutdoor),
       nightOutdoor: this.createTrack(TRACK_URLS.nightOutdoor),
+      proposal: this.createTrack(TRACK_URLS.proposal),
     };
 
     const unlockHandler = (): void => {
@@ -115,7 +118,20 @@ export class BackgroundMusicSystem {
   }
 
   update(dt: number, desiredTrack: BgmTrackId | null): void {
+    const prevDesired = this.desiredTrack;
     this.desiredTrack = desiredTrack;
+
+    // Always start the proposal movie soundtrack from the beginning when entering it
+    if (desiredTrack === 'proposal' && prevDesired !== 'proposal') {
+      const proposalTrack = this.tracks.proposal;
+      try {
+        proposalTrack.audio.currentTime = 0;
+      } catch {
+        // ignore if audio metadata is not loaded yet
+      }
+      proposalTrack.volume = 0;
+    }
+
     const activeId = this.enabled && !document.hidden ? desiredTrack : null;
 
     for (const id of Object.keys(this.tracks) as BgmTrackId[]) {

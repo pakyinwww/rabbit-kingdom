@@ -9686,7 +9686,16 @@ function init(): void {
 
     const activeActor = rabbits[activeIndex];
     const isNight = activeTimeOfDay === 'night';
-    bgmSystem.update(dt, isIndoors ? null : isNight ? 'nightOutdoor' : 'dayOutdoor');
+    bgmSystem.update(
+      dt,
+      ferrisProposal.phase !== 'idle'
+        ? 'proposal'
+        : isIndoors
+          ? null
+          : isNight
+            ? 'nightOutdoor'
+            : 'dayOutdoor'
+    );
 
     // Advance post-dismount collision immunity timers & sync night-time gear for all bunnies
     for (const r of rabbits) {
