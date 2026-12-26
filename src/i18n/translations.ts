@@ -80,6 +80,12 @@ export interface Translations {
     actionOptionFly: string;
     actionOptionKungfu: string;
     actionOptionShove: string;
+    resetAllLabel: string;
+    resetAllBtn: string;
+    resetAllHint: string;
+    resetAllConfirmText: string;
+    resetAllConfirmBtn: string;
+    resetAllCancelBtn: string;
   };
   inventory: {
     btnBackpack: string;
@@ -732,6 +738,12 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       actionOptionFly: '🚁 耳仔直升機',
       actionOptionKungfu: '🥋 功夫無影腳',
       actionOptionShove: '👋 推推／推千秋',
+      resetAllLabel: '🗑️ 重設資料',
+      resetAllBtn: '🗑️ 重設所有資料（清除 Cookie）',
+      resetAllHint: '清除所有 Cookie、設定、背包同裝備紀錄並重新載入',
+      resetAllConfirmText: '確定要清除所有 Cookie、設定同背包紀錄並重頭開始？',
+      resetAllConfirmBtn: '確定重設',
+      resetAllCancelBtn: '取消',
     },
     inventory: {
       btnBackpack: '背包',
@@ -3071,6 +3083,12 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       actionOptionFly: '🚁 Helicopter Ears',
       actionOptionKungfu: '🥋 Kung Fu Kick',
       actionOptionShove: '👋 Playful Shove',
+      resetAllLabel: '🗑️ Reset Data',
+      resetAllBtn: '🗑️ Reset All (Clear Cookies)',
+      resetAllHint: 'Clears all cookies, settings, backpack & gear data, then reloads',
+      resetAllConfirmText: 'Clear all cookies, settings, and backpack data and start fresh?',
+      resetAllConfirmBtn: 'Confirm Reset',
+      resetAllCancelBtn: 'Cancel',
     },
     inventory: {
       btnBackpack: 'Bag',
