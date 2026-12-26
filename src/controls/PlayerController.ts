@@ -25,6 +25,10 @@ export class PlayerController {
   private spaceHoldTime = 0;
   private kungfuPose: KungFuPose = 'none';
   private kungfuTimer = 0;
+
+  public onHop: (() => void) | null = null;
+  public onFootstep: ((indoor: boolean, sprinting: boolean) => void) | null = null;
+  public onKungFuKick: (() => void) | null = null;
   private readonly moveDir = new THREE.Vector3();
   private inputGate: () => boolean = () => true;
   private lockBackMode = false;
@@ -246,11 +250,20 @@ export class PlayerController {
         actor.verticalVelocity = indoorBounds ? 9.5 : HOP_VELOCITY;
         actor.isGrounded = false;
         this.airHopsRemaining = indoorBounds ? 0 : 1;
+        this.onHop?.();
       } else if (this.airHopsRemaining > 0) {
         actor.verticalVelocity = DOUBLE_HOP_VELOCITY;
         this.airHopsRemaining -= 1;
+        this.onHop?.();
       }
       this.hopQueued = false;
+    }
+
+    if (actor.isGrounded) {
+      const horizSpeed = Math.hypot(actor.velocity.x, actor.velocity.z);
+      if (horizSpeed > 0.9) {
+        this.onFootstep?.(Boolean(indoorBounds), sprinting);
+      }
     }
 
     const groundY = indoorBounds
@@ -312,6 +325,7 @@ export class PlayerController {
         this.kungfuTimer = 0.95;
         actor.verticalVelocity = 11.5;
         actor.isGrounded = false;
+        this.onKungFuKick?.();
       } else if (this.kungfuPose === 'flyingKick') {
         const dash = 7.2;
         pos.x += Math.sin(actor.doll.root.rotation.y) * dash * dt;

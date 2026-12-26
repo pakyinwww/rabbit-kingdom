@@ -116,6 +116,7 @@ export class RedCarpetCatwalkEvent {
   private pendingReplyActor: RabbitActor | null = null;
   private lastActiveActor: RabbitActor | null = null;
   private showRotationIndex = Math.floor(Math.random() * CATWALK_MODEL_IDS.length);
+  public onCameraFlash: ((x: number, z: number) => void) | null = null;
 
   constructor(rabbits: RabbitActor[], colliders: CircleCollider[]) {
     this.colliders = colliders;
@@ -788,6 +789,7 @@ export class RedCarpetCatwalkEvent {
 
       if (state.snapCooldown <= 0) {
         actor.doll.triggerCameraFlash();
+        this.onCameraFlash?.(actor.doll.root.position.x, actor.doll.root.position.z);
         state.shotsTaken += 1;
         bride?.doll.snapExpression('blush', 1.8);
         groom?.doll.snapExpression('happy', 1.8);
@@ -843,6 +845,7 @@ export class RedCarpetCatwalkEvent {
 
       if (subject && state.snapCooldown <= 0) {
         actor.doll.triggerCameraFlash();
+        this.onCameraFlash?.(actor.doll.root.position.x, actor.doll.root.position.z);
         state.shotsTaken += 1;
 
         if (state.lineCooldown <= 0) {

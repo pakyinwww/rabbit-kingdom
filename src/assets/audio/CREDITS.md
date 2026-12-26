@@ -69,3 +69,72 @@ All vehicle sound effects in `sfx/` are licensed under **CC0 1.0 Universal (Publ
 - `sfx/bike-bell.wav` — **Rotating Bicycle Bell (`bicycle-1.wav`)** by *AntumDeluge*  
   Source: https://opengameart.org/content/rotating-bicycle-bell  
   License: CC0 1.0
+
+---
+
+# Gameplay & Environment Sound Effects Credits (CC0 / Public Domain)
+
+All gameplay sound effects in `sfx/` are licensed under **CC0 1.0 Universal (Public Domain Dedication)**:
+
+## UI & Feedback
+- `sfx/ui-click.mp3` — **UI Click Soft Tap** by *Qvantor*  
+  Source: https://freesound.org/people/Qvantor/sounds/878237/  
+  License: CC0 1.0
+
+- `sfx/ui-open.mp3` — **UI Bubble Pop** by *Qvantor*  
+  Source: https://freesound.org/people/Qvantor/sounds/878245/  
+  License: CC0 1.0
+
+- `sfx/ui-chime.mp3` — **Improvement/Healing Chime** by *Raclure*  
+  Source: https://freesound.org/people/Raclure/sounds/483608/  
+  License: CC0 1.0
+
+## Doors, Movement & Actions
+- `sfx/door-open.mp3` — **Door Opening** by *Foxfire-*  
+  Source: https://freesound.org/people/Foxfire-/sounds/702171/  
+  License: CC0 1.0
+
+- `sfx/door-close.mp3` — **squeaky wooden door solid close.wav** by *CastIronCarousel*  
+  Source: https://freesound.org/people/CastIronCarousel/sounds/216879/  
+  License: CC0 1.0
+
+- `sfx/footstep-grass.mp3` — **Footstep_Grass_5.wav** by *GiocoSound*  
+  Source: https://freesound.org/people/GiocoSound/sounds/421135/  
+  License: CC0 1.0
+
+- `sfx/footstep-wood.mp3` — **Footstep on wood** by *SoundsAreGr8*  
+  Source: https://freesound.org/people/SoundsAreGr8/sounds/340983/  
+  License: CC0 1.0
+
+- `sfx/hop.mp3` — **Rubber Band Twang** by *Qvantor*  
+  Source: https://freesound.org/people/Qvantor/sounds/882279/  
+  License: CC0 1.0
+
+- `sfx/shove-boop.mp3` — **Cartoon Bonk Head Hit** by *Qvantor*  
+  Source: https://freesound.org/people/Qvantor/sounds/882289/  
+  License: CC0 1.0
+
+- `sfx/impact-hit.mp3` — **Lettuce Hit.wav** by *saturdaysoundguy*  
+  Source: https://freesound.org/people/saturdaysoundguy/sounds/388038/  
+  License: CC0 1.0
+
+## Special Events & Daily Life
+- `sfx/camera-shutter.mp3` — **Pentax K1000 Camera Shutter.wav** by *yfjesse*  
+  Source: https://freesound.org/people/yfjesse/sounds/579883/  
+  License: CC0 1.0
+
+- `sfx/thunder.mp3` — **Bike'n'Thunder 4** by *unfa*  
+  Source: https://freesound.org/people/unfa/sounds/160155/  
+  License: CC0 1.0
+
+- `sfx/shower-water.mp3` — **Shower water running** by *Caitlin_100*  
+  Source: https://freesound.org/people/Caitlin_100/sounds/384411/  
+  License: CC0 1.0
+
+- `sfx/toilet-flush.mp3` — **Flush WC Toilete 3** by *frenkfurth*  
+  Source: https://freesound.org/people/frenkfurth/sounds/776530/  
+  License: CC0 1.0
+
+- `sfx/applause.mp3` — **Small applause** by *Breviceps*  
+  Source: https://freesound.org/people/Breviceps/sounds/462362/  
+  License: CC0 1.0

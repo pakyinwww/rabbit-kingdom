@@ -117,6 +117,7 @@ import {
 import { BackgroundMusicSystem, type BgmTrackId } from './systems/BackgroundMusicSystem';
 import { VoiceTtsSystem } from './systems/VoiceTtsSystem';
 import { VehicleAudioSystem } from './systems/VehicleAudioSystem';
+import { SoundEffectsSystem } from './systems/SoundEffectsSystem';
 
 const TIME_MODE_STORAGE_KEY = 'rabbit-kingdom-time-mode';
 
@@ -376,6 +377,7 @@ function init(): void {
     () => {
       cameraFlashEl.classList.add('active');
       window.setTimeout(() => cameraFlashEl.classList.remove('active'), 160);
+      sfxSystem.playImpact();
     }
   );
   const mulledWineSpots = getChristmasStallDrinkSpots();
@@ -491,6 +493,7 @@ function init(): void {
     }
     if (target) {
       triggerBunnyShove(player, target);
+      sfxSystem.playShove();
     } else {
       tryBotherFounderWithHands();
     }
@@ -609,6 +612,36 @@ function init(): void {
   const bgmSystem = new BackgroundMusicSystem();
   const voiceTtsSystem = new VoiceTtsSystem();
   const vehicleAudioSystem = new VehicleAudioSystem();
+  const sfxSystem = new SoundEffectsSystem(() => vehicleAudioSystem.isEnabled());
+
+  playerController.onHop = () => sfxSystem.playHop();
+  playerController.onFootstep = (indoor, sprinting) => sfxSystem.playFootstep(indoor, sprinting);
+  playerController.onKungFuKick = () => sfxSystem.playImpact();
+
+  catwalkEvent.onCameraFlash = (fx, fz) => {
+    if (isIndoors) return;
+    const listener = rabbits[activeIndex].doll.root.position;
+    const prox = vehicleAudioSystem.computeProximity(listener.x, listener.z, fx, fz, false);
+    if (prox > 0.05) {
+      sfxSystem.playCameraShutter(prox * 0.65);
+    }
+  };
+
+  document.addEventListener(
+    'click',
+    (ev) => {
+      const target = ev.target as HTMLElement | null;
+      if (!target) return;
+      if (
+        target.closest(
+          '.settings-btn, .lang-btn, .cam-mode-btn, .time-option-btn, .rabbit-pill, .modal-close-btn, .gift-item-btn, .shop-buy-btn, .backpack-tab-btn, .dialogue-next-btn, .dialogue-close-btn'
+        )
+      ) {
+        sfxSystem.playUiClick();
+      }
+    },
+    { passive: true }
+  );
   const settingsActionPadLabelEl = document.getElementById('settings-action-pad-label') as HTMLElement;
   const actionPadResetBtn = document.getElementById('action-pad-reset-btn') as HTMLButtonElement;
   const actionPadVisibleBtn = document.getElementById('action-pad-visible-btn') as HTMLButtonElement;
@@ -1100,6 +1133,8 @@ function init(): void {
   function snapWeddingPhoto(): void {
     if (!isWeddingPhotoActive || isPolaroidOpen()) return;
     weddingCamera.triggerFlash();
+    sfxSystem.playCameraShutter(1.0);
+    sfxSystem.playApplause(0.75);
 
     // Screen flash effect
     cameraFlashEl.classList.add('active');
@@ -1890,6 +1925,7 @@ function init(): void {
 
   function enterKitchenBathroom(): void {
     if (!isIndoors || !currentCottageIsKitchen) return;
+    sfxSystem.playDoorOpen();
     standFromDiningTable();
     currentCottageIsKitchen = false;
     currentCottageIsBathroom = true;
@@ -1927,6 +1963,7 @@ function init(): void {
 
   function exitBathroomToKitchen(): void {
     if (!isIndoors || !currentCottageIsBathroom) return;
+    sfxSystem.playDoorClose();
     standFromToilet();
     exitBathtub();
     bathroomShower.onExitBathroom(true);
@@ -1974,6 +2011,7 @@ function init(): void {
   function standFromToilet(): void {
     if (!isUsingToilet) return;
     isUsingToilet = false;
+    sfxSystem.playToiletFlush();
     const actor = rabbits[activeIndex];
     actor.doll.root.position.copy(interior.toiletStandPos);
     actor.doll.root.rotation.set(0, 0, 0);
@@ -2328,6 +2366,7 @@ function init(): void {
 
   function enterCottage(door: CottageDoorSpot): void {
     if (isIndoors) return;
+    sfxSystem.playDoorOpen();
     exitWeddingPhoto();
     dialogueBox.close();
     closeGiftPicker();
@@ -2728,6 +2767,7 @@ function init(): void {
 
   function exitCottage(): void {
     if (!isIndoors) return;
+    sfxSystem.playDoorClose();
     const exitedRoom = getCurrentPlayerIndoorRoom();
     wakeUp();
     stopTreadmill();
@@ -8702,6 +8742,7 @@ function init(): void {
     getFromRabbitId: () => rabbits[activeIndex].doll.config.id,
     onSelectGift: (fromRabbitId, toActor, itemId, fromSlot) => {
       performGiftItem(fromRabbitId, toActor.doll.config.id, itemId, fromSlot);
+      sfxSystem.playUiChime();
     },
     onClose: (target) => {
       target.giftingWithPlayer = false;
@@ -8731,6 +8772,7 @@ function init(): void {
     player.velocity.set(0, 0, 0);
     playerController.clearQueuedActions();
     giftPicker.open(target);
+    sfxSystem.playUiOpen();
   }
 
   inventory.onChange((rabbitId) => {
@@ -8794,6 +8836,7 @@ function init(): void {
     },
     onBuyOutfit: (buyerId, sellerId, itemId, equipImmediately) => {
       if (!inventory.addItem(buyerId, itemId, 1)) return;
+      sfxSystem.playUiChime();
       if (equipImmediately) {
         inventory.equipItem(buyerId, itemId);
       }
@@ -8820,6 +8863,7 @@ function init(): void {
     },
     onEquipOwned: (buyerId, itemId) => {
       if (!inventory.equipItem(buyerId, itemId)) return;
+      sfxSystem.playUiChime();
       const buyer = rabbits.find((r) => r.doll.config.id === buyerId);
       if (buyer && buyer.isGrounded) {
         buyer.verticalVelocity = 3.0;
@@ -8852,6 +8896,7 @@ function init(): void {
     giftPicker.close();
     rabbits[activeIndex].velocity.set(0, 0, 0);
     clothingShopModal.openShop();
+    sfxSystem.playUiOpen();
   }
 
   clothingStallBuyBtn.addEventListener('click', openClothingShop);
@@ -13023,7 +13068,17 @@ function init(): void {
       );
     }
 
+    const prevThorPhase = thorScarf.phase;
     thorScarf.update(dt, elapsed);
+    if (prevThorPhase !== 'lightning' && thorScarf.phase === 'lightning' && !isIndoors) {
+      sfxSystem.playThunder();
+    }
+    const showerSoundActive =
+      isIndoors &&
+      currentCottageIsBathroom &&
+      (isTakingBath ||
+        (bathroomShower.isOccupied() && bathroomShower.getActiveActivity() === 'shower'));
+    sfxSystem.updateShowerLoop(dt, showerSoundActive);
     const cancelRoutines = (actor: RabbitActor) => {
       lampRepair.cancel(actor);
       bbqReplace.cancel(actor);
