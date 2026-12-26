@@ -564,10 +564,11 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
     dialogueCloud.bindLyingDownGetter(() => doll.isLyingDown());
     doll.root.add(dialogueCloud.sprite);
 
-    const staysAtHome = config.id === 'noel';
-    const startsAtClothingStall = config.id === 'chloe';
-    const clothingSellerSpot = startsAtClothingStall ? getClothingStallSellerSpot() : null;
-    const [x, , z] = staysAtHome
+    const staysAtChristmasStall = config.id === 'noel';
+    const staysAtClothingStall = config.id === 'chloe';
+    const staysAtHome = staysAtChristmasStall || staysAtClothingStall;
+    const clothingSellerSpot = staysAtClothingStall ? getClothingStallSellerSpot() : null;
+    const [x, , z] = staysAtChristmasStall
       ? [
           CHRISTMAS_STALL.x + Math.sin(CHRISTMAS_STALL.rotY) * 1.45,
           0,
@@ -578,9 +579,9 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
         : SPAWN_POINTS[idx] ?? [idx * 2, 0, 0];
     const y = getTerrainHeight(x, z);
     doll.root.position.set(x, y, z);
-    doll.root.rotation.y = staysAtHome
+    doll.root.rotation.y = staysAtChristmasStall
       ? CHRISTMAS_STALL.rotY
-      : startsAtClothingStall
+      : staysAtClothingStall
         ? CLOTHING_STALL.rotY
         : config.id === 'bride' || config.id === 'groom'
           ? -Math.PI / 2
@@ -646,11 +647,11 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       mulledWineInvited: false,
       noelPourTimer: 0,
       noelPourTargetPos: null,
-      clothingStallState: startsAtClothingStall ? 'selling' : 'none',
+      clothingStallState: staysAtClothingStall ? 'selling' : 'none',
       clothingStallSpotTarget: clothingSellerSpot ? clothingSellerSpot.clone() : new THREE.Vector3(),
       clothingStallSpotIndex: -1,
-      clothingStallTimer: startsAtClothingStall ? 115 + Math.random() * 30 : 0,
-      clothingStallLineTimer: startsAtClothingStall ? 2.8 : 0,
+      clothingStallTimer: staysAtClothingStall ? 999999 : 0,
+      clothingStallLineTimer: staysAtClothingStall ? 2.8 : 0,
       clothingStallCooldown: 6 + idx * 1.6,
       clothingStallServingPlayer: false,
       seesawBounceY: 0,
@@ -1545,13 +1546,14 @@ export function updateRabbitInteractions(
     if (r.homeRoutine === 'out') {
       if (busyWithSpecial || r.indoorRoom !== null || r.isWalkingToIndoorDoor) continue;
       // 聖誕兔 only heads home for a cozy break when nobody is ordering mulled wine at the stall
-      if (r.staysAtHome && (activeMulledWineCount > 0 || !stallIntact || r.noelPourTimer > 0)) {
+      if (r.doll.config.id === 'noel' && (activeMulledWineCount > 0 || !stallIntact || r.noelPourTimer > 0)) {
         continue;
       }
-      // Say my name (chloe) spends ~90% of her time staffing the clothing store; don't yank her away mid-shift
+      // Say my name (chloe) is permanently stationed at the clothing store (like 聖誕兔);
+      // she only pops home briefly when nobody is browsing or shopping at the stall.
       if (
         r.doll.config.id === 'chloe' &&
-        (r.clothingStallState === 'walkingToSell' || r.clothingStallState === 'selling')
+        (activeClothingBrowserCount > 0 || r.clothingStallServingPlayer)
       ) {
         continue;
       }
@@ -2194,9 +2196,42 @@ export function updateRabbitInteractions(
     }
   }
 
-  // Sometimes let Say my name (chloe), 花裙兔 (maple), or 黑裙兔 (velvet) open the boutique clothing stall!
+  // Say my name (chloe) is permanently stationed at the boutique clothing stall (like 聖誕兔 at the Christmas stall).
+  // If she is temporarily away (e.g., player-controlled, at home, or in a special event), let 花裙兔 (maple) or 黑裙兔 (velvet) cover!
   if (clothingStallSellerSpot) {
-    if (!activeClothingSeller) {
+    const chloeIdx = rabbits.findIndex((r) => r.doll.config.id === 'chloe');
+    const chloeActor = chloeIdx >= 0 ? rabbits[chloeIdx] : null;
+    const chloeOnDuty =
+      chloeActor !== null &&
+      chloeIdx !== activeIndex &&
+      chloeActor.homeRoutine === 'out' &&
+      chloeActor.indoorRoom === null &&
+      !chloeActor.isWalkingToIndoorDoor &&
+      !chloeActor.talkingToPlayer &&
+      !chloeActor.giftingWithPlayer &&
+      chloeActor.giftReactionTimer <= 0 &&
+      !chloeActor.photoPoseActive &&
+      !chloeActor.isNpcDriving &&
+      !chloeActor.isNpcBiking &&
+      !chloeActor.isOnBus &&
+      !chloeActor.isOnFerrisWheel &&
+      !chloeActor.isInStallEvent &&
+      !chloeActor.isInCatwalkEvent &&
+      !chloeActor.isInFounderPatrolEvent &&
+      !chloeActor.inRingMatch &&
+      chloeActor.knockedDownTimer <= 0;
+
+    if (
+      chloeOnDuty &&
+      activeClothingSeller &&
+      activeClothingSeller !== chloeActor &&
+      !activeClothingSeller.clothingStallServingPlayer
+    ) {
+      cancelNpcClothingStall(activeClothingSeller);
+      activeClothingSeller = null;
+    }
+
+    if (!activeClothingSeller && !chloeOnDuty) {
       clothingStallNextShiftTimer -= dt;
       if (clothingStallNextShiftTimer <= 0) {
         const candidates: RabbitActor[] = [];
@@ -2238,27 +2273,14 @@ export function updateRabbitInteractions(
           candidates.push(r);
         }
         if (candidates.length > 0) {
-          const chloeCandidate = candidates.find((c) => c.doll.config.id === 'chloe') ?? null;
-          const others = candidates.filter((c) => c.doll.config.id !== 'chloe');
-          // Say my name (chloe) spends ~90% of her time staffing the clothing store;
-          // occasionally (~10%) let 花裙兔 (maple) or 黑裙兔 (velvet) cover a short shift while she takes a breather.
-          const chosen =
-            chloeCandidate && (others.length === 0 || Math.random() < 0.9)
-              ? chloeCandidate
-              : others[Math.floor(Math.random() * others.length)];
+          const chosen = candidates[Math.floor(Math.random() * candidates.length)];
           chosen.clothingStallState = 'walkingToSell';
           chosen.clothingStallSpotTarget.copy(clothingStallSellerSpot);
           chosen.clothingStallSpotIndex = -1;
-          chosen.clothingStallTimer =
-            chosen.doll.config.id === 'chloe'
-              ? 115 + Math.random() * 35
-              : 22 + Math.random() * 10;
+          chosen.clothingStallTimer = 28 + Math.random() * 12;
           chosen.clothingStallLineTimer = 0;
           activeClothingSeller = chosen;
-          clothingStallNextShiftTimer =
-            chosen.doll.config.id === 'chloe'
-              ? 8 + Math.random() * 6
-              : 3 + Math.random() * 3;
+          clothingStallNextShiftTimer = 5 + Math.random() * 5;
         } else {
           clothingStallNextShiftTimer = 4.0;
         }
@@ -3269,11 +3291,12 @@ export function updateAutonomousRabbit(
   }
 
   if (actor.staysAtHome) {
+    const isClothingShopkeeper = actor.doll.config.id === 'chloe';
     const dx = actor.homePos.x - pos.x;
     const dz = actor.homePos.z - pos.z;
     const dist = Math.hypot(dx, dz);
     let returnSpeed = 0;
-    const isPouring = actor.noelPourTimer > 0;
+    const isPouring = !isClothingShopkeeper && actor.noelPourTimer > 0;
     if (isPouring) {
       actor.noelPourTimer = Math.max(0, actor.noelPourTimer - dt);
       actor.doll.setMulledWinePitcherVisible(true);
@@ -3285,12 +3308,18 @@ export function updateAutonomousRabbit(
 
     if (dist > 0.25) {
       returnSpeed = dist > 12 ? 6.5 : 4.2;
+      if (isClothingShopkeeper) {
+        actor.clothingStallState = 'walkingToSell';
+        actor.clothingStallSpotTarget.copy(actor.homePos);
+        actor.clothingStallTimer = 999999;
+      }
       stepRabbitTowardTarget(actor, actor.homePos.x, actor.homePos.z, returnSpeed, dt, 10, colliders);
     } else {
       pos.x = actor.homePos.x;
       pos.z = actor.homePos.z;
-      const desiredYaw =
-        isPouring && actor.noelPourTargetPos
+      const desiredYaw = isClothingShopkeeper
+        ? CLOTHING_STALL.rotY
+        : isPouring && actor.noelPourTargetPos
           ? Math.atan2(actor.noelPourTargetPos.x - pos.x, actor.noelPourTargetPos.z - pos.z)
           : CHRISTMAS_STALL.rotY;
       const diff = Math.atan2(
@@ -3298,6 +3327,29 @@ export function updateAutonomousRabbit(
         Math.cos(desiredYaw - actor.doll.root.rotation.y)
       );
       actor.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+
+      if (isClothingShopkeeper) {
+        actor.clothingStallTimer = 999999;
+        if (actor.clothingStallState !== 'selling') {
+          actor.clothingStallState = 'selling';
+          actor.clothingStallLineTimer = 8.5 + Math.random() * 4.5;
+          const openLines = t().clothingStall.chloeOpenLines;
+          actor.dialogueCloud.showTemporaryLine(
+            openLines[Math.floor(Math.random() * openLines.length)],
+            4.4
+          );
+        } else {
+          actor.clothingStallLineTimer -= dt;
+          if (actor.clothingStallLineTimer <= 0) {
+            actor.clothingStallLineTimer = 9.0 + Math.random() * 5.0;
+            const sellLines = t().clothingStall.chloeSellLines;
+            actor.dialogueCloud.showTemporaryLine(
+              sellLines[Math.floor(Math.random() * sellLines.length)],
+              4.5
+            );
+          }
+        }
+      }
     }
 
     const groundY = dist > 0.25 ? getTerrainHeight(pos.x, pos.z) : actor.homePos.y;
@@ -3325,6 +3377,7 @@ export function updateAutonomousRabbit(
       isGrounded: actor.isGrounded,
       justLanded,
       pouringMulledWine: isPouring && dist <= 0.35,
+      expression: isClothingShopkeeper && dist <= 0.25 ? 'happy' : undefined,
     });
     return;
   }
