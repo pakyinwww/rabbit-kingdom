@@ -289,7 +289,7 @@ function collectDialogueLines(targetRabbits, locale = 'zh-TW') {
     }
   }
 
-  // 4. Character-specific floating speech clouds in translations.ts
+  // 4. Character-specific floating speech clouds & special events in translations.ts
   if (tr) {
     const cloudPools = [
       ['rabbitLines', tr.rabbitLines],
@@ -304,6 +304,65 @@ function collectDialogueLines(targetRabbits, locale = 'zh-TW') {
         for (const text of lines) {
           addLine(rabbitId, text, `cloud:${poolName}:${rabbitId}`);
         }
+      }
+    }
+
+    // Ferris wheel proposal event (大B / heartie & 蠢蠢 / willow)
+    if (tr.ferris) {
+      for (const intro of tr.ferris.proposeIntroLines ?? []) {
+        if (intro.speaker === 'bigB') {
+          addLine('heartie', intro.text, 'event:ferris:proposeIntro');
+        }
+      }
+      const heartieFerrisLines = [
+        tr.ferris.proposeCallBigBLine,
+        tr.ferris.proposeBigBBoardLine,
+        tr.ferris.proposeTopAskLine,
+        tr.ferris.proposeTopBigBHappyLine,
+        tr.ferris.proposeBottomBigBShockLine,
+      ];
+      for (const text of heartieFerrisLines) {
+        if (text) addLine('heartie', text, 'event:ferris:heartie');
+      }
+      const willowFerrisLines = [
+        tr.ferris.proposeChunChunComeLine,
+        tr.ferris.proposeChunChunHopInLine,
+        tr.ferris.proposeTopYesLine,
+        tr.ferris.proposeTopPromiseLine,
+        ...(tr.ferris.proposeBottomForgetLines ?? []),
+        tr.ferris.proposeBottomChunChunLeaveLine,
+      ];
+      for (const text of willowFerrisLines) {
+        if (text) addLine('willow', text, 'event:ferris:willow');
+      }
+    }
+
+    // Lamp repair routine (default pool belongs to 大B / heartie)
+    if (tr.lampRepair) {
+      for (const text of [
+        ...(tr.lampRepair.dispatchLines ?? []),
+        ...(tr.lampRepair.fixingLines ?? []),
+        ...(tr.lampRepair.doneLines ?? []),
+      ]) {
+        addLine('heartie', text, 'event:lampRepair:heartie');
+      }
+    }
+
+    // Christmas stall event (蠢蠢 & 大B lines)
+    if (tr.christmasStall) {
+      for (const text of [
+        ...(tr.christmasStall.willowArriveLines ?? []),
+        ...(tr.christmasStall.willowDropLines ?? []),
+        ...(tr.christmasStall.willowGiveUpLines ?? []),
+      ]) {
+        addLine('willow', text, 'event:christmasStall:willow');
+      }
+      for (const text of [
+        ...(tr.christmasStall.heartieArriveLines ?? []),
+        ...(tr.christmasStall.heartieHelpLines ?? []),
+        ...(tr.christmasStall.heartieDoneLines ?? []),
+      ]) {
+        addLine('heartie', text, 'event:christmasStall:heartie');
       }
     }
   }
