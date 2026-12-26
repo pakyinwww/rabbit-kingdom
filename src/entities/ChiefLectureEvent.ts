@@ -26,6 +26,13 @@ interface SavedActorState {
   visible: boolean;
 }
 
+const PLAZA_CENTER_X = 0;
+const PLAZA_CENTER_Z = 0;
+/** 訓覺兔 must be near the central village plaza before a natural outdoor chase starts. */
+const PLAZA_TRIGGER_RADIUS = 14;
+/** Keep the outdoor chase looping around the central plaza instead of fleeing to the map edge. */
+const PLAZA_CHASE_RADIUS = 9.5;
+
 function pickLine(lines: string[]): string {
   return lines[Math.floor(Math.random() * lines.length)];
 }
@@ -118,6 +125,9 @@ export class ChiefLectureEvent {
       this.enterLecturingInside(isPlayerIndoors);
       this.timer = 180;
     } else {
+      // Stage both rabbits around the central plaza so dev QA sees the chase in town center immediately
+      this.placeNearPlaza(this.sleepy, -3.5, 1.5, isPlayerIndoors);
+      this.placeNearPlaza(this.chief, 5.5, -3.2, isPlayerIndoors);
       this.startOutdoorCatch(isPlayerIndoors);
     }
   }
@@ -383,6 +393,22 @@ export class ChiefLectureEvent {
           opts.activeActor !== this.chief &&
           (this.chief.indoorRoom === 'office' || opts.canStartForActor(this.chief));
         if (canSleepy && canChief) {
+          const sPos = this.sleepy.doll.root.position;
+          const sleepyDistFromPlaza = Math.hypot(
+            sPos.x - PLAZA_CENTER_X,
+            sPos.z - PLAZA_CENTER_Z
+          );
+          if (sleepyDistFromPlaza > PLAZA_TRIGGER_RADIUS) {
+            // Gently guide 訓覺兔 toward the central plaza so the chase happens around town center
+            const angle = Math.random() * Math.PI * 2;
+            const r = 2.5 + Math.random() * 5.0;
+            const tx = PLAZA_CENTER_X + Math.cos(angle) * r;
+            const tz = PLAZA_CENTER_Z + Math.sin(angle) * r;
+            this.sleepy.wanderTarget.set(tx, getTerrainHeight(tx, tz), tz);
+            this.sleepy.pauseTimer = 0;
+            this.timer = 7 + Math.random() * 5;
+            return;
+          }
           opts.prepareActorForChase(this.chief);
           opts.prepareActorForChase(this.sleepy);
           this.startOutdoorCatch(false);
@@ -443,13 +469,42 @@ export class ChiefLectureEvent {
         expression: 'angry',
       });
 
-      // 訓覺兔 shuffles away nervously (slower than 吊頸兔 so Chief always catches him!)
+      // 訓覺兔 shuffles away nervously, curving around the central plaza so the chase stays in town center!
       const awayX = dist > 0.01 ? dx / dist : 1;
       const awayZ = dist > 0.01 ? dz / dist : 0;
+      const px = sPos.x - PLAZA_CENTER_X;
+      const pz = sPos.z - PLAZA_CENTER_Z;
+      const pDist = Math.hypot(px, pz);
+      let steerX = awayX;
+      let steerZ = awayZ;
+      if (pDist > 0.5) {
+        const inX = -px / pDist;
+        const inZ = -pz / pDist;
+        const tan1X = -inZ;
+        const tan1Z = inX;
+        const tanSign = tan1X * awayX + tan1Z * awayZ >= 0 ? 1 : -1;
+        const tanX = tan1X * tanSign;
+        const tanZ = tan1Z * tanSign;
+        if (pDist > PLAZA_CHASE_RADIUS) {
+          steerX = inX * 0.85 + tanX * 0.45;
+          steerZ = inZ * 0.85 + tanZ * 0.45;
+        } else {
+          const edgeT = THREE.MathUtils.clamp(
+            (pDist - PLAZA_CHASE_RADIUS * 0.5) / (PLAZA_CHASE_RADIUS * 0.5),
+            0,
+            1
+          );
+          steerX = awayX * (1 - edgeT) + (tanX * 0.65 + inX * 0.75) * edgeT;
+          steerZ = awayZ * (1 - edgeT) + (tanZ * 0.65 + inZ * 0.75) * edgeT;
+        }
+        const sLen = Math.hypot(steerX, steerZ) || 1;
+        steerX /= sLen;
+        steerZ /= sLen;
+      }
       const fleeSpeed = stepRabbitTowardTarget(
         sleepy,
-        sPos.x + awayX * 3.0,
-        sPos.z + awayZ * 3.0,
+        sPos.x + steerX * 3.0,
+        sPos.z + steerZ * 3.0,
         1.85,
         dt,
         6.5,
@@ -628,6 +683,25 @@ export class ChiefLectureEvent {
       this.chief.dialogueCloud.showTemporaryLine(pickLine(tr.afterChiefLines), 4.2);
       this.sleepy.dialogueCloud.showTemporaryLine(pickLine(tr.afterSleepyLines), 4.2);
     }
+  }
+
+  private placeNearPlaza(
+    actor: RabbitActor,
+    x: number,
+    z: number,
+    isPlayerIndoors: boolean
+  ): void {
+    actor.doll.root.position.set(x, getTerrainHeight(x, z), z);
+    resolveCircleCollisions(actor.doll.root.position, 0.45, this.colliders);
+    actor.doll.root.position.y = getTerrainHeight(
+      actor.doll.root.position.x,
+      actor.doll.root.position.z
+    );
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.pauseTimer = 0;
+    actor.doll.root.visible = !isPlayerIndoors;
   }
 
   private placeOutsideOfficeDoor(
