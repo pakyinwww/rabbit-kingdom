@@ -3,7 +3,6 @@ import { t } from '../i18n/translations';
 import type { CottageInterior } from '../world/CottageInterior';
 import type { CottageInteriorStyle } from '../world/CottageVillage';
 import type { RabbitActor } from './rabbitFamily';
-import type { KungFuPose } from './RabbitDoll';
 import { FounderWangDoll, type FounderWangPose } from './FounderWangDoll';
 
 export type FounderIndoorSpot = 'none' | 'bedPhone' | 'treadmill' | 'sofaTvAliens';
@@ -76,7 +75,6 @@ export class FounderIndoorManager {
   private pestFaceYaw = 0;
   private pestActionTimer = 2.6;
   private pestActionDuration = 0;
-  private pestActionKind: 'push' | 'kick' = 'push';
   private pestHitTriggered = false;
   private pestHopOffset = 0;
   private pestHopVel = 0;
@@ -137,13 +135,13 @@ export class FounderIndoorManager {
 
   public getFounderAnchorPosition(out = new THREE.Vector3()): THREE.Vector3 {
     if (this.spot === 'bedPhone') {
-      return out.set(-1.7, 1.0, -1.65);
+      return out.set(-1.7, 1.0, -2.1);
     }
     if (this.spot === 'treadmill') {
       return out.copy(this.interior.treadmillRunPos);
     }
     if (this.spot === 'sofaTvAliens') {
-      return out.set(-3.45, 0.9, -0.35);
+      return out.set(-3.52, 0.9, -0.75);
     }
     return out.copy(this.founder.root.position);
   }
@@ -181,7 +179,7 @@ export class FounderIndoorManager {
       id: 'founderWang',
       name: t().founderPatrol.founderName,
       furColor: '#f5c71a',
-      shirtColor: '#4b8ca4',
+      shirtColor: '#22262e',
       cloud: this.founder.dialogueCloud,
       visible: this.playerInFounderRoom && this.founder.root.visible,
     };
@@ -274,10 +272,10 @@ export class FounderIndoorManager {
     this.soloLineTimer = 2.0;
 
     if (this.spot === 'bedPhone') {
-      // Lying flat on the bedroom bed with head on the pillows & legs across the blanket!
-      this.founder.root.position.set(-1.7, 1.16, -0.78);
+      // Lying flat on the bedroom bed with head resting on the pillows & legs across the blanket!
+      this.founder.root.position.set(-1.7, 1.18, -1.25);
       this.founder.root.rotation.set(0, 0, 0);
-      this.pestBasePos.set(-0.08, 0, -1.72);
+      this.pestBasePos.set(-0.08, 0, -2.05);
       this.pestFaceYaw = -Math.PI / 2;
       this.founder.dialogueCloud.showTemporaryLine(
         pickLine(t().founderIndoor.bedPhone.founderIdleLines),
@@ -295,13 +293,13 @@ export class FounderIndoorManager {
         4.2
       );
     } else if (this.spot === 'sofaTvAliens') {
-      // Lounging lengthwise on the dusty-pink living room sofa watching the Alien TV show!
-      this.founder.root.position.set(-3.55, 0.94, 0.45);
+      // Lounging lengthwise on the dusty-pink living room sofa with head on cushions watching the Alien TV!
+      this.founder.root.position.set(-3.52, 1.0, 0.25);
       this.founder.root.rotation.set(0, 0, 0);
       this.interior.setTvChannel('aliens');
       this.interior.setTvOn(true);
       // Cheeky rabbit hops right in front of the sofa blocking the Alien TV!
-      this.pestBasePos.set(-1.92, 0, -0.45);
+      this.pestBasePos.set(-1.92, 0, -0.65);
       this.pestFaceYaw = -Math.PI / 2;
       this.founder.dialogueCloud.showTemporaryLine(
         pickLine(t().founderIndoor.sofaTvAliens.founderIdleLines),
@@ -474,16 +472,11 @@ export class FounderIndoorManager {
     pest.doll.root.rotation.set(0, this.pestFaceYaw, 0);
 
     let pushing = false;
-    let kungfu: KungFuPose = 'none';
 
     if (!this.talkingToPlayer) {
       if (this.pestActionDuration > 0) {
         this.pestActionDuration = Math.max(0, this.pestActionDuration - dt);
-        if (this.pestActionKind === 'push') {
-          pushing = true;
-        } else {
-          kungfu = 'kick';
-        }
+        pushing = true;
         if (!this.pestHitTriggered && this.pestActionDuration <= 0.4) {
           this.pestHitTriggered = true;
           this.founder.triggerKickReaction();
@@ -499,9 +492,8 @@ export class FounderIndoorManager {
         if (this.pestActionTimer <= 0) {
           this.pestActionTimer = 5.2 + Math.random() * 3.0;
           this.pestActionDuration = 0.58;
-          this.pestActionKind = Math.random() < 0.5 ? 'push' : 'kick';
           this.pestHitTriggered = false;
-          this.pestHopVel = 3.6;
+          this.pestHopVel = 3.2;
           const copy = this.getSpotCopy();
           if (copy) {
             pest.dialogueCloud.showTemporaryLine(pickLine(copy.rabbitBotherLines), 3.6);
@@ -519,7 +511,6 @@ export class FounderIndoorManager {
       isGrounded: this.pestHopOffset <= 0.01,
       justLanded: false,
       pushing,
-      kungfu,
       expression: isLunge ? 'happy' : 'blush',
     });
     pest.dialogueCloud.update(dt, elapsed, this.talkingToPlayer, 0, true, isNight);

@@ -95,6 +95,11 @@ export class PlayerController {
     this.kungfuTimer = 0.65;
   }
 
+  public cancelKungFu(): void {
+    this.kungfuPose = 'none';
+    this.kungfuTimer = 0;
+  }
+
   constructor() {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);

@@ -30,8 +30,9 @@ interface KickStarParticle {
 }
 
 /**
- * Generates the teal windbreaker jacket front texture with subtle zipper seam,
- * pocket details, and the dark left-chest mountain-dome outdoor logo.
+ * Generates the matte jet-black padded winter parka jacket texture from the reference photo:
+ * soft horizontal puffer baffles, storm placket with snap buttons, dark front zipper,
+ * and muted slate blue-grey crew-neck inner sweater visible at the open collar.
  */
 function createJacketTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -39,88 +40,97 @@ function createJacketTexture(): THREE.CanvasTexture {
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
 
-  // Base muted teal / steel-blue technical windbreaker fabric
+  // Base deep matte charcoal-black parka fabric
   const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, '#5395ad');
-  grad.addColorStop(0.5, '#4b8ca4');
-  grad.addColorStop(1, '#417e96');
+  grad.addColorStop(0, '#22262e');
+  grad.addColorStop(0.5, '#1a1d24');
+  grad.addColorStop(1, '#14171d');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 512);
 
-  // Subtle woven ripstop grid sheen
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 512; i += 12) {
+  // Soft padded horizontal puffer baffle bands
+  for (let y = 110; y < 490; y += 92) {
+    const puffGrad = ctx.createLinearGradient(0, y - 34, 0, y + 34);
+    puffGrad.addColorStop(0, 'rgba(255, 255, 255, 0.0)');
+    puffGrad.addColorStop(0.42, 'rgba(255, 255, 255, 0.055)');
+    puffGrad.addColorStop(1, 'rgba(0, 0, 0, 0.12)');
+    ctx.fillStyle = puffGrad;
+    ctx.fillRect(0, y - 34, 512, 68);
+
+    // Subtle recessed horizontal stitch seam
+    ctx.strokeStyle = 'rgba(8, 10, 14, 0.62)';
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i, 512);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(0, i);
-    ctx.lineTo(512, i);
+    ctx.moveTo(0, y + 34);
+    ctx.lineTo(512, y + 34);
     ctx.stroke();
   }
 
-  // Note: On CylinderGeometry/CapsuleGeometry UV, u = 0.5 faces +Z (front center),
-  // u > 0.5 moves toward +X (character's left chest), u < 0.5 toward -X (character's right chest).
+  // Note: On CylinderGeometry/CapsuleGeometry UV, u = 0.5 faces +Z (front center)
   const frontCenterX = 256;
 
-  // Vertical front zipper placket
-  ctx.fillStyle = '#3c748a';
-  ctx.fillRect(frontCenterX - 7, 56, 14, 456);
-  ctx.strokeStyle = '#2d5c6e';
-  ctx.lineWidth = 2;
+  // Center matte storm placket & zipper seam
+  ctx.fillStyle = '#15181e';
+  ctx.fillRect(frontCenterX - 11, 92, 22, 420);
+  ctx.strokeStyle = '#0d0f14';
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.moveTo(frontCenterX, 56);
+  ctx.moveTo(frontCenterX, 92);
   ctx.lineTo(frontCenterX, 512);
   ctx.stroke();
 
-  // Subtle horizontal seam & side pocket lines
-  ctx.strokeStyle = 'rgba(32, 68, 82, 0.32)';
-  ctx.lineWidth = 2.5;
+  // Subtle side pocket seams
+  ctx.strokeStyle = 'rgba(8, 10, 14, 0.55)';
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(frontCenterX - 88, 295);
-  ctx.lineTo(frontCenterX - 62, 415);
-  ctx.moveTo(frontCenterX + 88, 295);
-  ctx.lineTo(frontCenterX + 62, 415);
+  ctx.moveTo(frontCenterX - 90, 290);
+  ctx.lineTo(frontCenterX - 64, 412);
+  ctx.moveTo(frontCenterX + 90, 290);
+  ctx.lineTo(frontCenterX + 64, 412);
   ctx.stroke();
 
-  // V-neck collar opening showing dark charcoal inner t-shirt
-  ctx.fillStyle = '#1e2228';
+  // Open V-collar showing muted slate blue-grey crew-neck inner sweater (just like the photo!)
+  ctx.fillStyle = '#334652';
   ctx.beginPath();
-  ctx.moveTo(frontCenterX - 42, 0);
-  ctx.lineTo(frontCenterX + 42, 0);
-  ctx.lineTo(frontCenterX, 92);
+  ctx.moveTo(frontCenterX - 54, 0);
+  ctx.lineTo(frontCenterX + 54, 0);
+  ctx.lineTo(frontCenterX, 118);
   ctx.closePath();
   ctx.fill();
 
-  // Inner teal collar trim along the V-neck
-  ctx.strokeStyle = '#36687a';
-  ctx.lineWidth = 6;
+  // Soft rib-knit neckline curve on the inner slate sweater
+  ctx.strokeStyle = '#273742';
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(frontCenterX - 44, 0);
-  ctx.lineTo(frontCenterX, 94);
-  ctx.lineTo(frontCenterX + 44, 0);
+  ctx.arc(frontCenterX, 12, 40, 0.14 * Math.PI, 0.86 * Math.PI);
   ctx.stroke();
 
-  // Left-chest outdoor jacket logo (THE NORTH FACE-style half dome + stacked text)
-  const logoX = frontCenterX + 48;
-  const logoY = 166;
-  ctx.fillStyle = '#26343c';
-  ctx.font = '800 13px "Nunito", "Segoe UI", sans-serif';
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('THE', logoX - 2, logoY - 12);
-  ctx.fillText('NORTH', logoX - 2, logoY + 1);
-  ctx.fillText('FACE', logoX - 2, logoY + 14);
+  // Wide matte-black jacket lapels framing the V-neck
+  ctx.strokeStyle = '#12151b';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(frontCenterX - 56, 0);
+  ctx.lineTo(frontCenterX, 120);
+  ctx.lineTo(frontCenterX + 56, 0);
+  ctx.stroke();
 
-  // Three curved half-dome stripes right beside the text
-  ctx.strokeStyle = '#26343c';
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 3; i++) {
-    ctx.lineWidth = 4.2;
+  // Subtle matte black snap buttons along the upper lapel & placket
+  const snaps: Array<[number, number]> = [
+    [frontCenterX - 38, 66],
+    [frontCenterX + 38, 66],
+    [frontCenterX - 18, 134],
+    [frontCenterX + 18, 134],
+    [frontCenterX + 7, 224],
+    [frontCenterX + 7, 324],
+    [frontCenterX + 7, 424],
+  ];
+  for (const [sx, sy] of snaps) {
+    ctx.fillStyle = '#0e1015';
     ctx.beginPath();
-    ctx.arc(logoX + 5, logoY + 18, 12 + i * 7.5, -Math.PI * 0.5, 0);
+    ctx.arc(sx, sy, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#3b414d';
+    ctx.lineWidth = 1.6;
     ctx.stroke();
   }
 
@@ -192,6 +202,141 @@ function createFaceTexture(): THREE.CanvasTexture {
 }
 
 /**
+ * Generates a fine brushed dark espresso hair texture with soft silky strand lines
+ * and a gentle natural sheen band across the crown.
+ */
+function createHairTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, 256);
+  baseGrad.addColorStop(0, '#2a1f19');
+  baseGrad.addColorStop(0.45, '#241a15');
+  baseGrad.addColorStop(1, '#1c1410');
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Fine vertical brushed hair strands
+  let seed = 9187;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 220; i++) {
+    const x = rand() * 256;
+    const bright = rand() > 0.45;
+    ctx.strokeStyle = bright
+      ? `rgba(88, 66, 54, ${(0.12 + rand() * 0.16).toFixed(2)})`
+      : `rgba(14, 10, 8, ${(0.22 + rand() * 0.2).toFixed(2)})`;
+    ctx.lineWidth = 0.9 + rand() * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.quadraticCurveTo(x + (rand() - 0.5) * 6, 128, x + (rand() - 0.5) * 4, 256);
+    ctx.stroke();
+  }
+
+  // Soft silky sheen band across the upper-middle crown
+  const sheenGrad = ctx.createLinearGradient(0, 56, 0, 126);
+  sheenGrad.addColorStop(0, 'rgba(130, 104, 88, 0)');
+  sheenGrad.addColorStop(0.5, 'rgba(130, 104, 88, 0.16)');
+  sheenGrad.addColorStop(1, 'rgba(130, 104, 88, 0)');
+  ctx.fillStyle = sheenGrad;
+  ctx.fillRect(0, 56, 256, 70);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.repeat.set(2, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Builds a smooth, ribbon-flattened tapered hair lock along a 3D Catmull-Rom curve
+ * so bangs & layered strands drape organically over the head instead of using spiky cones.
+ */
+function createHairStrandGeometry(
+  points: Array<[number, number, number]>,
+  rootRadius: number,
+  midRadius: number,
+  tipRadius: number,
+  flattenZ = 0.52,
+  tubularSegments = 12,
+  radialSegments = 8
+): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+  const frames = curve.computeFrenetFrames(tubularSegments, false);
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  const P = new THREE.Vector3();
+  const N = new THREE.Vector3();
+  const B = new THREE.Vector3();
+  const vertex = new THREE.Vector3();
+
+  for (let i = 0; i <= tubularSegments; i++) {
+    const t = i / tubularSegments;
+    curve.getPointAt(t, P);
+    // Smoothly swell from root to mid, then taper cleanly to a soft feathered tip
+    const radius =
+      t < 0.35
+        ? THREE.MathUtils.lerp(rootRadius, midRadius, t / 0.35)
+        : THREE.MathUtils.lerp(midRadius, tipRadius, Math.pow((t - 0.35) / 0.65, 1.15));
+
+    N.copy(frames.normals[i]);
+    B.copy(frames.binormals[i]);
+
+    for (let j = 0; j <= radialSegments; j++) {
+      const v = (j / radialSegments) * Math.PI * 2;
+      const sinV = Math.sin(v);
+      const cosV = -Math.cos(v);
+
+      const rx = radius * cosV;
+      const ry = radius * flattenZ * sinV;
+
+      const nx = cosV * N.x + sinV * B.x;
+      const ny = cosV * N.y + sinV * B.y;
+      const nz = cosV * N.z + sinV * B.z;
+
+      vertex.set(
+        P.x + rx * N.x + ry * B.x,
+        P.y + rx * N.y + ry * B.y,
+        P.z + rx * N.z + ry * B.z
+      );
+
+      positions.push(vertex.x, vertex.y, vertex.z);
+      const nLen = Math.hypot(nx, ny, nz) || 1;
+      normals.push(nx / nLen, ny / nLen, nz / nLen);
+      uvs.push(j / radialSegments, t);
+    }
+  }
+
+  const stride = radialSegments + 1;
+  for (let i = 0; i < tubularSegments; i++) {
+    for (let j = 0; j < radialSegments; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * Procedural 3D storybook figurine of 創村夫婦其中一位：王柏然 (Wang Pak-Yin),
  * faithfully modeled from the user's photo:
  * - Messy chestnut-brown tousled hair
@@ -233,24 +378,25 @@ export class FounderWangDoll {
     const fabricBump = getFabricBumpTexture();
     const jacketTex = createJacketTexture();
     const faceTex = createFaceTexture();
+    const hairTex = createHairTexture();
 
     const jacketMat = createFabricMaterial({
       map: jacketTex,
       bumpMap: fabricBump,
-      bumpScale: 0.008,
-      roughness: 0.62,
+      bumpScale: 0.009,
+      roughness: 0.72,
       metalness: 0.04,
     });
     const jacketSleeveMat = createFabricMaterial({
-      color: '#4c8da5',
+      color: '#1b1e25',
       bumpMap: fabricBump,
-      bumpScale: 0.008,
-      roughness: 0.62,
+      bumpScale: 0.009,
+      roughness: 0.72,
       metalness: 0.04,
     });
     const jacketCollarMat = createFabricMaterial({
-      color: '#3a7186',
-      roughness: 0.7,
+      color: '#15181e',
+      roughness: 0.76,
       metalness: 0.03,
     });
     const skinMat = new THREE.MeshStandardMaterial({
@@ -264,14 +410,16 @@ export class FounderWangDoll {
       metalness: 0.0,
     });
     const hairMat = new THREE.MeshStandardMaterial({
-      color: '#6e4328',
-      roughness: 0.86,
-      metalness: 0.02,
+      map: hairTex,
+      color: '#ffffff',
+      roughness: 0.56,
+      metalness: 0.06,
     });
-    const hairHighlightMat = new THREE.MeshStandardMaterial({
-      color: '#885736',
-      roughness: 0.84,
-      metalness: 0.02,
+    const hairStrandMat = new THREE.MeshStandardMaterial({
+      map: hairTex,
+      color: '#d9d0cb',
+      roughness: 0.52,
+      metalness: 0.08,
     });
     const pantsMat = createFabricMaterial({
       color: '#2b323d',
@@ -284,61 +432,75 @@ export class FounderWangDoll {
       roughness: 0.72,
     });
     const shoeAccentMat = new THREE.MeshStandardMaterial({
-      color: '#3b7388',
+      color: '#252932',
       roughness: 0.68,
     });
 
-    // --- TORSO (Teal North Face Windbreaker) ---
+    // --- TORSO (Matte Black Hooded Winter Parka / Puffer Jacket) ---
     this.bodyGroup = new THREE.Group();
     this.bodyGroup.position.set(0, 1.02, 0);
     this.visualRoot.add(this.bodyGroup);
 
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.31, 0.68, 22), jacketMat);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.325, 0.7, 24), jacketMat);
     // Rotate so u=0.5 of cylinder faces +Z
     torso.rotation.y = Math.PI;
-    torso.scale.set(1.06, 1.0, 0.78);
+    torso.scale.set(1.07, 1.0, 0.82);
     torso.castShadow = true;
     torso.receiveShadow = true;
     this.bodyGroup.add(torso);
 
-    // Soft rounded shoulders & jacket hem
-    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.275, 18, 12), jacketSleeveMat);
-    shoulderCap.position.y = 0.29;
-    shoulderCap.scale.set(1.08, 0.45, 0.8);
+    // Cozy padded shoulders & rounded parka hem
+    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.292, 18, 12), jacketSleeveMat);
+    shoulderCap.position.y = 0.295;
+    shoulderCap.scale.set(1.08, 0.48, 0.84);
     shoulderCap.castShadow = true;
     this.bodyGroup.add(shoulderCap);
 
-    const hemRing = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.045, 10, 22), jacketCollarMat);
+    const hemRing = new THREE.Mesh(new THREE.TorusGeometry(0.302, 0.052, 10, 22), jacketCollarMat);
     hemRing.rotation.x = Math.PI / 2;
-    hemRing.scale.set(1.06, 0.78, 1.0);
-    hemRing.position.y = -0.32;
+    hemRing.scale.set(1.07, 0.82, 1.0);
+    hemRing.position.y = -0.33;
     this.bodyGroup.add(hemRing);
 
-    // Metallic silver zipper pull tab right below V-neck!
+    // Matte gunmetal zipper pull tab right below open V-collar
     const zipperMat = new THREE.MeshStandardMaterial({
-      color: '#d8e0e6',
-      roughness: 0.25,
-      metalness: 0.8,
+      color: '#4b5260',
+      roughness: 0.32,
+      metalness: 0.72,
     });
-    const zipperPull = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.072, 0.02), zipperMat);
-    zipperPull.position.set(0, 0.14, 0.232);
-    zipperPull.rotation.x = 0.12;
+    const zipperPull = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.068, 0.02), zipperMat);
+    zipperPull.position.set(0, 0.11, 0.258);
+    zipperPull.rotation.x = 0.14;
     this.bodyGroup.add(zipperPull);
 
-    // Jacket stand-up collar & folded hood on the back of the neck
+    // Cozy wide stand-up padded black parka collar & open front lapels (matching photo!)
     const collarArc = new THREE.Mesh(
-      new THREE.TorusGeometry(0.18, 0.058, 10, 20, Math.PI * 1.45),
+      new THREE.TorusGeometry(0.215, 0.072, 12, 22, Math.PI * 1.48),
       jacketCollarMat
     );
     collarArc.rotation.x = Math.PI / 2;
-    collarArc.rotation.z = Math.PI * 0.78;
-    collarArc.position.set(0, 0.36, -0.02);
+    collarArc.rotation.z = Math.PI * 0.76;
+    collarArc.position.set(0, 0.375, -0.02);
     collarArc.castShadow = true;
     this.bodyGroup.add(collarArc);
 
-    const foldedHood = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), jacketSleeveMat);
-    foldedHood.position.set(0, 0.32, -0.17);
-    foldedHood.scale.set(1.12, 0.52, 0.72);
+    // Left & right open folded puffy collar lapels with tiny snap studs
+    for (const side of [-1, 1]) {
+      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.19, 0.06), jacketSleeveMat);
+      lapel.position.set(side * 0.155, 0.33, 0.175);
+      lapel.rotation.set(-0.22, side * -0.42, side * -0.24);
+      lapel.castShadow = true;
+      this.bodyGroup.add(lapel);
+
+      const snapStud = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.012, 10), zipperMat);
+      snapStud.rotation.x = Math.PI / 2;
+      snapStud.position.set(side * 0.15, 0.31, 0.212);
+      this.bodyGroup.add(snapStud);
+    }
+
+    const foldedHood = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 12), jacketSleeveMat);
+    foldedHood.position.set(0, 0.33, -0.195);
+    foldedHood.scale.set(1.16, 0.58, 0.78);
     foldedHood.castShadow = true;
     this.bodyGroup.add(foldedHood);
 
@@ -378,7 +540,7 @@ export class FounderWangDoll {
     this.headGroup.add(nose);
 
     // Expressive eyebrows peeking right above the yellow flower sunglasses
-    const browMat = new THREE.MeshStandardMaterial({ color: '#3b2416', roughness: 0.85 });
+    const browMat = new THREE.MeshStandardMaterial({ color: '#261b15', roughness: 0.8 });
     for (const side of [-1, 1]) {
       const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.072, 6, 8), browMat);
       brow.rotation.z = Math.PI / 2 + side * 0.1;
@@ -403,52 +565,198 @@ export class FounderWangDoll {
     this.mouthShock.visible = false;
     this.headGroup.add(this.mouthShock);
 
-    // --- MESSY CHESTNUT-BROWN HAIR (tousled bangs + fluffy crown tufts) ---
+    // --- NEAT NATURAL DARK-BROWN HAIR (soft rounded crop + wispy feathered bangs) ---
     const hairGroup = new THREE.Group();
-    hairGroup.position.set(0, 0.27, 0);
+    hairGroup.position.set(0, 0.26, 0);
     this.headGroup.add(hairGroup);
 
-    // Main hair cap wrapping back & top of head
+    // 1. Smooth contoured main hair dome hugging the crown & upper back
     const hairCap = new THREE.Mesh(
-      new THREE.SphereGeometry(0.326, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      new THREE.SphereGeometry(0.322, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.57),
       hairMat
     );
-    hairCap.position.set(0, 0.025, -0.025);
-    hairCap.rotation.x = -0.22;
-    hairCap.scale.set(1.01, 1.08, 1.03);
+    hairCap.position.set(0, 0.018, -0.024);
+    hairCap.rotation.x = -0.25;
+    hairCap.scale.set(0.99, 1.07, 1.01);
     hairCap.castShadow = true;
+    hairCap.receiveShadow = true;
     hairGroup.add(hairCap);
 
-    // Back hair volume
-    const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.285, 16, 14), hairMat);
-    backHair.position.set(0, -0.03, -0.095);
-    backHair.scale.set(1.03, 0.98, 0.88);
+    // 2. Soft asymmetric layered crown fullness (subtle off-center natural part, zero spikes!)
+    const crownRight = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 16), hairMat);
+    crownRight.position.set(-0.07, 0.18, 0.02);
+    crownRight.scale.set(1.06, 0.72, 1.05);
+    crownRight.castShadow = true;
+    hairGroup.add(crownRight);
+
+    const crownLeft = new THREE.Mesh(new THREE.SphereGeometry(0.23, 20, 16), hairMat);
+    crownLeft.position.set(0.08, 0.175, 0.01);
+    crownLeft.scale.set(1.04, 0.7, 1.04);
+    crownLeft.castShadow = true;
+    hairGroup.add(crownLeft);
+
+    // 3. Smooth tapered back hair & tidy nape hugging the back of the skull
+    const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.298, 22, 16), hairMat);
+    backHair.position.set(0, -0.015, -0.068);
+    backHair.scale.set(0.99, 0.96, 0.88);
     backHair.castShadow = true;
     hairGroup.add(backHair);
 
-    // Tousled messy hair tufts around crown, temples, and swept forehead bangs
-    const hairTufts: Array<[number, number, number, number, number, number, number, boolean]> = [
-      // [x, y, z, rx, ry, rz, scale, highlight]
-      [-0.16, 0.24, 0.16, 0.35, -0.2, 0.55, 1.05, false],
-      [-0.04, 0.26, 0.2, 0.42, 0.1, 0.22, 1.12, true],
-      [0.08, 0.25, 0.19, 0.4, 0.15, -0.35, 1.08, false],
-      [0.19, 0.22, 0.14, 0.3, 0.25, -0.62, 0.98, true],
-      [-0.25, 0.15, 0.06, 0.15, -0.3, 0.85, 0.95, false],
-      [0.25, 0.15, 0.06, 0.15, 0.3, -0.85, 0.95, true],
-      [-0.12, 0.32, 0.02, -0.1, 0, 0.4, 1.15, true],
-      [0.03, 0.34, 0.0, -0.05, 0, -0.15, 1.18, false],
-      [0.16, 0.31, -0.02, -0.1, 0, -0.48, 1.08, true],
-      [-0.22, 0.26, -0.08, -0.25, 0, 0.72, 1.0, false],
-      [0.22, 0.26, -0.08, -0.25, 0, -0.72, 1.0, false],
+    const napeHair = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 12), hairMat);
+    napeHair.position.set(0, -0.145, -0.095);
+    napeHair.scale.set(1.04, 0.62, 0.72);
+    napeHair.castShadow = true;
+    hairGroup.add(napeHair);
+
+    // 4. Neat close-cropped sides & tapered sideburns right in front of each ear
+    for (const side of [-1, 1]) {
+      const sidePanel = new THREE.Mesh(new THREE.SphereGeometry(0.165, 16, 12), hairMat);
+      sidePanel.position.set(side * 0.258, 0.07, -0.01);
+      sidePanel.scale.set(0.46, 1.15, 0.98);
+      sidePanel.rotation.z = side * -0.08;
+      sidePanel.castShadow = true;
+      hairGroup.add(sidePanel);
+
+      const sideburn = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.095, 6, 10), hairMat);
+      sideburn.position.set(side * 0.272, -0.025, 0.068);
+      sideburn.scale.set(0.55, 1.0, 0.95);
+      sideburn.rotation.set(0.14, 0, side * 0.14);
+      hairGroup.add(sideburn);
+    }
+
+    // 5. Soft, airy, gently feathered bangs & temple-framing locks draped smoothly over the forehead
+    const strandSpecs: Array<{
+      pts: Array<[number, number, number]>;
+      r0: number;
+      r1: number;
+      r2: number;
+      flat?: number;
+      soft?: boolean;
+    }> = [
+      // Right-of-center wispy bangs curving softly down-left (matching the natural airy part!)
+      {
+        pts: [
+          [-0.08, 0.31, 0.12],
+          [-0.12, 0.255, 0.235],
+          [-0.145, 0.175, 0.274],
+          [-0.135, 0.115, 0.282],
+        ],
+        r0: 0.044,
+        r1: 0.036,
+        r2: 0.008,
+        flat: 0.45,
+      },
+      {
+        pts: [
+          [-0.03, 0.32, 0.13],
+          [-0.048, 0.262, 0.252],
+          [-0.062, 0.185, 0.289],
+          [-0.075, 0.122, 0.292],
+        ],
+        r0: 0.042,
+        r1: 0.032,
+        r2: 0.007,
+        flat: 0.44,
+        soft: true,
+      },
+      // Delicate central feathered wisp right across the center forehead
+      {
+        pts: [
+          [0.015, 0.322, 0.125],
+          [0.012, 0.265, 0.256],
+          [0.002, 0.192, 0.294],
+          [-0.012, 0.128, 0.295],
+        ],
+        r0: 0.036,
+        r1: 0.028,
+        r2: 0.006,
+        flat: 0.42,
+      },
+      // Left-of-center wispy bangs sweeping gently down & slightly right
+      {
+        pts: [
+          [0.06, 0.318, 0.125],
+          [0.078, 0.258, 0.248],
+          [0.088, 0.182, 0.285],
+          [0.076, 0.12, 0.29],
+        ],
+        r0: 0.044,
+        r1: 0.034,
+        r2: 0.007,
+        flat: 0.44,
+        soft: true,
+      },
+      {
+        pts: [
+          [0.115, 0.305, 0.11],
+          [0.148, 0.245, 0.224],
+          [0.168, 0.17, 0.258],
+          [0.162, 0.112, 0.264],
+        ],
+        r0: 0.044,
+        r1: 0.035,
+        r2: 0.008,
+        flat: 0.45,
+      },
+      // Left & right temple framing locks curving cleanly down beside the brow
+      {
+        pts: [
+          [-0.145, 0.29, 0.08],
+          [-0.215, 0.22, 0.175],
+          [-0.248, 0.135, 0.195],
+          [-0.258, 0.062, 0.175],
+        ],
+        r0: 0.046,
+        r1: 0.038,
+        r2: 0.01,
+        flat: 0.48,
+      },
+      {
+        pts: [
+          [0.145, 0.29, 0.08],
+          [0.215, 0.22, 0.175],
+          [0.248, 0.135, 0.195],
+          [0.258, 0.062, 0.175],
+        ],
+        r0: 0.046,
+        r1: 0.038,
+        r2: 0.01,
+        flat: 0.48,
+      },
+      // Two subtle smooth crown flow strands lying naturally over top-front for soft layered texture
+      {
+        pts: [
+          [-0.04, 0.34, -0.08],
+          [-0.1, 0.335, 0.05],
+          [-0.16, 0.275, 0.175],
+          [-0.195, 0.2, 0.222],
+        ],
+        r0: 0.042,
+        r1: 0.038,
+        r2: 0.012,
+        flat: 0.42,
+        soft: true,
+      },
+      {
+        pts: [
+          [0.03, 0.342, -0.08],
+          [0.095, 0.335, 0.05],
+          [0.16, 0.275, 0.175],
+          [0.195, 0.2, 0.222],
+        ],
+        r0: 0.042,
+        r1: 0.038,
+        r2: 0.012,
+        flat: 0.42,
+        soft: true,
+      },
     ];
-    const tuftGeo = new THREE.ConeGeometry(0.085, 0.22, 9);
-    for (const [tx, ty, tz, rx, ry, rz, sc, hi] of hairTufts) {
-      const tuft = new THREE.Mesh(tuftGeo, hi ? hairHighlightMat : hairMat);
-      tuft.position.set(tx, ty, tz);
-      tuft.rotation.set(rx, ry, rz);
-      tuft.scale.set(sc * 1.05, sc, sc * 0.78);
-      tuft.castShadow = true;
-      hairGroup.add(tuft);
+
+    for (const s of strandSpecs) {
+      const strandGeo = createHairStrandGeometry(s.pts, s.r0, s.r1, s.r2, s.flat ?? 0.46);
+      const strandMesh = new THREE.Mesh(strandGeo, s.soft ? hairStrandMat : hairMat);
+      strandMesh.castShadow = true;
+      hairGroup.add(strandMesh);
     }
 
     // --- ICONIC YELLOW FLOWER SUNGLASSES ---
@@ -521,20 +829,20 @@ export class FounderWangDoll {
     bridge.position.set(0, 0.01, 0);
     this.glassesGroup.add(bridge);
 
-    // --- ARMS (Teal jacket sleeves + warm peach hands) ---
+    // --- ARMS (Padded matte-black parka sleeves + warm peach hands) ---
     const buildArm = (side: number): THREE.Group => {
       const pivot = new THREE.Group();
-      pivot.position.set(side * 0.33, 0.24, 0);
+      pivot.position.set(side * 0.35, 0.24, 0);
 
       const sleeve = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.092, 0.38, 8, 14),
+        new THREE.CapsuleGeometry(0.104, 0.38, 8, 14),
         jacketSleeveMat
       );
       sleeve.position.y = -0.23;
       sleeve.castShadow = true;
       pivot.add(sleeve);
 
-      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.072, 0.06, 12), jacketCollarMat);
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.076, 0.065, 12), jacketCollarMat);
       cuff.position.y = -0.44;
       pivot.add(cuff);
 
@@ -551,8 +859,9 @@ export class FounderWangDoll {
 
     // --- GLOWING 3D SMARTPHONE (held up when lying on the bed scrolling his phone!) ---
     this.phoneGroup = new THREE.Group();
-    this.phoneGroup.position.set(0.11, -0.52, 0.08);
-    this.phoneGroup.rotation.set(-0.35, -0.18, 0.08);
+    this.phoneGroup.position.set(0.14, -0.52, 0.06);
+    // Counter-rotate X so when rightArmX ≈ -1.42, the screen faces directly down at his eyes!
+    this.phoneGroup.rotation.set(1.24, -0.16, 0.14);
     const phoneBodyMat = new THREE.MeshStandardMaterial({
       color: '#1b1f29',
       roughness: 0.35,
@@ -645,7 +954,7 @@ export class FounderWangDoll {
     }
 
     // --- FLOATING DIALOGUE CLOUD ---
-    this.dialogueCloud = new DialogueCloud('founderWang', '#4b8ca4', 1.1, 7);
+    this.dialogueCloud = new DialogueCloud('founderWang', '#232730', 1.1, 7);
     this.dialogueCloud.sprite.position.set(0, 2.88, 0);
     this.root.add(this.dialogueCloud.sprite);
   }

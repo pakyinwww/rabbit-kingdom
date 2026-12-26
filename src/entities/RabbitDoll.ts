@@ -3787,14 +3787,16 @@ export class RabbitDoll {
       bodyRoll = flail * 0.1;
       headRoll = flail * 0.16;
     } else if (pushing) {
-      // Mischievous double-paw shove forward!
-      leftArmX = -1.62;
-      rightArmX = -1.62;
+      // Mischievous double-paw shove / poke forward!
+      const poke = Math.sin(elapsed * 22);
+      leftArmX = -1.62 + poke * 0.24;
+      rightArmX = -1.62 - poke * 0.24;
       leftArmZ = -0.15;
       rightArmZ = 0.15;
-      bodyPitch = 0.26;
-      leftLegTarget = -0.25;
-      rightLegTarget = 0.3;
+      bodyPitch = 0.24;
+      bodyRoll = poke * 0.06;
+      leftLegTarget = -0.12;
+      rightLegTarget = 0.12;
     } else if (laisee) {
       // Eagerly reaching both paws out to ask for or count 人情利是!
       if (sitting) {
@@ -4635,14 +4637,16 @@ export class RabbitDoll {
       bodyRoll = flail * 0.1;
       headRoll = flail * 0.16;
     } else if (pushing) {
-      // Mischievous double-paw shove forward!
-      leftArmX = -1.62;
-      rightArmX = -1.62;
+      // Mischievous double-paw shove / poke forward!
+      const poke = Math.sin(elapsed * 22);
+      leftArmX = -1.62 + poke * 0.24;
+      rightArmX = -1.62 - poke * 0.24;
       leftArmZ = -0.15;
       rightArmZ = 0.15;
-      bodyPitch = 0.26;
-      leftLegTarget = -0.25;
-      rightLegTarget = 0.3;
+      bodyPitch = 0.24;
+      bodyRoll = poke * 0.06;
+      leftLegTarget = -0.12;
+      rightLegTarget = 0.12;
     } else if (laisee) {
       // Eagerly reaching both paws out to ask for or count 人情利是!
       if (sitting) {

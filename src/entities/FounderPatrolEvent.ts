@@ -64,7 +64,7 @@ function lerpYaw(obj: THREE.Object3D, targetYaw: number, speed: number, dt: numb
 
 /**
  * Periodic village patrol event for 創村夫婦其中一位：王柏然 (Wang Pak-Yin):
- * 1. Every so often, 王柏然 strolls into the village plaza wearing his teal windbreaker
+ * 1. Every so often, 王柏然 strolls into the village plaza wearing his matte black winter jacket
  *    and yellow flower sunglasses.
  * 2. All available village rabbits rush over and form a ring around him, then circle
  *    around him together for a lively spell!
@@ -168,7 +168,7 @@ export class FounderPatrolEvent {
       id: 'founderWang',
       name: t().founderPatrol.founderName,
       furColor: '#f5c71a',
-      shirtColor: '#4b8ca4',
+      shirtColor: '#22262e',
       cloud: this.founder.dialogueCloud,
       visible: this.founder.root.visible,
     };
@@ -201,7 +201,7 @@ export class FounderPatrolEvent {
     const pPos = player.doll.root.position;
     const fPos = this.founder.root.position;
     const dist = Math.hypot(pPos.x - fPos.x, pPos.z - fPos.z);
-    if (dist > 3.1) return false;
+    if (dist > 4.0) return false;
 
     this.playerKickCooldown = 1.4;
     const faceFounderYaw = Math.atan2(fPos.x - pPos.x, fPos.z - pPos.z);

@@ -1626,7 +1626,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       founderEnterLines: [
         '創村元老王柏然出嚟巡村啦～戴住副花花眼鏡夠晒型！🌼😎',
         '哈囉兔兔王國！創村夫婦之一王柏然今日嚟巡村！🏡✨',
-        '着好件風褸戴好黃花太陽眼鏡，出發巡村先～🌼🧥',
+        '着好件黑色羽絨褸戴好黃花太陽眼鏡，出發巡村先～🌼🧥',
       ],
       founderPatrolLines: [
         '等我巡下村入面今日有無乖乖先～👀🌼',
@@ -1696,7 +1696,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       bedOccupiedHint: '王柏然訓咗喺床禁緊電話 📱（按 P / K 騷擾佢，或按 T 傾偈！）',
       treadmillOccupiedHint: '王柏然喺跑步機行緊步 🏃‍♂️（按 P / K 騷擾佢，或按 T 傾偈！）',
       sofaOccupiedHint: '王柏然訓咗喺梳化睇緊外星人 👽📺（按 P / K 騷擾佢，或按 T 傾偈！）',
-      botherBtnHint: '按 P / K 騷擾王柏然 😆 · 按 T 傾偈 💬',
+      botherBtnHint: '按 P / K 騷擾王柏然 👋',
       bedPhone: {
         founderIdleLines: [
           '訓喺張床度碌下手機先～唔知今日有咩好笑片睇 📱😌',
@@ -3742,7 +3742,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       founderEnterLines: [
         'Co-founder Pak Yin reporting for village patrol! Flower shades on! 🌼😎',
         'Hello Rabbit Kingdom! Founder Pak Yin is here to inspect the village! 🏡✨',
-        'Teal windbreaker zipped, flower sunglasses ready—patrol time! 🌼🧥',
+        'Black winter jacket zipped, flower sunglasses ready—patrol time! 🌼🧥',
       ],
       founderPatrolLines: [
         'Checking in to see if all the bunnies are behaving today~ 👀🌼',
@@ -3812,7 +3812,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       bedOccupiedHint: 'Pak Yin is lying on the bed scrolling his phone 📱 (Press P/K to bother, T to chat!)',
       treadmillOccupiedHint: 'Pak Yin is walking on the treadmill 🏃‍♂️ (Press P/K to bother, T to chat!)',
       sofaOccupiedHint: 'Pak Yin is lounging on the sofa watching Aliens 👽📺 (Press P/K to bother, T to chat!)',
-      botherBtnHint: 'Press P / K to Bother Pak Yin 😆 · Press T to Chat 💬',
+      botherBtnHint: 'Press P / K to Bother Pak Yin 👋',
       bedPhone: {
         founderIdleLines: [
           'Scrolling my phone in bed~ wonder what funny clips are trending 📱😌',

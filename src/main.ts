@@ -330,9 +330,9 @@ function init(): void {
   const playerController = new PlayerController();
   let mobileHonkQueued = false;
 
-  function triggerPlayerShove(): void {
+  function tryBotherFounderWithHands(): boolean {
     const player = rabbits[activeIndex];
-    if (dialogueBox.isOpen() || isWeddingPhotoActive) return;
+    if (dialogueBox.isOpen() || isWeddingPhotoActive) return false;
     if (isIndoors) {
       if (
         currentIndoorKind === 'cottage' &&
@@ -340,11 +340,49 @@ function init(): void {
         !isRunningTreadmill &&
         !isSittingOnSofa &&
         !isUsingMacbook &&
-        founderIndoor.tryPlayerBother(player)
+        founderIndoor.isPlayerNearFounder(player.doll.root.position)
       ) {
-        playerController.triggerKungFu();
-        playerFounderGreetCloudTimer = 3.4;
+        playerController.cancelKungFu();
+        player.velocity.set(0, 0, 0);
+        playerFounderBotherTimer = 0.65;
+        if (founderIndoor.tryPlayerBother(player)) {
+          playerFounderGreetCloudTimer = 3.4;
+        }
+        return true;
       }
+      return false;
+    }
+    if (
+      isDriving ||
+      isBiking ||
+      playerBusRole !== 'none' ||
+      playerSwingSeatIndex >= 0 ||
+      playerSeesawSeatIndex >= 0 ||
+      playerPlazaBenchSeatIndex >= 0 ||
+      isPlayerOnFerrisWheel() ||
+      isPlayerInProposalGroundWait() ||
+      player.vehicleTransition
+    ) {
+      return false;
+    }
+    const founderPos = founderPatrolEvent.getFounderPosition();
+    if (founderPos && founderPos.distanceTo(player.doll.root.position) <= 4.0) {
+      playerController.cancelKungFu();
+      player.velocity.set(0, 0, 0);
+      playerFounderBotherTimer = 0.65;
+      if (founderPatrolEvent.tryPlayerKickGreeting(player)) {
+        playerFounderGreetCloudTimer = 3.0;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function triggerPlayerShove(): void {
+    const player = rabbits[activeIndex];
+    if (dialogueBox.isOpen() || isWeddingPhotoActive) return;
+    if (isIndoors) {
+      tryBotherFounderWithHands();
       return;
     }
     if (
@@ -362,6 +400,10 @@ function init(): void {
     // Standing outside next to an occupied swing? Push the bunny on the swing instead of knocking them over!
     if (nearPushSwingIndex >= 0) {
       pushSwing(nearPushSwingIndex);
+      return;
+    }
+    // Standing in front of 王柏然? Bother him with hands without flying away!
+    if (nearTalkFounder && tryBotherFounderWithHands()) {
       return;
     }
     let target: RabbitActor | null = null;
@@ -390,9 +432,8 @@ function init(): void {
     }
     if (target) {
       triggerBunnyShove(player, target);
-    } else if (founderPatrolEvent.tryPlayerKickGreeting(player)) {
-      playerController.triggerKungFu();
-      playerFounderGreetCloudTimer = 3.0;
+    } else {
+      tryBotherFounderWithHands();
     }
   }
 
@@ -437,16 +478,10 @@ function init(): void {
           gymInterior.triggerDummyHit(playerGymDummyIndex, 'kick', 1.2);
           playerGymCombo += 1;
           updateCottageHudText();
-        } else if (isIndoors && currentIndoorKind === 'cottage') {
-          if (founderIndoor.tryPlayerBother(rabbits[activeIndex])) {
-            playerController.triggerKungFu();
-            playerFounderGreetCloudTimer = 3.4;
-          }
-        } else {
+        } else if (tryBotherFounderWithHands()) {
+          // Handled with hands in place (no flying kick!)
+        } else if (!isIndoors || currentIndoorKind === 'gym') {
           playerController.triggerKungFu();
-          if (!isIndoors && founderPatrolEvent.tryPlayerKickGreeting(rabbits[activeIndex])) {
-            playerFounderGreetCloudTimer = 3.0;
-          }
           if (isIndoors && currentIndoorKind === 'gym' && nearGymDummyIndex >= 0) {
             gymInterior.triggerDummyHit(nearGymDummyIndex, 'kick', 1.15);
           }
@@ -585,6 +620,7 @@ function init(): void {
   const cottageStatusEl = document.getElementById('cottage-status') as HTMLElement;
   const talkPromptEl = document.getElementById('talk-prompt') as HTMLElement;
   const talkActionBtn = document.getElementById('talk-action-btn') as HTMLButtonElement;
+  const talkBotherBtn = document.getElementById('talk-bother-btn') as HTMLButtonElement;
   const talkSwitchBtn = document.getElementById('talk-switch-btn') as HTMLButtonElement;
   const photoPromptEl = document.getElementById('photo-prompt') as HTMLElement;
   const photoToggleBtn = document.getElementById('photo-toggle-btn') as HTMLButtonElement;
@@ -1184,7 +1220,7 @@ function init(): void {
         rabbitId: 'founderWang',
         fallbackName: t().founderPatrol.founderName,
         furColor: '#f5c71a',
-        shirtColor: '#4b8ca4',
+        shirtColor: '#22262e',
         text,
         kind: 'dialogue',
       });
@@ -1209,6 +1245,8 @@ function init(): void {
     if (nearTalkFounder) {
       const founderName = tr.founderPatrol.founderName;
       talkActionBtn.textContent = `${tr.talk.promptPrefix}${founderName}${tr.talk.promptSuffix}`;
+      talkBotherBtn.textContent = tr.founderIndoor.botherBtnHint;
+      talkBotherBtn.classList.remove('hidden');
       if (nearTalkRabbit) {
         const localizedName =
           tr.rabbitNames[nearTalkRabbit.doll.config.id] ?? nearTalkRabbit.doll.config.name;
@@ -1219,6 +1257,7 @@ function init(): void {
       }
       return;
     }
+    talkBotherBtn.classList.add('hidden');
     if (!nearTalkRabbit) return;
     const localizedName =
       tr.rabbitNames[nearTalkRabbit.doll.config.id] ?? nearTalkRabbit.doll.config.name;
@@ -1370,6 +1409,9 @@ function init(): void {
   }
 
   talkActionBtn.addEventListener('click', startTalkingToNearest);
+  talkBotherBtn.addEventListener('click', () => {
+    tryBotherFounderWithHands();
+  });
   talkSwitchBtn.addEventListener('click', switchToNearestRabbit);
 
   let isIndoors = false;
@@ -2936,6 +2978,7 @@ function init(): void {
   let nearPlazaBench = false;
   let playerBenchCloudTimer = 0;
   let playerFounderGreetCloudTimer = 0;
+  let playerFounderBotherTimer = 0;
   let plazaBenchHudRefreshTimer = 0;
   let dizzyVignetteAngle = 0;
   let nearBbq = false;
@@ -9099,29 +9142,10 @@ function init(): void {
         } else if (nearGymDummyIndex >= 0) {
           gymInterior.triggerDummyHit(nearGymDummyIndex, 'kick', 1.15);
         }
+      } else if (tryBotherFounderWithHands()) {
+        // Bother 王柏然 with hands in place & cancel any PlayerController flying kick!
       } else if (isIndoors && currentIndoorKind === 'cottage') {
-        if (
-          !dialogueBox.isOpen() &&
-          !isSleeping &&
-          !isRunningTreadmill &&
-          !isSittingOnSofa &&
-          !isUsingMacbook &&
-          founderIndoor.tryPlayerBother(rabbits[activeIndex])
-        ) {
-          playerController.triggerKungFu();
-          playerFounderGreetCloudTimer = 3.4;
-        }
-      } else if (
-        !isIndoors &&
-        !dialogueBox.isOpen() &&
-        !isWeddingPhotoActive &&
-        !isDriving &&
-        !isBiking &&
-        playerBusRole === 'none'
-      ) {
-        if (founderPatrolEvent.tryPlayerKickGreeting(rabbits[activeIndex])) {
-          playerFounderGreetCloudTimer = 3.0;
-        }
+        playerController.cancelKungFu();
       }
     } else if (e.code === 'Escape' && !e.repeat && playerPlazaBenchSeatIndex >= 0) {
       exitPlazaBench(true);
@@ -9550,6 +9574,9 @@ function init(): void {
           );
         }
       } else {
+        if (playerFounderBotherTimer > 0) {
+          playerFounderBotherTimer = Math.max(0, playerFounderBotherTimer - dt);
+        }
         playerController.update(
           activeActor,
           followCamera.yaw,
@@ -9557,7 +9584,8 @@ function init(): void {
           elapsed,
           interior.getColliders(),
           false,
-          { halfW: interior.roomHalfW, halfD: interior.roomHalfD }
+          { halfW: interior.roomHalfW, halfD: interior.roomHalfD },
+          playerFounderBotherTimer > 0
         );
       }
 
@@ -11357,6 +11385,9 @@ function init(): void {
       if (playerSwingPushTimer > 0) {
         playerSwingPushTimer = Math.max(0, playerSwingPushTimer - dt);
       }
+      if (playerFounderBotherTimer > 0) {
+        playerFounderBotherTimer = Math.max(0, playerFounderBotherTimer - dt);
+      }
       if (playerFeedTimer > 0) {
         playerFeedTimer = Math.max(0, playerFeedTimer - dt);
       }
@@ -11368,7 +11399,7 @@ function init(): void {
         village.colliders,
         false,
         undefined,
-        playerSwingPushTimer > 0,
+        playerSwingPushTimer > 0 || playerFounderBotherTimer > 0,
         playerFeedTimer > 0,
         playerMulledWineState === 'drinking'
       );

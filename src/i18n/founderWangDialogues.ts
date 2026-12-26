@@ -110,7 +110,7 @@ const ZH_PACK: FounderDialoguePack = {
         {
           label: '遲啲邀請王柏然嚟服裝檔行下街？👗',
           reply: [
-            '好呀！睇下有無新風褸或者再誇張啲嘅太陽眼鏡可以試戴！🧥🌼',
+            '好呀！睇下有無新款黑色厚褸或者再誇張啲嘅太陽眼鏡可以試戴！🧥🌼',
             '不過婚B唔好以為我同你搶紅地毯鏡頭就得哈哈～📸',
           ],
         },
@@ -193,7 +193,7 @@ const ZH_PACK: FounderDialoguePack = {
           label: '王柏然可唔可以蹲低同我影張相？📸',
           reply: [
             '完全冇問題！等我蹲低少少，一齊戴住笑容望鏡頭～✌️🌼',
-            '你咁細粒擺喺我件藍綠風褸前面實勁可愛！',
+            '你咁細粒擺喺我件黑色厚褸前面實勁可愛！',
           ],
         },
       ],
@@ -356,7 +356,7 @@ const ZH_PACK: FounderDialoguePack = {
       ],
       choices: [
         {
-          label: '王柏然件藍綠風褸好襯今日個天色 🧥',
+          label: '王柏然件黑色厚褸又暖又型喎 🧥',
           reply: [
             '係咪呢！著住出嚟行山同巡村都一流，防風又舒服～😎',
             '下次帶多件毛茸茸嘅畀你試下襯你個海軍藍格仔煲呔！🎀',
@@ -515,7 +515,7 @@ const ZH_PACK: FounderDialoguePack = {
     },
     {
       opening: [
-        '點呀，我今日呢身藍綠風褸配黃色花花太陽眼鏡，巡村 Look 過唔過關？🌼🧥',
+        '點呀，我今日呢身黑色厚褸配黃色花花太陽眼鏡，巡村 Look 過唔過關？🌼🧥',
         { speaker: 'player', text: '遠遠一望就認得出係王柏然啦！成條村得你戴花花眼鏡咁搶眼！' },
       ],
       choices: [
@@ -939,7 +939,7 @@ const EN_PACK: FounderDialoguePack = {
       ],
       choices: [
         {
-          label: 'Your teal windbreaker matches the sky so nicely 🧥',
+          label: 'Your black winter jacket looks super cozy and stylish 🧥',
           reply: [
             'Right? Perfect for breezy meadow patrols and outdoor walks~ 😎',
             'Your navy gingham bow looks super sharp too! 🎀',
@@ -1098,7 +1098,7 @@ const EN_PACK: FounderDialoguePack = {
     },
     {
       opening: [
-        'So, how is my patrol outfit—teal windbreaker plus yellow flower sunglasses? 🌼🧥',
+        'So, how is my patrol outfit—black winter jacket plus yellow flower sunglasses? 🌼🧥',
         { speaker: 'player', text: 'We can spot you from across the whole meadow in those flower shades!' },
       ],
       choices: [
