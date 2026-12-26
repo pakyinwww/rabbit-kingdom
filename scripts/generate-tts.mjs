@@ -41,11 +41,11 @@ const API_KEY = process.env.ELEVENLABS_API_KEY;
 
 // ElevenLabs v3 voice profiles per rabbit
 const VOICE_PROFILES = {
-  // 蠢蠢 — playful, sweet, expressive female voice (Jessica)
+  // 蠢蠢 — custom voice
   willow: {
     displayName: '蠢蠢',
-    voiceName: 'Jessica',
-    voiceId: 'cgSgspJ2msm6clMCkdW9',
+    voiceName: 'Custom Willow',
+    voiceId: 'zKFoYl8cbmNOV24Pd47z',
     modelId: 'eleven_v3',
     defaultTag: '[cheerfully]',
     laughTag: '[giggles]',
@@ -54,11 +54,11 @@ const VOICE_PROFILES = {
       similarity_boost: 0.75,
     },
   },
-  // 大B — warm, friendly, reliable male voice (Will)
+  // 大B — custom voice
   heartie: {
     displayName: '大B',
-    voiceName: 'Will',
-    voiceId: 'bIHbv24MWmeRgasZH58o',
+    voiceName: 'Custom Heartie',
+    voiceId: 'iN00I1rG0iipkjK4TRQ9',
     modelId: 'eleven_v3',
     defaultTag: '[warmly]',
     laughTag: '[chuckles]',
@@ -390,7 +390,7 @@ async function synthesizeSpeech(profile, ttsText, attempt = 1) {
 
   if (!res.ok) {
     const errText = await res.text();
-    if ((res.status === 429 || res.status >= 500) && attempt <= 6) {
+    if ((res.status === 409 || res.status === 429 || res.status >= 500) && attempt <= 6) {
       const delayMs = 2000 * attempt;
       console.warn(`  [retry ${attempt}] HTTP ${res.status}, waiting ${delayMs}ms...`);
       await new Promise((r) => setTimeout(r, delayMs));
