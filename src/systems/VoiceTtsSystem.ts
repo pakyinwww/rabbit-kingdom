@@ -3,10 +3,10 @@ import { TTS_MANIFEST } from '../data/ttsManifest';
 
 const VOICE_TTS_ENABLED_STORAGE_KEY = 'rabbit-kingdom:voice-tts-enabled';
 const VOICE_TTS_VOLUME = 0.92;
-const CLOUD_TTS_MAX_VOLUME = 0.78;
-const CLOUD_TTS_MIN_VOLUME = 0.26;
-const CLOUD_TTS_NEAR_DISTANCE = 5;
-const CLOUD_TTS_MAX_DISTANCE = 14;
+const CLOUD_TTS_MAX_VOLUME = 0.88;
+const CLOUD_TTS_MIN_VOLUME = 0.32;
+const CLOUD_TTS_NEAR_DISTANCE = 8;
+const CLOUD_TTS_MAX_DISTANCE = 20;
 
 function loadInitialVoiceTtsEnabled(): boolean {
   try {
@@ -21,6 +21,8 @@ function loadInitialVoiceTtsEnabled(): boolean {
 export class VoiceTtsSystem {
   private enabled: boolean;
   private currentAudio: HTMLAudioElement | null = null;
+  private currentSpeakerId: string | null = null;
+  private currentIsDialogue = false;
   private readonly audioCache = new Map<string, HTMLAudioElement>();
 
   constructor() {
@@ -67,9 +69,17 @@ export class VoiceTtsSystem {
       // ignore playback reset errors
     }
     this.currentAudio = null;
+    this.currentSpeakerId = null;
+    this.currentIsDialogue = false;
   }
 
-  private playWithVolume(rabbitId: string, locale: Locale, text: string, volume: number): boolean {
+  private playWithVolume(
+    rabbitId: string,
+    locale: Locale,
+    text: string,
+    volume: number,
+    isDialogue: boolean
+  ): boolean {
     const key = `${rabbitId}|${locale}|${text}`;
     const relPath = TTS_MANIFEST[key];
     if (!relPath) return false;
@@ -88,10 +98,25 @@ export class VoiceTtsSystem {
     audio.volume = Math.max(0, Math.min(1, volume));
 
     this.currentAudio = audio;
+    this.currentSpeakerId = rabbitId;
+    this.currentIsDialogue = isDialogue;
+
+    audio.onended = () => {
+      if (this.currentAudio === audio) {
+        this.currentAudio = null;
+        this.currentSpeakerId = null;
+        this.currentIsDialogue = false;
+      }
+    };
+
     const playPromise = audio.play();
     if (playPromise) {
       playPromise.catch(() => {
-        // Ignore autoplay restrictions or interrupted play
+        if (this.currentAudio === audio) {
+          this.currentAudio = null;
+          this.currentSpeakerId = null;
+          this.currentIsDialogue = false;
+        }
       });
     }
     return true;
@@ -100,7 +125,7 @@ export class VoiceTtsSystem {
   public playLine(rabbitId: string, locale: Locale, text: string): boolean {
     this.stop();
     if (!this.enabled || document.hidden) return false;
-    return this.playWithVolume(rabbitId, locale, text, VOICE_TTS_VOLUME);
+    return this.playWithVolume(rabbitId, locale, text, VOICE_TTS_VOLUME, true);
   }
 
   public playCloudLine(
@@ -109,8 +134,17 @@ export class VoiceTtsSystem {
     text: string,
     distanceToPlayer: number
   ): boolean {
-    if (!this.enabled || document.hidden || this.isPlaying()) return false;
+    if (!this.enabled || document.hidden) return false;
     if (distanceToPlayer > CLOUD_TTS_MAX_DISTANCE) return false;
+
+    // Never interrupt an active DialogueBox voice or another rabbit's cloud,
+    // but allow the same rabbit's newer cloud to replace its own previous cloud cleanly.
+    if (this.isPlaying()) {
+      if (this.currentIsDialogue || this.currentSpeakerId !== rabbitId) {
+        return false;
+      }
+      this.stop();
+    }
 
     const t = Math.max(
       0,
@@ -121,6 +155,6 @@ export class VoiceTtsSystem {
       )
     );
     const volume = CLOUD_TTS_MAX_VOLUME + (CLOUD_TTS_MIN_VOLUME - CLOUD_TTS_MAX_VOLUME) * t;
-    return this.playWithVolume(rabbitId, locale, text, volume);
+    return this.playWithVolume(rabbitId, locale, text, volume, false);
   }
 }
