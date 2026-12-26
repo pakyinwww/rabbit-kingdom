@@ -641,6 +641,18 @@ function init(): void {
     }
   };
 
+  dojoRaidEvent.onStoryLineShown = (speaker, text) => {
+    if (speaker === 'narrator') {
+      voiceTtsSystem.playLine('narrator', getLocale(), text);
+    } else {
+      voiceTtsSystem.stop();
+    }
+  };
+
+  dojoRaidEvent.onStoryEnd = () => {
+    voiceTtsSystem.stop();
+  };
+
   catwalkEvent.onCameraFlash = (fx, fz) => {
     if (isIndoors) return;
     const listener = rabbits[activeIndex].doll.root.position;
@@ -4703,7 +4715,7 @@ function init(): void {
       if (isBigBSpeaking) {
         voiceTtsSystem.playLine('heartie', getLocale(), line.text);
       } else {
-        voiceTtsSystem.stop();
+        voiceTtsSystem.playLine('narrator', getLocale(), line.text);
       }
     }
     if (instantReveal) {

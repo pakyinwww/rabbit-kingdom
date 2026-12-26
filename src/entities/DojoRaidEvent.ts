@@ -180,6 +180,8 @@ export class DojoRaidEvent {
   private readonly rabbits: RabbitActor[];
   private readonly onImpactFlash: () => void;
   public onSoundCue: ((cue: DojoRaidSoundCue) => void) | null = null;
+  public onStoryLineShown: ((speaker: string, text: string) => void) | null = null;
+  public onStoryEnd: (() => void) | null = null;
 
   private readonly barnaby: RabbitActor | null;
   private readonly sleepyTraitor: RabbitActor | null;
@@ -738,6 +740,7 @@ export class DojoRaidEvent {
   public stop(): void {
     if (!this.active) return;
     this.active = false;
+    this.onStoryEnd?.();
     this.blackDog.root.visible = false;
     this.whiteDog.root.visible = false;
     this.plaqueGroup.visible = false;
@@ -780,6 +783,9 @@ export class DojoRaidEvent {
     this.fullDialogueText = line ? line.text : '';
     this.revealedChars = 0;
     this.charAccum = 0;
+    if (line) {
+      this.onStoryLineShown?.(line.speaker, line.text);
+    }
 
     const beat = this.getCurrentBeat();
     const rc = this.ringCenter;

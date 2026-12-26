@@ -67,6 +67,19 @@ const VOICE_PROFILES = {
       similarity_boost: 0.75,
     },
   },
+  // 旁白 — cinematic storyteller (warm romantic for Ferris wheel, dramatic kung fu for Dojo Raid)
+  narrator: {
+    displayName: '旁白',
+    voiceName: 'Custom Narrator',
+    voiceId: 'SPRXwABrRtJGzRFBpO1H',
+    modelId: 'eleven_v3',
+    defaultTag: '[warmly]',
+    laughTag: '[chuckles]',
+    voiceSettings: {
+      stability: 0.5,
+      similarity_boost: 0.75,
+    },
+  },
 };
 
 // Keep exact handcrafted overrides & slugs for the initial verified samples so they are reused cleanly
@@ -95,6 +108,30 @@ const CUSTOM_OVERRIDES = {
   'heartie|zh-TW|完全唔會呀！一隻眼一樣睇到晒全村嘅陽光、花海同好朋友～✨': {
     slug: 'sample-03',
     ttsText: '[warmly] 完全唔會呀！[cheerfully] 一隻眼一樣睇到晒全村嘅陽光、花海同好朋友！',
+  },
+  // Narrator — tailored scene-specific ElevenLabs v3 emotion direction
+  'narrator|zh-TW|這是大B一生中其中重要的一日。': {
+    slug: 'ferris-intro-01',
+    ttsText: '[softly] [warmly] 這是大B一生中，其中重要的一日。',
+  },
+  'narrator|zh-TW|微風輕輕吹過兔兔之眼摩天輪，大B深吸一口氣，悄悄握緊口袋裡準備已久的戒指……': {
+    slug: 'ferris-intro-02',
+    ttsText: '[warmly] 微風輕輕吹過兔兔之眼摩天輪，[softly] 大B深吸一口氣，悄悄握緊口袋裡準備已久的戒指……',
+  },
+  'narrator|zh-TW|擂台戰鼓驟響！訓覺兔竟然做起「兔奸」，鬼鬼祟祟由台下帶住臭腳門黑白雙犬一步步走上高台踢館，全村兔仔陸續從四方八面行過嚟圍觀！': {
+    slug: 'dojo-story-01',
+    ttsText:
+      '[dramatically] 擂台戰鼓驟響！[suspenseful] 訓覺兔竟然做起「兔奸」，鬼鬼祟祟由台下帶住臭腳門黑白雙犬一步步走上高台踢館，[excited] 全村兔仔陸續從四方八面行過嚟圍觀！',
+  },
+  'narrator|zh-TW|點知黑狗連手都未出，單靠陣百年臭腳氣已經攻埋嚟——巨B未被打就掩住個鼻當場被臭低！大B同大B 2號即刻抬住長擔架衝上台，將巨B一路抬到老遠頭都唔回！': {
+    slug: 'dojo-story-02',
+    ttsText:
+      '[dramatically] 點知黑狗連手都未出，單靠陣百年臭腳氣已經攻埋嚟！[surprised] 巨B未被打就掩住個鼻當場被臭低！[excited] 大B同大B 2號即刻抬住長擔架衝上台，將巨B一路抬到老遠頭都唔回！ [chuckles]',
+  },
+  'narrator|zh-TW|大場面過關！！白狗同訓覺兔嚇到急急腳跑落樓梯——白狗逃出城外消失無蹤，訓覺兔逃入城內，兔真鼻插鮮花帥氣掃鼻傲立擂台，全村歡呼慶祝！🎉🥋': {
+    slug: 'dojo-story-03',
+    ttsText:
+      '[excited] 大場面過關！！[dramatically] 白狗同訓覺兔嚇到急急腳跑落樓梯！白狗逃出城外消失無蹤，訓覺兔逃入城內，[cheerfully] 兔真鼻插鮮花帥氣掃鼻傲立擂台，[excited] 全村歡呼慶祝！',
   },
 };
 
@@ -307,11 +344,13 @@ function collectDialogueLines(targetRabbits, locale = 'zh-TW') {
       }
     }
 
-    // Ferris wheel proposal event (大B / heartie & 蠢蠢 / willow)
+    // Ferris wheel proposal event (大B / heartie, 蠢蠢 / willow, 旁白 / narrator)
     if (tr.ferris) {
       for (const intro of tr.ferris.proposeIntroLines ?? []) {
         if (intro.speaker === 'bigB') {
           addLine('heartie', intro.text, 'event:ferris:proposeIntro');
+        } else if (intro.speaker === 'narrator') {
+          addLine('narrator', intro.text, 'event:ferris:proposeIntro');
         }
       }
       const heartieFerrisLines = [
@@ -345,6 +384,18 @@ function collectDialogueLines(targetRabbits, locale = 'zh-TW') {
         ...(tr.lampRepair.doneLines ?? []),
       ]) {
         addLine('heartie', text, 'event:lampRepair:heartie');
+      }
+    }
+
+    // Dojo Raid cinematic event (旁白 / narrator + 大B stretcher line)
+    if (tr.dojoRaid) {
+      for (const line of tr.dojoRaid.storyLines ?? []) {
+        if (line.speaker === 'narrator') {
+          addLine('narrator', line.text, 'event:dojoRaid:narrator');
+        }
+      }
+      if (tr.dojoRaid.bubbles?.bigBCarry) {
+        addLine('heartie', tr.dojoRaid.bubbles.bigBCarry, 'event:dojoRaid:heartie');
       }
     }
 
@@ -427,7 +478,7 @@ async function main() {
   const rabbitsArg = args.find((a) => a.startsWith('--rabbits='));
   const targetRabbits = rabbitsArg
     ? rabbitsArg.slice('--rabbits='.length).split(',').map((s) => s.trim()).filter(Boolean)
-    : ['willow', 'heartie'];
+    : ['willow', 'heartie', 'narrator'];
 
   const items = collectDialogueLines(targetRabbits, 'zh-TW');
 
