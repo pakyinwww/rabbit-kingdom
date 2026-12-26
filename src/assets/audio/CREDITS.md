@@ -36,3 +36,36 @@ All background music tracks in this directory are licensed under **CC0 1.0 Unive
 - `office-bgm.mp3` — **Elevator Music** by *Alex McCulloch* (Chief's Office)  
   Source: https://opengameart.org/content/elevator-music  
   License: CC0 1.0
+
+---
+
+# Vehicle Sound Effects Credits (CC0 / Public Domain)
+
+All vehicle sound effects in `sfx/` are licensed under **CC0 1.0 Universal (Public Domain Dedication)**:
+
+## Bus (`CozyBus`)
+- `sfx/bus-engine.mp3` — **engine3_idle_loop.wav** by *ReadeOnly*  
+  Source: https://freesound.org/people/ReadeOnly/sounds/186940/  
+  License: CC0 1.0
+
+- `sfx/bus-horn.mp3` — **powerfull horn** by *trezz77*  
+  Source: https://freesound.org/people/trezz77/sounds/546528/  
+  License: CC0 1.0
+
+## Car (`CozyCar`)
+- `sfx/car-engine.wav` — **Racing car engine sound loops (`loop_0.wav`)** by *domasx2*  
+  Source: https://opengameart.org/content/racing-car-engine-sound-loops  
+  License: CC0 1.0
+
+- `sfx/car-horn.mp3` — **Car horn beep beep two beeps honk honk** by *AmishRob*  
+  Source: https://freesound.org/people/AmishRob/sounds/423990/  
+  License: CC0 1.0
+
+## Bicycle (`CozyBike`)
+- `sfx/bike-freewheel.mp3` — **freewheel.wav** by *stib*  
+  Source: https://freesound.org/people/stib/sounds/494328/  
+  License: CC0 1.0
+
+- `sfx/bike-bell.wav` — **Rotating Bicycle Bell (`bicycle-1.wav`)** by *AntumDeluge*  
+  Source: https://opengameart.org/content/rotating-bicycle-bell  
+  License: CC0 1.0

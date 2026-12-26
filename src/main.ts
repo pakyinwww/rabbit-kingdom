@@ -116,6 +116,7 @@ import {
 } from './config/performance';
 import { BackgroundMusicSystem, type BgmTrackId } from './systems/BackgroundMusicSystem';
 import { VoiceTtsSystem } from './systems/VoiceTtsSystem';
+import { VehicleAudioSystem } from './systems/VehicleAudioSystem';
 
 const TIME_MODE_STORAGE_KEY = 'rabbit-kingdom-time-mode';
 
@@ -604,8 +605,10 @@ function init(): void {
   const settingsBgmLabelEl = document.getElementById('settings-bgm-label') as HTMLElement;
   const bgmToggleBtn = document.getElementById('bgm-toggle-btn') as HTMLButtonElement;
   const voiceTtsToggleBtn = document.getElementById('voice-tts-toggle-btn') as HTMLButtonElement;
+  const sfxToggleBtn = document.getElementById('sfx-toggle-btn') as HTMLButtonElement;
   const bgmSystem = new BackgroundMusicSystem();
   const voiceTtsSystem = new VoiceTtsSystem();
+  const vehicleAudioSystem = new VehicleAudioSystem();
   const settingsActionPadLabelEl = document.getElementById('settings-action-pad-label') as HTMLElement;
   const actionPadResetBtn = document.getElementById('action-pad-reset-btn') as HTMLButtonElement;
   const actionPadVisibleBtn = document.getElementById('action-pad-visible-btn') as HTMLButtonElement;
@@ -8901,6 +8904,11 @@ function init(): void {
     voiceTtsToggleBtn.classList.toggle('active', voiceTtsEnabled);
     voiceTtsToggleBtn.setAttribute('aria-pressed', String(voiceTtsEnabled));
 
+    const sfxEnabled = vehicleAudioSystem.isEnabled();
+    sfxToggleBtn.textContent = sfxEnabled ? tr.settings.sfxOn : tr.settings.sfxOff;
+    sfxToggleBtn.classList.toggle('active', sfxEnabled);
+    sfxToggleBtn.setAttribute('aria-pressed', String(sfxEnabled));
+
     settingsActionPadLabelEl.textContent = tr.settings.actionPadLabel;
     actionPadResetBtn.textContent = tr.settings.actionPadReset;
     actionPadVisibleBtn.textContent = actionPadVisible
@@ -9102,6 +9110,10 @@ function init(): void {
   });
   voiceTtsToggleBtn.addEventListener('click', () => {
     voiceTtsSystem.toggle();
+    updateSettingsHud();
+  });
+  sfxToggleBtn.addEventListener('click', () => {
+    vehicleAudioSystem.toggle();
     updateSettingsHud();
   });
 
@@ -11182,6 +11194,16 @@ function init(): void {
             }
           }
           const carTargetWp = npcCarStallTarget ? STALL_CRASH_WAYPOINT : carRoute[npcWaypointIndex];
+          if (shouldHonk && !isIndoors) {
+            const prox = vehicleAudioSystem.computeProximity(
+              activeActor.doll.root.position.x,
+              activeActor.doll.root.position.z,
+              car.root.position.x,
+              car.root.position.z,
+              false
+            );
+            vehicleAudioSystem.playCarHorn(prox, false);
+          }
           car.updateAutonomous(dt, carTargetWp, village.colliders, shouldHonk);
         }
       } else {
@@ -11237,6 +11259,7 @@ function init(): void {
         () => {
           honkBannerTimer = 1.4;
           updateCarHudText();
+          vehicleAudioSystem.playCarHorn(1.0, true);
         },
         vehicleTouchInput,
         isLockBackMode
@@ -11298,6 +11321,16 @@ function init(): void {
               4.0
             );
           }
+          if (ringBell && !isIndoors) {
+            const prox = vehicleAudioSystem.computeProximity(
+              activeActor.doll.root.position.x,
+              activeActor.doll.root.position.z,
+              bike.root.position.x,
+              bike.root.position.z,
+              false
+            );
+            vehicleAudioSystem.playBikeBell(prox, false);
+          }
           bike.updateAutonomous(dt, BIKE_LOOP_WAYPOINTS[npcBikeWaypointIdx], village.colliders, ringBell);
         }
       } else {
@@ -11351,6 +11384,7 @@ function init(): void {
         () => {
           bellBannerTimer = 1.4;
           updateBikeHudText();
+          vehicleAudioSystem.playBikeBell(1.0, true);
         },
         vehicleTouchInput,
         isLockBackMode
@@ -11438,6 +11472,17 @@ function init(): void {
             }
           }
           const busTargetWp = npcBusStallTarget ? STALL_CRASH_WAYPOINT : busRoute[npcBusWaypointIdx];
+          if (shouldHonk && !isIndoors) {
+            const isOnBus = playerBusRole === 'passenger';
+            const prox = vehicleAudioSystem.computeProximity(
+              activeActor.doll.root.position.x,
+              activeActor.doll.root.position.z,
+              bus.root.position.x,
+              bus.root.position.z,
+              isOnBus
+            );
+            vehicleAudioSystem.playBusHorn(prox, isOnBus);
+          }
           bus.updateAutonomous(dt, busTargetWp, village.colliders, shouldHonk);
         }
       } else {
@@ -11496,11 +11541,39 @@ function init(): void {
         () => {
           busHonkTimer = 1.4;
           updateBusHudText();
+          vehicleAudioSystem.playBusHorn(1.0, true);
         },
         vehicleTouchInput,
         isLockBackMode
       );
     }
+
+    vehicleAudioSystem.update(dt, {
+      isIndoors,
+      listenerX: activeActor.doll.root.position.x,
+      listenerZ: activeActor.doll.root.position.z,
+      car: {
+        x: car.root.position.x,
+        z: car.root.position.z,
+        speed: car.speed,
+        active: isDriving || npcDriver !== null,
+        isPlayer: isDriving,
+      },
+      bus: {
+        x: bus.root.position.x,
+        z: bus.root.position.z,
+        speed: bus.speed,
+        active: playerBusRole === 'driver' || npcBusDriver !== null,
+        isPlayer: playerBusRole !== 'none',
+      },
+      bike: {
+        x: bike.root.position.x,
+        z: bike.root.position.z,
+        speed: bike.speed,
+        active: isBiking || npcBiker !== null,
+        isPlayer: isBiking,
+      },
+    });
 
     if (busHonkTimer > 0) {
       busHonkTimer = Math.max(0, busHonkTimer - dt);

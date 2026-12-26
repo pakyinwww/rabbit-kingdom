@@ -68,6 +68,8 @@ export interface Translations {
     bgmOff: string;
     voiceTtsOn: string;
     voiceTtsOff: string;
+    sfxOn: string;
+    sfxOff: string;
     actionPadLabel: string;
     actionPadReset: string;
     actionPadShowOn: string;
@@ -728,6 +730,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       bgmOff: '🔇 背景音樂：關閉',
       voiceTtsOn: '🗣️ 兔仔配音：開啟',
       voiceTtsOff: '🔇 兔仔配音：關閉',
+      sfxOn: '🔊 載具音效：開啟',
+      sfxOff: '🔇 載具音效：關閉',
       actionPadLabel: '🐾 肉球動作按鍵',
       actionPadReset: '↺ 恢復預設',
       actionPadShowOn: '🐾 顯示肉球按鍵：開啟',
@@ -3075,6 +3079,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       bgmOff: '🔇 Background Music: OFF',
       voiceTtsOn: '🗣️ Rabbit Voices: ON',
       voiceTtsOff: '🔇 Rabbit Voices: OFF',
+      sfxOn: '🔊 Vehicle SFX: ON',
+      sfxOff: '🔇 Vehicle SFX: OFF',
       actionPadLabel: '🐾 Paw Action Buttons',
       actionPadReset: '↺ Reset',
       actionPadShowOn: '🐾 Show Paw Pad: ON',
