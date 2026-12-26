@@ -312,17 +312,18 @@ export class RabbitDoll {
   private screamBurstGroup: THREE.Group | null = null;
   private screamMarks: Array<{ group: THREE.Group; baseX: number; baseY: number; phase: number }> = [];
 
-  // Lazily created hilarious weird-face overlays (after eating 王柏然's weird dark cuisine!)
+  // Lazily created cute plushie-style weird-face overlays (after eating 王柏然's weird dark cuisine!)
   private weirdFaceGroup: THREE.Group | null = null;
   private weirdSpiralLeft: THREE.Mesh | null = null;
   private weirdSpiralRight: THREE.Mesh | null = null;
   private weirdGooglyGroup: THREE.Group | null = null;
-  private weirdGooglyLeftPupil: THREE.Mesh | null = null;
-  private weirdGooglyRightPupil: THREE.Mesh | null = null;
+  private weirdGooglyLeftEye: THREE.Mesh | null = null;
+  private weirdGooglyRightEye: THREE.Mesh | null = null;
   private weirdChevronGroup: THREE.Group | null = null;
+  private weirdBlankGroup: THREE.Group | null = null;
   private weirdWavyMouthGroup: THREE.Group | null = null;
   private weirdTongueMesh: THREE.Mesh | null = null;
-  private weirdGloomGroup: THREE.Group | null = null;
+  private weirdDroolMesh: THREE.Mesh | null = null;
   private weirdSickBlushGroup: THREE.Group | null = null;
   private weirdSickBlushMat: THREE.MeshStandardMaterial | null = null;
 
@@ -3042,21 +3043,19 @@ export class RabbitDoll {
     if (this.weirdFaceGroup) return this.weirdFaceGroup;
     const g = new THREE.Group();
 
-    // 1. Spinning dizzy spiral eyes texture (for 'spiralTongue' & 'queasyMelted')
+    // 1. Delicate embroidered spiral eyes directly over the fur (transparent backdrop, plushie thread style!)
     const spCanvas = document.createElement('canvas');
     spCanvas.width = 128;
     spCanvas.height = 128;
     const sCtx = spCanvas.getContext('2d')!;
-    sCtx.fillStyle = '#fffef8';
-    sCtx.beginPath();
-    sCtx.arc(64, 64, 60, 0, Math.PI * 2);
-    sCtx.fill();
-    sCtx.strokeStyle = '#1f1714';
-    sCtx.lineWidth = 7;
+    sCtx.clearRect(0, 0, 128, 128);
+    // Soft warm cocoa embroidered spiral thread matching the bunny's stitched features
+    sCtx.strokeStyle = '#33221a';
+    sCtx.lineWidth = 9;
     sCtx.lineCap = 'round';
     sCtx.beginPath();
-    for (let a = 0; a < Math.PI * 5.2; a += 0.15) {
-      const r = 4 + (a / (Math.PI * 5.2)) * 50;
+    for (let a = 0; a < Math.PI * 4.5; a += 0.14) {
+      const r = 5 + (a / (Math.PI * 4.5)) * 46;
       const x = 64 + Math.cos(a) * r;
       const y = 64 + Math.sin(a) * r;
       if (a === 0) sCtx.moveTo(x, y);
@@ -3065,53 +3064,65 @@ export class RabbitDoll {
     sCtx.stroke();
     const spiralTex = new THREE.CanvasTexture(spCanvas);
     spiralTex.colorSpace = THREE.SRGBColorSpace;
-    const spiralMat = new THREE.MeshBasicMaterial({ map: spiralTex, transparent: true });
-    const spiralGeo = new THREE.CircleGeometry(0.072, 20);
+    const spiralMat = new THREE.MeshBasicMaterial({
+      map: spiralTex,
+      transparent: true,
+      depthWrite: false,
+    });
+    const spiralGeo = new THREE.CircleGeometry(0.052, 20);
 
     const spiralL = new THREE.Mesh(spiralGeo, spiralMat);
-    spiralL.position.set(-0.152, 0.405, 0.335);
+    spiralL.position.set(-0.155, 0.405, 0.332);
     spiralL.rotation.set(-0.14, -0.44, 0);
     const spiralR = new THREE.Mesh(spiralGeo, spiralMat);
-    spiralR.position.set(0.152, 0.405, 0.335);
+    spiralR.position.set(0.155, 0.405, 0.332);
     spiralR.rotation.set(-0.14, 0.44, 0);
     g.add(spiralL, spiralR);
     this.weirdSpiralLeft = spiralL;
     this.weirdSpiralRight = spiralR;
 
-    // 2. Asymmetric bulging googly eyes (one HUGE, one tiny, jittering mismatched pupils!)
+    // 2. Adorable mismatched plushie bead eyes ('O_o' bewildered doll stare — same glossy black beads!)
     const googly = new THREE.Group();
-    const scleraMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.25 });
-    const leftBall = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 12), scleraMat);
-    leftBall.position.set(-0.152, 0.415, 0.315);
-    leftBall.scale.set(1, 1.08, 0.62);
-    const leftPupil = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), this.eyeMaterial);
-    leftPupil.position.set(-0.132, 0.422, 0.354);
+    const shineMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    const bigBead = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 12), this.eyeMaterial);
+    bigBead.position.set(-0.155, 0.412, 0.305);
+    const bigShine = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), shineMat);
+    bigShine.position.set(-0.012, 0.014, 0.036);
+    bigBead.add(bigShine);
 
-    const rightBall = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 12), scleraMat);
-    rightBall.position.set(0.154, 0.394, 0.314);
-    rightBall.scale.set(1.12, 0.85, 0.62);
-    const rightPupil = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), this.eyeMaterial);
-    rightPupil.position.set(0.136, 0.388, 0.342);
+    const tinyBead = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 10), this.eyeMaterial);
+    tinyBead.position.set(0.155, 0.396, 0.304);
+    tinyBead.scale.set(1.15, 0.62, 0.9);
+    const tinyShine = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 8), shineMat);
+    tinyShine.position.set(-0.006, 0.008, 0.022);
+    tinyBead.add(tinyShine);
 
-    googly.add(leftBall, leftPupil, rightBall, rightPupil);
+    // One tiny tilted stitched eyebrow above the big eye for peak cute confusion!
+    const raisedBrow = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.006, 0.038, 4, 6),
+      this.noseMaterial
+    );
+    raisedBrow.position.set(-0.152, 0.474, 0.296);
+    raisedBrow.rotation.z = 0.26;
+    googly.add(bigBead, tinyBead, raisedBrow);
     g.add(googly);
     this.weirdGooglyGroup = googly;
-    this.weirdGooglyLeftPupil = leftPupil;
-    this.weirdGooglyRightPupil = rightPupil;
+    this.weirdGooglyLeftEye = bigBead;
+    this.weirdGooglyRightEye = tinyBead;
 
-    // 3. Tightly squeezed '> <' sour-lemon eyes!
+    // 3. Delicate stitched '> <' sour-cute plushie eyes (matching thread weight!)
     const chev = new THREE.Group();
-    const barGeo = new THREE.CapsuleGeometry(0.013, 0.065, 4, 8);
+    const barGeo = new THREE.CapsuleGeometry(0.0085, 0.036, 4, 8);
     const makeChev = (side: number) => {
       const cg = new THREE.Group();
-      cg.position.set(side * 0.154, 0.405, 0.326);
+      cg.position.set(side * 0.155, 0.405, 0.324);
       cg.rotation.y = side * 0.42;
       const topBar = new THREE.Mesh(barGeo, this.eyeMaterial);
-      topBar.position.set(0, 0.024, 0);
-      topBar.rotation.z = side > 0 ? 1.05 : -1.05;
+      topBar.position.set(0, 0.014, 0);
+      topBar.rotation.z = side > 0 ? 1.06 : -1.06;
       const botBar = new THREE.Mesh(barGeo, this.eyeMaterial);
-      botBar.position.set(0, -0.024, 0);
-      botBar.rotation.z = side > 0 ? -1.05 : 1.05;
+      botBar.position.set(0, -0.014, 0);
+      botBar.rotation.z = side > 0 ? -1.06 : 1.06;
       cg.add(topBar, botBar);
       return cg;
     };
@@ -3119,68 +3130,74 @@ export class RabbitDoll {
     g.add(chev);
     this.weirdChevronGroup = chev;
 
-    // 4. Hilarious wavy zig-zag sour mouth ('~w~' cringe wave!)
+    // 4. Cute stunned blank '· _ ·' plushie dot eyes (classic hilarious "what did I just eat..." stare!)
+    const blank = new THREE.Group();
+    const dotGeo = new THREE.SphereGeometry(0.018, 12, 10);
+    const lidGeo = new THREE.CapsuleGeometry(0.006, 0.044, 4, 6);
+    for (const side of [-1, 1]) {
+      const dot = new THREE.Mesh(dotGeo, this.eyeMaterial);
+      dot.position.set(side * 0.155, 0.398, 0.305);
+      const lid = new THREE.Mesh(lidGeo, this.noseMaterial);
+      lid.position.set(side * 0.155, 0.425, 0.308);
+      lid.rotation.set(0, side * 0.36, Math.PI / 2 + side * 0.12);
+      blank.add(dot, lid);
+    }
+    g.add(blank);
+    this.weirdBlankGroup = blank;
+
+    // 5. Delicate stitched wavy plushie mouth ('~w~' cute tiny embroidery wave!)
     const wavy = new THREE.Group();
-    wavy.position.set(0, 0.165, 0.314);
-    wavy.rotation.x = 0.45;
-    const segGeo = new THREE.CapsuleGeometry(0.011, 0.044, 4, 8);
-    const segX = [-0.066, -0.022, 0.022, 0.066];
+    wavy.position.set(0, 0.154, 0.306);
+    wavy.rotation.x = 0.48;
+    const segGeo = new THREE.CapsuleGeometry(0.0065, 0.025, 4, 8);
+    const segX = [-0.036, -0.012, 0.012, 0.036];
     segX.forEach((sx, i) => {
       const seg = new THREE.Mesh(segGeo, this.noseMaterial);
-      seg.position.set(sx, i % 2 === 0 ? 0.008 : -0.008, 0);
-      seg.rotation.z = i % 2 === 0 ? -0.92 : 0.92;
+      seg.position.set(sx, i % 2 === 0 ? 0.005 : -0.005, 0);
+      seg.rotation.z = i % 2 === 0 ? -0.9 : 0.9;
       wavy.add(seg);
     });
     g.add(wavy);
     this.weirdWavyMouthGroup = wavy;
 
-    // 5. Floppy sticking-out cartoon tongue (poking out sideways!)
-    const tongueMat = new THREE.MeshStandardMaterial({ color: '#ff6d91', roughness: 0.45 });
-    const tongue = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.055, 6, 10), tongueMat);
-    tongue.position.set(0.048, 0.135, 0.328);
-    tongue.scale.set(1.0, 1.0, 0.48);
-    tongue.rotation.set(0.35, 0.18, -0.42);
+    // 6. Tiny baby-pink plushie blep tongue peeking out cutely to the side!
+    const tongueMat = new THREE.MeshStandardMaterial({ color: '#ff9eb6', roughness: 0.6 });
+    const tongue = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.024, 6, 10), tongueMat);
+    tongue.position.set(0.026, 0.132, 0.314);
+    tongue.scale.set(1.0, 1.0, 0.52);
+    tongue.rotation.set(0.38, 0.16, -0.35);
     g.add(tongue);
     this.weirdTongueMesh = tongue;
 
-    // 6. Anime-style gloomy vertical forehead lines (青筋 / 黑線)
-    const gloom = new THREE.Group();
-    const gloomMat = new THREE.MeshStandardMaterial({
-      color: '#4c3f78',
-      emissive: '#352766',
-      emissiveIntensity: 0.3,
-      roughness: 0.6,
+    // 7. Tiny cute sparkling aqua mouth-corner drool/sweat pearl (for stunned queasy face!)
+    const droolMat = new THREE.MeshStandardMaterial({
+      color: '#bceeff',
+      emissive: '#7dd3fc',
+      emissiveIntensity: 0.25,
+      roughness: 0.18,
+      transparent: true,
+      opacity: 0.88,
     });
-    const lineGeo = new THREE.CapsuleGeometry(0.008, 0.095, 4, 6);
-    for (const [lx, ly, lz] of [
-      [-0.085, 0.56, 0.295],
-      [0.0, 0.575, 0.304],
-      [0.085, 0.56, 0.295],
-    ]) {
-      const line = new THREE.Mesh(lineGeo, gloomMat);
-      line.position.set(lx, ly, lz);
-      line.rotation.x = -0.35;
-      gloom.add(line);
-    }
-    g.add(gloom);
-    this.weirdGloomGroup = gloom;
+    const drool = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), droolMat);
+    drool.scale.set(0.85, 1.35, 0.75);
+    drool.position.set(0.038, 0.128, 0.312);
+    g.add(drool);
+    this.weirdDroolMesh = drool;
 
-    // 7. Queasy green / purple cheek tint patches
+    // 8. Soft plush pastel cheek tint (same gentle size & warmth as normal rosy blush!)
     const sickBlush = new THREE.Group();
     const sickMat = new THREE.MeshStandardMaterial({
-      color: '#8ce05a',
-      emissive: '#4ea82a',
-      emissiveIntensity: 0.25,
+      color: '#b4dfb0',
       transparent: true,
-      opacity: 0.72,
-      roughness: 0.8,
+      opacity: 0.54,
+      roughness: 0.9,
     });
-    const sGeo = new THREE.SphereGeometry(0.072, 12, 10);
+    const sGeo = new THREE.SphereGeometry(0.058, 12, 10);
     for (const side of [-1, 1]) {
       const patch = new THREE.Mesh(sGeo, sickMat);
-      patch.position.set(side * 0.208, 0.315, 0.278);
-      patch.scale.set(1.22, 0.85, 0.35);
-      patch.rotation.y = side * 0.44;
+      patch.position.set(side * 0.205, 0.315, 0.27);
+      patch.scale.set(1.16, 0.74, 0.32);
+      patch.rotation.y = side * 0.42;
       sickBlush.add(patch);
     }
     g.add(sickBlush);
@@ -4844,41 +4861,43 @@ export class RabbitDoll {
       this.screamBurstGroup.visible = false;
     }
 
-    // Hilarious weird-face transformation after eating 王柏然's bizarre food!
+    // Cute plushie weird-face transformation after eating 王柏然's bizarre food!
     const isWeirdFace = weirdFace !== 'none' && !sleeping && !screaming;
     if (isWeirdFace) {
       const wf = this.ensureWeirdFace();
       wf.visible = true;
-      const shiver = Math.sin(elapsed * 24 + this.idleOffset);
-      const wobble = Math.sin(elapsed * 9.5 + this.idleOffset);
+      const shiver = Math.sin(elapsed * 16 + this.idleOffset);
+      const wobble = Math.sin(elapsed * 5.8 + this.idleOffset);
 
       if (this.weirdSpiralLeft && this.weirdSpiralRight) {
-        const showSpirals = weirdFace === 'spiralTongue' || weirdFace === 'queasyMelted';
+        const showSpirals = weirdFace === 'spiralTongue';
         this.weirdSpiralLeft.visible = showSpirals;
         this.weirdSpiralRight.visible = showSpirals;
         if (showSpirals) {
-          this.weirdSpiralLeft.rotation.z = elapsed * 8.5;
-          this.weirdSpiralRight.rotation.z = -elapsed * 8.5;
+          this.weirdSpiralLeft.rotation.z = elapsed * 5.5;
+          this.weirdSpiralRight.rotation.z = -elapsed * 5.5;
         }
       }
-      if (this.weirdGooglyGroup && this.weirdGooglyLeftPupil && this.weirdGooglyRightPupil) {
+      if (this.weirdGooglyGroup && this.weirdGooglyLeftEye && this.weirdGooglyRightEye) {
         const showGoogly = weirdFace === 'googlyWavy';
         this.weirdGooglyGroup.visible = showGoogly;
         if (showGoogly) {
-          this.weirdGooglyLeftPupil.position.x = -0.132 + Math.sin(elapsed * 15) * 0.016;
-          this.weirdGooglyLeftPupil.position.y = 0.422 + Math.cos(elapsed * 13) * 0.018;
-          this.weirdGooglyRightPupil.position.x = 0.136 + Math.cos(elapsed * 17) * 0.014;
-          this.weirdGooglyRightPupil.position.y = 0.388 + Math.sin(elapsed * 14) * 0.014;
+          const pulse = 1 + Math.sin(elapsed * 8.5 + this.idleOffset) * 0.1;
+          this.weirdGooglyLeftEye.scale.setScalar(pulse);
+          this.weirdGooglyRightEye.scale.set(1.15, 0.58 + Math.abs(shiver) * 0.15, 0.9);
         }
       }
       if (this.weirdChevronGroup) {
         this.weirdChevronGroup.visible = weirdFace === 'sourPucker';
       }
+      if (this.weirdBlankGroup) {
+        this.weirdBlankGroup.visible = weirdFace === 'queasyMelted';
+      }
       if (this.weirdWavyMouthGroup) {
         this.weirdWavyMouthGroup.visible = true;
         this.weirdWavyMouthGroup.scale.set(
-          1 + wobble * 0.12,
-          1 + Math.abs(shiver) * 0.25,
+          1 + wobble * 0.08,
+          1 + Math.abs(shiver) * 0.14,
           1
         );
       }
@@ -4886,39 +4905,42 @@ export class RabbitDoll {
         const showTongue = weirdFace === 'spiralTongue' || weirdFace === 'googlyWavy';
         this.weirdTongueMesh.visible = showTongue;
         if (showTongue) {
-          this.weirdTongueMesh.rotation.z = -0.42 + Math.sin(elapsed * 16 + this.idleOffset) * 0.25;
+          this.weirdTongueMesh.rotation.z = -0.35 + Math.sin(elapsed * 10 + this.idleOffset) * 0.16;
         }
       }
-      if (this.weirdGloomGroup) {
-        this.weirdGloomGroup.visible = weirdFace === 'queasyMelted' || weirdFace === 'sourPucker';
-        this.weirdGloomGroup.position.y = Math.sin(elapsed * 12) * 0.015;
+      if (this.weirdDroolMesh) {
+        const showDrool = weirdFace === 'queasyMelted';
+        this.weirdDroolMesh.visible = showDrool;
+        if (showDrool) {
+          const dropPulse = 0.9 + Math.sin(elapsed * 4.5 + this.idleOffset) * 0.14;
+          this.weirdDroolMesh.scale.set(0.85 * dropPulse, 1.35 * dropPulse, 0.75 * dropPulse);
+        }
       }
       if (this.weirdSickBlushGroup && this.weirdSickBlushMat) {
         this.weirdSickBlushGroup.visible = true;
         if (weirdFace === 'queasyMelted') {
-          this.weirdSickBlushMat.color.set('#7be04a');
-          this.weirdSickBlushMat.emissive.set('#40a81d');
+          this.weirdSickBlushMat.color.set('#b4dfb0');
+          this.weirdSickBlushMat.opacity = 0.52;
         } else if (weirdFace === 'sourPucker') {
-          this.weirdSickBlushMat.color.set('#a884e6');
-          this.weirdSickBlushMat.emissive.set('#6b44b8');
+          this.weirdSickBlushMat.color.set('#e6b6d8');
+          this.weirdSickBlushMat.opacity = 0.54;
         } else {
-          this.weirdSickBlushMat.color.set('#a9d94e');
-          this.weirdSickBlushMat.emissive.set('#6aa31e');
+          this.weirdSickBlushMat.color.set('#f7a4ba');
+          this.weirdSickBlushMat.opacity = 0.56;
         }
       }
 
-      // Funny cartoon head scrunch / sour wobble!
-      const sx = weirdFace === 'sourPucker' ? 0.88 + shiver * 0.03 : 1.07 + wobble * 0.05;
-      const sy = weirdFace === 'sourPucker' ? 1.12 - shiver * 0.03 : 0.91 - wobble * 0.05;
-      const sz = weirdFace === 'queasyMelted' ? 1.05 : 0.96;
-      const scLerp = 1 - Math.exp(-14 * dt);
+      // Soft cute plushie squish & curious head tilt!
+      const sx = weirdFace === 'sourPucker' ? 0.95 + shiver * 0.015 : 1.04 + wobble * 0.025;
+      const sy = weirdFace === 'sourPucker' ? 1.05 - shiver * 0.015 : 0.96 - wobble * 0.025;
+      const scLerp = 1 - Math.exp(-12 * dt);
       this.headGroup.scale.set(
         THREE.MathUtils.lerp(this.headGroup.scale.x, sx, scLerp),
         THREE.MathUtils.lerp(this.headGroup.scale.y, sy, scLerp),
-        THREE.MathUtils.lerp(this.headGroup.scale.z, sz, scLerp)
+        THREE.MathUtils.lerp(this.headGroup.scale.z, 1, scLerp)
       );
-      headRoll += wobble * 0.22 + shiver * 0.05;
-      headPitch += Math.sin(elapsed * 7.5 + this.idleOffset) * 0.1;
+      headRoll += wobble * 0.16;
+      headPitch += Math.sin(elapsed * 5.2 + this.idleOffset) * 0.06;
     } else {
       if (this.weirdFaceGroup) this.weirdFaceGroup.visible = false;
       const resetLerp = 1 - Math.exp(-12 * dt);
@@ -5208,14 +5230,14 @@ export class RabbitDoll {
         : screaming
           ? 0.04 + Math.sin(elapsed * 34) * 0.08
           : isWeirdFace
-            ? 0.58 + Math.sin(elapsed * 11 + this.idleOffset) * 0.16
+            ? 0.34 + Math.sin(elapsed * 6.5 + this.idleOffset) * 0.09
             : 0.1;
       const restRightZ = sleeping
         ? -1.12
         : screaming
           ? -0.04 - Math.sin(elapsed * 34) * 0.08
           : isWeirdFace
-            ? -0.82 - Math.cos(elapsed * 13 + this.idleOffset) * 0.18
+            ? -0.56 - Math.cos(elapsed * 7.2 + this.idleOffset) * 0.1
             : this.config.floppyRightEar
               ? -1.25
               : -0.1;
@@ -5225,14 +5247,14 @@ export class RabbitDoll {
         : screaming
           ? -0.18 + Math.sin(elapsed * 38) * 0.08
           : isWeirdFace
-            ? 0.26 + Math.sin(elapsed * 15) * 0.12
+            ? 0.14 + Math.sin(elapsed * 8) * 0.06
             : this.earBounce + earSway + earChew;
       const restRightX = sleeping
         ? 0.16
         : screaming
           ? -0.18 - Math.sin(elapsed * 38) * 0.08
           : isWeirdFace
-            ? -0.22 + Math.cos(elapsed * 14) * 0.12
+            ? -0.1 + Math.cos(elapsed * 8) * 0.06
             : this.config.floppyRightEar
               ? 0.28 + earChew * 0.5
               : this.earBounce - earSway * 0.8 + earChew;

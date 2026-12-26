@@ -64,7 +64,7 @@ import { ChristmasStallEvent } from './entities/ChristmasStallEvent';
 import { RedCarpetCatwalkEvent } from './entities/RedCarpetCatwalkEvent';
 import { FounderPatrolEvent } from './entities/FounderPatrolEvent';
 import { FounderIndoorManager, type FounderIndoorSpot } from './entities/FounderIndoorManager';
-import { BathroomShowerManager } from './entities/BathroomShowerManager';
+import { BathroomShowerManager, type BathroomActivity } from './entities/BathroomShowerManager';
 import { DojoRaidEvent, type DojoRaidCameraDirective } from './entities/DojoRaidEvent';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
@@ -311,8 +311,11 @@ function init(): void {
       founderPatrolEvent.delayNextPatrol(180);
     }
     const devBather = devParams.get('bathroomBather');
-    if (devBather) {
-      bathroomShower.setBatherForDev(devBather === '1' || devBather === 'true' ? 'any' : devBather);
+    const devBathMode = devParams.get('bathroomMode');
+    if (devBather || devBathMode) {
+      const mode: BathroomActivity = devBathMode === 'toilet' ? 'toilet' : 'shower';
+      const id = !devBather || devBather === '1' || devBather === 'true' ? 'any' : devBather;
+      bathroomShower.setBatherForDev(id, mode);
     }
     (window as unknown as Record<string, unknown>).__setFounderIndoorSpot = (
       spot: FounderIndoorSpot
@@ -321,9 +324,10 @@ function init(): void {
       founderIndoor.setSpotForDev(spot);
     };
     (window as unknown as Record<string, unknown>).__setBathroomBather = (
-      rabbitId: string | null
+      rabbitId: string | null,
+      activity: BathroomActivity = 'shower'
     ) => {
-      bathroomShower.setBatherForDev(rabbitId);
+      bathroomShower.setBatherForDev(rabbitId, activity);
     };
     (window as unknown as Record<string, unknown>).__enterKitchenRoom = (
       goToBathroom = false
@@ -1833,8 +1837,8 @@ function init(): void {
     const caughtBather = bathroomShower.onEnterBathroom(actor, busyKitchenActors);
     if (caughtBather) {
       playerFounderGreetCloudTimer = 3.8;
-      // Gently frame the bathtub so the screaming rabbit is immediately in clear view!
-      followCamera.yaw = -0.28;
+      // Gently frame either the bathtub or toilet so the startled rabbit is right in view!
+      followCamera.yaw = bathroomShower.getActiveActivity() === 'toilet' ? 0.14 : -0.28;
     }
     updateCottageHudText();
   }
@@ -1867,7 +1871,7 @@ function init(): void {
   }
 
   function sitOnToilet(): void {
-    if (!isIndoors || !currentCottageIsBathroom || isUsingToilet) return;
+    if (!isIndoors || !currentCottageIsBathroom || isUsingToilet || bathroomShower.isOccupied()) return;
     isUsingToilet = true;
     const actor = rabbits[activeIndex];
     actor.velocity.set(0, 0, 0);
@@ -1894,7 +1898,7 @@ function init(): void {
   }
 
   function enterBathtub(): void {
-    if (!isIndoors || !currentCottageIsBathroom || isTakingBath || bathroomShower.isTubOccupied()) return;
+    if (!isIndoors || !currentCottageIsBathroom || isTakingBath || bathroomShower.isOccupied()) return;
     isTakingBath = true;
     interior.setShowerRunning(true);
     const actor = rabbits[activeIndex];
@@ -2844,7 +2848,7 @@ function init(): void {
         } else {
           exitCottage();
         }
-      } else if (currentCottageIsBathroom && bathroomShower.isTubOccupied()) {
+      } else if (currentCottageIsBathroom && bathroomShower.isOccupied()) {
         exitBathroomToKitchen();
       }
     } else if (nearDoor) {
@@ -3012,12 +3016,17 @@ function init(): void {
           ? tr.cottage.exitBathroomPrompt
           : tr.cottage.exitPrompt;
         cottageStatusEl.textContent =
-          currentCottageIsBathroom && bathroomShower.isTubOccupied()
-            ? tr.cottage.bathroomShower.tubOccupiedStatus
+          currentCottageIsBathroom && bathroomShower.isOccupied()
+            ? bathroomShower.getActiveActivity() === 'toilet'
+              ? tr.cottage.bathroomToilet.toiletOccupiedStatus
+              : tr.cottage.bathroomShower.tubOccupiedStatus
             : '';
-      } else if (currentCottageIsBathroom && bathroomShower.isTubOccupied()) {
+      } else if (currentCottageIsBathroom && bathroomShower.isOccupied()) {
         cottageActionBtn.textContent = tr.cottage.exitBathroomPrompt;
-        cottageStatusEl.textContent = tr.cottage.bathroomShower.tubOccupiedStatus;
+        cottageStatusEl.textContent =
+          bathroomShower.getActiveActivity() === 'toilet'
+            ? tr.cottage.bathroomToilet.toiletOccupiedStatus
+            : tr.cottage.bathroomShower.tubOccupiedStatus;
       }
     } else if (nearDoor) {
       if (nearDoor.kind === 'rabbitHome' && (nearDoor.homeId || nearDoor.ownerRabbitId)) {
@@ -3656,6 +3665,12 @@ function init(): void {
     isPlayer: boolean,
     skipWalkTo = false
   ): void {
+    if (
+      !isPlayer &&
+      (actor.talkingToPlayer || actor.giftingWithPlayer || actor.giftReactionTimer > 0)
+    ) {
+      return;
+    }
     cancelNpcBbq(actor);
     cancelNpcPark(actor);
     cancelNpcPond(actor);
@@ -4181,6 +4196,9 @@ function init(): void {
           !r.staysAtHome &&
           r.indoorRoom === null &&
           !r.isWalkingToIndoorDoor &&
+          !r.talkingToPlayer &&
+          !r.giftingWithPlayer &&
+          r.giftReactionTimer <= 0 &&
           !r.photoPoseActive &&
           !r.chapelDutyActive &&
           r !== npcBusDriver &&
@@ -6681,6 +6699,9 @@ function init(): void {
           !r.staysAtHome &&
           r.indoorRoom === null &&
           !r.isWalkingToIndoorDoor &&
+          !r.talkingToPlayer &&
+          !r.giftingWithPlayer &&
+          r.giftReactionTimer <= 0 &&
           !r.photoPoseActive &&
           !r.chapelDutyActive &&
           r !== npcBusDriver &&
@@ -8454,6 +8475,7 @@ function init(): void {
 
   function pauseNpcForGiftInteraction(target: RabbitActor): void {
     cancelNpcFerrisQueue(target);
+    cancelRabbitHomeRoutine(target, false);
     indoorOccupancy.abortDoorWalk(target, 16);
     if (lampRepair.isActiveFor(target)) {
       lampRepair.cancel(target);
@@ -8479,8 +8501,12 @@ function init(): void {
     if (target.interactionMode !== 'none') {
       clearInteraction(target, false);
     }
+    target.inRingMatch = false;
+    target.ringState = 'none';
+    target.vehicleTransition = null;
     target.laiseeTimer = 0;
     target.laiseeTargetPos = null;
+    target.velocity.set(0, 0, 0);
   }
 
   function performGiftItem(
@@ -9706,7 +9732,7 @@ function init(): void {
           sitting: true,
           eating: playerWeirdFace === 'none',
           weirdFace: playerWeirdFace,
-          dizzy: playerWeirdFace !== 'none' ? 0.42 : 0,
+          dizzy: playerWeirdFace !== 'none' ? 0.18 : 0,
         });
       } else if (isUsingToilet || isTakingBath) {
         activeActor.doll.updateAnimation({
@@ -10491,12 +10517,13 @@ function init(): void {
           p.distanceTo(interior.clockDoorSpot) < 1.55;
         nearToilet =
           currentCottageIsBathroom &&
+          !bathroomShower.isOccupied() &&
           !isUsingToilet &&
           !isTakingBath &&
           Math.hypot(p.x - interior.toiletSeatPos.x, p.z - interior.toiletSeatPos.z) < 1.45;
         nearBathtub =
           currentCottageIsBathroom &&
-          !bathroomShower.isTubOccupied() &&
+          !bathroomShower.isOccupied() &&
           !isUsingToilet &&
           !isTakingBath &&
           !nearToilet &&
@@ -10570,7 +10597,7 @@ function init(): void {
             nearBathtub ||
             nearDiningSeatIndex >= 0 ||
             nearIndoorExit ||
-            (currentCottageIsBathroom && bathroomShower.isTubOccupied())
+            (currentCottageIsBathroom && bathroomShower.isOccupied())
           )
         );
 
@@ -10674,7 +10701,7 @@ function init(): void {
               sitting: true,
               eating: wf === 'none',
               weirdFace: wf,
-              dizzy: wf !== 'none' ? 0.42 : 0,
+              dizzy: wf !== 'none' ? 0.18 : 0,
             });
             if (!founderLeadingKitchen && !seatedChatter.isInSeatedGroup(bunny)) {
               diner.lineTimer -= dt;
@@ -12316,6 +12343,15 @@ function init(): void {
           bestDist = d;
           closestTalkTarget = r;
         }
+      }
+      // Hysteresis: keep the currently highlighted rabbit locked up to 5.0m so clicking the prompt doesn't miss!
+      if (
+        !closestTalkTarget &&
+        nearTalkRabbit &&
+        isRabbitAvailableForTalk(nearTalkRabbit) &&
+        nearTalkRabbit.doll.root.position.distanceTo(activePos) < 5.0
+      ) {
+        closestTalkTarget = nearTalkRabbit;
       }
     }
     if (closestTalkTarget !== nearTalkRabbit || isNearFounder !== nearTalkFounder) {

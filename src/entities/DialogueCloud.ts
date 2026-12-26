@@ -27,27 +27,27 @@ function renderCloudTexture(
   const oy = side === 'top' ? 0 : 12;
 
   if (urgent) {
-    // Cute fluffy pastel blush cloud with soft sakura-pink scalloped rim for flustered/startled moments!
+    // Cute fluffy pastel blush cloud with soft sakura-pink scalloped rim (kept cleanly inside 512x220!)
     const drawFluffyBlushCloud = () => {
       ctx.beginPath();
-      ctx.arc(98 + ox, 98 + oy, 46, 0, Math.PI * 2);
-      ctx.arc(158 + ox, 62 + oy, 52, 0, Math.PI * 2);
-      ctx.arc(256 + ox, 54 + oy, 58, 0, Math.PI * 2);
-      ctx.arc(354 + ox, 62 + oy, 52, 0, Math.PI * 2);
-      ctx.arc(414 + ox, 98 + oy, 46, 0, Math.PI * 2);
-      ctx.arc(366 + ox, 132 + oy, 43, 0, Math.PI * 2);
-      ctx.arc(256 + ox, 138 + oy, 48, 0, Math.PI * 2);
-      ctx.arc(146 + ox, 132 + oy, 43, 0, Math.PI * 2);
+      ctx.arc(102 + ox, 102 + oy, 42, 0, Math.PI * 2);
+      ctx.arc(162 + ox, 72 + oy, 46, 0, Math.PI * 2);
+      ctx.arc(256 + ox, 66 + oy, 50, 0, Math.PI * 2);
+      ctx.arc(350 + ox, 72 + oy, 46, 0, Math.PI * 2);
+      ctx.arc(410 + ox, 102 + oy, 42, 0, Math.PI * 2);
+      ctx.arc(362 + ox, 130 + oy, 39, 0, Math.PI * 2);
+      ctx.arc(256 + ox, 134 + oy, 42, 0, Math.PI * 2);
+      ctx.arc(150 + ox, 130 + oy, 39, 0, Math.PI * 2);
       ctx.closePath();
     };
 
     // Soft rose-tinted pastel shadow & outer pastel sakura-pink outline halo
     ctx.save();
     ctx.shadowColor = 'rgba(235, 136, 164, 0.28)';
-    ctx.shadowBlur = 16;
-    ctx.shadowOffsetY = 6;
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 4;
     ctx.fillStyle = '#f6a5bd';
-    ctx.lineWidth = 10;
+    ctx.lineWidth = 9;
     ctx.strokeStyle = '#f6a5bd';
     ctx.lineJoin = 'round';
     drawFluffyBlushCloud();
@@ -57,31 +57,31 @@ function renderCloudTexture(
 
     // Soft creamy strawberry-milk cloud fill inside the pastel outline
     ctx.save();
-    const grad = ctx.createLinearGradient(0, 26 + oy, 0, 174 + oy);
+    const grad = ctx.createLinearGradient(0, 20 + oy, 0, 176 + oy);
     grad.addColorStop(0, '#fff9fb');
     grad.addColorStop(1, '#ffedf2');
     ctx.fillStyle = grad;
     drawFluffyBlushCloud();
     ctx.fill();
     ctx.beginPath();
-    ctx.roundRect(72 + ox, 50 + oy, 368, 98, 49);
+    ctx.roundRect(76 + ox, 60 + oy, 360, 88, 44);
     ctx.fill();
 
     // Cute soft trailing bubble puffs at the bottom (matching the storybook cloud style!)
     if (side === 'top') {
       ctx.shadowColor = 'rgba(235, 136, 164, 0.22)';
-      ctx.shadowBlur = 8;
-      ctx.shadowOffsetY = 3;
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 2;
       ctx.fillStyle = '#fff5f8';
       ctx.strokeStyle = '#f6a5bd';
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.arc(246, 180, 13, 0, Math.PI * 2);
+      ctx.arc(246, 186, 10.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(234, 203, 7.5, 0, Math.PI * 2);
+      ctx.arc(235, 205, 6.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
@@ -91,8 +91,8 @@ function renderCloudTexture(
     ctx.save();
     ctx.fillStyle = '#ff9bb8';
     ctx.beginPath();
-    ctx.arc(90 + ox, 100 + oy, 6.5, 0, Math.PI * 2);
-    ctx.arc(width - 90 + ox, 100 + oy, 6.5, 0, Math.PI * 2);
+    ctx.arc(92 + ox, 104 + oy, 6, 0, Math.PI * 2);
+    ctx.arc(width - 92 + ox, 104 + oy, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
@@ -103,17 +103,17 @@ function renderCloudTexture(
     ctx.textBaseline = 'middle';
     const textX = width / 2 + ox;
     if (text.length > 22) {
-      ctx.font = '800 20px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
+      ctx.font = '800 19px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
       const splitAt = Math.ceil(text.length / 2);
       const spaceIdx = text.indexOf(' ', splitAt - 4);
       const cut = spaceIdx > 4 && spaceIdx < text.length - 4 ? spaceIdx : splitAt;
       const line1 = text.slice(0, cut).trim();
       const line2 = text.slice(cut).trim();
-      ctx.fillText(line1, textX, 85 + oy, 326);
-      ctx.fillText(line2, textX, 115 + oy, 326);
+      ctx.fillText(line1, textX, 90 + oy, 320);
+      ctx.fillText(line2, textX, 118 + oy, 320);
     } else {
-      ctx.font = '800 27px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
-      ctx.fillText(text, textX, 101 + oy, 322);
+      ctx.font = '800 26px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
+      ctx.fillText(text, textX, 104 + oy, 316);
     }
     ctx.restore();
 

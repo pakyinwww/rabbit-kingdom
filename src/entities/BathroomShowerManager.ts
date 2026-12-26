@@ -23,6 +23,8 @@ function pickLine(lines: string[]): string {
   return lines[Math.floor(Math.random() * lines.length)];
 }
 
+export type BathroomActivity = 'shower' | 'toilet';
+
 interface SavedBatherTransform {
   pos: THREE.Vector3;
   rot: THREE.Euler;
@@ -30,20 +32,25 @@ interface SavedBatherTransform {
 }
 
 /**
- * Manages occasional village rabbits taking a foamy shower inside the village-center
- * cottage's bathroom. If anyone walks in while a rabbit is showering, the rabbit panics,
- * splashes, and screams loudly with a dramatic spiky comic shout bubble!
+ * Manages occasional village rabbits inside the village-center cottage's bathroom:
+ * - `'shower'`: taking a foamy shower inside the bathtub
+ * - `'toilet'`: using the toilet and forgetting to lock the door!
+ *
+ * If anyone walks in while a rabbit is using the bathroom, the rabbit panics,
+ * hops in shock, and shouts with a cute flustered pastel cloud bubble!
  */
 export class BathroomShowerManager {
   private readonly interior: CottageInterior;
   private readonly rabbits: RabbitActor[];
 
   private scheduledBatherId: string | null = null;
+  private scheduledActivity: BathroomActivity = 'shower';
   private scheduleTimer = 0;
   private lastBatherId: string | null = null;
   private forcedDevBatherId: string | null = null;
 
   private activeBather: RabbitActor | null = null;
+  private activeActivity: BathroomActivity = 'shower';
   private savedTransform: SavedBatherTransform | null = null;
   private inBathroomWithBather = false;
 
@@ -56,9 +63,10 @@ export class BathroomShowerManager {
     this.interior = interior;
     this.rabbits = rabbits;
 
-    // Seed with ~70% chance a bunny is already showering so players discover it naturally!
-    if (Math.random() < 0.7) {
+    // Seed with ~72% chance a bunny is already using the bathroom (50% shower / 50% toilet!)
+    if (Math.random() < 0.72) {
       this.scheduledBatherId = this.pickNextBatherId();
+      this.scheduledActivity = Math.random() < 0.5 ? 'shower' : 'toilet';
       this.scheduleTimer = 60 + Math.random() * 40;
     } else {
       this.scheduledBatherId = null;
@@ -73,8 +81,11 @@ export class BathroomShowerManager {
     return chosen;
   }
 
-  /** Dev helper to force a specific rabbit (or random rabbit with `'any'`) to be showering right now. */
-  public setBatherForDev(rabbitId: string | null): void {
+  /** Dev helper to force a specific rabbit (or `'any'`) into `'shower'` or `'toilet'` right now. */
+  public setBatherForDev(
+    rabbitId: string | null,
+    activity: BathroomActivity = 'shower'
+  ): void {
     if (rabbitId === null) {
       this.forcedDevBatherId = null;
       this.scheduledBatherId = null;
@@ -84,6 +95,7 @@ export class BathroomShowerManager {
     const chosen = rabbitId === 'any' ? this.pickNextBatherId() : rabbitId;
     this.forcedDevBatherId = chosen;
     this.scheduledBatherId = chosen;
+    this.scheduledActivity = activity;
     this.scheduleTimer = 180;
   }
 
@@ -91,8 +103,20 @@ export class BathroomShowerManager {
     return this.scheduledBatherId !== null;
   }
 
-  public isTubOccupied(): boolean {
+  public isOccupied(): boolean {
     return this.inBathroomWithBather && this.activeBather !== null;
+  }
+
+  public getActiveActivity(): BathroomActivity | null {
+    return this.isOccupied() ? this.activeActivity : null;
+  }
+
+  public isTubOccupied(): boolean {
+    return this.inBathroomWithBather && this.activeBather !== null && this.activeActivity === 'shower';
+  }
+
+  public isToiletOccupied(): boolean {
+    return this.inBathroomWithBather && this.activeBather !== null && this.activeActivity === 'toilet';
   }
 
   public getActiveBather(): RabbitActor | null {
@@ -105,6 +129,7 @@ export class BathroomShowerManager {
     if (this.scheduleTimer <= 0) {
       if (this.scheduledBatherId === null) {
         this.scheduledBatherId = this.pickNextBatherId();
+        this.scheduledActivity = Math.random() < 0.5 ? 'shower' : 'toilet';
         this.scheduleTimer = 55 + Math.random() * 40;
       } else {
         this.scheduledBatherId = null;
@@ -157,6 +182,7 @@ export class BathroomShowerManager {
     }
 
     this.activeBather = chosen;
+    this.activeActivity = this.scheduledActivity;
     this.savedTransform = {
       pos: chosen.doll.root.position.clone(),
       rot: chosen.doll.root.rotation.clone(),
@@ -164,29 +190,49 @@ export class BathroomShowerManager {
     };
     this.inBathroomWithBather = true;
 
-    // Place the showering bunny inside the bathtub right under the running showerhead!
     chosen.doll.root.visible = true;
     chosen.doll.setSelected(false);
-    chosen.doll.setBathingMode(true);
     chosen.doll.setSweating(true);
-    chosen.dialogueCloud.setVerticalOffset(-0.34);
-    this.interior.setShowerRunning(true);
 
-    const tubPos = this.interior.bathSeatPos;
-    const baseY = tubPos.y - chosen.doll.getSeatedRootOffset();
-    chosen.doll.root.position.set(tubPos.x, baseY, tubPos.z - 0.15);
-    // Face toward the bathroom doorway/player in shock!
-    chosen.doll.root.rotation.set(0, -Math.PI * 0.72, 0);
+    if (this.activeActivity === 'shower') {
+      // Place the showering bunny inside the bathtub right under the running showerhead!
+      chosen.doll.setBathingMode(true);
+      chosen.dialogueCloud.setVerticalOffset(-0.34);
+      this.interior.setShowerRunning(true);
 
-    // Startled splash jump + dramatic comic SCREAM bubble!
-    this.hopOffset = 0;
-    this.hopVel = 3.8;
-    this.screamRepeatTimer = 4.4;
-    this.proximityPanicCooldown = 1.6;
+      const tubPos = this.interior.bathSeatPos;
+      const baseY = tubPos.y - chosen.doll.getSeatedRootOffset();
+      chosen.doll.root.position.set(tubPos.x, baseY, tubPos.z - 0.15);
+      chosen.doll.root.rotation.set(0, -Math.PI * 0.72, 0);
 
-    const tr = t().cottage.bathroomShower;
-    chosen.dialogueCloud.showScreamLine(pickLine(tr.initialScreamLines), 4.6);
-    activeActor.dialogueCloud.showTemporaryLine(pickLine(tr.playerSorryLines), 3.6);
+      this.hopOffset = 0;
+      this.hopVel = 3.8;
+      this.screamRepeatTimer = 4.4;
+      this.proximityPanicCooldown = 1.6;
+
+      const tr = t().cottage.bathroomShower;
+      chosen.dialogueCloud.showScreamLine(pickLine(tr.initialScreamLines), 4.6);
+      activeActor.dialogueCloud.showTemporaryLine(pickLine(tr.playerSorryLines), 3.6);
+    } else {
+      // Sitting on the toilet after forgetting to lock the bathroom door!
+      chosen.doll.setBathingMode(false);
+      chosen.dialogueCloud.setVerticalOffset(-0.28);
+      this.interior.setShowerRunning(false);
+
+      const toiletPos = this.interior.toiletSeatPos;
+      const baseY = toiletPos.y - chosen.doll.getSeatedRootOffset();
+      chosen.doll.root.position.set(toiletPos.x, baseY, toiletPos.z);
+      chosen.doll.root.rotation.set(0, 0, 0);
+
+      this.hopOffset = 0;
+      this.hopVel = 2.8;
+      this.screamRepeatTimer = 4.4;
+      this.proximityPanicCooldown = 1.6;
+
+      const tr = t().cottage.bathroomToilet;
+      chosen.dialogueCloud.showScreamLine(pickLine(tr.initialScreamLines), 4.6);
+      activeActor.dialogueCloud.showTemporaryLine(pickLine(tr.playerSorryLines), 3.6);
+    }
     return true;
   }
 
@@ -220,43 +266,59 @@ export class BathroomShowerManager {
       }
     }
 
-    const tubPos = this.interior.bathSeatPos;
-    const baseY = tubPos.y - bather.doll.getSeatedRootOffset();
-    const panicShakeX = Math.sin(elapsed * 26) * 0.035;
+    const isShower = this.activeActivity === 'shower';
+    const seatAnchor = isShower ? this.interior.bathSeatPos : this.interior.toiletSeatPos;
+    const baseY = seatAnchor.y - bather.doll.getSeatedRootOffset();
+    const panicShakeX = Math.sin(elapsed * 26) * (isShower ? 0.035 : 0.025);
     bather.doll.root.position.set(
-      tubPos.x + panicShakeX,
-      baseY + this.hopOffset,
-      tubPos.z - 0.15
+      seatAnchor.x + panicShakeX,
+      baseY + this.hopOffset * (isShower ? 1 : 0.55),
+      seatAnchor.z + (isShower ? -0.15 : 0)
     );
 
-    // Track the intruding player with wide panicked eyes!
-    const targetYaw = Math.atan2(
-      playerPos.x - bather.doll.root.position.x,
-      playerPos.z - bather.doll.root.position.z
-    );
-    const diff = Math.atan2(
-      Math.sin(targetYaw - bather.doll.root.rotation.y),
-      Math.cos(targetYaw - bather.doll.root.rotation.y)
-    );
-    bather.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+    if (isShower) {
+      // Track the intruding player with wide panicked eyes!
+      const targetYaw = Math.atan2(
+        playerPos.x - bather.doll.root.position.x,
+        playerPos.z - bather.doll.root.position.z
+      );
+      const diff = Math.atan2(
+        Math.sin(targetYaw - bather.doll.root.rotation.y),
+        Math.cos(targetYaw - bather.doll.root.rotation.y)
+      );
+      bather.doll.root.rotation.y += diff * (1 - Math.exp(-10 * dt));
+    } else {
+      // Stay seated facing forward off the toilet, twisting slightly toward the doorway!
+      const dx = playerPos.x - seatAnchor.x;
+      const dz = Math.max(0.4, playerPos.z - seatAnchor.z);
+      const targetYaw = THREE.MathUtils.clamp(Math.atan2(dx, dz), -0.45, 0.45);
+      bather.doll.root.rotation.y = THREE.MathUtils.lerp(
+        bather.doll.root.rotation.y,
+        targetYaw,
+        1 - Math.exp(-10 * dt)
+      );
+    }
 
     if (this.proximityPanicCooldown > 0) {
       this.proximityPanicCooldown = Math.max(0, this.proximityPanicCooldown - dt);
     }
 
-    const distToTub = Math.hypot(
-      playerPos.x - this.interior.bathStandPos.x,
-      playerPos.z - this.interior.bathStandPos.z
+    const approachPos = isShower ? this.interior.bathStandPos : this.interior.toiletStandPos;
+    const distToSpot = Math.hypot(
+      playerPos.x - approachPos.x,
+      playerPos.z - approachPos.z
     );
 
     this.screamRepeatTimer -= dt;
     if (
       this.screamRepeatTimer <= 0 ||
-      (distToTub < 1.85 && this.proximityPanicCooldown <= 0)
+      (distToSpot < 1.85 && this.proximityPanicCooldown <= 0)
     ) {
-      const tr = t().cottage.bathroomShower;
-      bather.dialogueCloud.showScreamLine(pickLine(tr.lingerScreamLines), 4.0);
-      this.hopVel = 3.2;
+      const lines = isShower
+        ? t().cottage.bathroomShower.lingerScreamLines
+        : t().cottage.bathroomToilet.lingerScreamLines;
+      bather.dialogueCloud.showScreamLine(pickLine(lines), 4.0);
+      this.hopVel = isShower ? 3.2 : 2.4;
       this.screamRepeatTimer = 4.2 + Math.random() * 1.4;
       this.proximityPanicCooldown = 3.2;
     }
@@ -270,7 +332,7 @@ export class BathroomShowerManager {
       isGrounded: this.hopOffset <= 0.01,
       justLanded: false,
       sitting: true,
-      bathing: true,
+      bathing: isShower,
       screaming: true,
     });
     bather.dialogueCloud.update(dt, elapsed, false, 0, true, isNight);

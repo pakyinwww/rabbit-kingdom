@@ -931,7 +931,7 @@ export class FounderIndoorManager {
         sitting: true,
         eating: wf === 'none',
         weirdFace: wf,
-        dizzy: wf !== 'none' ? 0.42 : 0,
+        dizzy: wf !== 'none' ? 0.18 : 0,
       });
       c.actor.dialogueCloud.update(dt, elapsed, false, 0, true, isNight);
     }
