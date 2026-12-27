@@ -21,7 +21,7 @@ export interface QualityConfig {
 }
 
 export function getDefaultQualityPreset(): QualityPreset {
-  return IS_MOBILE ? 'medium' : 'high';
+  return 'medium';
 }
 
 export function loadInitialQualityPreset(): QualityPreset {
