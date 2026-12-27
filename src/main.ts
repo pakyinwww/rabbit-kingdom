@@ -405,6 +405,7 @@ function init(): void {
   let balloonPrepMovieModeActive = false;
   let balloonCinemaLookDownBlend = 0;
   let fireworkShowStartedForCouple = false;
+  let balloonPostFireworkSlowdown = false;
   let balloonCinemaLaunchCaptionTimer = 0;
   let lastBalloonFwPhaseForCaption: string = 'idle';
   const balloonCinemaCamPos = new THREE.Vector3();
@@ -16613,6 +16614,19 @@ function init(): void {
     // and blow clouds out of the Ring Road as fireworks are about to begin!
     {
       const fwPhaseNow = balloonFireworks.getPhase();
+      const fireworksOngoingNow =
+        fwPhaseNow === 'launching' ||
+        fwPhaseNow === 'celebrating' ||
+        balloonFireworks.isFireworksVisible();
+      const playerBalloonPhaseNow =
+        playerRidingBalloon && playerBalloonSt
+          ? village.balloonField.balloons[playerBalloonSt.balloonIndex]?.getPhase()
+          : undefined;
+      if (!playerRidingBalloon || playerBalloonPhaseNow === 'docked' || playerBalloonPhaseNow === 'descending') {
+        balloonPostFireworkSlowdown = false;
+      } else if (fireworksOngoingNow) {
+        balloonPostFireworkSlowdown = true;
+      }
       village.setFireworkSkyClear(
         fwPhaseNow === 'throwing' ||
           fwPhaseNow === 'preparing' ||
@@ -16620,9 +16634,9 @@ function init(): void {
           fwPhaseNow === 'celebrating'
       );
       village.balloonField.setFireworkSlowdown(
-        fwPhaseNow === 'launching' ||
-          fwPhaseNow === 'celebrating' ||
-          balloonFireworks.isFireworksVisible()
+        fireworksOngoingNow ||
+          balloonPostFireworkSlowdown ||
+          balloonCouplePhoto.stage !== 'idle'
       );
       const fwPhaseChanged = fwPhaseNow !== lastBalloonFwPhaseForCaption;
       if (fwPhaseNow === 'launching' && lastBalloonFwPhaseForCaption !== 'launching') {
