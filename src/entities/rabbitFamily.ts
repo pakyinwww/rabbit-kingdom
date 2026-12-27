@@ -3270,7 +3270,8 @@ export function updateAutonomousRabbit(
       walkSpeed = dist > 16 ? 5.2 : 3.8;
       stepRabbitTowardTarget(actor, targetDoor.x, targetDoor.z, walkSpeed, dt, 9, colliders);
       const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
-      if (moved < 0.25 * dt) {
+      const newDist = Math.hypot(targetDoor.x - pos.x, targetDoor.z - pos.z);
+      if (moved < 0.25 * dt || (dist < 8.0 && newDist >= dist - 0.15 * dt)) {
         actor.homeWalkStuckTimer += dt;
       } else {
         actor.homeWalkStuckTimer = Math.max(0, actor.homeWalkStuckTimer - dt * 0.5);
@@ -3335,7 +3336,20 @@ export function updateAutonomousRabbit(
     const dist = Math.hypot(dx, dz);
     if (dist > 0.35) {
       const sp = 3.0;
+      const prevX = pos.x;
+      const prevZ = pos.z;
       stepRabbitTowardTarget(actor, actor.houseYardPos.x, actor.houseYardPos.z, sp, dt, 9, colliders);
+      const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
+      const newDist = Math.hypot(actor.houseYardPos.x - pos.x, actor.houseYardPos.z - pos.z);
+      if (moved < 0.25 * dt || newDist >= dist - 0.15 * dt) {
+        actor.homeWalkStuckTimer += dt;
+      } else {
+        actor.homeWalkStuckTimer = Math.max(0, actor.homeWalkStuckTimer - dt * 0.5);
+      }
+      if (actor.homeWalkStuckTimer > 4.5) {
+        pos.copy(actor.houseYardPos);
+        actor.homeWalkStuckTimer = 0;
+      }
       pos.y = getTerrainHeight(pos.x, pos.z);
       actor.doll.updateAnimation({
         dt,
@@ -3348,6 +3362,7 @@ export function updateAutonomousRabbit(
       });
       return;
     }
+    actor.homeWalkStuckTimer = 0;
 
     pos.x = THREE.MathUtils.lerp(pos.x, actor.houseYardPos.x, 1 - Math.exp(-8 * dt));
     pos.z = THREE.MathUtils.lerp(pos.z, actor.houseYardPos.z, 1 - Math.exp(-8 * dt));

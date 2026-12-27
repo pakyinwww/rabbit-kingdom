@@ -458,6 +458,7 @@ function init(): void {
       playerSeesawSeatIndex >= 0 ||
       playerPlazaBenchSeatIndex >= 0 ||
       isPlayerOnFerrisWheel() ||
+      isPlayerOnHotAirBalloon() ||
       isPlayerInProposalGroundWait() ||
       player.vehicleTransition
     ) {
@@ -491,6 +492,7 @@ function init(): void {
       playerSeesawSeatIndex >= 0 ||
       playerPlazaBenchSeatIndex >= 0 ||
       isPlayerOnFerrisWheel() ||
+      isPlayerOnHotAirBalloon() ||
       isPlayerInProposalGroundWait() ||
       player.vehicleTransition
     )
@@ -813,6 +815,12 @@ function init(): void {
   const ferrisBoardAllBtn = document.getElementById('ferris-board-all-btn') as HTMLButtonElement;
   const ferrisUnloadBtn = document.getElementById('ferris-unload-btn') as HTMLButtonElement;
   const ferrisStatusEl = document.getElementById('ferris-status') as HTMLElement;
+  const balloonPromptEl = document.getElementById('balloon-prompt') as HTMLElement;
+  const balloonToggleBtn = document.getElementById('balloon-toggle-btn') as HTMLButtonElement;
+  const balloonFlightBtn = document.getElementById('balloon-flight-btn') as HTMLButtonElement;
+  const balloonBoardAllBtn = document.getElementById('balloon-board-all-btn') as HTMLButtonElement;
+  const balloonUnloadBtn = document.getElementById('balloon-unload-btn') as HTMLButtonElement;
+  const balloonStatusEl = document.getElementById('balloon-status') as HTMLElement;
   const dojoRaidPromptEl = document.getElementById('dojo-raid-prompt') as HTMLElement;
   const dojoRaidBtn = document.getElementById('dojo-raid-btn') as HTMLButtonElement;
   const dojoRaidStatusEl = document.getElementById('dojo-raid-status') as HTMLElement;
@@ -1073,6 +1081,7 @@ function init(): void {
       isRoasting ||
       isFishing ||
       isPlayerOnFerrisWheel() ||
+      isPlayerOnHotAirBalloon() ||
       isPlayerInProposalGroundWait() ||
       playerSlidePhase !== 'none' ||
       playerPlazaBenchSeatIndex >= 0 ||
@@ -1549,6 +1558,7 @@ function init(): void {
       isRoasting ||
       isFishing ||
       isPlayerOnFerrisWheel() ||
+      isPlayerOnHotAirBalloon() ||
       isPlayerInProposalGroundWait() ||
       playerSlidePhase !== 'none' ||
       playerSpinnerSeatIndex >= 0 ||
@@ -1572,6 +1582,7 @@ function init(): void {
       !target.isNpcBiking &&
       !target.isOnBus &&
       !ridingFerris &&
+      !target.isOnHotAirBalloon &&
       target.vehicleTransition === null &&
       !target.inRingMatch &&
       target.knockedDownTimer <= 0
@@ -2427,6 +2438,7 @@ function init(): void {
     if (playerSeesawSeatIndex >= 0) exitSeesaw();
     if (playerPlazaBenchSeatIndex >= 0) exitPlazaBench(false);
     if (isPlayerOnFerrisWheel()) exitFerrisWheelAsPlayer();
+    if (isPlayerOnHotAirBalloon()) exitHotAirBalloonAsPlayer();
 
     // Place controlled rabbit cleanly on the stepping-stone path right outside their own front door
     const door = homeRec.doorSpot;
@@ -5270,6 +5282,7 @@ function init(): void {
   function enterFerrisWheelAsPlayer(): void {
     if (
       isPlayerOnFerrisWheel() ||
+      isPlayerOnHotAirBalloon() ||
       isPlayerInProposalGroundWait() ||
       playerSpinnerSeatIndex >= 0 ||
       playerSwingSeatIndex >= 0 ||
@@ -6228,6 +6241,513 @@ function init(): void {
   ferrisBoardAllBtn.addEventListener('click', callAllRabbitsToFerrisWheel);
   ferrisUnloadBtn.addEventListener('click', unloadAllFerrisRabbits);
 
+  // --- Scenic Rideable Hot Air Balloon Field ("兔兔熱氣球場") ---
+  interface BalloonRiderState {
+    balloonIndex: number;
+    seatIndex: 0 | 1;
+    phase: 'walking' | 'riding';
+    rideTimer: number;
+    chatterTimer: number;
+    isAuto: boolean;
+  }
+
+  const balloonRiders = new Map<RabbitActor, BalloonRiderState>();
+  const balloonSeatWorldPos = new THREE.Vector3();
+  const balloonSeatWorldQuat = new THREE.Quaternion();
+  const balloonSeatEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  let nearBalloonField = false;
+  let balloonHudRefreshTimer = 0;
+  let balloonAutoRiderCooldown = 14 + Math.random() * 10;
+
+  function pickBalloonLine(lines: string[]): string {
+    return lines[Math.floor(Math.random() * lines.length)] ?? '';
+  }
+
+  function isPlayerOnHotAirBalloon(): boolean {
+    const st = balloonRiders.get(rabbits[activeIndex]);
+    return st !== undefined && st.phase === 'riding';
+  }
+
+  function findFreeSeatInBalloon(balloonIndex: number): 0 | 1 | -1 {
+    let seat0Taken = false;
+    let seat1Taken = false;
+    for (const st of balloonRiders.values()) {
+      if (st.balloonIndex === balloonIndex) {
+        if (st.seatIndex === 0) seat0Taken = true;
+        if (st.seatIndex === 1) seat1Taken = true;
+      }
+    }
+    if (!seat0Taken) return 0;
+    if (!seat1Taken) return 1;
+    return -1;
+  }
+
+  function syncBalloonOccupancies(): void {
+    const activeActor = rabbits[activeIndex];
+    for (let i = 0; i < village.balloonField.balloons.length; i++) {
+      let count = 0;
+      let hasPlayer = false;
+      for (const [actor, st] of balloonRiders.entries()) {
+        if (st.balloonIndex === i && st.phase === 'riding') {
+          count++;
+          if (actor === activeActor) hasPlayer = true;
+        }
+      }
+      village.balloonField.balloons[i].setOccupancy(count, hasPlayer);
+    }
+  }
+
+  function detachNpcFromHotAirBalloon(actor: RabbitActor, placeOnExit = false): void {
+    const st = balloonRiders.get(actor);
+    const hadState = balloonRiders.delete(actor);
+    if (hadState || actor.isOnHotAirBalloon) {
+      actor.isOnHotAirBalloon = false;
+      if (placeOnExit && st) {
+        const b = village.balloonField.balloons[st.balloonIndex];
+        if (b) {
+          actor.doll.root.position.copy(b.exitSpot);
+          actor.doll.root.rotation.set(0, Math.PI, 0);
+          actor.velocity.set(0, 0, 0);
+          actor.verticalVelocity = 0;
+          actor.isGrounded = true;
+        }
+      }
+      syncBalloonOccupancies();
+    }
+  }
+
+  function updateBalloonHudText(): void {
+    const tr = t().balloon;
+    const activeActor = rabbits[activeIndex];
+    const playerState = balloonRiders.get(activeActor);
+    const playerRiding = playerState !== undefined && playerState.phase === 'riding';
+
+    const nearestBoardable = village.balloonField.findNearestBoardableBalloon(
+      activeActor.doll.root.position,
+      (idx) => findFreeSeatInBalloon(idx) >= 0
+    );
+
+    if (playerRiding) {
+      balloonToggleBtn.textContent = tr.exitPrompt;
+      balloonToggleBtn.disabled = false;
+    } else if (nearestBoardable >= 0) {
+      balloonToggleBtn.textContent = tr.enterPrompt;
+      balloonToggleBtn.disabled = false;
+    } else {
+      balloonToggleBtn.textContent = tr.waitPadPrompt;
+      balloonToggleBtn.disabled = false;
+    }
+
+    const activeBalloon = playerRiding && playerState
+      ? village.balloonField.balloons[playerState.balloonIndex]
+      : village.balloonField.balloons[
+          village.balloonField.findNearestBalloon(activeActor.doll.root.position)
+        ];
+
+    if (activeBalloon) {
+      const phase = activeBalloon.getPhase();
+      balloonFlightBtn.textContent =
+        phase === 'docked' || phase === 'descending' ? tr.ascendBtn : tr.descendBtn;
+    } else {
+      balloonFlightBtn.textContent = tr.ascendBtn;
+    }
+
+    let npcCount = 0;
+    for (const actor of balloonRiders.keys()) {
+      if (actor !== activeActor) npcCount++;
+    }
+    const maxTotalSeats = village.balloonField.balloons.length * 2;
+    const totalOccupied = balloonRiders.size;
+    if (totalOccupied >= maxTotalSeats) {
+      balloonBoardAllBtn.textContent = tr.allAboardBtn;
+      balloonBoardAllBtn.disabled = true;
+    } else {
+      balloonBoardAllBtn.textContent =
+        npcCount > 0 ? `${tr.boardAllBtn} (${totalOccupied}/${maxTotalSeats})` : tr.boardAllBtn;
+      balloonBoardAllBtn.disabled = false;
+    }
+
+    const anyAirborne = village.balloonField.balloons.some((b) => b.getAltitude() > 0.5);
+    balloonUnloadBtn.textContent = tr.recallAllBtn;
+    balloonUnloadBtn.classList.toggle('hidden', !(npcCount > 0 || anyAirborne));
+
+    if (playerRiding && activeBalloon) {
+      const h = Math.round(activeBalloon.getAltitude());
+      const phase = activeBalloon.getPhase();
+      const phaseLabel =
+        phase === 'ascending'
+          ? tr.phaseAscending
+          : phase === 'cruising'
+            ? tr.phaseCruising
+            : phase === 'descending'
+              ? tr.phaseDescending
+              : tr.phaseDocked;
+      const bName = getLocale() === 'en' ? activeBalloon.nameEn : activeBalloon.nameZh;
+      balloonStatusEl.textContent = `${bName} · ${tr.heightLabel} ${h}m · ${phaseLabel}`;
+    } else {
+      balloonStatusEl.textContent = tr.fieldHint;
+    }
+  }
+
+  function enterHotAirBalloonAsPlayer(): void {
+    const actor = rabbits[activeIndex];
+    if (
+      isPlayerOnHotAirBalloon() ||
+      isPlayerOnFerrisWheel() ||
+      isDriving ||
+      isBiking ||
+      playerBusRole !== 'none' ||
+      isRoasting ||
+      isFishing ||
+      playerSpinnerSeatIndex >= 0 ||
+      playerSwingSeatIndex >= 0 ||
+      playerSeesawSeatIndex >= 0 ||
+      playerPlazaBenchSeatIndex >= 0
+    ) {
+      return;
+    }
+
+    let bIdx = village.balloonField.findNearestBoardableBalloon(
+      actor.doll.root.position,
+      (idx) => findFreeSeatInBalloon(idx) >= 0
+    );
+    if (bIdx < 0) {
+      // No docked balloon with free seat right now — recall the nearest balloon so it lands promptly!
+      const nearestIdx = village.balloonField.findNearestBalloon(actor.doll.root.position);
+      village.balloonField.balloons[nearestIdx]?.requestDescend();
+      actor.dialogueCloud.showTemporaryLine(t().balloon.waitPadPrompt, 2.5);
+      updateBalloonHudText();
+      return;
+    }
+
+    const seatIdx = findFreeSeatInBalloon(bIdx);
+    if (seatIdx < 0) return;
+
+    cancelRabbitSnackEat(actor);
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.flyTimer = 0;
+    actor.isOnHotAirBalloon = true;
+    balloonRiders.set(actor, {
+      balloonIndex: bIdx,
+      seatIndex: seatIdx === 0 ? 0 : 1,
+      phase: 'riding',
+      rideTimer: 0,
+      chatterTimer: 7 + Math.random() * 5,
+      isAuto: false,
+    });
+    syncBalloonOccupancies();
+    actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.boardLines), 3.0);
+    updateBalloonHudText();
+  }
+
+  function exitHotAirBalloonAsPlayer(): void {
+    const actor = rabbits[activeIndex];
+    const st = balloonRiders.get(actor);
+    if (!st || st.phase !== 'riding') return;
+    const b = village.balloonField.balloons[st.balloonIndex];
+    const alt = b ? b.getAltitude() : 0;
+
+    balloonRiders.delete(actor);
+    actor.isOnHotAirBalloon = false;
+    syncBalloonOccupancies();
+
+    if (b && alt <= 1.6) {
+      actor.doll.root.position.copy(b.exitSpot);
+      actor.doll.root.rotation.set(0, Math.PI, 0);
+      actor.velocity.set(0, 0, 0);
+      actor.knockVelocity.set(0, 0, 0);
+      actor.verticalVelocity = 2.6;
+      actor.isGrounded = false;
+    } else {
+      // Joyful mid-air sky leap out of the basket!
+      const leapVx = -3.8;
+      const leapVz = -3.6;
+      actor.doll.root.rotation.set(0, Math.atan2(leapVx, leapVz), 0);
+      actor.velocity.set(0, 0, 0);
+      actor.knockVelocity.set(leapVx, 0, leapVz);
+      actor.verticalVelocity = 6.8;
+      actor.isGrounded = false;
+      actor.flyTimer = 0;
+    }
+    actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.exitLines), 2.8);
+    updateBalloonHudText();
+  }
+
+  function toggleHotAirBalloon(): void {
+    if (isPlayerOnHotAirBalloon()) {
+      exitHotAirBalloonAsPlayer();
+    } else if (nearBalloonField) {
+      enterHotAirBalloonAsPlayer();
+    }
+  }
+
+  function toggleBalloonFlight(): void {
+    if (!isPlayerOnHotAirBalloon() && !nearBalloonField) return;
+    const activeActor = rabbits[activeIndex];
+    const st = balloonRiders.get(activeActor);
+    const targetBalloon =
+      st && st.phase === 'riding'
+        ? village.balloonField.balloons[st.balloonIndex]
+        : village.balloonField.balloons[
+            village.balloonField.findNearestBalloon(activeActor.doll.root.position)
+          ];
+    if (!targetBalloon) return;
+    const newPhase = targetBalloon.toggleFlight();
+    if (newPhase === 'ascending') {
+      activeActor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.launchLines), 3.0);
+    }
+    updateBalloonHudText();
+  }
+
+  function callRabbitsToBalloons(): void {
+    if (!isPlayerOnHotAirBalloon() && !nearBalloonField) return;
+    const activeActor = rabbits[activeIndex];
+    const maxTotalSeats = village.balloonField.balloons.length * 2;
+    const freeSlots = maxTotalSeats - balloonRiders.size;
+    if (freeSlots <= 0) {
+      updateBalloonHudText();
+      return;
+    }
+
+    const candidates = rabbits
+      .filter(
+        (r) =>
+          r !== activeActor &&
+          !balloonRiders.has(r) &&
+          !r.isOnFerrisWheel &&
+          !r.isOnBus &&
+          !r.isNpcDriving &&
+          !r.isNpcBiking &&
+          r.indoorRoom === null &&
+          !r.inRingMatch &&
+          r.knockedDownTimer <= 0
+      )
+      .sort(
+        (a, b) =>
+          a.doll.root.position.distanceToSquared(village.balloonField.center) -
+          b.doll.root.position.distanceToSquared(village.balloonField.center)
+      )
+      .slice(0, freeSlots);
+
+    for (const actor of candidates) {
+      let assignedBalloon = -1;
+      let assignedSeat: 0 | 1 | -1 = -1;
+      for (let bi = 0; bi < village.balloonField.balloons.length; bi++) {
+        const s = findFreeSeatInBalloon(bi);
+        if (s >= 0) {
+          assignedBalloon = bi;
+          assignedSeat = s;
+          break;
+        }
+      }
+      if (assignedBalloon < 0 || assignedSeat < 0) break;
+
+      detachNpcForPhoto(actor);
+      cancelNpcBbq(actor);
+      cancelNpcPark(actor);
+      cancelNpcPond(actor);
+      cancelNpcMulledWine(actor);
+      cancelNpcClothingStall(actor);
+      if (actor.interactionMode !== 'none' || actor.inRingMatch) {
+        clearInteraction(actor, false);
+      }
+      actor.chapelDutyActive = false;
+      actor.flyTimer = 0;
+      actor.pauseTimer = 0;
+      actor.velocity.set(0, 0, 0);
+      actor.verticalVelocity = 0;
+      actor.isOnHotAirBalloon = true;
+
+      // Recall that balloon if it's currently up in the air so the bunny can board it!
+      village.balloonField.balloons[assignedBalloon].requestDescend();
+
+      balloonRiders.set(actor, {
+        balloonIndex: assignedBalloon,
+        seatIndex: assignedSeat === 0 ? 0 : 1,
+        phase: 'walking',
+        rideTimer: 26 + Math.random() * 14,
+        chatterTimer: 6 + Math.random() * 6,
+        isAuto: false,
+      });
+      actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.callLines), 3.0);
+    }
+    updateBalloonHudText();
+  }
+
+  function recallAndUnloadBalloons(): void {
+    village.balloonField.recallAllBalloons();
+    const activeActor = rabbits[activeIndex];
+    for (const [actor, st] of Array.from(balloonRiders.entries())) {
+      if (actor === activeActor) continue;
+      if (st.phase === 'walking') {
+        detachNpcFromHotAirBalloon(actor, false);
+      } else {
+        st.rideTimer = 0;
+      }
+    }
+    updateBalloonHudText();
+  }
+
+  function updateHotAirBalloonRiders(dt: number, elapsed: number): void {
+    const activeActor = rabbits[activeIndex];
+
+    // Occasional autonomous NPC visitor taking a scenic balloon ride (max 2 auto riders)
+    balloonAutoRiderCooldown -= dt;
+    if (balloonAutoRiderCooldown <= 0) {
+      balloonAutoRiderCooldown = 18 + Math.random() * 14;
+      let autoCount = 0;
+      for (const st of balloonRiders.values()) {
+        if (st.isAuto) autoCount++;
+      }
+      if (autoCount < 2) {
+        const boardableIdx = village.balloonField.findNearestBoardableBalloon(
+          village.balloonField.center,
+          (idx) => findFreeSeatInBalloon(idx) >= 0
+        );
+        if (boardableIdx >= 0) {
+          const seatIdx = findFreeSeatInBalloon(boardableIdx);
+          const candidate = rabbits.find(
+            (r) =>
+              r !== activeActor &&
+              !balloonRiders.has(r) &&
+              !r.isOnFerrisWheel &&
+              !r.isOnBus &&
+              !r.isNpcDriving &&
+              !r.isNpcBiking &&
+              r.indoorRoom === null &&
+              !r.inRingMatch &&
+              r.interactionMode === 'none' &&
+              r.knockedDownTimer <= 0 &&
+              r.doll.root.position.distanceToSquared(village.balloonField.center) < 38 * 38
+          );
+          if (candidate && seatIdx >= 0) {
+            candidate.isOnHotAirBalloon = true;
+            balloonRiders.set(candidate, {
+              balloonIndex: boardableIdx,
+              seatIndex: seatIdx === 0 ? 0 : 1,
+              phase: 'walking',
+              rideTimer: 22 + Math.random() * 12,
+              chatterTimer: 7 + Math.random() * 6,
+              isAuto: true,
+            });
+          }
+        }
+      }
+    }
+
+    for (const [actor, st] of Array.from(balloonRiders.entries())) {
+      if (actor === activeActor) continue;
+      const b = village.balloonField.balloons[st.balloonIndex];
+      if (!b) {
+        detachNpcFromHotAirBalloon(actor, false);
+        continue;
+      }
+
+      if (st.phase === 'walking') {
+        const dist = Math.hypot(
+          actor.doll.root.position.x - b.boardingSpot.x,
+          actor.doll.root.position.z - b.boardingSpot.z
+        );
+        if (dist > 1.05) {
+          stepRabbitTowardTarget(
+            actor,
+            b.boardingSpot.x,
+            b.boardingSpot.z,
+            5.0,
+            dt,
+            7.0,
+            village.colliders
+          );
+          actor.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: Math.hypot(actor.velocity.x, actor.velocity.z),
+            maxSpeed: 5.0,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+          });
+        } else if (b.isBoardable()) {
+          st.phase = 'riding';
+          actor.velocity.set(0, 0, 0);
+          actor.verticalVelocity = 0;
+          actor.isGrounded = true;
+          syncBalloonOccupancies();
+          actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.boardLines), 2.8);
+          updateBalloonHudText();
+        } else {
+          // Wait politely on the pad while the balloon descends
+          actor.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+          });
+        }
+      } else {
+        // Riding inside the basket
+        st.rideTimer -= dt;
+        if (st.rideTimer <= 0 && b.getPhase() === 'cruising') {
+          b.requestDescend();
+        }
+        if (st.rideTimer <= 0 && b.isBoardable() && b.getPhase() === 'docked') {
+          detachNpcFromHotAirBalloon(actor, true);
+          actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.exitLines), 2.6);
+          updateBalloonHudText();
+        }
+      }
+    }
+  }
+
+  function syncBalloonRidersToBaskets(dt: number, elapsed: number): void {
+    if (balloonRiders.size === 0) return;
+    village.balloonField.updateMatrixWorld();
+
+    for (const [actor, st] of balloonRiders.entries()) {
+      if (st.phase !== 'riding') continue;
+      const b = village.balloonField.balloons[st.balloonIndex];
+      if (!b) continue;
+      const seat = b.seats[st.seatIndex];
+      seat.getWorldPosition(balloonSeatWorldPos);
+      seat.getWorldQuaternion(balloonSeatWorldQuat);
+      balloonSeatEuler.setFromQuaternion(balloonSeatWorldQuat, 'YXZ');
+
+      actor.doll.root.position.copy(balloonSeatWorldPos);
+      actor.doll.root.rotation.set(0, balloonSeatEuler.y, 0);
+      actor.velocity.set(0, 0, 0);
+      actor.verticalVelocity = 0;
+      actor.isGrounded = true;
+      actor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 0,
+        maxSpeed: 4.5,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+      });
+
+      // Occasional joyful sky chatter while cruising high!
+      if (b.getAltitude() > 7.0) {
+        st.chatterTimer -= dt;
+        if (st.chatterTimer <= 0) {
+          st.chatterTimer = 11 + Math.random() * 8;
+          actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.cruiseLines), 3.4);
+        }
+      }
+    }
+  }
+
+  balloonToggleBtn.addEventListener('click', toggleHotAirBalloon);
+  balloonFlightBtn.addEventListener('click', toggleBalloonFlight);
+  balloonBoardAllBtn.addEventListener('click', callRabbitsToBalloons);
+  balloonUnloadBtn.addEventListener('click', recallAndUnloadBalloons);
+
   function getAvailableBbqFoods(rabbitId: string): BbqFoodId[] {
     return inventory.getItemCount(rabbitId, 'food_fish_pond') > 0
       ? ['fish', ...STANDARD_BBQ_FOODS]
@@ -6285,6 +6805,7 @@ function init(): void {
     updateBikeHudText();
     updateBusHudText();
     updateFerrisHudText();
+    updateBalloonHudText();
     updateDojoRaidHudText();
     if (dojoRaidEvent.isActive()) {
       syncDojoRaidOverlay();
@@ -6409,6 +6930,7 @@ function init(): void {
     updateBikeHudText();
     updateBusHudText();
     updateFerrisHudText();
+    updateBalloonHudText();
     updateDojoRaidHudText();
     if (dojoRaidEvent.isActive()) {
       syncDojoRaidOverlay();
@@ -9534,6 +10056,7 @@ function init(): void {
     updateBikeHudText();
     updateBusHudText();
     updateFerrisHudText();
+    updateBalloonHudText();
     updateDojoRaidHudText();
     if (dojoRaidEvent.isActive()) {
       syncDojoRaidOverlay();
@@ -9838,6 +10361,8 @@ function init(): void {
         togglePlazaBench();
       } else if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
         toggleFerrisWheel();
+      } else if (isPlayerOnHotAirBalloon() || nearBalloonField) {
+        toggleHotAirBalloon();
       } else if (nearBoxingRingRaid) {
         startDojoRaid();
       } else if (nearWeddingPhoto) {
@@ -9864,6 +10389,8 @@ function init(): void {
         inviteBunnyToMulledWine();
       } else if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
         callAllRabbitsToFerrisWheel();
+      } else if (isPlayerOnHotAirBalloon() || nearBalloonField) {
+        callRabbitsToBalloons();
       }
     } else if (e.code === 'KeyR' && !e.repeat) {
       if (playerBusRole !== 'none' || nearBus) {
@@ -9879,6 +10406,8 @@ function init(): void {
         pumpSeesaw();
       } else if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
         cycleFerrisSpeed();
+      } else if (isPlayerOnHotAirBalloon() || nearBalloonField) {
+        toggleBalloonFlight();
       }
     } else if (e.code === 'Space' && !e.repeat && playerSeesawSeatIndex >= 0) {
       e.preventDefault();
@@ -12104,8 +12633,13 @@ function init(): void {
         justLanded: false,
         sitting: true,
       });
-    } else if (isPlayerOnFerrisWheel() || isPlayerInProposalGroundWait() || dojoRaidEvent.isActive()) {
-      // Riding smoothly inside a London Eye glass capsule or participating in a story cutscene
+    } else if (
+      isPlayerOnFerrisWheel() ||
+      isPlayerOnHotAirBalloon() ||
+      isPlayerInProposalGroundWait() ||
+      dojoRaidEvent.isActive()
+    ) {
+      // Riding smoothly inside a London Eye glass capsule, hot air balloon basket, or participating in a story cutscene
     } else if (isDriving) {
       activeActor.doll.updateAnimation({
         dt,
@@ -12364,7 +12898,8 @@ function init(): void {
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
       playerPlazaBenchSeatIndex >= 0 ||
-      isPlayerOnFerrisWheel();
+      isPlayerOnFerrisWheel() ||
+      isPlayerOnHotAirBalloon();
 
     // Bus proximity prompt
     const distToBus = Math.hypot(
@@ -12783,6 +13318,41 @@ function init(): void {
       updateFerrisHudText();
     }
     ferrisPromptEl.classList.toggle('hidden', !showFerrisPrompt);
+
+    // Hot Air Balloon Field ("兔兔熱氣球場") proximity — board/exit, ignite/descend, or invite bunnies!
+    const distToBalloonField = Math.hypot(
+      activePos.x - village.balloonField.center.x,
+      activePos.z - village.balloonField.center.z
+    );
+    const prevNearBalloon = nearBalloonField;
+    const playerOnBalloon = isPlayerOnHotAirBalloon();
+    nearBalloonField =
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !isRoasting &&
+      !isFishing &&
+      playerSlidePhase === 'none' &&
+      !onPlaygroundRide &&
+      playerSpinnerKnockedTimer <= 0 &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq &&
+      !nearPond &&
+      !nearSpinner &&
+      !nearSwing &&
+      !nearFerrisWheel &&
+      distToBalloonField < 13.5;
+    const showBalloonPrompt =
+      !isWeddingPhotoActive && !isTalking && (playerOnBalloon || nearBalloonField);
+    if (nearBalloonField !== prevNearBalloon) {
+      updateBalloonHudText();
+    }
+    balloonPromptEl.classList.toggle('hidden', !showBalloonPrompt);
 
     // Outdoor Boxing Ring (擂台) "有人踢館" cinematic story button proximity
     const distToBoxingRing = Math.hypot(
@@ -13224,6 +13794,8 @@ function init(): void {
           // Animated & escorted by ChiefLectureEvent outdoors
         } else if (actor.isOnFerrisWheel) {
           // Managed by London Eye queue & capsule sync
+        } else if (actor.isOnHotAirBalloon) {
+          // Managed by Hot Air Balloon Field boarding & basket sync
         } else {
           updateAutonomousRabbit(
             actor,
@@ -13533,9 +14105,11 @@ function init(): void {
 
     updateNpcPlaygroundAi(dt);
     updateFerrisWheelQueueAndBoarding(dt, elapsed);
+    updateHotAirBalloonRiders(dt, elapsed);
 
     village.update(dt, elapsed, focusPos);
     syncFerrisRidersToCapsules(dt, elapsed);
+    syncBalloonRidersToBaskets(dt, elapsed);
 
     // Keep seated spinner riders synced tightly after village.update advances the disk rotation
     if (playerSpinnerSeatIndex >= 0) {
@@ -13721,6 +14295,15 @@ function init(): void {
       if (ferrisHudRefreshTimer <= 0) {
         ferrisHudRefreshTimer = 0.2;
         updateFerrisHudText();
+      }
+    }
+
+    // Refresh Hot Air Balloon HUD (altitude & flight phase) while visible
+    if (showBalloonPrompt) {
+      balloonHudRefreshTimer -= dt;
+      if (balloonHudRefreshTimer <= 0) {
+        balloonHudRefreshTimer = 0.2;
+        updateBalloonHudText();
       }
     }
 

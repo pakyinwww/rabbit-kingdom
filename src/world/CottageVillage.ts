@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  BALLOON_FIELD_CENTER,
   BUILDING_256_CENTER,
   getPathFactor,
   getRingRoadDistance,
@@ -24,10 +25,14 @@ import {
   type FerrisSpeedMode,
   type LondonEyeController,
 } from './LondonEyeWheel';
+import {
+  buildHotAirBalloonField,
+  type HotAirBalloonFieldController,
+} from './HotAirBalloonField';
 import { createFabricMaterial, IS_MOBILE } from '../config/performance';
 
-export { PARKING_LOT_CENTER, LONDON_EYE_CENTER };
-export type { FerrisSpeedMode, LondonEyeController };
+export { PARKING_LOT_CENTER, LONDON_EYE_CENTER, BALLOON_FIELD_CENTER };
+export type { FerrisSpeedMode, LondonEyeController, HotAirBalloonFieldController };
 export const CHRISTMAS_STALL = {
   x: -9.5,
   z: 28.0,
@@ -517,6 +522,7 @@ export interface VillageWorld {
   setRabbitHomeOccupied: (rabbitId: string, occupied: boolean) => void;
   parkingSpots: VillageParkingSpots;
   londonEye: LondonEyeController;
+  balloonField: HotAirBalloonFieldController;
   breakLampPost: (id: number, hitDirX: number, hitDirZ: number, impactSpeed?: number) => boolean;
   startRepairLampPost: (id: number) => boolean;
   setLampRepairProgress: (id: number, progress: number) => void;
@@ -1106,8 +1112,8 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     root.add(cottageGroup);
     colliders.push({ x: c.x, z: c.z, radius: 3.85, height: 5.4 });
 
-    // Record world-space doorstep right in front of the cottage door
-    const doorOffset = new THREE.Vector3(0, 0, 3.6).applyAxisAngle(
+    // Record world-space doorstep cleanly outside the cottage collider (3.85 + 0.53 clearance)
+    const doorOffset = new THREE.Vector3(0, 0, 4.5).applyAxisAngle(
       new THREE.Vector3(0, 1, 0),
       c.rotY
     );
@@ -1250,6 +1256,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   const parkingSpots = buildParkingLot(root, colliders, lampGlowMats);
   buildApartment256(root, colliders, cottageDoors);
   const londonEye = buildLondonEyeWheel(root, colliders);
+  const balloonField = buildHotAirBalloonField(root, colliders);
   const rabbitHomes = buildRabbitHomesExterior(root, colliders, cottageDoors);
   const uniqueRabbitHomes = Array.from(new Set(rabbitHomes.values()));
 
@@ -1439,6 +1446,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     },
     parkingSpots,
     londonEye,
+    balloonField,
     breakLampPost(id: number, hitDirX: number, hitDirZ: number, impactSpeed = 6): boolean {
       const rec = lampPosts[id];
       if (!rec || rec.state !== 'intact') return false;
@@ -1612,6 +1620,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       park.update(dt, elapsed);
       christmasStall.update(dt);
       londonEye.update(dt, elapsed, Math.max(0, currentLampFactor));
+      balloonField.update(dt, elapsed, Math.max(0, currentLampFactor));
       // Gentle shimmering pond water, bobbing lily pads & swimming duckies
       if (pondWaterMesh) {
         pondWaterMesh.position.y = -0.14 + Math.sin(elapsed * 1.8) * 0.018;
@@ -3659,6 +3668,11 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
       Math.abs(z - LONDON_EYE_CENTER.z) < LONDON_EYE_CENTER.halfDepth + 4.0
     )
       continue;
+    if (
+      Math.abs(x - BALLOON_FIELD_CENTER.x) < BALLOON_FIELD_CENTER.halfWidth + 4.0 &&
+      Math.abs(z - BALLOON_FIELD_CENTER.z) < BALLOON_FIELD_CENTER.halfDepth + 4.0
+    )
+      continue;
     if (RABBIT_HOME_SPECS.some((h) => Math.hypot(x - h.x, z - h.z) < 7.8)) continue;
 
     const y = getTerrainHeight(x, z) - 0.1;
@@ -3769,6 +3783,11 @@ function buildMeadowFlora(
     if (
       Math.abs(cx - LONDON_EYE_CENTER.x) < LONDON_EYE_CENTER.halfWidth + 3.2 &&
       Math.abs(cz - LONDON_EYE_CENTER.z) < LONDON_EYE_CENTER.halfDepth + 3.2
+    )
+      continue;
+    if (
+      Math.abs(cx - BALLOON_FIELD_CENTER.x) < BALLOON_FIELD_CENTER.halfWidth + 3.2 &&
+      Math.abs(cz - BALLOON_FIELD_CENTER.z) < BALLOON_FIELD_CENTER.halfDepth + 3.2
     )
       continue;
     let blocked = false;
@@ -5864,6 +5883,11 @@ function buildRingRoad(
     if (
       Math.abs(p.x - LONDON_EYE_CENTER.x) < LONDON_EYE_CENTER.halfWidth + 2.2 &&
       Math.abs(p.z - LONDON_EYE_CENTER.z) < LONDON_EYE_CENTER.halfDepth + 2.6
+    )
+      continue;
+    if (
+      Math.abs(p.x - BALLOON_FIELD_CENTER.x) < BALLOON_FIELD_CENTER.halfWidth + 2.2 &&
+      Math.abs(p.z - BALLOON_FIELD_CENTER.z) < BALLOON_FIELD_CENTER.halfDepth + 2.6
     )
       continue;
 
