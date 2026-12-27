@@ -6,8 +6,10 @@ import { DialogueCloud } from './DialogueCloud';
 export type FounderWangPose =
   | 'idle'
   | 'walk'
+  | 'holdHandWalk'
   | 'fenceVault'
   | 'boardHop'
+  | 'kissed'
   | 'surrounded'
   | 'kicked'
   | 'wave'
@@ -1232,7 +1234,13 @@ export class FounderWangDoll {
         leftLegX = -0.22 * bounce;
         rightLegX = -0.22 * bounce;
       }
-    } else if (pose === 'walk' || pose === 'leave' || pose === 'treadmillWalk' || pose === 'treadmillSprint') {
+    } else if (
+      pose === 'walk' ||
+      pose === 'holdHandWalk' ||
+      pose === 'leave' ||
+      pose === 'treadmillWalk' ||
+      pose === 'treadmillSprint'
+    ) {
       const isTurbo = pose === 'treadmillSprint';
       const rate = isTurbo
         ? 22.0
@@ -1254,6 +1262,14 @@ export class FounderWangDoll {
         rightArmZ = -0.72;
         headRotX = -0.14;
         headRotZ = swing * 0.14;
+      } else if (pose === 'holdHandWalk') {
+        // Walking side-by-side holding 梁敏嬋's hand with his left arm (he walks on the right side)
+        leftArmX = -0.34 + swing * 0.12;
+        leftArmZ = 0.34;
+        rightArmX = swing * 0.36;
+        rightArmZ = -0.18;
+        headRotY = 0.18 + Math.sin(elapsed * 1.4) * 0.14;
+        headRotZ = 0.04;
       } else {
         leftArmX = pose === 'treadmillWalk' ? -0.35 - swing * 0.42 : -swing * 0.45;
         rightArmX = pose === 'treadmillWalk' ? -0.35 + swing * 0.42 : swing * 0.45;
@@ -1370,6 +1386,19 @@ export class FounderWangDoll {
       rightArmZ = -0.14 + stirCos * 0.22;
       leftArmX = -1.12 + Math.sin(elapsed * 11.5) * 0.16;
       leftArmZ = 0.28 + Math.sin(elapsed * 5.2) * 0.12;
+    } else if (pose === 'kissed') {
+      // Happily flustered & melting with joy as 梁敏嬋 kisses him!
+      const blushBounce = Math.abs(Math.sin(elapsed * 5.6));
+      bodyY = 1.02 + blushBounce * 0.045;
+      bodyRotX = -0.05;
+      bodyRotZ = Math.sin(elapsed * 4.0) * 0.05;
+      headRotX = 0.08;
+      headRotZ = -0.14 + Math.sin(elapsed * 4.8) * 0.05;
+      // Right hand bashfully touching his kissed cheek, left arm lifted happily!
+      rightArmX = -1.65;
+      rightArmZ = 0.34;
+      leftArmX = -0.85 + Math.sin(elapsed * 6.0) * 0.16;
+      leftArmZ = 0.42;
     } else if (pose === 'surrounded') {
       // Looking around amused & dizzy as all the rabbits circle around him!
       const bob = Math.sin(elapsed * 5.2);

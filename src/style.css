@@ -4891,7 +4891,7 @@ body,
 .balloon-cinema-caption {
   position: fixed;
   left: 50%;
-  bottom: calc(min(10vh, 76px) + 18px);
+  bottom: max(calc(min(10vh, 76px) + 18px), 74px);
   transform: translateX(-50%);
   z-index: 46;
   pointer-events: none;
@@ -4930,4 +4930,231 @@ body,
   line-height: 1.45;
   color: #fffaf2;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* --- Balloon Auto-View Mode (L): Clean screen, top-left Dialogue Log, bottom-center L exit pill, keep 2D clouds --- */
+#app.balloon-auto-cam .hud-top,
+#app.balloon-auto-cam .prompt-stack,
+#app.balloon-auto-cam .hud-controls,
+#app.balloon-auto-cam .desktop-zoom-bar,
+#app.balloon-auto-cam .mobile-controls {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.28s ease;
+}
+
+#app.balloon-auto-cam .dialogue-log {
+  display: flex !important;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  left: calc(16px + env(safe-area-inset-left, 0px));
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  width: clamp(230px, 24vw, 310px);
+  max-height: clamp(135px, 32vh, 230px);
+  z-index: 48;
+  opacity: 0.92 !important;
+  pointer-events: auto !important;
+}
+
+.balloon-auto-exit-btn {
+  position: fixed;
+  left: 50%;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 49;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  background: rgba(24, 20, 38, 0.78);
+  color: #fffaf2;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  box-shadow: 0 8px 24px rgba(10, 8, 22, 0.42);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  pointer-events: auto;
+  white-space: nowrap;
+  transition: transform 0.16s ease, background-color 0.16s ease, opacity 0.22s ease;
+}
+
+.balloon-auto-exit-btn:hover {
+  background: rgba(38, 32, 58, 0.9);
+  transform: translateX(-50%) translateY(-1px);
+}
+
+.balloon-auto-exit-btn:active {
+  transform: translateX(-50%) scale(0.97);
+}
+
+.balloon-auto-exit-btn.hidden {
+  display: none;
+}
+
+/* --- Balloon Auto-Camera 2D Fluffy Dialogue Clouds (Left / Right Couple Bubbles) --- */
+.balloon-cinema-clouds {
+  position: fixed;
+  left: clamp(18px, 3.6vw, 48px);
+  right: clamp(18px, 3.6vw, 48px);
+  bottom: clamp(148px, 22vh, 215px);
+  z-index: 44;
+  pointer-events: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+}
+
+.balloon-cloud-slot {
+  display: flex;
+  flex-direction: column;
+  max-width: min(330px, 42vw);
+  opacity: 0;
+  transform: translateY(10px) scale(0.88);
+  transition:
+    opacity 0.24s ease,
+    transform 0.3s cubic-bezier(0.22, 1.18, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.balloon-cloud-slot.left {
+  align-items: flex-start;
+  transform-origin: left bottom;
+}
+
+.balloon-cloud-slot.right {
+  align-items: flex-end;
+  transform-origin: right bottom;
+}
+
+.balloon-cloud-slot.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.balloon-cloud-bubble {
+  position: relative;
+  padding: 10px 18px 11px;
+  border-radius: 26px;
+  background: rgba(255, 253, 248, 0.96);
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 10px 26px rgba(84, 62, 46, 0.22),
+    0 2px 8px rgba(84, 62, 46, 0.1),
+    inset 0 -3px 0 rgba(242, 232, 218, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.balloon-cloud-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.balloon-cloud-slot.right .balloon-cloud-header {
+  justify-content: flex-end;
+}
+
+.balloon-cloud-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+}
+
+.balloon-cloud-name {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #8a6d5a;
+}
+
+.balloon-cloud-text {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.38;
+  color: #4b3a32;
+  word-break: break-word;
+}
+
+.balloon-cloud-slot.right .balloon-cloud-text {
+  text-align: right;
+}
+
+.balloon-cloud-tail {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.balloon-cloud-slot.left .balloon-cloud-tail {
+  margin-left: 24px;
+  align-items: flex-start;
+}
+
+.balloon-cloud-slot.right .balloon-cloud-tail {
+  margin-right: 24px;
+  align-items: flex-end;
+}
+
+.balloon-cloud-puff-lg {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: rgba(255, 253, 248, 0.96);
+  box-shadow: 0 3px 8px rgba(84, 62, 46, 0.16);
+}
+
+.balloon-cloud-puff-sm {
+  width: 7.5px;
+  height: 7.5px;
+  border-radius: 50%;
+  background: rgba(255, 253, 248, 0.95);
+  box-shadow: 0 2px 6px rgba(84, 62, 46, 0.14);
+}
+
+.balloon-cloud-slot.left .balloon-cloud-puff-sm {
+  margin-left: -4px;
+}
+
+.balloon-cloud-slot.right .balloon-cloud-puff-sm {
+  margin-right: -4px;
+}
+
+@media (max-width: 720px) {
+  .balloon-cinema-clouds {
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    bottom: calc(var(--mobile-controls-h, 154px) + 16px);
+    gap: 10px;
+  }
+
+  .balloon-cloud-slot {
+    max-width: 47%;
+  }
+
+  .balloon-cloud-bubble {
+    padding: 8px 13px 9px;
+    border-radius: 20px;
+  }
+
+  .balloon-cloud-name {
+    font-size: 10px;
+  }
+
+  .balloon-cloud-text {
+    font-size: 13px;
+  }
 }

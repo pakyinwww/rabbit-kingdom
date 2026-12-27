@@ -38,7 +38,9 @@ export type BalloonCouplePhase =
   | 'walkToBalloon'
   | 'boardingBalloon'
   | 'riding'
+  | 'disembarkingBalloon'
   | 'disembark'
+  | 'walkToIgloo'
   | 'wangLeave'
   | NightCoupleActivity;
 
@@ -244,12 +246,21 @@ export class BalloonCoupleManager {
   private readonly wangShopBrowseSpot: THREE.Vector3;
   private readonly wangShopApproachSpot: THREE.Vector3;
 
-  // 梁敏嬋 ground wandering state
+  // 梁敏嬋 ground waiting state (locked in the center until 王柏然 arrives, still turning & looking up)
   private wanderTarget = new THREE.Vector3();
   private wanderPauseTimer = 2.4;
   private wanderLineTimer = 4.5 + Math.random() * 3.5;
+  private centerLookYaw = Math.PI + BALLOON_FIELD_CENTER.rotY;
+  private centerLookTimer = 2.8;
   private leungMoveSpeed = 0;
   private wangMoveSpeed = 0;
+
+  // Hand-in-hand walk from Balloon Field to Aurora Glass Igloo after disembark kiss
+  private walkToIglooWaypoints: THREE.Vector3[] = [];
+  private walkToIglooBedIndex = -1;
+  private readonly walkPairAnchor = new THREE.Vector3();
+  private walkPairYaw = 0;
+  private iglooFromBalloonWalk = false;
 
   // Scolding / banter / firework romance choreography timers
   private pendingWangReplyTimer = -1;
@@ -269,7 +280,8 @@ export class BalloonCoupleManager {
   private readonly wangVaultStartPos = new THREE.Vector3();
   private readonly wangVaultEndPos = new THREE.Vector3();
   private wangVaultYaw = 0;
-  private disembarkFarewellSpoke = false;
+  private disembarkKissTriggered = false;
+  private rideSawFireworks = false;
 
   // Player "讚佢靚" (compliment her) reaction state
   private complimentReactTimer = 0;
@@ -306,6 +318,13 @@ export class BalloonCoupleManager {
   private readonly wangBoardStartPos = new THREE.Vector3();
   private leungBoardStartYaw = 0;
   private wangBoardStartYaw = 0;
+  private disembarkHopTimer = 0;
+  private readonly leungDisembarkStartPos = new THREE.Vector3();
+  private readonly wangDisembarkStartPos = new THREE.Vector3();
+  private readonly leungDisembarkEndPos = new THREE.Vector3();
+  private readonly wangDisembarkEndPos = new THREE.Vector3();
+  private leungDisembarkStartYaw = 0;
+  private wangDisembarkStartYaw = 0;
 
   private readonly tmpSeatPos = new THREE.Vector3();
   private readonly tmpBasketPos = new THREE.Vector3();
@@ -504,7 +523,9 @@ export class BalloonCoupleManager {
 
   /** Returns the balloon index the couple is currently riding, or -1 if not riding. */
   public getRidingBalloonIndex(): number {
-    return this.phase === 'riding' || this.phase === 'boardingBalloon'
+    return this.phase === 'riding' ||
+      this.phase === 'boardingBalloon' ||
+      this.phase === 'disembarkingBalloon'
       ? this.ridingBalloonIndex
       : -1;
   }
@@ -518,6 +539,7 @@ export class BalloonCoupleManager {
       !this.leung.root.visible ||
       this.phase === 'riding' ||
       this.phase === 'boardingBalloon' ||
+      this.phase === 'disembarkingBalloon' ||
       this.phase === 'morningAway' ||
       this.phase === 'nightBoating' ||
       this.phase === 'nightIgloo'
@@ -629,6 +651,7 @@ export class BalloonCoupleManager {
     if (
       this.phase === 'riding' ||
       this.phase === 'boardingBalloon' ||
+      this.phase === 'disembarkingBalloon' ||
       this.phase === 'nightBoating' ||
       this.phase === 'nightIgloo'
     ) {
@@ -825,6 +848,38 @@ export class BalloonCoupleManager {
     return waypoints;
   }
 
+  /**
+   * Builds a scenic hand-in-hand walking path from the Balloon Field out through the main
+   * wooden entrance arch and over to the chosen Aurora Glass Igloo (玻璃屋) doorway & interior!
+   */
+  private buildBalloonToIglooWaypoints(bedIndex: number): THREE.Vector3[] {
+    const waypoints: THREE.Vector3[] = [];
+    const pushXZ = (x: number, z: number) => {
+      waypoints.push(new THREE.Vector3(x, sampleFieldGroundY(x, z), z));
+    };
+
+    // 1. Walk along the central apron walkway out through the main Wooden Arch entrance (lz = -9.9)
+    const midPath = balloonFieldLocalToWorldXZ(0, -6.2);
+    const archGate = balloonFieldLocalToWorldXZ(0, -10.2);
+    const outsideArch = balloonFieldLocalToWorldXZ(0, -15.0);
+    // 2. Curve cleanly around the north-east outside of the balloon field fence toward the igloos
+    const outsideCorner = balloonFieldLocalToWorldXZ(13.0, -16.5);
+    pushXZ(midPath.x, midPath.z);
+    pushXZ(archGate.x, archGate.z);
+    pushXZ(outsideArch.x, outsideArch.z);
+    pushXZ(outsideCorner.x, outsideCorner.z);
+
+    // 3. Approach the chosen Aurora Glass Igloo vestibule doorway and step inside to the bed!
+    const spot = AURORA_IGLOO_SPOTS[bedIndex] ?? AURORA_IGLOO_SPOTS[0];
+    if (spot) {
+      const cos = Math.cos(spot.rotY);
+      const sin = Math.sin(spot.rotY);
+      pushXZ(spot.x + 6.8 * sin, spot.z + 6.8 * cos);
+      pushXZ(spot.x + 1.2 * sin, spot.z + 1.2 * cos);
+    }
+    return waypoints;
+  }
+
   /** Resets couple state cleanly and places 梁敏嬋 at the Hot Air Balloon Field. */
   private returnToBalloonField(isNightStart = false, isWangBusyExternally = false): void {
     this.clearPendingReply();
@@ -834,6 +889,13 @@ export class BalloonCoupleManager {
     this.complimentReactTimer = 0;
     this.scoldAnimTimer = 0;
     this.fireworkRomanceTimer = 0;
+    this.rideSawFireworks = false;
+    this.disembarkKissTriggered = false;
+    this.walkToIglooWaypoints = [];
+    this.walkToIglooBedIndex = -1;
+    this.iglooFromBalloonWalk = false;
+    this.centerLookYaw = Math.PI + BALLOON_FIELD_CENTER.rotY;
+    this.centerLookTimer = 2.8;
     this.targetBalloonIndex = -1;
     this.wangArriveWaypoints = [];
     this.wangFenceVaultPending = false;
@@ -935,6 +997,13 @@ export class BalloonCoupleManager {
     this.complimentReactTimer = 0;
     this.scoldAnimTimer = 0;
     this.fireworkRomanceTimer = 0;
+    this.rideSawFireworks = false;
+    this.disembarkKissTriggered = false;
+    this.walkToIglooWaypoints = [];
+    this.walkToIglooBedIndex = -1;
+    this.iglooFromBalloonWalk = false;
+    this.centerLookYaw = Math.PI + BALLOON_FIELD_CENTER.rotY;
+    this.centerLookTimer = 2.8;
     this.targetBalloonIndex = -1;
     this.wangArriveWaypoints = [];
     this.wangFenceVaultPending = false;
@@ -1000,6 +1069,13 @@ export class BalloonCoupleManager {
     this.complimentReactTimer = 0;
     this.scoldAnimTimer = 0;
     this.fireworkRomanceTimer = 0;
+    this.rideSawFireworks = false;
+    this.disembarkKissTriggered = false;
+    this.walkToIglooWaypoints = [];
+    this.walkToIglooBedIndex = -1;
+    this.iglooFromBalloonWalk = false;
+    this.centerLookYaw = Math.PI + BALLOON_FIELD_CENTER.rotY;
+    this.centerLookTimer = 2.8;
     this.targetBalloonIndex = -1;
     this.wangArriveWaypoints = [];
     this.wangFenceVaultPending = false;
@@ -1142,7 +1218,9 @@ export class BalloonCoupleManager {
         this.returnToBalloonField(false);
       }
     } else if (!isMorning && !isNight && (inMorningOnlyPhase || this.isNightCouplePhase())) {
-      this.returnToBalloonField(false);
+      if (!(this.phase === 'nightIgloo' && this.iglooFromBalloonWalk)) {
+        this.returnToBalloonField(false);
+      }
     }
 
     this.wasNight = isNight;
@@ -1240,6 +1318,9 @@ export class BalloonCoupleManager {
       const isNearby = distToPlayer <= 34.0 || distToFireworks <= 72.0;
       if (isNearby) {
         this.scoldAnimTimer = 0;
+        if (this.phase === 'riding') {
+          this.rideSawFireworks = true;
+        }
         if (this.fireworkSweetCooldown <= 0) {
           const pair = pickRandom(tr.fireworkSweetPairs);
           this.clearPendingReply();
@@ -1248,8 +1329,8 @@ export class BalloonCoupleManager {
           this.pendingLeungReplyText = pair.leung;
           this.fireworkRomanceTimer = 5.4;
           this.fireworkSweetCooldown = 6.2;
-          // Push back regular mid-air scold chatter so romance isn't interrupted
-          this.rideChatterTimer = Math.max(this.rideChatterTimer, 7.5);
+          // Push back regular mid-air chatter so romance isn't interrupted
+          this.rideChatterTimer = Math.max(this.rideChatterTimer, 7.2);
         }
       }
     }
@@ -1359,34 +1440,24 @@ export class BalloonCoupleManager {
         }
       }
     } else if (this.phase === 'wanderWait') {
-      // 梁敏嬋 wanders around the hot air balloon field waiting for balloons!
-      if (this.wanderPauseTimer > 0) {
-        this.wanderPauseTimer -= dt;
-        leungPose = 'waitLookUp';
-        // Gently turn toward the balloon field center / sky while waiting
-        const lookX = this.balloonField.center.x - this.leung.root.position.x;
-        const lookZ = this.balloonField.center.z - this.leung.root.position.z;
-        if (Math.hypot(lookX, lookZ) > 0.6) {
-          lerpYaw(this.leung.root, Math.atan2(lookX, lookZ), 3.0, dt);
-        }
-        if (this.wanderPauseTimer <= 0) {
-          this.pickNextWanderTarget();
-        }
-      } else {
-        const res = this.moveToward(
-          this.leung.root,
-          this.wanderTarget.x,
-          this.wanderTarget.z,
-          1.85,
-          0.35,
-          dt
-        );
-        this.leungMoveSpeed = res.actualSpeed;
-        leungPose = res.arrived ? 'waitLookUp' : 'walk';
-        if (res.arrived) {
-          this.wanderPauseTimer = 3.6 + Math.random() * 3.4;
-        }
+      // Lock 梁敏嬋 right in the center of the Hot Air Balloon Field until 王柏然 arrives,
+      // while letting her smoothly turn different directions and look up eagerly at the sky/balloons!
+      const centerXZ = balloonFieldLocalToWorldXZ(0, 0);
+      this.leung.root.position.set(
+        centerXZ.x,
+        sampleFieldGroundY(centerXZ.x, centerXZ.z),
+        centerXZ.z
+      );
+      this.leungMoveSpeed = 0;
+      leungPose = 'waitLookUp';
+
+      this.centerLookTimer -= dt;
+      if (this.centerLookTimer <= 0) {
+        this.centerLookTimer = 3.2 + Math.random() * 2.6;
+        // Pick a fresh viewing direction around the balloon field & sky
+        this.centerLookYaw += (Math.random() < 0.5 ? -1 : 1) * (0.85 + Math.random() * 1.35);
       }
+      lerpYaw(this.leung.root, this.centerLookYaw, 2.4, dt);
 
       // Periodic waiting-for-balloon / grumbling-about-王柏然 dialogue clouds
       this.wanderLineTimer -= dt;
@@ -1679,6 +1750,8 @@ export class BalloonCoupleManager {
               this.phase = 'boardingBalloon';
               this.phaseTimer = 0;
               this.rideHasLiftedOff = false;
+              this.rideSawFireworks = false;
+              this.disembarkKissTriggered = false;
               this.rideChatterTimer = 6.5;
               this.rideAscendDelay = 2.6;
               this.applyCoupleBalloonFocus();
@@ -1735,28 +1808,43 @@ export class BalloonCoupleManager {
           }
         }
 
-        // Mid-air banter: 梁敏嬋 enjoys the view AND scolds 王柏然 up in the sky!
+        // Mid-air banter: after fireworks, 100% sweet love talk (情話); before fireworks, view + playful scolding!
         if (b.getAltitude() > 5.0) {
           this.rideChatterTimer -= dt;
           if (this.rideChatterTimer <= 0) {
-            this.rideChatterTimer = 8.5 + Math.random() * 3.5;
-            if (Math.random() < 0.68) {
-              const pair = pickRandom(tr.rideScoldPairs);
-              this.leung.dialogueCloud.showTemporaryLine(pair.leung, 4.0);
-              this.leung.triggerScoldBurst();
-              this.scoldAnimTimer = 3.8;
-              this.pendingWangReplyTimer = 2.3;
-              this.pendingWangReplyText = pair.wang;
+            if (this.rideSawFireworks) {
+              this.rideChatterTimer = 7.2 + Math.random() * 2.8;
+              const lovePool =
+                tr.postFireworkLovePairs.length > 0
+                  ? tr.postFireworkLovePairs
+                  : tr.fireworkSweetPairs;
+              const pair = pickRandom(lovePool);
+              this.clearPendingReply();
+              this.scoldAnimTimer = 0;
+              this.wang.dialogueCloud.showTemporaryLine(pair.wang, 4.0);
+              this.pendingLeungReplyTimer = 2.1;
+              this.pendingLeungReplyText = pair.leung;
+              this.fireworkRomanceTimer = 5.2;
             } else {
-              this.leung.dialogueCloud.showTemporaryLine(pickRandom(tr.rideHappyLines), 3.8);
+              this.rideChatterTimer = 8.5 + Math.random() * 3.5;
+              if (Math.random() < 0.68) {
+                const pair = pickRandom(tr.rideScoldPairs);
+                this.leung.dialogueCloud.showTemporaryLine(pair.leung, 4.0);
+                this.leung.triggerScoldBurst();
+                this.scoldAnimTimer = 3.8;
+                this.pendingWangReplyTimer = 2.3;
+                this.pendingWangReplyText = pair.wang;
+              } else {
+                this.leung.dialogueCloud.showTemporaryLine(pickRandom(tr.rideHappyLines), 3.8);
+              }
             }
           }
         }
 
-        leungPose = this.scoldAnimTimer > 0 ? 'rideScold' : 'rideHappy';
-        wangPose = this.scoldAnimTimer > 0 ? 'surrounded' : 'idle';
+        leungPose = !this.rideSawFireworks && this.scoldAnimTimer > 0 ? 'rideScold' : 'rideHappy';
+        wangPose = !this.rideSawFireworks && this.scoldAnimTimer > 0 ? 'surrounded' : 'idle';
 
-        // Ride the full scenic Ring Road loop and disembark once the balloon returns and docks!
+        // Ride the full scenic Ring Road loop and do a cute hop-out once the balloon returns and docks!
         if (b.getAltitude() > 5.0 || b.getPhase() === 'cruising') {
           this.rideHasLiftedOff = true;
         }
@@ -1768,49 +1856,241 @@ export class BalloonCoupleManager {
           const radLen = Math.hypot(radX, radZ) || 1;
           const tanX = -radZ / radLen;
           const tanZ = radX / radLen;
-          const lx = ex - tanX * 0.6;
-          const lz = ez - tanZ * 0.6;
-          const wx = ex + tanX * 0.6;
-          const wz = ez + tanZ * 0.6;
-          this.leung.root.position.set(lx, sampleFieldGroundY(lx, lz), lz);
-          this.wang.root.position.set(wx, sampleFieldGroundY(wx, wz), wz);
-          resolveBalloonPadExclusion(this.leung.root.position, 0.45);
-          resolveBalloonPadExclusion(this.wang.root.position, 0.45);
+          const lx = ex - tanX * 0.62;
+          const lz = ez - tanZ * 0.62;
+          const wx = ex + tanX * 0.62;
+          const wz = ez + tanZ * 0.62;
 
-          this.ridingBalloonIndex = -1;
-          this.leungSeatIndex = -1;
-          this.wangSeatIndex = -1;
-          this.phase = 'disembark';
+          this.leungDisembarkStartPos.copy(this.leung.root.position);
+          this.wangDisembarkStartPos.copy(this.wang.root.position);
+          this.leungDisembarkStartYaw = this.leung.root.rotation.y;
+          this.wangDisembarkStartYaw = this.wang.root.rotation.y;
+
+          this.leungDisembarkEndPos.set(lx, sampleFieldGroundY(lx, lz), lz);
+          this.wangDisembarkEndPos.set(wx, sampleFieldGroundY(wx, wz), wz);
+          resolveBalloonPadExclusion(this.leungDisembarkEndPos, 0.45);
+          resolveBalloonPadExclusion(this.wangDisembarkEndPos, 0.45);
+          this.leungDisembarkEndPos.y = sampleFieldGroundY(
+            this.leungDisembarkEndPos.x,
+            this.leungDisembarkEndPos.z
+          );
+          this.wangDisembarkEndPos.y = sampleFieldGroundY(
+            this.wangDisembarkEndPos.x,
+            this.wangDisembarkEndPos.z
+          );
+
+          this.disembarkHopTimer = 0;
+          this.phase = 'disembarkingBalloon';
           this.phaseTimer = 0;
-          this.applyCoupleBalloonFocus();
-          this.onOccupancyChanged();
-          this.scoldAnimTimer = 3.2;
-          this.disembarkFarewellSpoke = false;
+          this.scoldAnimTimer = 0;
           this.clearPendingReply();
-          this.leung.dialogueCloud.showTemporaryLine(pickRandom(tr.disembarkScoldLines), 3.8);
-          this.leung.triggerScoldBurst();
         }
       }
+    } else if (this.phase === 'disembarkingBalloon') {
+      // Staggered cute bouncy hop-out from the wicker basket onto the balloon field!
+      // 王柏然 hops out first so he lands ready to welcome 梁敏嬋, then 梁敏嬋 hops out right after!
+      this.disembarkHopTimer += dt;
+      const wangP = THREE.MathUtils.clamp(this.disembarkHopTimer / 0.94, 0, 1);
+      const leungP = THREE.MathUtils.clamp((this.disembarkHopTimer - 0.22) / 0.96, 0, 1);
+      wangPose = wangP < 1 ? 'boardHop' : 'idle';
+      wangActionProgress = wangP;
+      leungPose = this.disembarkHopTimer >= 0.22 && leungP < 1 ? 'boardHop' : 'rideHappy';
+      leungActionProgress = leungP;
+
+      if (this.disembarkHopTimer >= 1.22) {
+        this.leung.root.position.copy(this.leungDisembarkEndPos);
+        this.wang.root.position.copy(this.wangDisembarkEndPos);
+        this.ridingBalloonIndex = -1;
+        this.leungSeatIndex = -1;
+        this.wangSeatIndex = -1;
+        this.phase = 'disembark';
+        this.phaseTimer = 0;
+        this.applyCoupleBalloonFocus();
+        this.onOccupancyChanged();
+        this.scoldAnimTimer = 0;
+        this.disembarkKissTriggered = false;
+        this.clearPendingReply();
+      }
     } else if (this.phase === 'disembark') {
-      // One last cheeky scold on the ground, then 王柏然 waves goodbye!
+      // After hopping off the balloon, 梁敏嬋 steps close and gives her husband 王柏然 a sweet kiss!
       const faceWangYaw = Math.atan2(
         this.wang.root.position.x - this.leung.root.position.x,
         this.wang.root.position.z - this.leung.root.position.z
       );
-      lerpYaw(this.leung.root, faceWangYaw, 8.0, dt);
-      lerpYaw(this.wang.root, faceWangYaw + Math.PI, 8.0, dt);
+      lerpYaw(this.leung.root, faceWangYaw, 9.0, dt);
+      lerpYaw(this.wang.root, faceWangYaw + Math.PI, 9.0, dt);
 
-      leungPose = this.scoldAnimTimer > 0 ? 'scold' : 'idle';
-      wangPose = this.phaseTimer > 2.0 ? 'wave' : 'idle';
-
-      if (this.phaseTimer > 2.0 && !this.disembarkFarewellSpoke) {
-        this.disembarkFarewellSpoke = true;
-        this.wang.dialogueCloud.showTemporaryLine(pickRandom(tr.wangFarewellLines), 3.8);
+      if (this.phaseTimer < 0.85) {
+        // Beat 1: 梁敏嬋 steps happily right up beside 王柏然
+        const stepRes = this.moveToward(
+          this.leung.root,
+          this.wang.root.position.x,
+          this.wang.root.position.z,
+          2.0,
+          0.66,
+          dt
+        );
+        this.leungMoveSpeed = stepRes.actualSpeed;
+        leungPose = stepRes.arrived ? 'rideHappy' : 'walk';
+        wangPose = 'idle';
+      } else if (this.phaseTimer < 3.1) {
+        // Beat 2: Sweet kiss moment! 梁敏嬋 leans in on tiptoe to kiss 王柏然 with floating hearts!
+        if (!this.disembarkKissTriggered) {
+          this.disembarkKissTriggered = true;
+          this.leung.setHeartEyes(true);
+          this.leung.triggerKissHeartBurst();
+          const pair = pickRandom(tr.disembarkKissPairs);
+          this.leung.dialogueCloud.showTemporaryLine(pair.leung, 3.8);
+          this.pendingWangReplyTimer = 1.35;
+          this.pendingWangReplyText = pair.wang;
+          this.pendingWangReplyFlinch = false;
+        }
+        leungPose = 'kiss';
+        wangPose = 'kissed';
+      } else {
+        // Beat 3: Warm smile after the kiss, then hold hands out of the balloon field to the Aurora Glass Igloo!
+        if (!this.morningDiscountFrenzy && this.complimentReactTimer <= 0) {
+          this.leung.setHeartEyes(false);
+        }
+        leungPose = 'rideHappy';
+        wangPose = 'idle';
       }
 
-      if (this.phaseTimer >= 4.6) {
-        this.phase = 'wangLeave';
+      if (this.phaseTimer >= 3.6) {
+        if (!this.morningDiscountFrenzy && this.complimentReactTimer <= 0) {
+          this.leung.setHeartEyes(false);
+        }
+        if (this.auroraBeds.length > 0) {
+          const freeIndices = this.auroraBeds
+            .map((_, idx) => idx)
+            .filter((idx) => idx !== playerAuroraBedIndex);
+          const bedIdx = freeIndices.length > 0 ? pickRandom(freeIndices) : 0;
+          this.walkToIglooBedIndex = bedIdx;
+          this.walkToIglooWaypoints = this.buildBalloonToIglooWaypoints(bedIdx);
+          this.walkPairAnchor.set(
+            (this.leung.root.position.x + this.wang.root.position.x) * 0.5,
+            sampleFieldGroundY(
+              (this.leung.root.position.x + this.wang.root.position.x) * 0.5,
+              (this.leung.root.position.z + this.wang.root.position.z) * 0.5
+            ),
+            (this.leung.root.position.z + this.wang.root.position.z) * 0.5
+          );
+          const firstWp = this.walkToIglooWaypoints[0];
+          this.walkPairYaw = firstWp
+            ? Math.atan2(
+                firstWp.x - this.walkPairAnchor.x,
+                firstWp.z - this.walkPairAnchor.z
+              )
+            : this.leung.root.rotation.y;
+          this.phase = 'walkToIgloo';
+          this.phaseTimer = 0;
+          this.clearPendingReply();
+          const isEn = getLocale() === 'en';
+          this.wang.dialogueCloud.showTemporaryLine(
+            isEn
+              ? 'Hold my hand~ Let us stroll out to the Glass Igloo and watch the Northern Lights! 💑🌌'
+              : '拖實我隻手～一齊行出熱氣球場，去玻璃屋瞓喺床度睇北極光啦！💑🌌',
+            4.2
+          );
+          this.pendingLeungReplyTimer = 2.0;
+          this.pendingLeungReplyText = isEn
+            ? 'Okay hubby~ Walking hand in hand with you to the Glass Igloo is so cozy! 🥰✨'
+            : '好呀老公～拖住你隻手行去玻璃屋睇極光好浪漫呀！🥰✨';
+        } else {
+          this.phase = 'wangLeave';
+          this.phaseTimer = 0;
+        }
+      }
+    } else if (this.phase === 'walkToIgloo') {
+      // Holding hands side-by-side walking out of the Balloon Field all the way to the Aurora Glass Igloo!
+      this.leung.root.visible = true;
+      this.wang.root.visible = true;
+      const wp = this.walkToIglooWaypoints[0];
+      if (!wp || this.phaseTimer > 55.0) {
+        // Arrived inside the Aurora Glass Igloo — lie down together on the bed to watch the Northern Lights!
+        const bedIdx = this.walkToIglooBedIndex >= 0 ? this.walkToIglooBedIndex : 0;
+        this.walkToIglooWaypoints = [];
+        this.activeAuroraBedIndex = bedIdx;
+        this.iglooFromBalloonWalk = true;
+        this.lastNightActivity = 'nightIgloo';
+        this.phase = 'nightIgloo';
         this.phaseTimer = 0;
+        this.placeCoupleInAuroraIgloo(bedIdx);
+        this.nightActivityTimer = 40 + Math.random() * 12;
+        this.nightChatterTimer = 2.0;
+        leungPose = 'lieAurora';
+        wangPose = 'lieAurora';
+      } else {
+        const goalDx = wp.x - this.walkPairAnchor.x;
+        const goalDz = wp.z - this.walkPairAnchor.z;
+        const goalDist = Math.hypot(goalDx, goalDz);
+        const walkSpeed = 2.25;
+        // Steer around balloon pads only on the first couple of waypoints inside the field
+        const insideField = this.walkToIglooWaypoints.length >= 5;
+        let stepDirX = goalDx;
+        let stepDirZ = goalDz;
+        if (insideField) {
+          const steer = steerAroundBalloonPads(
+            this.walkPairAnchor.x,
+            this.walkPairAnchor.z,
+            wp.x,
+            wp.z,
+            0.75
+          );
+          stepDirX = steer.x - this.walkPairAnchor.x;
+          stepDirZ = steer.z - this.walkPairAnchor.z;
+        }
+        const dirLen = Math.hypot(stepDirX, stepDirZ) || 1;
+        const step = Math.min(goalDist, walkSpeed * dt);
+        this.walkPairAnchor.x += (stepDirX / dirLen) * step;
+        this.walkPairAnchor.z += (stepDirZ / dirLen) * step;
+        if (insideField) {
+          resolveBalloonPadExclusion(this.walkPairAnchor, 0.72);
+        }
+        this.walkPairAnchor.y = sampleFieldGroundY(
+          this.walkPairAnchor.x,
+          this.walkPairAnchor.z
+        );
+
+        const targetYaw = Math.atan2(stepDirX, stepDirZ);
+        let yawDiff = targetYaw - this.walkPairYaw;
+        while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+        while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+        this.walkPairYaw += yawDiff * (1 - Math.exp(-7.5 * dt));
+
+        // Left perpendicular of forward (sin(yaw), cos(yaw)) is (cos(yaw), -sin(yaw))
+        const leftX = Math.cos(this.walkPairYaw);
+        const leftZ = -Math.sin(this.walkPairYaw);
+        const halfGap = 0.31;
+        const lx = this.walkPairAnchor.x + leftX * halfGap;
+        const lz = this.walkPairAnchor.z + leftZ * halfGap;
+        const wx = this.walkPairAnchor.x - leftX * halfGap;
+        const wz = this.walkPairAnchor.z - leftZ * halfGap;
+
+        const blendK = 1 - Math.exp(-10.0 * dt);
+        this.leung.root.position.x = THREE.MathUtils.lerp(this.leung.root.position.x, lx, blendK);
+        this.leung.root.position.z = THREE.MathUtils.lerp(this.leung.root.position.z, lz, blendK);
+        this.leung.root.position.y = sampleFieldGroundY(
+          this.leung.root.position.x,
+          this.leung.root.position.z
+        );
+        this.wang.root.position.x = THREE.MathUtils.lerp(this.wang.root.position.x, wx, blendK);
+        this.wang.root.position.z = THREE.MathUtils.lerp(this.wang.root.position.z, wz, blendK);
+        this.wang.root.position.y = sampleFieldGroundY(
+          this.wang.root.position.x,
+          this.wang.root.position.z
+        );
+
+        lerpYaw(this.leung.root, this.walkPairYaw, 9.0, dt);
+        lerpYaw(this.wang.root, this.walkPairYaw, 9.0, dt);
+        this.leungMoveSpeed = walkSpeed;
+        this.wangMoveSpeed = walkSpeed;
+        leungPose = 'holdHandWalk';
+        wangPose = 'holdHandWalk';
+
+        if (Math.hypot(wp.x - this.walkPairAnchor.x, wp.z - this.walkPairAnchor.z) <= 0.75) {
+          this.walkToIglooWaypoints.shift();
+        }
       }
     } else if (this.phase === 'wangLeave') {
       // 王柏然 strolls back out of the balloon field waving goodbye; 梁敏嬋 resumes waiting!
@@ -1860,8 +2140,15 @@ export class BalloonCoupleManager {
       }
 
       this.nightActivityTimer -= dt;
-      if (this.nightActivityTimer <= 0 && isNight) {
-        this.enterRandomNightActivity(playerAuroraBedIndex);
+      if (this.nightActivityTimer <= 0) {
+        this.iglooFromBalloonWalk = false;
+        if (isNight) {
+          this.enterRandomNightActivity(playerAuroraBedIndex);
+        } else if (isMorning) {
+          this.enterRandomMorningActivity(false, isWangBusyExternally || isGlobalCinematic);
+        } else {
+          this.returnToBalloonField(false);
+        }
       }
     } else if (this.phase === 'nightBoating') {
       // Rowing together on the Big Lake under the starry night sky!
@@ -2018,6 +2305,7 @@ export class BalloonCoupleManager {
       this.phase !== 'riding' &&
       this.phase !== 'morningAway' &&
       this.phase !== 'walkToBalloon' &&
+      this.phase !== 'walkToIgloo' &&
       this.phase !== 'nightIgloo' &&
       this.phase !== 'nightBoating' &&
       !(this.phase === 'morningShopping' && this.morningShopSubPhase === 'leaving') &&
@@ -2040,7 +2328,9 @@ export class BalloonCoupleManager {
         actionProgress: leungActionProgress,
       });
       const leungDist =
-        this.phase === 'riding' || this.phase === 'boardingBalloon'
+        this.phase === 'riding' ||
+        this.phase === 'boardingBalloon' ||
+        this.phase === 'disembarkingBalloon'
           ? Math.hypot(
               this.leung.root.position.x - listenerPos.x,
               this.leung.root.position.z - listenerPos.z
@@ -2059,7 +2349,9 @@ export class BalloonCoupleManager {
         actionProgress: wangActionProgress,
       });
       const wangDist =
-        this.phase === 'riding' || this.phase === 'boardingBalloon'
+        this.phase === 'riding' ||
+        this.phase === 'boardingBalloon' ||
+        this.phase === 'disembarkingBalloon'
           ? Math.hypot(
               this.wang.root.position.x - listenerPos.x,
               this.wang.root.position.z - listenerPos.z
@@ -2075,13 +2367,75 @@ export class BalloonCoupleManager {
    */
   public syncToBalloonBasket(photoTarget?: THREE.Vector3): void {
     if (
-      (this.phase !== 'riding' && this.phase !== 'boardingBalloon') ||
+      (this.phase !== 'riding' &&
+        this.phase !== 'boardingBalloon' &&
+        this.phase !== 'disembarkingBalloon') ||
       this.ridingBalloonIndex < 0
     ) {
       return;
     }
     const b = this.balloonField.balloons[this.ridingBalloonIndex];
     if (!b) return;
+
+    if (this.phase === 'disembarkingBalloon') {
+      const placeHoppingOut = (
+        root: THREE.Group,
+        startPos: THREE.Vector3,
+        startYaw: number,
+        endPos: THREE.Vector3,
+        p: number,
+        arcHeight: number
+      ) => {
+        const toEndYaw = Math.atan2(endPos.x - startPos.x, endPos.z - startPos.z);
+        if (p <= 0) {
+          root.position.copy(startPos);
+          root.rotation.set(0, startYaw, 0);
+        } else if (p < 0.2) {
+          const u = p / 0.2;
+          root.position.set(startPos.x, startPos.y, startPos.z);
+          let diff = toEndYaw - startYaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          root.rotation.set(0, startYaw + diff * u, 0);
+        } else if (p < 0.8) {
+          const u = (p - 0.2) / 0.6;
+          const s = u * u * (3 - 2 * u);
+          const x = THREE.MathUtils.lerp(startPos.x, endPos.x, s);
+          const z = THREE.MathUtils.lerp(startPos.z, endPos.z, s);
+          const baseY = THREE.MathUtils.lerp(startPos.y, endPos.y, s);
+          const y = baseY + Math.sin(u * Math.PI) * arcHeight;
+          root.position.set(x, y, z);
+          // Playful 360° mid-air spin as they hop out over the wicker basket rim!
+          const spinYaw = toEndYaw + u * Math.PI * 2;
+          root.rotation.set(0, spinYaw, 0);
+        } else {
+          const u = (p - 0.8) / 0.2;
+          const bounceY = Math.sin(u * Math.PI) * 0.2;
+          root.position.set(endPos.x, endPos.y + bounceY, endPos.z);
+          root.rotation.set(0, toEndYaw, 0);
+        }
+      };
+
+      const wangP = THREE.MathUtils.clamp(this.disembarkHopTimer / 0.94, 0, 1);
+      const leungP = THREE.MathUtils.clamp((this.disembarkHopTimer - 0.22) / 0.96, 0, 1);
+      placeHoppingOut(
+        this.wang.root,
+        this.wangDisembarkStartPos,
+        this.wangDisembarkStartYaw,
+        this.wangDisembarkEndPos,
+        wangP,
+        1.88
+      );
+      placeHoppingOut(
+        this.leung.root,
+        this.leungDisembarkStartPos,
+        this.leungDisembarkStartYaw,
+        this.leungDisembarkEndPos,
+        leungP,
+        1.94
+      );
+      return;
+    }
 
     if (this.phase === 'boardingBalloon') {
       const placeHopping = (

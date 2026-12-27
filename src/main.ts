@@ -421,6 +421,88 @@ function init(): void {
       balloonCinemaHiddenActor = null;
     }
   };
+  const balloonCloudSlotState = {
+    active: false,
+    leftVisible: false,
+    leftKey: '',
+    rightVisible: false,
+    rightKey: '',
+  };
+  const syncBalloonCinema2dClouds = (active: boolean, leungOnLeft: boolean): void => {
+    balloonCouple.leung.dialogueCloud.setSuppressedFor2dHud(active);
+    balloonCouple.wang.dialogueCloud.setSuppressedFor2dHud(active);
+
+    if (!active) {
+      if (!balloonCloudSlotState.active) return;
+      balloonCloudSlotState.active = false;
+      balloonCinemaCloudsEl.setAttribute('aria-hidden', 'true');
+      if (balloonCloudSlotState.leftVisible) {
+        balloonCloudSlotState.leftVisible = false;
+        balloonCloudLeftEl.classList.remove('visible');
+        balloonCloudLeftEl.setAttribute('aria-hidden', 'true');
+      }
+      if (balloonCloudSlotState.rightVisible) {
+        balloonCloudSlotState.rightVisible = false;
+        balloonCloudRightEl.classList.remove('visible');
+        balloonCloudRightEl.setAttribute('aria-hidden', 'true');
+      }
+      return;
+    }
+
+    if (!balloonCloudSlotState.active) {
+      balloonCloudSlotState.active = true;
+      balloonCinemaCloudsEl.setAttribute('aria-hidden', 'false');
+    }
+
+    const tr = t();
+    const leungSpeaker = {
+      name: tr.founderLeung.name,
+      dot: '#f28fa8',
+      visible: balloonCouple.leung.root.visible && balloonCouple.leung.dialogueCloud.isVisiblyShowing(),
+      text: balloonCouple.leung.dialogueCloud.getCurrentText(),
+    };
+    const wangSpeaker = {
+      name: tr.founderPatrol.founderName,
+      dot: '#232730',
+      visible: balloonCouple.wang.root.visible && balloonCouple.wang.dialogueCloud.isVisiblyShowing(),
+      text: balloonCouple.wang.dialogueCloud.getCurrentText(),
+    };
+
+    const leftSpeaker = leungOnLeft ? leungSpeaker : wangSpeaker;
+    const rightSpeaker = leungOnLeft ? wangSpeaker : leungSpeaker;
+
+    const leftShow = leftSpeaker.visible && leftSpeaker.text.length > 0;
+    if (leftShow) {
+      const key = `${leftSpeaker.name}|${leftSpeaker.dot}|${leftSpeaker.text}`;
+      if (key !== balloonCloudSlotState.leftKey) {
+        balloonCloudSlotState.leftKey = key;
+        balloonCloudLeftDotEl.style.background = leftSpeaker.dot;
+        balloonCloudLeftNameEl.textContent = leftSpeaker.name;
+        balloonCloudLeftTextEl.textContent = leftSpeaker.text;
+      }
+    }
+    if (leftShow !== balloonCloudSlotState.leftVisible) {
+      balloonCloudSlotState.leftVisible = leftShow;
+      balloonCloudLeftEl.classList.toggle('visible', leftShow);
+      balloonCloudLeftEl.setAttribute('aria-hidden', leftShow ? 'false' : 'true');
+    }
+
+    const rightShow = rightSpeaker.visible && rightSpeaker.text.length > 0;
+    if (rightShow) {
+      const key = `${rightSpeaker.name}|${rightSpeaker.dot}|${rightSpeaker.text}`;
+      if (key !== balloonCloudSlotState.rightKey) {
+        balloonCloudSlotState.rightKey = key;
+        balloonCloudRightDotEl.style.background = rightSpeaker.dot;
+        balloonCloudRightNameEl.textContent = rightSpeaker.name;
+        balloonCloudRightTextEl.textContent = rightSpeaker.text;
+      }
+    }
+    if (rightShow !== balloonCloudSlotState.rightVisible) {
+      balloonCloudSlotState.rightVisible = rightShow;
+      balloonCloudRightEl.classList.toggle('visible', rightShow);
+      balloonCloudRightEl.setAttribute('aria-hidden', rightShow ? 'false' : 'true');
+    }
+  };
   type BalloonCouplePhotoStage =
     | 'idle'
     | 'asking'
@@ -933,8 +1015,18 @@ function init(): void {
   const balloonPromptEl = document.getElementById('balloon-prompt') as HTMLElement;
   const balloonCinemaLetterboxEl = document.getElementById('balloon-cinema-letterbox') as HTMLElement;
   const balloonCinemaCaptionEl = document.getElementById('balloon-cinema-caption') as HTMLElement;
+  const balloonAutoExitBtn = document.getElementById('balloon-auto-exit-btn') as HTMLButtonElement;
   const balloonCaptionTagEl = document.getElementById('balloon-caption-tag') as HTMLElement;
   const balloonCaptionTextEl = document.getElementById('balloon-caption-text') as HTMLElement;
+  const balloonCinemaCloudsEl = document.getElementById('balloon-cinema-clouds') as HTMLElement;
+  const balloonCloudLeftEl = document.getElementById('balloon-cloud-left') as HTMLElement;
+  const balloonCloudLeftDotEl = document.getElementById('balloon-cloud-left-dot') as HTMLElement;
+  const balloonCloudLeftNameEl = document.getElementById('balloon-cloud-left-name') as HTMLElement;
+  const balloonCloudLeftTextEl = document.getElementById('balloon-cloud-left-text') as HTMLElement;
+  const balloonCloudRightEl = document.getElementById('balloon-cloud-right') as HTMLElement;
+  const balloonCloudRightDotEl = document.getElementById('balloon-cloud-right-dot') as HTMLElement;
+  const balloonCloudRightNameEl = document.getElementById('balloon-cloud-right-name') as HTMLElement;
+  const balloonCloudRightTextEl = document.getElementById('balloon-cloud-right-text') as HTMLElement;
   const balloonToggleBtn = document.getElementById('balloon-toggle-btn') as HTMLButtonElement;
   const balloonFlightBtn = document.getElementById('balloon-flight-btn') as HTMLButtonElement;
   const balloonBoardAllBtn = document.getElementById('balloon-board-all-btn') as HTMLButtonElement;
@@ -6762,7 +6854,7 @@ function init(): void {
   interface BalloonRiderState {
     balloonIndex: number;
     seatIndex: number;
-    phase: 'walking' | 'boarding' | 'riding';
+    phase: 'walking' | 'boarding' | 'riding' | 'disembarking';
     rideTimer: number;
     chatterTimer: number;
     isAuto: boolean;
@@ -6773,6 +6865,7 @@ function init(): void {
     boardProgress?: number;
     boardStartPos?: THREE.Vector3;
     boardStartYaw?: number;
+    disembarkTargetPos?: THREE.Vector3;
     boardHopSfxPlayed?: boolean;
   }
 
@@ -6791,7 +6884,10 @@ function init(): void {
 
   function isPlayerOnHotAirBalloon(): boolean {
     const st = balloonRiders.get(rabbits[activeIndex]);
-    return st !== undefined && (st.phase === 'riding' || st.phase === 'boarding');
+    return (
+      st !== undefined &&
+      (st.phase === 'riding' || st.phase === 'boarding' || st.phase === 'disembarking')
+    );
   }
 
   function findFreeSeatInBalloon(balloonIndex: number): number {
@@ -6855,13 +6951,24 @@ function init(): void {
     }
   }
 
+  function syncBalloonAutoCamUi(): void {
+    const isEn = getLocale() === 'en';
+    appEl.classList.toggle('balloon-auto-cam', balloonCinemaCamEnabled);
+    balloonAutoExitBtn.classList.toggle('hidden', !balloonCinemaCamEnabled);
+    const label = isEn ? 'Press L to Exit Auto View' : '按 L 脫出自動視角模式';
+    balloonAutoExitBtn.textContent = label;
+    balloonAutoExitBtn.setAttribute('aria-label', label);
+  }
+
   function updateBalloonHudText(): void {
     const tr = t().balloon;
     const activeActor = rabbits[activeIndex];
     const playerState = balloonRiders.get(activeActor);
     const playerRiding =
       playerState !== undefined &&
-      (playerState.phase === 'riding' || playerState.phase === 'boarding');
+      (playerState.phase === 'riding' ||
+        playerState.phase === 'boarding' ||
+        playerState.phase === 'disembarking');
 
     const nearestBoardable = village.balloonField.findNearestBoardableBalloon(
       activeActor.doll.root.position,
@@ -6935,6 +7042,7 @@ function init(): void {
           ? 'Auto Cam: OFF (L) 🎬'
           : '自動鏡頭：關 (L) 🎬';
     }
+    syncBalloonAutoCamUi();
 
     if (playerRiding && activeBalloon) {
       const h = Math.round(activeBalloon.getAltitude());
@@ -7018,28 +7126,43 @@ function init(): void {
     const b = village.balloonField.balloons[st.balloonIndex];
     const alt = b ? b.getAltitude() : 0;
 
-    balloonRiders.delete(actor);
-    actor.isOnHotAirBalloon = false;
-    syncBalloonOccupancies();
-
     if (b && alt <= 1.6) {
-      actor.doll.root.position.copy(b.exitSpot);
-      actor.doll.root.rotation.set(0, Math.PI, 0);
+      // Cute bouncy bunny hop-out over the wicker basket rim onto the balloon field!
+      st.phase = 'disembarking';
+      st.boardProgress = 0;
+      st.boardStartPos = actor.doll.root.position.clone();
+      st.boardStartYaw = actor.doll.root.rotation.y;
+      st.disembarkTargetPos = b.exitSpot.clone();
+      st.boardHopSfxPlayed = false;
       actor.velocity.set(0, 0, 0);
       actor.knockVelocity.set(0, 0, 0);
-      actor.verticalVelocity = 2.6;
-      actor.isGrounded = false;
-    } else {
-      // Joyful mid-air sky leap out of the basket!
-      const leapVx = -3.8;
-      const leapVz = -3.6;
-      actor.doll.root.rotation.set(0, Math.atan2(leapVx, leapVz), 0);
-      actor.velocity.set(0, 0, 0);
-      actor.knockVelocity.set(leapVx, 0, leapVz);
-      actor.verticalVelocity = 6.8;
-      actor.isGrounded = false;
-      actor.flyTimer = 0;
+      actor.verticalVelocity = 0;
+      actor.isGrounded = true;
+      if (balloonCinemaCamEnabled) {
+        balloonCinemaCamEnabled = false;
+      }
+      syncBalloonOccupancies();
+      actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.exitLines), 2.8);
+      updateBalloonHudText();
+      return;
     }
+
+    balloonRiders.delete(actor);
+    actor.isOnHotAirBalloon = false;
+    if (balloonCinemaCamEnabled) {
+      balloonCinemaCamEnabled = false;
+    }
+    syncBalloonOccupancies();
+
+    // Joyful mid-air sky leap out of the basket!
+    const leapVx = -3.8;
+    const leapVz = -3.6;
+    actor.doll.root.rotation.set(0, Math.atan2(leapVx, leapVz), 0);
+    actor.velocity.set(0, 0, 0);
+    actor.knockVelocity.set(leapVx, 0, leapVz);
+    actor.verticalVelocity = 6.8;
+    actor.isGrounded = false;
+    actor.flyTimer = 0;
     actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.exitLines), 2.8);
     updateBalloonHudText();
   }
@@ -7374,12 +7497,25 @@ function init(): void {
           });
         }
       } else if (st.phase === 'riding') {
-        // Riding inside the basket — enjoy the full Ring Road loop and disembark once back at the field!
+        // Riding inside the basket — enjoy the full Ring Road loop and do a cute hop-out once back at the field!
         if (b.getAltitude() > 5.0 || b.getPhase() === 'cruising') {
           st.hasLiftedOff = true;
         }
         if ((st.hasLiftedOff || st.forceExit) && b.isBoardable() && b.getPhase() === 'docked') {
-          detachNpcFromHotAirBalloon(actor, true);
+          const spreadAng = (st.seatIndex - 2) * 0.45;
+          const targetPos = b.exitSpot.clone();
+          targetPos.x += Math.sin(spreadAng) * 0.55;
+          targetPos.z += Math.cos(spreadAng) * 0.35;
+          targetPos.y = Math.max(
+            getTerrainHeight(targetPos.x, targetPos.z),
+            getBalloonFieldFloorHeight(targetPos.x, targetPos.z)
+          );
+          st.phase = 'disembarking';
+          st.boardProgress = 0;
+          st.boardStartPos = actor.doll.root.position.clone();
+          st.boardStartYaw = actor.doll.root.rotation.y;
+          st.disembarkTargetPos = targetPos;
+          st.boardHopSfxPlayed = false;
           actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.exitLines), 2.6);
           updateBalloonHudText();
         }
@@ -7389,7 +7525,10 @@ function init(): void {
 
   function syncBalloonRidersToBaskets(dt: number, elapsed: number): void {
     const couplePhase = balloonCouple.getPhase();
-    const coupleRiding = couplePhase === 'riding' || couplePhase === 'boardingBalloon';
+    const coupleRiding =
+      couplePhase === 'riding' ||
+      couplePhase === 'boardingBalloon' ||
+      couplePhase === 'disembarkingBalloon';
     if (balloonRiders.size === 0 && !coupleRiding) return;
     village.balloonField.updateMatrixWorld();
     if (coupleRiding) {
@@ -7404,7 +7543,7 @@ function init(): void {
     if (balloonRiders.size === 0) return;
 
     const activeActor = rabbits[activeIndex];
-    for (const [actor, st] of balloonRiders.entries()) {
+    for (const [actor, st] of Array.from(balloonRiders.entries())) {
       if (st.phase === 'walking') continue;
       const b = village.balloonField.balloons[st.balloonIndex];
       if (!b) continue;
@@ -7412,6 +7551,113 @@ function init(): void {
       seat.getWorldPosition(balloonSeatWorldPos);
       seat.getWorldQuaternion(balloonSeatWorldQuat);
       balloonSeatEuler.setFromQuaternion(balloonSeatWorldQuat, 'YXZ');
+
+      if (st.phase === 'disembarking') {
+        // Cute 3-beat bunny hop-out over the wicker basket rim onto the balloon field!
+        const startPos = st.boardStartPos ?? balloonSeatWorldPos;
+        const startYaw = st.boardStartYaw ?? actor.doll.root.rotation.y;
+        const endPos = st.disembarkTargetPos ?? b.exitSpot;
+        const horizDist = Math.hypot(endPos.x - startPos.x, endPos.z - startPos.z);
+        const hopDuration = horizDist > 2.8 ? 1.0 : 0.9;
+        const nextP = Math.min(1, (st.boardProgress ?? 0) + dt / hopDuration);
+        st.boardProgress = nextP;
+
+        const toEndYaw = Math.atan2(endPos.x - startPos.x, endPos.z - startPos.z);
+        let diffYaw = toEndYaw - startYaw;
+        while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
+        while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
+
+        if (nextP < 0.2) {
+          const u = nextP / 0.2;
+          const dip = Math.sin(u * Math.PI);
+          actor.doll.root.position.set(startPos.x, startPos.y - dip * 0.06, startPos.z);
+          actor.doll.root.rotation.set(
+            dip * 0.2,
+            startYaw + diffYaw * u,
+            Math.sin(u * Math.PI * 2) * 0.12
+          );
+          actor.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: -dip * 1.2,
+            isGrounded: true,
+            justLanded: false,
+            waving: false,
+            expression: 'happy',
+          });
+        } else if (nextP < 0.8) {
+          if (!st.boardHopSfxPlayed) {
+            st.boardHopSfxPlayed = true;
+            if (actor === activeActor) {
+              sfxSystem.playHop();
+            }
+          }
+          const u = (nextP - 0.2) / 0.6;
+          const s = u * u * (3 - 2 * u);
+          const x = THREE.MathUtils.lerp(startPos.x, endPos.x, s);
+          const z = THREE.MathUtils.lerp(startPos.z, endPos.z, s);
+          const baseY = THREE.MathUtils.lerp(startPos.y, endPos.y, s);
+          const arcPeak = THREE.MathUtils.clamp(1.3 + horizDist * 0.15, 1.6, 2.25);
+          const arcY = Math.sin(u * Math.PI) * arcPeak;
+          actor.doll.root.position.set(x, baseY + arcY, z);
+
+          const spinYaw = toEndYaw + u * Math.PI * 2;
+          const rotX = Math.sin(u * Math.PI) * 0.24;
+          const rotZ = Math.sin(u * Math.PI * 2) * 0.16;
+          actor.doll.root.rotation.set(rotX, spinYaw, rotZ);
+
+          actor.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 2.2,
+            maxSpeed: 4.5,
+            verticalVelocity: (0.5 - u) * 7.6,
+            isGrounded: false,
+            justLanded: false,
+            waving: true,
+            expression: 'happy',
+          });
+        } else {
+          const u = (nextP - 0.8) / 0.2;
+          const bounceY = Math.sin(u * Math.PI) * 0.22;
+          actor.doll.root.position.set(endPos.x, endPos.y + bounceY, endPos.z);
+          actor.doll.root.rotation.set(
+            Math.sin(u * Math.PI) * 0.1,
+            toEndYaw,
+            Math.sin(u * Math.PI * 2) * 0.08
+          );
+          actor.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: (0.5 - u) * 2.0,
+            isGrounded: true,
+            justLanded: u < 0.28,
+            waving: true,
+            expression: 'happy',
+          });
+        }
+
+        actor.velocity.set(0, 0, 0);
+        actor.verticalVelocity = 0;
+        actor.isGrounded = nextP < 0.2 || nextP >= 0.8;
+
+        if (nextP >= 1) {
+          balloonRiders.delete(actor);
+          actor.isOnHotAirBalloon = false;
+          actor.doll.root.position.copy(endPos);
+          actor.doll.root.rotation.set(0, toEndYaw, 0);
+          actor.velocity.set(0, 0, 0);
+          actor.verticalVelocity = 0;
+          actor.isGrounded = true;
+          syncBalloonOccupancies();
+          updateBalloonHudText();
+        }
+        continue;
+      }
 
       if (st.phase === 'boarding') {
         // Cute 3-beat bunny hop-in over the wicker basket rim:
@@ -7617,6 +7863,7 @@ function init(): void {
   balloonFlightBtn.addEventListener('click', toggleBalloonFlight);
   balloonBoardAllBtn.addEventListener('click', callRabbitsToBalloons);
   balloonCinemaBtn.addEventListener('click', toggleBalloonCinemaCam);
+  balloonAutoExitBtn.addEventListener('click', toggleBalloonCinemaCam);
   balloonUnloadBtn.addEventListener('click', recallAndUnloadBalloons);
 
   function getAvailableBbqFoods(rabbitId: string): BbqFoodId[] {
@@ -15333,6 +15580,7 @@ function init(): void {
       village.setFireworkSkyClear(
         fwPhaseNow === 'preparing' || fwPhaseNow === 'launching' || fwPhaseNow === 'celebrating'
       );
+      const fwPhaseChanged = fwPhaseNow !== lastBalloonFwPhaseForCaption;
       if (fwPhaseNow === 'launching' && lastBalloonFwPhaseForCaption !== 'launching') {
         balloonCinemaLaunchCaptionTimer = 4.2;
       } else if (fwPhaseNow === 'idle') {
@@ -15362,27 +15610,39 @@ function init(): void {
       balloonCinemaCaptionEl.classList.toggle('hidden', !showPrepCaption);
       if (showPrepCaption && launcherName) {
         const isEn = getLocale() === 'en';
+        let captionText = '';
         if (fwPhaseNow === 'walking') {
           balloonCaptionTagEl.textContent = isEn
-            ? '🎆 Town Center Plaza'
-            : '🎆 市中心廣場';
-          balloonCaptionTextEl.textContent = isEn
-            ? `Huh? ${launcherName} is rushing to the town center plaza... What is ${launcherName} doing? 🤔✨`
-            : `咦？${launcherName} 匆匆忙忙跑去市中心廣場……${launcherName}在做什麼呢？🤔✨`;
+            ? '🎆 Narrator · Town Center Plaza'
+            : '🎆 旁白 · 市中心廣場';
+          captionText = isEn
+            ? `Huh? ${launcherName} is hurrying to the town center plaza... Turns out Pak Yin asked ${launcherName} for a secret favor much earlier! 🤔✨`
+            : `咦？${launcherName} 匆匆忙忙跑去市中心廣場……原來係王柏然很早就秘密拜託咗佢幫手！🤔✨`;
         } else if (fwPhaseNow === 'preparing') {
           balloonCaptionTagEl.textContent = isEn
-            ? '🌬️ Night Breeze Over the Plaza'
-            : '🌬️ 夜空微風拂過';
-          balloonCaptionTextEl.textContent = isEn
-            ? `A breeze sweeps across the sky, blowing the clouds out of the Ring Road... ${launcherName} is setting up fireworks! 🌬️☁️🎆`
-            : `上空飄起一陣風，把環形馬路內的雲都吹離了……${launcherName} 正在市中心預備煙花！🌬️☁️🎆`;
+            ? '🌬️ Narrator · Secret Preparation'
+            : '🌬️ 旁白 · 預備驚喜煙花';
+          captionText = isEn
+            ? `A gentle breeze sweeps the clouds out of the Ring Road... ${launcherName}, whom Pak Yin asked much earlier, is secretly preparing the fireworks in the plaza! 🌬️☁️🎆`
+            : `上空飄起一陣風，把環形馬路內的雲都吹離了……王柏然很早就拜託咗 ${launcherName}，此刻佢正喺市中心偷偷預備煙花！🌬️☁️🎆`;
         } else {
           balloonCaptionTagEl.textContent = isEn
-            ? '🎆 Surprise Firework Show!'
-            : '🎆 市中心驚喜煙花騷！';
-          balloonCaptionTextEl.textContent = isEn
-            ? `BOOM!! ${launcherName} is launching a surprise firework show for your hot air balloon! 🎆🎇`
-            : `砰！！原來係 ${launcherName} 喺市中心為熱氣球送上驚喜煙花騷！🎆🎇`;
+            ? '🎆 Narrator · Pak Yin’s Surprise Fireworks!'
+            : '🎆 旁白 · 王柏然嘅秘密煙花！';
+          captionText = isEn
+            ? `BOOM!! The surprise fireworks Pak Yin asked ${launcherName} to prepare earlier burst across the Rabbit Kingdom night sky! 🎆🎇💕`
+            : `砰！！王柏然很早拜託 ${launcherName} 預備嘅秘密煙花正式升空，照亮成個兔兔王國夜空！🎆🎇💕`;
+        }
+        balloonCaptionTextEl.textContent = captionText;
+        if (fwPhaseChanged && captionText) {
+          dialogueLog.addEntry({
+            rabbitId: 'cinemaNarrator',
+            fallbackName: isEn ? 'Narrator' : '旁白',
+            furColor: '#3a2c44',
+            shirtColor: '#ffcf6e',
+            text: captionText,
+            kind: 'dialogue',
+          });
         }
       }
     }
@@ -15419,7 +15679,7 @@ function init(): void {
     ) {
       fireworkShowStartedForCouple = false;
       balloonCouplePhoto.stage = 'asking';
-      balloonCouplePhoto.timer = 2.6;
+      balloonCouplePhoto.timer = 3.6;
       balloonCouplePhoto.actor = activeActor;
       balloonCouplePhoto.balloonIndex = playerBalloonSt.balloonIndex;
       balloonCouplePhoto.shotsTaken = 0;
@@ -15944,6 +16204,8 @@ function init(): void {
       seesawCamTarget.set(village.seesaw.center.x, village.seesaw.center.y + lift, village.seesaw.center.z);
       cameraTargetPos = seesawCamTarget;
     }
+    let balloonCinema2dCloudsActive = false;
+    let balloonCinemaLeungOnLeft = true;
     if (dojoRaidEvent.isActive() && lastDojoRaidCam) {
       const targetFov = getResponsiveFov() * lastDojoRaidCam.fovScale;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
@@ -16144,7 +16406,7 @@ function init(): void {
         balloonCinemaCamPos.set(midX + sideX * 6.3, midY + 2.35, midZ + sideZ * 6.3);
         balloonCinemaLookAt.set(midX, midY + 1.25, midZ);
         targetFovScale = 1.02;
-        camSmooth = 3.4;
+        camSmooth = balloonCouplePhoto.stage === 'asking' ? 1.25 : 2.6;
       } else {
         // Default scenic lock: centered symmetrically right between 梁敏嬋 & 王柏然!
         // Compute exact outward normal perpendicular to the line connecting them so both frame the view evenly.
@@ -16209,17 +16471,33 @@ function init(): void {
       const isGroundCutaway =
         (fwPhase === 'walking' || fwPhase === 'preparing') &&
         balloonFireworks.getLauncherWorldPosition(balloonCinemaLauncherTmp);
+      const isSlowPhotoPullback =
+        balloonCouplePhoto.stage === 'asking' ||
+        balloonCouplePhoto.stage === 'accepting' ||
+        balloonCouplePhoto.stage === 'thanks';
       if (!isGroundCutaway) {
-        const distToDesired = camera.position.distanceTo(balloonCinemaCamPos);
-        if (distToDesired < 2.4) {
-          const lockT = THREE.MathUtils.clamp(1 - distToDesired / 2.4, 0, 1);
-          camSmooth = THREE.MathUtils.lerp(camSmooth, 52.0, lockT * lockT);
+        if (!isSlowPhotoPullback) {
+          const distToDesired = camera.position.distanceTo(balloonCinemaCamPos);
+          if (distToDesired < 2.4) {
+            const lockT = THREE.MathUtils.clamp(1 - distToDesired / 2.4, 0, 1);
+            camSmooth = THREE.MathUtils.lerp(camSmooth, 52.0, lockT * lockT);
+          }
+        }
+        if (balloonCouplePhoto.stage === 'idle') {
+          balloonCinema2dCloudsActive = true;
+          const camFwdX = balloonCinemaLookAt.x - balloonCinemaCamPos.x;
+          const camFwdZ = balloonCinemaLookAt.z - balloonCinemaCamPos.z;
+          // Screen-right in Three.js XZ is forward × up = (-fwd.z, 0, fwd.x)
+          const leungRelRight =
+            (leungPos.x - wangPos.x) * -camFwdZ + (leungPos.z - wangPos.z) * camFwdX;
+          balloonCinemaLeungOnLeft = leungRelRight < 0;
         }
       }
 
       const targetFov = getResponsiveFov() * targetFovScale;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
-        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-4.0 * dt));
+        const fovSmooth = balloonCouplePhoto.stage === 'asking' ? 1.6 : 4.0;
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-fovSmooth * dt));
         camera.updateProjectionMatrix();
       }
       followCamera.updateCinematic(balloonCinemaCamPos, balloonCinemaLookAt, dt, camSmooth);
@@ -16269,6 +16547,7 @@ function init(): void {
       }
       followCamera.update(cameraTargetPos, dt);
     }
+    syncBalloonCinema2dClouds(balloonCinema2dCloudsActive, balloonCinemaLeungOnLeft);
 
     // Periodic distance-based LOD & fog culling (~5 Hz) using camera.position
     if (elapsed - lastLodUpdate >= 0.18) {

@@ -162,6 +162,7 @@ export class DialogueCloud {
   private verticalOffset = 0;
   private lyingDownGetter: (() => boolean) | null = null;
   private lyingBlend = 0;
+  private suppressedFor2dHud = false;
 
   constructor(rabbitId: string, accentHex: string, scale = 1, seed = 1) {
     this.rabbitId = rabbitId;
@@ -241,11 +242,30 @@ export class DialogueCloud {
     paintCloudCanvas(this.ctx, this.texture, text, this.accentHex, this.sideMode);
   }
 
+  /**
+   * Temporarily hides the 3D sprite when a 2D HUD bubble is rendering this cloud
+   * (e.g. close-up balloon auto-camera), while keeping logical visibility and text intact.
+   */
+  public setSuppressedFor2dHud(suppressed: boolean): void {
+    if (this.suppressedFor2dHud === suppressed) return;
+    this.suppressedFor2dHud = suppressed;
+    if (suppressed) {
+      this.sprite.visible = false;
+    } else if (this.currentScale >= 0.02 && this.inHearingRange) {
+      this.sprite.visible = true;
+    }
+  }
+
+  /** Returns the currently active dialogue line text. */
+  public getCurrentText(): string {
+    return this.currentText;
+  }
+
   /** True when the cloud is actively visible on the rabbit (not faded/hidden). */
   public isVisiblyShowing(): boolean {
     return (
       this.inHearingRange &&
-      this.sprite.visible &&
+      (this.sprite.visible || this.suppressedFor2dHud) &&
       this.visiblePhase &&
       this.currentScale > 0.25 &&
       this.material.opacity > 0.25 &&
@@ -425,7 +445,7 @@ export class DialogueCloud {
       this.sprite.visible = false;
       this.material.opacity = 0;
     } else {
-      this.sprite.visible = true;
+      this.sprite.visible = !this.suppressedFor2dHud;
       this.applyTransform(elapsed);
     }
   }

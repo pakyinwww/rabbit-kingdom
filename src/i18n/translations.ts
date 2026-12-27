@@ -718,6 +718,7 @@ export interface Translations {
     rideHappyLines: string[];
     rideScoldPairs: Array<{ leung: string; wang: string }>;
     fireworkSweetPairs: Array<{ wang: string; leung: string }>;
+    postFireworkLovePairs: Array<{ wang: string; leung: string }>;
     morningShopLines: string[];
     morningTryOnLines: string[];
     morningDiscountFrenzyLines: string[];
@@ -729,6 +730,7 @@ export interface Translations {
     nightShopPairs: Array<{ leung: string; wang: string }>;
     dayShopPairs: Array<{ leung: string; wang: string }>;
     disembarkScoldLines: string[];
+    disembarkKissPairs: Array<{ leung: string; wang: string }>;
     wangFarewellLines: string[];
   };
   founderIndoor: {
@@ -2223,6 +2225,32 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           leung: '我都好鍾意同你坐熱氣球睇煙花呀，王柏然～🥰🎈✨',
         },
       ],
+      postFireworkLovePairs: [
+        {
+          wang: '頭先啲煙花係我一早拜託兔仔準備嘅，只要見到你笑，一切都值得！💕✨',
+          leung: '傻瓜王柏然⋯⋯原來你偷偷準備咗咁耐，我真係好開心好感動呀！🥹💖',
+        },
+        {
+          wang: '煙花雖然散咗，但係我對你嘅愛永遠都唔會散，會一直照亮你！🌟❤️',
+          leung: '你今日點解講啲情話咁甜㗎⋯⋯搞到我個心卜卜跳呀老公～🥰💓',
+        },
+        {
+          wang: '敏嬋，吹住高空微風拖住你隻手，我覺得自己係全宇宙最幸福嘅人！🎈💞',
+          leung: '我都係呀～有你喺身邊，無論去邊度都係最浪漫嘅地方！✨💕',
+        },
+        {
+          wang: '老婆，以後每年、每晚，我都想陪你一齊睇星星、坐熱氣球！🌙💖',
+          leung: '一言為定呀王柏然！唔准反口，我要同你一世都咁甜甜蜜蜜～🥰💍',
+        },
+        {
+          wang: '就算世界再大，我眼入面永遠都淨係裝住一個梁敏嬋！💘✨',
+          leung: '哼～你再講落去我會紅都面晒㗎啦，不過我好鍾意聽你講情話呀～😊❤️',
+        },
+        {
+          wang: '多謝你肯嫁俾我，陪我起咗呢個咁靚嘅兔兔王國，我愛你！👑💕',
+          leung: '我都愛你呀老公～頭先場煙花我一世都唔會唔記得！🎆💖',
+        },
+      ],
       morningShopLines: [
         '朝早嚟兔兔服飾店行下，睇下有咩新靚衫買先～👗✨',
         '呢件款好斯文呀，唔知著上身靚唔靚呢？🪞💕',
@@ -2336,6 +2364,20 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '落返地啦！王柏然下次再遲到就唔同你坐汽球㗎！😤🎈',
         '總算安全著陸～王柏然你唔准再亂郁個籃知唔知！💢👋',
         '好啦今日風景唔錯，原諒你一半啦王柏然！哼～🎈😊',
+      ],
+      disembarkKissPairs: [
+        {
+          leung: '落返地啦～老公多謝你陪我坐熱氣球，錫返啖先！😘💕',
+          wang: '嘩！！俾老婆當眾錫咗啖，王柏然即刻電力滿格啦！🥰💘',
+        },
+        {
+          leung: '唔該晒老公～今日真係好開心好幸福，獎勵你一啖！💋✨',
+          wang: '甜到入心呀老婆大人！下次我再帶你飛多轉！😍🎈',
+        },
+        {
+          leung: '過嚟啦王柏然～唔鬧你啦，錫返你一啖多謝你咁錫我！😘💖',
+          wang: '嘿嘿～呢啖係成個兔兔王國最甜嘅禮物！我愛你呀敏嬋！🥰❤️',
+        },
       ],
       wangFarewellLines: [
         '遵命老婆大人！我返去幫手睇住村先，一陣再陪你坐汽球～👋🌼😅',
@@ -5017,6 +5059,32 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           leung: 'I love riding balloons and watching fireworks with you too, Pak Yin~ 🥰🎈✨',
         },
       ],
+      postFireworkLovePairs: [
+        {
+          wang: 'I asked the bunnies to prepare those fireworks earlier—seeing your smile made it all worth it! 💕✨',
+          leung: 'You silly sweetheart... you planned this all along! I am so touched and happy! 🥹💖',
+        },
+        {
+          wang: 'The fireworks may fade, but my love for you will keep shining forever! 🌟❤️',
+          leung: 'Why are you so smooth with sweet nothings tonight... my heart is fluttering, hubby~ 🥰💓',
+        },
+        {
+          wang: 'Holding your hand up in the breeze, I feel like the luckiest husband in the universe! 🎈💞',
+          leung: 'Me too~ Anywhere in the world is romantic as long as I am with you! ✨💕',
+        },
+        {
+          wang: 'Every year, every starry night, I want to ride balloons and stargaze with you forever! 🌙💖',
+          leung: 'It is a promise, Pak Yin! No take-backs—stay this sweet with me forever~ 🥰💍',
+        },
+        {
+          wang: 'No matter how big the sky is, my eyes only ever have room for you, Man Sim! 💘✨',
+          leung: 'Keep talking like that and I will blush bright red—though I love hearing every word~ 😊❤️',
+        },
+        {
+          wang: 'Thank you for building this cozy Rabbit Kingdom with me—I love you so much! 👑💕',
+          leung: 'I love you too, hubby~ I will treasure those fireworks in my heart forever! 🎆💖',
+        },
+      ],
       morningShopLines: [
         'Morning boutique stroll~ Let us see what pretty new outfits arrived! 👗✨',
         'This cut is so chic—wonder how it looks on me? 🪞💕',
@@ -5130,6 +5198,20 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Back on solid ground! Be late next time and I am riding without you, Pak Yin! 😤🎈',
         'Safe landing at last~ Do not rock the basket next time, got it?! 💢👋',
         'Okay, the view was lovely—I will forgive you half-way, Pak Yin! Hmph~ 🎈😊',
+      ],
+      disembarkKissPairs: [
+        {
+          leung: 'Back on the ground~ Thank you for the balloon ride, hubby—here is a big kiss! 😘💕',
+          wang: 'Whoa!! A kiss right at the balloon field—my heart is bursting with joy! 🥰💘',
+        },
+        {
+          leung: 'Thank you, hubby~ I am so happy today, you earned a sweet kiss! 💋✨',
+          wang: 'The sweetest reward in all of Rabbit Kingdom! I will fly you up again anytime! 😍🎈',
+        },
+        {
+          leung: 'Come here, Pak Yin~ No scolding today—just a big kiss for spoiling me so much! 😘💖',
+          wang: 'Hehe~ Best gift ever! I love you so much, Man Sim! 🥰❤️',
+        },
       ],
       wangFarewellLines: [
         'Yes ma\'am! Going to check on the village—back for another balloon ride soon~ 👋🌼😅',

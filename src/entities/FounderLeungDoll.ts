@@ -7,11 +7,13 @@ import { DialogueCloud } from './DialogueCloud';
 export type FounderLeungPose =
   | 'idle'
   | 'walk'
+  | 'holdHandWalk'
   | 'waitLookUp'
   | 'scold'
   | 'boardHop'
   | 'rideHappy'
   | 'rideScold'
+  | 'kiss'
   | 'lieAurora'
   | 'boatSit';
 
@@ -300,6 +302,8 @@ export class FounderLeungDoll {
 
   private readonly scoldBurstGroup: THREE.Group;
   private readonly scoldSparks: ScoldSparkParticle[] = [];
+  private readonly kissBurstGroup: THREE.Group;
+  private readonly kissHearts: ScoldSparkParticle[] = [];
 
   // Boutique try-on outfit materials & heart-eyes (心心眼) visuals
   private readonly blouseTex: THREE.CanvasTexture;
@@ -859,6 +863,31 @@ export class FounderLeungDoll {
       });
     }
 
+    // --- SWEET KISS FLOATING 3D HEART BURST PARTICLES ---
+    this.kissBurstGroup = new THREE.Group();
+    this.kissBurstGroup.visible = false;
+    this.root.add(this.kissBurstGroup);
+
+    const kissColors = ['#ff3b7f', '#ff6ba3', '#ff8fb8', '#ff2a5f'];
+    for (let i = 0; i < 10; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: kissColors[i % kissColors.length],
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(heartGeo, mat);
+      mesh.scale.setScalar(0.001);
+      this.kissBurstGroup.add(mesh);
+      this.kissHearts.push({
+        mesh,
+        mat,
+        vel: new THREE.Vector3(),
+        life: 0,
+        maxLife: 1.1,
+      });
+    }
+
     // --- FLOATING DIALOGUE CLOUD ---
     this.dialogueCloud = new DialogueCloud('founderLeung', '#f28fa8', 1.08, 11);
     this.dialogueCloud.sprite.position.set(0, 2.75, 0);
@@ -918,6 +947,25 @@ export class FounderLeungDoll {
     }
   }
 
+  /** Triggers a shower of sweet floating 3D pink/red hearts when 梁敏嬋 kisses 王柏然! */
+  public triggerKissHeartBurst(): void {
+    this.kissBurstGroup.visible = true;
+    for (let i = 0; i < this.kissHearts.length; i++) {
+      const h = this.kissHearts[i];
+      const ang = (i / this.kissHearts.length) * Math.PI * 2 + Math.random() * 0.35;
+      const spread = 0.35 + Math.random() * 0.45;
+      h.mesh.position.set(
+        (Math.random() - 0.5) * 0.22,
+        1.78 + (Math.random() - 0.5) * 0.18,
+        0.34 + Math.random() * 0.12
+      );
+      h.vel.set(Math.cos(ang) * spread, 0.85 + Math.random() * 0.75, Math.sin(ang) * spread + 0.12);
+      h.life = 0.001;
+      h.maxLife = 0.95 + Math.random() * 0.45;
+      h.mat.opacity = 1;
+    }
+  }
+
   public update(opts: FounderLeungUpdateOptions): void {
     const { dt, elapsed, pose, moveSpeed = 0, actionProgress = 0 } = opts;
 
@@ -970,6 +1018,31 @@ export class FounderLeungDoll {
       }
       if (!anyAlive) {
         this.scoldBurstGroup.visible = false;
+      }
+    }
+
+    // Update sweet kiss floating hearts
+    if (this.kissBurstGroup.visible) {
+      let anyAlive = false;
+      for (const h of this.kissHearts) {
+        if (h.life <= 0) continue;
+        h.life += dt;
+        if (h.life >= h.maxLife) {
+          h.life = 0;
+          h.mat.opacity = 0;
+          h.mesh.scale.setScalar(0.001);
+          continue;
+        }
+        anyAlive = true;
+        h.vel.y -= 0.45 * dt;
+        h.mesh.position.addScaledVector(h.vel, dt);
+        h.mesh.rotation.y += dt * 3.4;
+        const p = h.life / h.maxLife;
+        h.mat.opacity = p < 0.18 ? p / 0.18 : 1 - (p - 0.18) / 0.82;
+        h.mesh.scale.setScalar(1.3 + Math.sin(p * Math.PI) * 1.35);
+      }
+      if (!anyAlive) {
+        this.kissBurstGroup.visible = false;
       }
     }
 
@@ -1063,7 +1136,7 @@ export class FounderLeungDoll {
         leftLegX = -0.2 * bounce;
         rightLegX = -0.2 * bounce;
       }
-    } else if (pose === 'walk') {
+    } else if (pose === 'walk' || pose === 'holdHandWalk') {
       const rate = Math.max(5.2, moveSpeed * 3.15);
       this.walkPhase += dt * rate;
       const swing = Math.sin(this.walkPhase);
@@ -1072,9 +1145,19 @@ export class FounderLeungDoll {
       bodyRotX = 0.035;
       leftLegX = swing * 0.52;
       rightLegX = -swing * 0.52;
-      leftArmX = -swing * 0.42;
-      rightArmX = swing * 0.42;
-      headRotY = Math.sin(elapsed * 1.35) * 0.22;
+      if (pose === 'holdHandWalk') {
+        // Walking side-by-side holding 王柏然's hand with her right arm (she walks on the left side)
+        leftArmX = -swing * 0.36;
+        leftArmZ = 0.18;
+        rightArmX = -0.34 + swing * 0.12;
+        rightArmZ = -0.32;
+        headRotY = -0.18 + Math.sin(elapsed * 1.4) * 0.14;
+        headRotZ = -0.05;
+      } else {
+        leftArmX = -swing * 0.42;
+        rightArmX = swing * 0.42;
+        headRotY = Math.sin(elapsed * 1.35) * 0.22;
+      }
     } else if (pose === 'waitLookUp') {
       // Looking up eagerly at the sky/balloons while waiting at the balloon field!
       bodyY = 1.0 + Math.sin(elapsed * 2.6) * 0.016;
@@ -1102,6 +1185,22 @@ export class FounderLeungDoll {
       // Right arm raised forward wagging emphatically at 王柏然!
       rightArmX = -1.48 + jab * 0.24;
       rightArmZ = -0.26 + Math.cos(elapsed * 13.5) * 0.14;
+    } else if (pose === 'kiss') {
+      // Sweet tiptoe lean-in to kiss 王柏然 on the cheek!
+      const sway = Math.sin(elapsed * 4.2);
+      bodyY = 1.07 + Math.abs(sway) * 0.025;
+      bodyRotX = 0.24;
+      bodyRotZ = sway * 0.04;
+      headRotX = -0.14;
+      headRotZ = 0.12 + sway * 0.04;
+      // Both hands gently reaching forward toward his shoulders/cheeks
+      leftArmX = -1.25;
+      leftArmZ = 0.22;
+      rightArmX = -1.25;
+      rightArmZ = -0.22;
+      // Cute one-foot tiptoe pop behind her!
+      leftLegX = 0.08;
+      rightLegX = 0.48;
     } else if (pose === 'rideHappy') {
       // Enjoying the hot air balloon sky view, gently waving and looking around!
       bodyY = 1.0 + Math.sin(elapsed * 2.8) * 0.02;
