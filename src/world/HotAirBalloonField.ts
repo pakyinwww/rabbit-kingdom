@@ -133,7 +133,7 @@ export function getBalloonFieldFloorHeight(x: number, z: number): number {
   const lx = x - BALLOON_FIELD_CENTER.x;
   const lz = z - BALLOON_FIELD_CENTER.z;
 
-  if (lx < -15.6 || lx > 12.8 || lz < -11.8 || lz > 11.0) {
+  if (lx < -12.8 || lx > 12.8 || lz < -12.6 || lz > 11.0) {
     return -Infinity;
   }
 
@@ -153,8 +153,8 @@ export function getBalloonFieldFloorHeight(x: number, z: number): number {
     return baseY + APRON_TOP_Y;
   }
 
-  // North-west corner stone walkway connecting cleanly to the south-east edge of the Ferris wheel plaza
-  if (lx >= -15.4 && lx <= -11.2 && lz >= -11.5 && lz <= -7.1) {
+  // North stone welcome threshold right in front of the entrance arch
+  if (lx >= -2.9 && lx <= 2.9 && lz >= -12.3 && lz <= -9.8) {
     return baseY + APRON_TOP_Y;
   }
 
@@ -400,11 +400,11 @@ export function buildHotAirBalloonField(
   apronSlab.receiveShadow = true;
   root.add(apronSlab);
 
-  // Connector walkway bridging cleanly from the NW corner to the SE corner of the Ferris wheel plaza
-  const connectorWalk = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.68, 4.4), padStoneMat);
-  connectorWalk.position.set(-13.3, -0.2, -9.3);
-  connectorWalk.receiveShadow = true;
-  root.add(connectorWalk);
+  // Welcoming stone threshold pad right in front of the North entrance arch
+  const entranceWalk = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.68, 2.4), padStoneMat);
+  entranceWalk.position.set(0, -0.2, -11.0);
+  entranceWalk.receiveShadow = true;
+  root.add(entranceWalk);
 
   // Instanced circular launch pads & decorative outer stone rings
   const padDiscGeo = new THREE.CylinderGeometry(3.25, 3.4, 0.16, 24);
@@ -453,10 +453,10 @@ export function buildHotAirBalloonField(
     }
   };
 
-  // South & East borders (solid); North border with main Arch entrance; West border with NW Ferris connector opening!
+  // South, East & West borders (solid); North border with wide main Arch entrance facing the village!
   addFenceSpan(-11.9, 9.9, 11.9, 9.9, 8);
   addFenceSpan(11.9, -9.9, 11.9, 9.9, 6);
-  addFenceSpan(-11.9, -6.5, -11.9, 9.9, 5);
+  addFenceSpan(-11.9, -9.9, -11.9, 9.9, 6);
   addFenceSpan(-11.9, -9.9, -2.4, -9.9, 4);
   addFenceSpan(2.4, -9.9, 11.9, -9.9, 4);
 

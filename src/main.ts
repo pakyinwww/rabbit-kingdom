@@ -6641,7 +6641,7 @@ function init(): void {
               !r.inRingMatch &&
               r.interactionMode === 'none' &&
               r.knockedDownTimer <= 0 &&
-              r.doll.root.position.distanceToSquared(village.balloonField.center) < 38 * 38
+              r.doll.root.position.distanceToSquared(village.balloonField.center) < 52 * 52
           );
           if (candidate && seatIdx >= 0) {
             candidate.isOnHotAirBalloon = true;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const WORLD_RADIUS = 104;
+export const WORLD_RADIUS = 116;
 export const POND_CENTER = { x: 11.2, z: 13.2 };
 export const POND_RADIUS = 3.6;
 
@@ -47,8 +47,8 @@ export const LONDON_EYE_CENTER = {
  * Scenic Hot Air Balloon Launch Field ("兔兔熱氣球場") placed diagonally behind (SE of) the Ferris Wheel.
  */
 export const BALLOON_FIELD_CENTER = {
-  x: 43.5,
-  z: 69.5,
+  x: 63.5,
+  z: 64.0,
   halfWidth: 12.6,
   halfDepth: 10.6,
 };
@@ -110,7 +110,7 @@ export function getTerrainHeight(x: number, z: number): number {
     Math.cos(x * 0.11 - z * 0.09) * 0.45;
 
   // Gentle bowl rim near the far edge of the meadow
-  const outerRise = THREE.MathUtils.smoothstep(dist, 78, 104) * 4.5;
+  const outerRise = THREE.MathUtils.smoothstep(dist, 92, 122) * 4.5;
 
   let h = Math.max(0, (hills + 1.2) * plazaBlend + outerRise);
 
