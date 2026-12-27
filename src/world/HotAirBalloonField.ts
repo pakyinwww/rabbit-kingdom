@@ -109,16 +109,46 @@ const PAD_LAYOUTS: readonly PadLayout[] = [
   },
 ];
 
+// Ferris wheel spinning plane segment (lies along X at z = LONDON_EYE_CENTER.z - 0.7)
+const WHEEL_PLANE_Z = LONDON_EYE_CENTER.z - 0.7;
+const WHEEL_SEG_MIN_X = LONDON_EYE_CENTER.x - 18.8;
+const WHEEL_SEG_MAX_X = LONDON_EYE_CENTER.x + 18.8;
+/** Minimum horizontal clearance from the wheel plane segment so balloon envelopes NEVER clip capsules! */
+const WHEEL_HARD_CLEARANCE = 7.8;
+/** Soft steering envelope where balloons smoothly curve around the North or South side of the Ferris wheel. */
+const WHEEL_SOFT_CLEARANCE = 14.5;
+
+function getFerrisWheelSegmentVector(wx: number, wz: number): {
+  clampedX: number;
+  dx: number;
+  dz: number;
+  dist: number;
+} {
+  const clampedX = THREE.MathUtils.clamp(wx, WHEEL_SEG_MIN_X, WHEEL_SEG_MAX_X);
+  const dx = wx - clampedX;
+  const dz = wz - WHEEL_PLANE_Z;
+  return { clampedX, dx, dz, dist: Math.hypot(dx, dz) };
+}
+
 /**
- * Picks a random scenic waypoint anywhere over Rabbit Kingdom (plaza, cottages, park, pond, ring road)
- * while staying clear of the Ferris wheel's vertical envelope and ensuring cross-city travel.
+ * Picks a random scenic waypoint anywhere over Rabbit Kingdom (plaza, cottages, park, pond, ring road,
+ * or a close scenic fly-by along the side of the Ferris wheel) while staying cleanly outside the wheel plane.
  */
 function pickRandomCityWaypoint(prevWorldX: number, prevWorldZ: number): { x: number; z: number } {
-  for (let attempt = 0; attempt < 20; attempt++) {
+  // ~24% chance: pick a scenic fly-by waypoint right beside the North or South side of the Ferris wheel!
+  if (Math.random() < 0.24) {
+    const side = Math.random() < 0.65 ? -1 : 1; // Prefer North side facing the village plaza
+    const x = LONDON_EYE_CENTER.x + (Math.random() * 2 - 1) * 16;
+    const z = WHEEL_PLANE_Z + side * (WHEEL_HARD_CLEARANCE + 1.6 + Math.random() * 2.2);
+    if (Math.hypot(x - prevWorldX, z - prevWorldZ) >= 16) {
+      return { x, z };
+    }
+  }
+  for (let attempt = 0; attempt < 24; attempt++) {
     const x = (Math.random() * 2 - 1) * 46;
     const z = -54 + Math.random() * 100; // [-54, +46] covers North Park through South Ring Road
     if (Math.hypot(x, z) > 64) continue;
-    if (Math.hypot(x - LONDON_EYE_CENTER.x, z - LONDON_EYE_CENTER.z) < 22) continue;
+    if (getFerrisWheelSegmentVector(x, z).dist < WHEEL_HARD_CLEARANCE + 2.2) continue;
     if (Math.hypot(x - prevWorldX, z - prevWorldZ) < 26) continue;
     return { x, z };
   }
@@ -873,18 +903,30 @@ export function buildHotAirBalloonField(
         const wx = cx + layout.lx + rt.offsetX;
         const wz = cz + layout.lz + rt.offsetZ;
 
-        // Shared smooth avoidance around the Ferris wheel & other airborne balloons
-        const computeAvoidance = (): { ax: number; az: number } => {
+        // Shared smooth avoidance around the Ferris wheel plane & other airborne balloons
+        const computeAvoidance = (goalX: number, goalZ: number): { ax: number; az: number } => {
           let ax = 0;
           let az = 0;
-          // Steer clear of the tall spinning Ferris wheel
-          const fdx = wx - LONDON_EYE_CENTER.x;
-          const fdz = wz - LONDON_EYE_CENTER.z;
-          const fDist = Math.hypot(fdx, fdz);
-          if (fDist < 22.0 && fDist > 0.01) {
-            const push = ((22.0 - fDist) / 22.0) * 6.5;
-            ax += (fdx / fDist) * push;
-            az += (fdz / fDist) * push;
+          // Steer smoothly around the North/South side of the spinning Ferris wheel (never through it!)
+          const fw = getFerrisWheelSegmentVector(wx, wz);
+          if (fw.dist < WHEEL_SOFT_CLEARANCE) {
+            const nx = fw.dist > 1e-3 ? fw.dx / fw.dist : 0;
+            const nz = fw.dist > 1e-3 ? fw.dz / fw.dist : -1;
+            const strength = (WHEEL_SOFT_CLEARANCE - fw.dist) / (WHEEL_SOFT_CLEARANCE - WHEEL_HARD_CLEARANCE);
+            const outwardPush = THREE.MathUtils.clamp(strength, 0, 1.8) * 7.8;
+            ax += nx * outwardPush;
+            az += nz * outwardPush;
+
+            // Add tangential glide along the wheel side toward the destination so balloons pass gracefully beside it
+            const gdx = goalX - wx;
+            const gdz = goalZ - wz;
+            const tx1 = -nz;
+            const tz1 = nx;
+            const dot = gdx * tx1 + gdz * tz1;
+            const sign = dot >= 0 ? 1 : -1;
+            const tangPush = THREE.MathUtils.clamp(strength, 0, 1.0) * 3.6;
+            ax += tx1 * sign * tangPush;
+            az += tz1 * sign * tangPush;
           }
           // Gentle separation between airborne balloons so grand envelopes never clip
           for (let j = 0; j < runtimes.length; j++) {
@@ -903,6 +945,28 @@ export function buildHotAirBalloonField(
             }
           }
           return { ax, az };
+        };
+
+        // Hard safety clamp: mathematically guarantees no balloon EVER clips through the Ferris wheel!
+        const enforceFerrisWheelClearance = (): void => {
+          if (rt.altitude < 2.0) return;
+          const curX = cx + layout.lx + rt.offsetX;
+          const curZ = cz + layout.lz + rt.offsetZ;
+          const fw = getFerrisWheelSegmentVector(curX, curZ);
+          if (fw.dist < WHEEL_HARD_CLEARANCE) {
+            const nx = fw.dist > 1e-3 ? fw.dx / fw.dist : 0;
+            const nz = fw.dist > 1e-3 ? fw.dz / fw.dist : -1;
+            const safeX = fw.clampedX + nx * WHEEL_HARD_CLEARANCE;
+            const safeZ = WHEEL_PLANE_Z + nz * WHEEL_HARD_CLEARANCE;
+            rt.offsetX = safeX - (cx + layout.lx);
+            rt.offsetZ = safeZ - (cz + layout.lz);
+            // Strip any velocity component pointing inward toward the Ferris wheel
+            const inwardVel = rt.velX * nx + rt.velZ * nz;
+            if (inwardVel < 0) {
+              rt.velX -= nx * inwardVel;
+              rt.velZ -= nz * inwardVel;
+            }
+          }
         };
 
         if (rt.phase === 'docked') {
@@ -939,7 +1003,7 @@ export function buildHotAirBalloonField(
             const dx = rt.targetWorldX - wx;
             const dz = rt.targetWorldZ - wz;
             const dist = Math.hypot(dx, dz) || 1;
-            const { ax, az } = computeAvoidance();
+            const { ax, az } = computeAvoidance(rt.targetWorldX, rt.targetWorldZ);
             const ramp = THREE.MathUtils.clamp((rt.altitude - 9.0) / 7.0, 0, 1);
             const desVx = (dx / dist) * rt.cruiseSpeed * ramp + ax;
             const desVz = (dz / dist) * rt.cruiseSpeed * ramp + az;
@@ -948,6 +1012,7 @@ export function buildHotAirBalloonField(
             rt.velZ += (desVz - rt.velZ) * steer;
             rt.offsetX += rt.velX * dt;
             rt.offsetZ += rt.velZ * dt;
+            enforceFerrisWheelClearance();
           }
 
           if (rt.altitude >= layout.cruiseAlt) {
@@ -968,7 +1033,7 @@ export function buildHotAirBalloonField(
             dz = rt.targetWorldZ - wz;
             dist = Math.hypot(dx, dz) || 1;
           }
-          const { ax, az } = computeAvoidance();
+          const { ax, az } = computeAvoidance(rt.targetWorldX, rt.targetWorldZ);
           const windX = Math.sin(elapsed * 0.29 + ph * 1.7) * 0.95;
           const windZ = Math.cos(elapsed * 0.24 + ph * 2.1) * 0.95;
           const desVx = (dx / dist) * rt.cruiseSpeed + windX + ax;
@@ -978,6 +1043,7 @@ export function buildHotAirBalloonField(
           rt.velZ += (desVz - rt.velZ) * steer;
           rt.offsetX += rt.velX * dt;
           rt.offsetZ += rt.velZ * dt;
+          enforceFerrisWheelClearance();
 
           // Gentle scenic altitude wave while touring across the city
           const targetAlt = layout.cruiseAlt + Math.sin(elapsed * 0.32 + ph * 1.4) * 1.65;
@@ -998,7 +1064,7 @@ export function buildHotAirBalloonField(
           const distToPad = Math.hypot(rt.offsetX, rt.offsetZ);
           if (distToPad > 0.15) {
             const returnSpeed = Math.min(9.2, Math.max(1.8, distToPad * 0.7));
-            const { ax, az } = computeAvoidance();
+            const { ax, az } = computeAvoidance(cx + layout.lx, cz + layout.lz);
             // Taper avoidance when right above the home pad so landing is exact
             const avoidScale = THREE.MathUtils.clamp((distToPad - 4.0) / 10.0, 0, 1);
             const desVx = (-rt.offsetX / distToPad) * returnSpeed + ax * avoidScale;
@@ -1008,6 +1074,7 @@ export function buildHotAirBalloonField(
             rt.velZ += (desVz - rt.velZ) * steer;
             rt.offsetX += rt.velX * dt;
             rt.offsetZ += rt.velZ * dt;
+            enforceFerrisWheelClearance();
           } else {
             rt.offsetX = 0;
             rt.offsetZ = 0;

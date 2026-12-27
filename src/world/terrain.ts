@@ -3,6 +3,262 @@ import * as THREE from 'three';
 export const WORLD_RADIUS = 116;
 export const POND_CENTER = { x: 11.2, z: 13.2 };
 export const POND_RADIUS = 3.6;
+export const WATER_SURFACE_Y = -0.14;
+
+/**
+ * Big scenic lake near the Hot Air Balloon Launch Field, fed by the river from the village pond.
+ */
+export const BIG_LAKE_CENTER = {
+  x: 70.0,
+  z: 39.5,
+  radiusX: 14.5,
+  radiusZ: 10.2,
+};
+
+/**
+ * Ring road bridge span where the river crosses between 巨B (theta=0.70) and 木咀兔 (theta=0.3973).
+ */
+export const RIVER_BRIDGE = {
+  centerTheta: 0.5487,
+  halfAngle: 0.088,
+  /** Maximum arch rise above the flat ring road (0.04) at the crown of the bridge. */
+  archRise: 0.56,
+};
+
+export interface RiverSample {
+  x: number;
+  z: number;
+  tx: number;
+  tz: number;
+  nx: number;
+  nz: number;
+  halfWidth: number;
+  t: number;
+}
+
+const RIVER_CONTROL_POINTS: Array<[number, number, number]> = [
+  // [x, z, halfWidth]
+  [12.4, 12.2, 1.18], // Inside east-northeast edge of the village pond
+  [17.4, 9.8, 1.0], // Slim stream curving north of the SE cottage
+  [26.2, 10.5, 1.05], // Flows through the sunny meadow south of the Wedding Chapel
+  [33.8, 14.2, 1.1], // Turns SE to approach the Ring Road perpendicularly
+  [39.25, 17.16, 1.15], // Crosses directly under the Ring Road bridge
+  [47.5, 21.4, 1.2], // Passes squarely between 巨B's Cabin and 木咀兔's Greenhouse
+  [54.8, 26.8, 1.45], // Gently widens as it leaves the residential belt
+  [61.2, 33.4, 2.15], // River mouth widening into the NW bay of the Big Lake
+  [66.8, 38.2, 3.2], // Blends seamlessly into the Big Lake basin
+];
+
+function buildRiverSamples(steps = 72): RiverSample[] {
+  const curve = new THREE.CatmullRomCurve3(
+    RIVER_CONTROL_POINTS.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+    false,
+    'centripetal',
+    0.5
+  );
+  const samples: RiverSample[] = [];
+  const p = new THREE.Vector3();
+  const tan = new THREE.Vector3();
+  const nCtrl = RIVER_CONTROL_POINTS.length;
+
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    curve.getPoint(t, p);
+    curve.getTangent(t, tan);
+    const tLen = Math.hypot(tan.x, tan.z) || 1;
+    const tx = tan.x / tLen;
+    const tz = tan.z / tLen;
+    // Right-hand normal in XZ plane
+    const nx = -tz;
+    const nz = tx;
+
+    // Smoothly interpolate halfWidth from control points
+    const scaled = t * (nCtrl - 1);
+    const idx = Math.min(nCtrl - 2, Math.floor(scaled));
+    const localF = scaled - idx;
+    const smoothF = localF * localF * (3 - 2 * localF);
+    const halfWidth = THREE.MathUtils.lerp(
+      RIVER_CONTROL_POINTS[idx][2],
+      RIVER_CONTROL_POINTS[idx + 1][2],
+      smoothF
+    );
+
+    samples.push({ x: p.x, z: p.z, tx, tz, nx, nz, halfWidth, t });
+  }
+  return samples;
+}
+
+export const RIVER_SAMPLES: readonly RiverSample[] = buildRiverSamples(56);
+
+// Precomputed coarse polyline segments + AABB for O(1)-fast rejection in getRiverSignedDistance
+interface RiverSegFast {
+  ax: number;
+  az: number;
+  vx: number;
+  vz: number;
+  invLenSq: number;
+  hwA: number;
+  hwDiff: number;
+}
+
+const RIVER_COARSE_SAMPLES = buildRiverSamples(22);
+const RIVER_FAST_SEGS: readonly RiverSegFast[] = (() => {
+  const segs: RiverSegFast[] = [];
+  for (let i = 0; i < RIVER_COARSE_SAMPLES.length - 1; i++) {
+    const a = RIVER_COARSE_SAMPLES[i];
+    const b = RIVER_COARSE_SAMPLES[i + 1];
+    const vx = b.x - a.x;
+    const vz = b.z - a.z;
+    const lenSq = vx * vx + vz * vz;
+    segs.push({
+      ax: a.x,
+      az: a.z,
+      vx,
+      vz,
+      invLenSq: lenSq > 0 ? 1 / lenSq : 0,
+      hwA: a.halfWidth,
+      hwDiff: b.halfWidth - a.halfWidth,
+    });
+  }
+  return segs;
+})();
+
+const RIVER_BOUNDS = (() => {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const s of RIVER_COARSE_SAMPLES) {
+    const pad = s.halfWidth + 11;
+    if (s.x - pad < minX) minX = s.x - pad;
+    if (s.x + pad > maxX) maxX = s.x + pad;
+    if (s.z - pad < minZ) minZ = s.z - pad;
+    if (s.z + pad > maxZ) maxZ = s.z + pad;
+  }
+  return { minX, maxX, minZ, maxZ };
+})();
+
+/**
+ * Organic radial multiplier for the Big Lake shoreline so it looks natural rather than a rigid ellipse.
+ */
+export function getBigLakeEdgeRadiusScale(angle: number): number {
+  return (
+    1.0 +
+    0.08 * Math.sin(angle * 2 + 0.6) +
+    0.05 * Math.cos(angle * 3 - 0.9) +
+    0.03 * Math.sin(angle * 5 + 0.2)
+  );
+}
+
+const LAKE_FAST_REJECT_R_SQ = 30 * 30;
+
+/**
+ * Signed distance from (x, z) to the Big Lake water edge (< 0 inside lake, > 0 outside).
+ */
+export function getBigLakeSignedDistance(x: number, z: number): number {
+  const dx = x - BIG_LAKE_CENTER.x;
+  const dz = z - BIG_LAKE_CENTER.z;
+  const distSq = dx * dx + dz * dz;
+  if (distSq > LAKE_FAST_REJECT_R_SQ) {
+    return 16;
+  }
+  const angle = Math.atan2(dz, dx);
+  const scale = getBigLakeEdgeRadiusScale(angle);
+  const rx = BIG_LAKE_CENTER.radiusX * scale;
+  const rz = BIG_LAKE_CENTER.radiusZ * scale;
+  const nx = dx / rx;
+  const nz = dz / rz;
+  const normR = Math.hypot(nx, nz);
+  if (normR < 1e-5) {
+    return -Math.min(rx, rz);
+  }
+  const gradLen = Math.hypot(nx / rx, nz / rz);
+  return ((normR - 1) * normR) / gradLen;
+}
+
+/**
+ * Signed distance from (x, z) to the river water edge (< 0 inside river, > 0 outside).
+ */
+export function getRiverSignedDistance(x: number, z: number): number {
+  if (
+    x < RIVER_BOUNDS.minX ||
+    x > RIVER_BOUNDS.maxX ||
+    z < RIVER_BOUNDS.minZ ||
+    z > RIVER_BOUNDS.maxZ
+  ) {
+    return 16;
+  }
+  let bestSigned = Infinity;
+  for (let i = 0; i < RIVER_FAST_SEGS.length; i++) {
+    const s = RIVER_FAST_SEGS[i];
+    const wx = x - s.ax;
+    const wz = z - s.az;
+    let frac = (wx * s.vx + wz * s.vz) * s.invLenSq;
+    if (frac < 0) frac = 0;
+    else if (frac > 1) frac = 1;
+    const dx = wx - frac * s.vx;
+    const dz = wz - frac * s.vz;
+    const signed = Math.sqrt(dx * dx + dz * dz) - (s.hwA + frac * s.hwDiff);
+    if (signed < bestSigned) bestSigned = signed;
+  }
+  return bestSigned;
+}
+
+/**
+ * Combined signed distance to the river OR the Big Lake (< 0 inside water, > 0 outside).
+ */
+export function getRiverOrLakeSignedDistance(x: number, z: number): number {
+  return Math.min(getRiverSignedDistance(x, z), getBigLakeSignedDistance(x, z));
+}
+
+/**
+ * Normalizes an angular difference into [-PI, PI].
+ */
+function wrapAngleDelta(delta: number): number {
+  let d = delta % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+/**
+ * Returns normalized position u in [-1, 1] along the Ring Road bridge for a given ellipse angle `theta`,
+ * or null if `theta` is outside the bridge span.
+ */
+export function getRingRoadBridgeParam(theta: number): number | null {
+  const delta = wrapAngleDelta(theta - RIVER_BRIDGE.centerTheta);
+  if (Math.abs(delta) > RIVER_BRIDGE.halfAngle) return null;
+  return delta / RIVER_BRIDGE.halfAngle;
+}
+
+/**
+ * Returns the bridge deck top Y at normalized span parameter u in [-1, 1].
+ * Meets the flat asphalt ring road (y = 0.04) smoothly at u = ±1.
+ */
+export function getRingRoadBridgeDeckY(u: number): number {
+  const clamped = THREE.MathUtils.clamp(u, -1, 1);
+  const arch = Math.cos(clamped * Math.PI * 0.5);
+  return 0.04 + RIVER_BRIDGE.archRise * Math.pow(Math.max(0, arch), 1.55);
+}
+
+/**
+ * Returns the walkable/drivable Ring Road bridge deck height at world (x, z),
+ * or -Infinity if (x, z) is not on the bridge deck.
+ */
+export function getRiverBridgeHeight(x: number, z: number): number {
+  // Fast spatial reject: bridge is around (39.25, 17.16), radius < 10
+  const bdx = x - 39.25;
+  const bdz = z - 17.16;
+  if (bdx * bdx + bdz * bdz > 121) return -Infinity;
+  const nx = (x - RING_ROAD.centerX) / RING_ROAD.radiusX;
+  const nz = (z - RING_ROAD.centerZ) / RING_ROAD.radiusZ;
+  const theta = Math.atan2(nz, nx);
+  const u = getRingRoadBridgeParam(theta);
+  if (u === null) return -Infinity;
+  const roadDist = getRingRoadDistance(x, z);
+  if (roadDist > RING_ROAD.width * 0.5 + 0.32) return -Infinity;
+  return getRingRoadBridgeDeckY(u);
+}
 
 /**
  * Outer scenic ring road looping smoothly around the entire village (including the North Playground Park).
@@ -96,11 +352,10 @@ export function sampleRingRoadPoint(theta: number, radialOffset = 0): {
 }
 
 /**
- * Smooth continuous terrain height function.
- * Keeps the central village & big north park valley gently flat while rolling into soft hills around the meadow,
- * and carves a gentle basin for the village pond.
+ * Raw ground elevation (including riverbed, pond basin, and lakebed dips — without elevated bridge decks).
+ * Used by the terrain mesh and water/shoreline builders.
  */
-export function getTerrainHeight(x: number, z: number): number {
+export function getRawTerrainHeight(x: number, z: number): number {
   const dist = Math.hypot(x, z);
   const plazaBlend = THREE.MathUtils.smoothstep(dist, 36, 58);
 
@@ -146,15 +401,54 @@ export function getTerrainHeight(x: number, z: number): number {
   const arenaDz = Math.max(0, Math.abs(z - -41.7) - 6.8);
   const arenaDist = Math.hypot(arenaDx, arenaDz);
   const arenaFlat = 1 - THREE.MathUtils.smoothstep(arenaDist, 0.5, 6.0);
-  const flatBlend = Math.max(roadFlat, residentialFlat, parkFlat, b256Flat, eyeFlat, balloonFlat, arenaFlat);
+
+  // Smoothly level the river corridor & big lake shoreline so water sits flush with meadow banks
+  const riverSigned = getRiverSignedDistance(x, z);
+  const lakeSigned = getBigLakeSignedDistance(x, z);
+  const waterSigned = Math.min(riverSigned, lakeSigned);
+  const waterFlat = waterSigned < 9.0 ? 1 - THREE.MathUtils.smoothstep(waterSigned, 1.8, 8.5) : 0;
+
+  const flatBlend = Math.max(
+    roadFlat,
+    residentialFlat,
+    parkFlat,
+    b256Flat,
+    eyeFlat,
+    balloonFlat,
+    arenaFlat,
+    waterFlat
+  );
   h *= 1 - flatBlend;
 
-  // Smoothly dip terrain to form the village pond basin
+  // Smoothly carve basins for the village pond, flowing river, and big lake
   const pondDist = Math.hypot(x - POND_CENTER.x, z - POND_CENTER.z);
-  const pondDip = 1 - THREE.MathUtils.smoothstep(pondDist, POND_RADIUS * 0.45, POND_RADIUS * 1.18);
-  h -= pondDip * 0.72;
+  const pondDip = (1 - THREE.MathUtils.smoothstep(pondDist, POND_RADIUS * 0.45, POND_RADIUS * 1.18)) * 0.72;
+  const riverDip = riverSigned < 1.05 ? (1 - THREE.MathUtils.smoothstep(riverSigned, -0.55, 1.0)) * 0.74 : 0;
+  const lakeDip = lakeSigned < 1.8 ? (1 - THREE.MathUtils.smoothstep(lakeSigned, -2.2, 1.75)) * 0.96 : 0;
+
+  h -= Math.max(pondDip, riverDip, lakeDip);
 
   return h;
+}
+
+/**
+ * Smooth continuous terrain height function for walkable/drivable surfaces.
+ * Keeps the central village & big north park valley gently flat while rolling into soft hills around the meadow,
+ * carves basins for the village pond, river, and big lake, and elevates smoothly over the Ring Road river bridge.
+ */
+export function getTerrainHeight(x: number, z: number): number {
+  const rawY = getRawTerrainHeight(x, z);
+  const bridgeY = getRiverBridgeHeight(x, z);
+  return bridgeY > rawY ? bridgeY : rawY;
+}
+
+/**
+ * Returns 0..1 indicating how strongly (x, z) lies inside a riverbed, lakebed, pond bed, or wet shoreline bank.
+ */
+export function getWaterBankFactor(x: number, z: number): number {
+  const pondSigned = Math.hypot(x - POND_CENTER.x, z - POND_CENTER.z) - POND_RADIUS;
+  const waterSigned = Math.min(pondSigned, getRiverOrLakeSignedDistance(x, z));
+  return 1 - THREE.MathUtils.smoothstep(waterSigned, -0.3, 1.6);
 }
 
 interface PathSegment {

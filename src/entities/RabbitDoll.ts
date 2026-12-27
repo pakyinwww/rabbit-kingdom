@@ -185,6 +185,8 @@ export interface RabbitAnimationInput {
   bathing?: boolean;
   /** True when caught showering in the bathroom and screaming in panic! */
   screaming?: boolean;
+  /** True when cheerfully waving hello (e.g. between Ferris wheel capsules & passing hot air balloons!). */
+  waving?: boolean;
 }
 
 /**
@@ -4846,6 +4848,7 @@ export class RabbitDoll {
       weirdFace = 'none',
       bathing = false,
       screaming = false,
+      waving = false,
     } = input;
     const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 3.5);
     const sprintBoost = THREE.MathUtils.clamp((moveFactor - 1.15) / 1.5, 0, 1);
@@ -5678,6 +5681,14 @@ export class RabbitDoll {
       const sway = Math.sin(elapsed * 2.5 + this.idleOffset);
       rightArmX = -0.82 + sway * 0.06 - (isMoving ? stride * 0.14 : 0);
       rightArmZ = 0.2;
+    }
+
+    if (waving && !knockedDown && !sleeping && !proposing) {
+      const wave = Math.sin(elapsed * 10.5 + this.idleOffset);
+      rightArmX = -2.55;
+      rightArmZ = 0.58 + wave * 0.42;
+      headRoll = Math.sin(elapsed * 5.2 + this.idleOffset) * 0.14;
+      headPitch = -0.08;
     }
 
     const limbLerp = 1 - Math.exp(-(16 + sprintBoost * 14) * dt);

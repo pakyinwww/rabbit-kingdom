@@ -3,16 +3,22 @@ import {
   BALLOON_FIELD_CENTER,
   BUILDING_256_CENTER,
   getPathFactor,
+  getRawTerrainHeight,
+  getRingRoadBridgeParam,
   getRingRoadDistance,
+  getRiverOrLakeSignedDistance,
   getTerrainHeight,
+  getWaterBankFactor,
   LONDON_EYE_CENTER,
   PARKING_LOT_CENTER,
   POND_CENTER,
   POND_RADIUS,
   RING_ROAD,
+  RIVER_BRIDGE,
   sampleRingRoadPoint,
   WORLD_RADIUS,
 } from './terrain';
+import { buildRiverAndLake } from './RiverAndLake';
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
 import { buildApartment256 } from './Apartment256';
 import {
@@ -1253,6 +1259,14 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
 
   // 12. Scenic Outer Ring Road (環村外圍馬路), Roadside Parking Lot, Stepped Apartment Building No. 256 & London Eye Ferris Wheel
   buildRingRoad(root, colliders, lampGlowMats, lampHaloMats, lampPosts);
+  // 12b. Winding River from the Village Pond under the Ring Road Bridge to the Big Lake near the Balloon Field
+  const riverAndLake = buildRiverAndLake(
+    root,
+    colliders,
+    lampGlowMats,
+    lampHaloMats,
+    createLampGlowTexture()
+  );
   const parkingSpots = buildParkingLot(root, colliders, lampGlowMats);
   buildApartment256(root, colliders, cottageDoors);
   const londonEye = buildLondonEyeWheel(root, colliders);
@@ -1621,6 +1635,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       christmasStall.update(dt);
       londonEye.update(dt, elapsed, Math.max(0, currentLampFactor));
       balloonField.update(dt, elapsed, Math.max(0, currentLampFactor));
+      riverAndLake.update(dt, elapsed);
       // Gentle shimmering pond water, bobbing lily pads & swimming duckies
       if (pondWaterMesh) {
         pondWaterMesh.position.y = -0.14 + Math.sin(elapsed * 1.8) * 0.018;
@@ -2277,15 +2292,18 @@ function buildTerrainMesh(parent: THREE.Object3D): void {
   const grassHill = new THREE.Color('#74b566');
   const dirtWarm = new THREE.Color('#e2caa4');
   const dirtEdge = new THREE.Color('#cdb28a');
+  const bankSand = new THREE.Color('#ccb894');
+  const bedSand = new THREE.Color('#9e9c82');
   const temp = new THREE.Color();
 
   for (let i = 0; i < posAttr.count; i++) {
     const x = posAttr.getX(i);
     const z = posAttr.getZ(i);
-    const y = getTerrainHeight(x, z);
+    const y = getRawTerrainHeight(x, z);
     posAttr.setY(i, y);
 
     const path = getPathFactor(x, z);
+    const waterBank = getWaterBankFactor(x, z);
     const patch = (Math.sin(x * 0.19) * Math.cos(z * 0.17) + 1) * 0.5;
     const heightTint = THREE.MathUtils.clamp(y / 5.5, 0, 1);
 
@@ -2294,6 +2312,11 @@ function buildTerrainMesh(parent: THREE.Object3D): void {
     if (path > 0.01) {
       const dirtColor = temp.clone().copy(dirtEdge).lerp(dirtWarm, path);
       temp.lerp(dirtColor, THREE.MathUtils.smoothstep(path, 0.05, 0.85));
+    }
+
+    if (waterBank > 0.01) {
+      const riverColor = temp.clone().copy(bankSand).lerp(bedSand, THREE.MathUtils.clamp(-y * 1.15, 0, 1));
+      temp.lerp(riverColor, THREE.MathUtils.smoothstep(waterBank, 0.05, 0.9));
     }
 
     colors[i * 3] = temp.r;
@@ -3646,6 +3669,7 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
     const [x, z, scale] = treeSpots[idx];
     if (getPathFactor(x, z) > 0.25) continue;
     if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.z) < POND_RADIUS + 2.6) continue;
+    if (getRiverOrLakeSignedDistance(x, z) < 2.6) continue;
     if (Math.hypot(x - -30.5, z - -1.2) < 9.5) continue;
     if (Math.hypot(x - -21.5, z - -19.5) < 9.5) continue;
     if (Math.hypot(x - 30.5, z - 0.0) < 9.5) continue;
@@ -3764,6 +3788,7 @@ function buildMeadowFlora(
 
     if (getPathFactor(cx, cz) > 0.22) continue;
     if (Math.hypot(cx - POND_CENTER.x, cz - POND_CENTER.z) < POND_RADIUS + 1.4) continue;
+    if (getRiverOrLakeSignedDistance(cx, cz) < 1.6) continue;
     if (Math.hypot(cx - -30.5, cz - -1.2) < 8.2) continue;
     if (Math.hypot(cx - -21.5, cz - -19.5) < 8.2) continue;
     if (Math.hypot(cx - 30.5, cz - 0.0) < 8.2) continue;
@@ -4179,6 +4204,8 @@ function buildVillagePond(
     const ang = (i / 20) * Math.PI * 2 + (i % 3) * 0.08;
     // Leave small opening on the north-west bank for the wooden viewing pier
     if (ang > 3.6 && ang < 4.35) continue;
+    // Leave opening on the east-northeast bank where the river flows out toward the bridge & lake
+    if (ang < 0.35 || ang > Math.PI * 2 - 0.68) continue;
     const r = POND_RADIUS * (0.98 + (i % 3) * 0.06);
     const sx = px + Math.cos(ang) * r;
     const sz = pz + Math.sin(ang) * r;
@@ -5767,6 +5794,9 @@ function buildRingRoad(
   const segments = 144;
   const halfW = RING_ROAD.width * 0.5;
 
+  const bridgeStart = RIVER_BRIDGE.centerTheta - RIVER_BRIDGE.halfAngle;
+  const bridgeEnd = RIVER_BRIDGE.centerTheta + RIVER_BRIDGE.halfAngle;
+
   // Helper to build a smooth closed flat ribbon mesh following the ring road ellipse
   const buildRibbon = (
     innerOffset: number,
@@ -5780,8 +5810,20 @@ function buildRingRoad(
     const indices: number[] = [];
 
     for (let i = 0; i < segments; i++) {
-      const t0 = (i / segments) * Math.PI * 2;
-      const t1 = ((i + 1) / segments) * Math.PI * 2;
+      let t0 = (i / segments) * Math.PI * 2;
+      let t1 = ((i + 1) / segments) * Math.PI * 2;
+
+      // Cleanly open & snap the Ring Road at the arched river bridge span
+      if (t1 <= bridgeEnd && t0 >= bridgeStart) {
+        continue;
+      }
+      if (t0 < bridgeStart && t1 > bridgeStart) {
+        t1 = bridgeStart;
+      } else if (t0 < bridgeEnd && t1 > bridgeEnd) {
+        t0 = bridgeEnd;
+      }
+      if (t1 - t0 < 1e-4) continue;
+
       const pMid = sampleRingRoadPoint((t0 + t1) * 0.5, (innerOffset + outerOffset) * 0.5);
 
       // Leave a clean driveway opening where the south parking lot meets the outer road edge
@@ -5797,7 +5839,7 @@ function buildRingRoad(
       const base = positions.length / 3;
       const pts = [in0, out0, out1, in1];
       for (const p of pts) {
-        positions.push(p.x, getTerrainHeight(p.x, p.z) + yHeight, p.z);
+        positions.push(p.x, getRawTerrainHeight(p.x, p.z) + yHeight, p.z);
         normals.push(0, 1, 0);
       }
       // Counter-clockwise winding when viewed from above (+Y) so front faces point upward
@@ -5832,6 +5874,13 @@ function buildRingRoad(
   const dashDummy = new THREE.Object3D();
   for (let i = 0; i < dashCount; i++) {
     const theta = (i / dashCount) * Math.PI * 2;
+    if (getRingRoadBridgeParam(theta) !== null) {
+      dashDummy.position.set(0, -100, 0);
+      dashDummy.scale.set(0, 0, 0);
+      dashDummy.updateMatrix();
+      dashInst.setMatrixAt(i, dashDummy.matrix);
+      continue;
+    }
     const p = sampleRingRoadPoint(theta, 0);
     // Tangent along ellipse: (-radiusX * sin(t), radiusZ * cos(t))
     const tx = -RING_ROAD.radiusX * Math.sin(theta);
@@ -5872,7 +5921,9 @@ function buildRingRoad(
   const roadLamps: Array<{ x: number; y: number; z: number; yaw: number; collider: CircleCollider }> = [];
   for (let i = 0; i < lampCount; i++) {
     const theta = (i / lampCount) * Math.PI * 2;
+    if (getRingRoadBridgeParam(theta) !== null) continue;
     const p = sampleRingRoadPoint(theta, halfW + 1.05);
+    if (getRiverOrLakeSignedDistance(p.x, p.z) < 1.6) continue;
     // Keep the parking lot apron & Building 256 plaza clear of lamp posts
     if (p.z > 38 && Math.abs(p.x - PARKING_LOT_CENTER.x) < 10.5) continue;
     if (
@@ -6318,8 +6369,9 @@ function buildVillageStreetLamps(
   }> = [];
 
   for (const [x, z, yaw, hasPointLight] of spots) {
-    // Keep clear of pond basin & existing buildings/trees/props
+    // Keep clear of pond basin, river, big lake & existing buildings/trees/props
     if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.z) < POND_RADIUS + 1.0) continue;
+    if (getRiverOrLakeSignedDistance(x, z) < 1.5) continue;
     if (getRingRoadDistance(x, z) < RING_ROAD.width * 0.5 + 0.65) continue;
     let blocked = false;
     for (const col of colliders) {

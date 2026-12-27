@@ -663,6 +663,19 @@ export interface Translations {
     rabbitKickHiLines: string[];
     rabbitByeLines: string[];
   };
+  founderLeung: {
+    name: string;
+    waitBalloonLines: string[];
+    waitWangPatrolLines: string[];
+    wangArriveLines: string[];
+    groundScoldPairs: Array<{ leung: string; wang: string }>;
+    boardBalloonLines: string[];
+    wangBoardLines: string[];
+    rideHappyLines: string[];
+    rideScoldPairs: Array<{ leung: string; wang: string }>;
+    disembarkScoldLines: string[];
+    wangFarewellLines: string[];
+  };
   founderIndoor: {
     bedOccupiedHint: string;
     treadmillOccupiedHint: string;
@@ -1924,6 +1937,92 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '巡村辛苦晒～下次再踢你 Say Hi 啦！😆✨',
       ],
     },
+    founderLeung: {
+      name: '梁敏嬋',
+      waitBalloonLines: [
+        '熱氣球幾時先降落呀⋯⋯等咗好耐啦～🎈👀',
+        '喺氣球場徘徊咗三個圈，有冇汽球空位呀？🎈✨',
+        '王柏然又唔知去咗邊，次次要我喺度等汽球！😤🎈',
+        '今日天色咁靚，最啱坐熱氣球升空打卡～☁️📸',
+        '嗰隻草莓日落號幾時落返嚟呀？好想坐呀～🍓🎈',
+        '王柏然話陪我坐汽球，影都唔見隻，睇我一陣點鬧佢！💢',
+      ],
+      waitWangPatrolLines: [
+        '王柏然又走咗去廣場巡村俾兔仔踢，放低我喺度等汽球！😤🎈',
+        '叫佢嚟氣球場陪我，佢竟然走去威俾兔仔睇，返嚟就知死！💢',
+      ],
+      wangArriveLines: [
+        '老婆我嚟啦！！唔好嬲呀，今日陪你坐熱氣球！🌼😅🎈',
+        '梁敏嬋我趕到啦！頭先俾啲兔仔圍住甩唔到身呀～🏃‍♂️💦',
+        '哈囉～王柏然準時（少少遲）報到！一齊坐汽球升空啦！🎈😎',
+      ],
+      groundScoldPairs: [
+        {
+          leung: '王柏然你睇下幾點！我喺氣球場等到腳都軟啦！！💢😤',
+          wang: '對唔住呀梁敏嬋！！下次我早半個鐘嚟排隊等汽球！😅🙏',
+        },
+        {
+          leung: '你又戴住副黃花太陽眼鏡？！影相成個傻佬咁呀王柏然！😤🌼',
+          wang: '喂呀⋯⋯兔兔王國啲兔仔都話我呢副眼鏡好有型㗎嘛！😎💦',
+        },
+        {
+          leung: '叫你預早 book 好隻熱氣球，你係咪又顧住瞓床碌手機呀？！💢📱',
+          wang: '無、無呀！我頭先明明有睇住啲汽球⋯⋯好啦我即刻叫隻落嚟！😅🎈',
+        },
+        {
+          leung: '成日淨係識煮埋啲發光黑暗料理，坐個汽球都要我等咁耐！😤🍲',
+          wang: '老婆大人息怒！坐完熱氣球我請你食好嘢唔自己煮啦！😭🙏',
+        },
+        {
+          leung: '王柏然行快兩步啦！人哋隻汽球就快俾兔仔搶晒位啦！💢🏃‍♀️',
+          wang: '嚟緊嚟緊！我長腿行快啲追上你啦～🏃‍♂️💨',
+        },
+      ],
+      boardBalloonLines: [
+        '快啲上籃啦王柏然！唔好阻住汽球起飛呀！🎈💢',
+        '終於有汽球坐啦～王柏然你企好啲唔好亂郁！🎈✨',
+      ],
+      wangBoardLines: [
+        '上咗嚟啦！準備點火升空～🔥🎈',
+        '捉實個藤籃呀，我哋起飛啦！🎈😎',
+      ],
+      rideHappyLines: [
+        '哇～喺半空望落兔兔王國真係好靚呀！☁️✨🎈',
+        '吹住微風坐熱氣球好舒服～早知早啲上嚟啦！🎈💕',
+        '睇下下面啲兔仔細細粒好得意呀～🐰☁️',
+      ],
+      rideScoldPairs: [
+        {
+          leung: '王柏然唔好成個人挨出個籃度！跌落去點算呀你！！💢😱',
+          wang: '無嘢無嘢！我幫你影張靚相啫⋯⋯好啦我退返入嚟！😅📸',
+        },
+        {
+          leung: '做咩隻汽球搖得咁勁？！係咪你隻腳喺度亂郁呀王柏然！！😤🎈',
+          wang: '冤枉呀！！係高空有風吹過咋，我企到實一實㗎！😭💨',
+        },
+        {
+          leung: '上到天你都唔除副花花太陽眼鏡，你睇唔睇到風景㗎王柏然？！💢🌼',
+          wang: '睇到睇到！隔住塊鏡睇你一樣咁靚⋯⋯唔好打我！😎💦',
+        },
+        {
+          leung: '喂王柏然唔好亂搞個噴火爐呀！一陣燒燶我啲頭髮點算！！😤🔥',
+          wang: '我唔敢掂啦！！雙手舉高投降好未～🙌😅',
+        },
+        {
+          leung: '叫你幫我同風景影張相，你點解又影咗你自己大頭呀王柏然！！💢📸',
+          wang: '哎呀開錯咗前置鏡頭咋！我即刻幫你重新影過十張！😂🙏',
+        },
+      ],
+      disembarkScoldLines: [
+        '落返地啦！王柏然下次再遲到就唔同你坐汽球㗎！😤🎈',
+        '總算安全著陸～王柏然你唔准再亂郁個籃知唔知！💢👋',
+        '好啦今日風景唔錯，原諒你一半啦王柏然！哼～🎈😊',
+      ],
+      wangFarewellLines: [
+        '遵命老婆大人！我返去幫手睇住村先，一陣再陪你坐汽球～👋🌼😅',
+        '多謝唔鬧住先！王柏然走啦，下次準時嚟氣球場等你！🏃‍♂️💨',
+      ],
+    },
     founderIndoor: {
       bedOccupiedHint: '王柏然訓咗喺床禁緊電話 📱（按 P / K 騷擾佢，或按 T 傾偈！）',
       treadmillOccupiedHint: '王柏然喺跑步機行緊步 🏃‍♂️（按 P / K 騷擾佢，或按 T 傾偈！）',
@@ -2533,6 +2632,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       velvet: '黑裙兔',
       poppy: '手袋兔',
       noel: '聖誕兔',
+      founderWang: '王柏然',
+      founderLeung: '梁敏嬋',
     },
     rabbitLines: {
       barnaby: [
@@ -4358,6 +4459,92 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Great patrol—we will kick-greet you again next time! 😆✨',
       ],
     },
+    founderLeung: {
+      name: 'Man Sim',
+      waitBalloonLines: [
+        'When is a hot air balloon landing? I have been waiting here forever~ 🎈👀',
+        'Pacing around the balloon field again... any free basket soon? 🎈✨',
+        'Where did Pak Yin run off to now?! Always making me wait for a balloon! 😤🎈',
+        'Such a lovely sky today—perfect for riding a hot air balloon! ☁️📸',
+        'Waiting for Strawberry Sunset to touch down so we can take off~ 🍓🎈',
+        'Pak Yin promised a balloon ride and he is STILL late! Wait till he gets here! 💢',
+      ],
+      waitWangPatrolLines: [
+        'Pak Yin went off patrolling the plaza to get kicked by bunnies instead of waiting with me! 😤🎈',
+        'Left me at the balloon field while he shows off his flower shades... he is in trouble! 💢',
+      ],
+      wangArriveLines: [
+        'Honey I am here!! Do not be mad—ready for our balloon ride! 🌼😅🎈',
+        'Man Sim, I made it! The bunnies swarmed me on the way over~ 🏃‍♂️💦',
+        'Pak Yin reporting in (only slightly late)! Let us catch a balloon! 🎈😎',
+      ],
+      groundScoldPairs: [
+        {
+          leung: 'Pak Yin, look at the time! My legs are tired from waiting at the balloon field!! 💢😤',
+          wang: 'So sorry, Man Sim!! Next time I will line up half an hour early! 😅🙏',
+        },
+        {
+          leung: 'Those yellow flower sunglasses AGAIN?! You look ridiculous in photos, Pak Yin! 😤🌼',
+          wang: 'Hey now... all the Rabbit Kingdom bunnies said these shades are iconic! 😎💦',
+        },
+        {
+          leung: 'I asked you to reserve a balloon—were you lying in bed scrolling your phone again?! 💢📱',
+          wang: 'N-no! I was totally checking the balloon schedule... okay, calling one down right now! 😅🎈',
+        },
+        {
+          leung: 'All you do is cook glowing mystery food and make me wait for hot air balloons! 😤🍲',
+          wang: 'Mercy! After our balloon ride I will treat you to real food—no cooking by me! 😭🙏',
+        },
+        {
+          leung: 'Hurry up, Pak Yin! The bunnies are going to take all the balloon seats! 💢🏃‍♀️',
+          wang: 'Coming, coming! Speed-walking right behind you~ 🏃‍♂️💨',
+        },
+      ],
+      boardBalloonLines: [
+        'Hop in already, Pak Yin! Stop holding up takeoff! 🎈💢',
+        'Finally boarding a balloon~ Stand still and behave, Pak Yin! 🎈✨',
+      ],
+      wangBoardLines: [
+        'I am in! Firing up the burner for liftoff~ 🔥🎈',
+        'Hold onto the wicker rail—up, up, and away! 🎈😎',
+      ],
+      rideHappyLines: [
+        'Wow~ Rabbit Kingdom looks so cozy and magical from up here! ☁️✨🎈',
+        'The breeze up in the sky is so relaxing~ I love hot air balloons! 🎈💕',
+        'Look how tiny and cute all the bunnies look down below~ 🐰☁️',
+      ],
+      rideScoldPairs: [
+        {
+          leung: 'Pak Yin, stop leaning over the basket edge! What if you fall out?! 💢😱',
+          wang: 'Relax, I was just getting a good angle for your photo... okay, stepping back! 😅📸',
+        },
+        {
+          leung: 'Why is the basket swaying so much?! Are you fidgeting again, Pak Yin?! 😤🎈',
+          wang: 'I swear it is just the wind up here! My feet are glued to the floor! 😭💨',
+        },
+        {
+          leung: 'Even up in the sky you refuse to take off those flower shades! Can you even see?! 💢🌼',
+          wang: 'Crystal clear! You look gorgeous even through mirrored lenses—please do not hit me! 😎💦',
+        },
+        {
+          leung: 'Hey Pak Yin, hands off the burner! Do not singe my hair up here!! 😤🔥',
+          wang: 'Hands up, not touching a thing! Total surrender~ 🙌😅',
+        },
+        {
+          leung: 'I asked for a scenic photo of me—why is it another selfie of your giant face, Pak Yin?! 💢📸',
+          wang: 'Oops, front camera was on! Taking ten proper ones right now! 😂🙏',
+        },
+      ],
+      disembarkScoldLines: [
+        'Back on solid ground! Be late next time and I am riding without you, Pak Yin! 😤🎈',
+        'Safe landing at last~ Do not rock the basket next time, got it?! 💢👋',
+        'Okay, the view was lovely—I will forgive you half-way, Pak Yin! Hmph~ 🎈😊',
+      ],
+      wangFarewellLines: [
+        'Yes ma\'am! Going to check on the village—back for another balloon ride soon~ 👋🌼😅',
+        'Phew, spared for now! See you at the balloon field on time next round! 🏃‍♂️💨',
+      ],
+    },
     founderIndoor: {
       bedOccupiedHint: 'Pak Yin is lying on the bed scrolling his phone 📱 (Press P/K to bother, T to chat!)',
       treadmillOccupiedHint: 'Pak Yin is walking on the treadmill 🏃‍♂️ (Press P/K to bother, T to chat!)',
@@ -4962,6 +5149,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       velvet: 'Velvet',
       poppy: 'Poppy',
       noel: 'Noel',
+      founderWang: 'Pak Yin',
+      founderLeung: 'Man Sim',
     },
     rabbitLines: {
       barnaby: [

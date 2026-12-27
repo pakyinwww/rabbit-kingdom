@@ -63,6 +63,7 @@ import { BbqFoodReplaceRoutine } from './entities/BbqFoodReplaceRoutine';
 import { ChristmasStallEvent } from './entities/ChristmasStallEvent';
 import { RedCarpetCatwalkEvent } from './entities/RedCarpetCatwalkEvent';
 import { FounderPatrolEvent } from './entities/FounderPatrolEvent';
+import { BalloonCoupleManager } from './entities/BalloonCoupleManager';
 import { FounderIndoorManager, type FounderIndoorSpot } from './entities/FounderIndoorManager';
 import { BathroomShowerManager, type BathroomActivity } from './entities/BathroomShowerManager';
 import { ChiefLectureEvent } from './entities/ChiefLectureEvent';
@@ -338,6 +339,17 @@ function init(): void {
   const stallEvent = new ChristmasStallEvent(rabbits, village.christmasStall, village.colliders);
   const catwalkEvent = new RedCarpetCatwalkEvent(rabbits, village.colliders);
   const founderPatrolEvent = new FounderPatrolEvent(village.root, rabbits, village.colliders);
+  const balloonCouple = new BalloonCoupleManager(
+    village.root,
+    village.balloonField,
+    (balloonIndex, seatIndex) => {
+      for (const st of balloonRiders.values()) {
+        if (st.balloonIndex === balloonIndex && st.seatIndex === seatIndex) return true;
+      }
+      return false;
+    },
+    () => syncBalloonOccupancies()
+  );
   const founderIndoor = new FounderIndoorManager(interior, rabbits);
   const bathroomShower = new BathroomShowerManager(interior, rabbits);
   const chiefLecture = new ChiefLectureEvent(rabbits, village.cottageDoors, village.colliders, 0);
@@ -1380,6 +1392,23 @@ function init(): void {
             text: line,
             kind: 'cloud',
           });
+        }
+      }
+    }
+    if (!isIndoors) {
+      for (const coupleCloud of balloonCouple.getDialogueClouds()) {
+        if (coupleCloud.visible && coupleCloud.cloud.isVisiblyShowing()) {
+          const line = coupleCloud.cloud.consumeUnloggedLine();
+          if (line) {
+            dialogueLog.addEntry({
+              rabbitId: coupleCloud.id,
+              fallbackName: coupleCloud.name,
+              furColor: coupleCloud.furColor,
+              shirtColor: coupleCloud.shirtColor,
+              text: line,
+              kind: 'cloud',
+            });
+          }
         }
       }
     }
@@ -6023,7 +6052,36 @@ function init(): void {
     }
   }
 
+  const BALLOON_FERRIS_WAVE_DIST = 17.5;
+  const balloonWaveCooldowns = new WeakMap<RabbitActor, number>();
+  const nearFerrisBalloonIndices = new Set<number>();
+  const balloonWaveTargetPos = new Map<number, THREE.Vector3>();
+  const waveBalloonTmpPos = new THREE.Vector3();
+
+  const FERRIS_WAVE_LINES_ZH = [
+    '喂～熱氣球上面嘅朋友你好呀！👋🎈',
+    '好近呀！哈囉～揮手揮手！👋✨',
+    '嘩！熱氣球喺隔離飛過呀！👋🎡',
+  ];
+  const FERRIS_WAVE_LINES_EN = [
+    'Hey up there in the balloon! 👋🎈',
+    'So close! Hiii~ waving! 👋✨',
+    'Whoa! Balloon gliding right past us! 👋🎡',
+  ];
+  const BALLOON_WAVE_LINES_ZH = [
+    '摩天輪上面嘅朋友哈囉～👋🎡',
+    '我哋喺隔離飛過呀～揮手！👋🎈',
+    '好高好近呀！你好呀～👋✨',
+  ];
+  const BALLOON_WAVE_LINES_EN = [
+    'Hiii Ferris wheel friends! 👋🎡',
+    'Waving as we glide right by! 👋🎈',
+    'Sky-high hello to the wheel! 👋✨',
+  ];
+
   function syncFerrisRidersToCapsules(dt: number, elapsed: number): void {
+    nearFerrisBalloonIndices.clear();
+    balloonWaveTargetPos.clear();
     if (ferrisRiders.size === 0) return;
     village.londonEye.updateMatrixWorld();
     const tr = t().ferris;
@@ -6098,7 +6156,36 @@ function init(): void {
           else if (ferrisProposal.phase === 'forgot') proposalExpr = 'sleepy';
         }
 
-        // Seated comfortably facing straight forward (North, -Z), or angling tenderly toward each other during proposal!
+        // Check if an airborne hot air balloon is gliding right beside this Ferris wheel capsule!
+        let wavingAtBalloon = false;
+        let waveFaceYaw: number | null = null;
+        if (!isTurboSpinning && !isBigBProposing && !isRomanticMoment) {
+          let closestBalloonDistSq = BALLOON_FERRIS_WAVE_DIST * BALLOON_FERRIS_WAVE_DIST;
+          const balloons = village.balloonField.balloons;
+          for (let bIdx = 0; bIdx < balloons.length; bIdx++) {
+            const b = balloons[bIdx];
+            if (b.getAltitude() <= 4.0) continue;
+            b.getWorldPosition(waveBalloonTmpPos);
+            const dSq = ferrisTmpPos.distanceToSquared(waveBalloonTmpPos);
+            if (dSq <= BALLOON_FERRIS_WAVE_DIST * BALLOON_FERRIS_WAVE_DIST) {
+              nearFerrisBalloonIndices.add(bIdx);
+              if (!balloonWaveTargetPos.has(bIdx)) {
+                balloonWaveTargetPos.set(bIdx, ferrisTmpPos.clone());
+              }
+              if (dSq < closestBalloonDistSq) {
+                closestBalloonDistSq = dSq;
+                wavingAtBalloon = true;
+                waveFaceYaw = Math.atan2(
+                  waveBalloonTmpPos.x - ferrisTmpPos.x,
+                  waveBalloonTmpPos.z - ferrisTmpPos.z
+                );
+              }
+            }
+          }
+        }
+
+        // Seated comfortably facing straight forward (North, -Z), angling toward each other during proposal,
+        // or turning cheerfully to wave at a nearby passing hot air balloon!
         actor.doll.root.position.copy(ferrisTmpPos);
         const turnInward =
           (isProposalBigB || isProposalChunchun) && (isRomanticMoment || ferrisProposal.phase === 'forgot')
@@ -6106,7 +6193,7 @@ function init(): void {
               ? -0.52
               : 0.52
             : 0;
-        actor.doll.root.rotation.set(0, Math.PI + turnInward, 0);
+        actor.doll.root.rotation.set(0, waveFaceYaw ?? Math.PI + turnInward, 0);
         actor.doll.updateAnimation({
           dt,
           elapsed,
@@ -6117,9 +6204,22 @@ function init(): void {
           justLanded: false,
           sitting: true,
           proposing: isBigBProposing,
-          expression: proposalExpr,
+          waving: wavingAtBalloon,
+          expression: proposalExpr ?? (wavingAtBalloon ? 'happy' : undefined),
           dizzy: actor.dizzy,
         });
+
+        if (wavingAtBalloon) {
+          const nextWaveAt = balloonWaveCooldowns.get(actor) ?? 0;
+          if (elapsed >= nextWaveAt && !actor.dialogueCloud.isVisiblyShowing()) {
+            const lines = getLocale() === 'en' ? FERRIS_WAVE_LINES_EN : FERRIS_WAVE_LINES_ZH;
+            actor.dialogueCloud.showTemporaryLine(
+              lines[Math.floor(Math.random() * lines.length)],
+              3.2
+            );
+            balloonWaveCooldowns.set(actor, elapsed + 14 + Math.random() * 6);
+          }
+        }
 
         // Autonomous NPC riders gracefully disembark once their ride timer finishes & pod reaches the bottom gate
         if (actor !== activeActor && !st.invitedByPlayer) {
@@ -6280,7 +6380,7 @@ function init(): void {
       }
     }
     for (let s = 0; s < seatCount; s++) {
-      if (!taken[s]) return s;
+      if (!taken[s] && !balloonCouple.isSeatReserved(balloonIndex, s)) return s;
     }
     return -1;
   }
@@ -6304,6 +6404,7 @@ function init(): void {
           if (actor === activeActor) hasPlayer = true;
         }
       }
+      count += balloonCouple.getRiderCountOnBalloon(i);
       village.balloonField.balloons[i].setOccupancy(count, hasPlayer);
     }
   }
@@ -6726,8 +6827,13 @@ function init(): void {
   }
 
   function syncBalloonRidersToBaskets(dt: number, elapsed: number): void {
-    if (balloonRiders.size === 0) return;
+    const coupleRiding = balloonCouple.getPhase() === 'riding';
+    if (balloonRiders.size === 0 && !coupleRiding) return;
     village.balloonField.updateMatrixWorld();
+    if (coupleRiding) {
+      balloonCouple.syncToBalloonBasket();
+    }
+    if (balloonRiders.size === 0) return;
 
     for (const [actor, st] of balloonRiders.entries()) {
       if (st.phase !== 'riding') continue;
@@ -6738,8 +6844,16 @@ function init(): void {
       seat.getWorldQuaternion(balloonSeatWorldQuat);
       balloonSeatEuler.setFromQuaternion(balloonSeatWorldQuat, 'YXZ');
 
+      const waveTarget = nearFerrisBalloonIndices.has(st.balloonIndex)
+        ? balloonWaveTargetPos.get(st.balloonIndex)
+        : undefined;
+      const wavingAtFerris = waveTarget !== undefined;
+      const faceYaw = waveTarget
+        ? Math.atan2(waveTarget.x - balloonSeatWorldPos.x, waveTarget.z - balloonSeatWorldPos.z)
+        : balloonSeatEuler.y;
+
       actor.doll.root.position.copy(balloonSeatWorldPos);
-      actor.doll.root.rotation.set(0, balloonSeatEuler.y, 0);
+      actor.doll.root.rotation.set(0, faceYaw, 0);
       actor.velocity.set(0, 0, 0);
       actor.verticalVelocity = 0;
       actor.isGrounded = true;
@@ -6751,7 +6865,21 @@ function init(): void {
         verticalVelocity: 0,
         isGrounded: true,
         justLanded: false,
+        waving: wavingAtFerris,
+        expression: wavingAtFerris ? 'happy' : undefined,
       });
+
+      if (wavingAtFerris) {
+        const nextWaveAt = balloonWaveCooldowns.get(actor) ?? 0;
+        if (elapsed >= nextWaveAt && !actor.dialogueCloud.isVisiblyShowing()) {
+          const lines = getLocale() === 'en' ? BALLOON_WAVE_LINES_EN : BALLOON_WAVE_LINES_ZH;
+          actor.dialogueCloud.showTemporaryLine(
+            lines[Math.floor(Math.random() * lines.length)],
+            3.2
+          );
+          balloonWaveCooldowns.set(actor, elapsed + 14 + Math.random() * 6);
+        }
+      }
 
       // Occasional joyful sky chatter while cruising high!
       if (b.getAltitude() > 7.0) {
@@ -13930,7 +14058,10 @@ function init(): void {
       dt,
       elapsed,
       activeActor,
-      isWeddingPhotoActive || dojoRaidEvent.isActive() || isProposalCinematicActive(),
+      isWeddingPhotoActive ||
+        dojoRaidEvent.isActive() ||
+        isProposalCinematicActive() ||
+        balloonCouple.isWangActive(),
       (actor) => {
         cancelRoutines(actor);
         indoorOccupancy.abortDoorWalk(actor, 16);
@@ -13938,7 +14069,16 @@ function init(): void {
       isNight
     );
     founderPatrolEvent.resolvePlayerCollision(activePos, 0.45);
-    founderIndoor.updateSchedule(dt, founderPatrolEvent.isActive());
+    balloonCouple.update(
+      dt,
+      elapsed,
+      activePos,
+      founderPatrolEvent.isActive(),
+      isWeddingPhotoActive || dojoRaidEvent.isActive() || isProposalCinematicActive(),
+      isNight
+    );
+    balloonCouple.resolvePlayerCollision(activePos, 0.45);
+    founderIndoor.updateSchedule(dt, founderPatrolEvent.isActive() || balloonCouple.isWangActive());
     bathroomShower.updateSchedule(dt);
     chiefLecture.update(dt, elapsed, {
       isPlayerIndoors: false,
