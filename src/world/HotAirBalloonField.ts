@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { freezeStaticMatrices } from '../config/performance';
-import { BALLOON_FIELD_CENTER, getTerrainHeight } from './terrain';
+import { BALLOON_FIELD_CENTER, getTerrainHeight, LONDON_EYE_CENTER } from './terrain';
 import type { CircleCollider } from './CottageVillage';
 
 export type BalloonFlightPhase = 'docked' | 'ascending' | 'cruising' | 'descending';
@@ -14,7 +14,7 @@ export interface HotAirBalloon {
   readonly boardingSpot: THREE.Vector3;
   readonly exitSpot: THREE.Vector3;
   readonly group: THREE.Group;
-  readonly seats: readonly [THREE.Object3D, THREE.Object3D];
+  readonly seats: readonly THREE.Object3D[];
   getAltitude: () => number;
   getPhase: () => BalloonFlightPhase;
   isBoardable: () => boolean;
@@ -48,6 +48,8 @@ interface PadLayout {
   cruiseAlt: number;
   initialAlt: number;
   initialPhase: BalloonFlightPhase;
+  initialWorldX?: number;
+  initialWorldZ?: number;
   phaseOffset: number;
   nameZh: string;
   nameEn: string;
@@ -56,9 +58,9 @@ interface PadLayout {
 
 const PAD_LAYOUTS: readonly PadLayout[] = [
   {
-    lx: -4.8,
-    lz: -3.2,
-    cruiseAlt: 15.5,
+    lx: -5.8,
+    lz: -5.0,
+    cruiseAlt: 19.5,
     initialAlt: 0,
     initialPhase: 'docked',
     phaseOffset: 0.0,
@@ -67,20 +69,22 @@ const PAD_LAYOUTS: readonly PadLayout[] = [
     palette: ['#ff7a8a', '#fff4e6', '#ffd166', '#ff9aa8'],
   },
   {
-    lx: 4.8,
-    lz: -3.0,
-    cruiseAlt: 19.0,
-    initialAlt: 9.5,
+    lx: 5.8,
+    lz: -4.8,
+    cruiseAlt: 23.0,
+    initialAlt: 22.0,
     initialPhase: 'cruising',
+    initialWorldX: -8,
+    initialWorldZ: -6,
     phaseOffset: 1.7,
     nameZh: '晴空薄荷號',
     nameEn: 'Sky Meadow',
     palette: ['#64b5f6', '#ffffff', '#80e2c2', '#4da3eb'],
   },
   {
-    lx: -4.4,
-    lz: 3.6,
-    cruiseAlt: 22.0,
+    lx: -5.4,
+    lz: 5.2,
+    cruiseAlt: 26.0,
     initialAlt: 0,
     initialPhase: 'docked',
     phaseOffset: 3.1,
@@ -89,17 +93,35 @@ const PAD_LAYOUTS: readonly PadLayout[] = [
     palette: ['#b388eb', '#fff5f8', '#ffbe98', '#9867de'],
   },
   {
-    lx: 4.6,
-    lz: 3.4,
-    cruiseAlt: 17.0,
-    initialAlt: 13.0,
+    lx: 5.6,
+    lz: 5.0,
+    cruiseAlt: 21.0,
+    initialAlt: 15.0,
     initialPhase: 'ascending',
+    initialWorldX: 16,
+    initialWorldZ: -26,
     phaseOffset: 4.6,
     nameZh: '蜜桃蜂蜜號',
     nameEn: 'Honey Berry',
     palette: ['#ff9f5a', '#fff6e0', '#f472b6', '#ffbe55'],
   },
 ];
+
+/**
+ * Picks a random scenic waypoint anywhere over Rabbit Kingdom (plaza, cottages, park, pond, ring road)
+ * while staying clear of the Ferris wheel's vertical envelope and ensuring cross-city travel.
+ */
+function pickRandomCityWaypoint(prevWorldX: number, prevWorldZ: number): { x: number; z: number } {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const x = (Math.random() * 2 - 1) * 46;
+    const z = -54 + Math.random() * 100; // [-54, +46] covers North Park through South Ring Road
+    if (Math.hypot(x, z) > 64) continue;
+    if (Math.hypot(x - LONDON_EYE_CENTER.x, z - LONDON_EYE_CENTER.z) < 22) continue;
+    if (Math.hypot(x - prevWorldX, z - prevWorldZ) < 26) continue;
+    return { x, z };
+  }
+  return { x: (Math.random() * 2 - 1) * 28, z: -18 + (Math.random() * 2 - 1) * 24 };
+}
 
 /**
  * Returns the walkable floor elevation (in world Y) for the hot air balloon field apron
@@ -109,7 +131,7 @@ export function getBalloonFieldFloorHeight(x: number, z: number): number {
   const lx = x - BALLOON_FIELD_CENTER.x;
   const lz = z - BALLOON_FIELD_CENTER.z;
 
-  if (lx < -14.0 || lx > 11.4 || lz < -9.0 || lz > 9.0) {
+  if (lx < -12.8 || lx > 12.8 || lz < -13.6 || lz > 11.0) {
     return -Infinity;
   }
 
@@ -119,18 +141,18 @@ export function getBalloonFieldFloorHeight(x: number, z: number): number {
   for (let i = 0; i < PAD_LAYOUTS.length; i++) {
     const p = PAD_LAYOUTS[i];
     const dSq = (lx - p.lx) * (lx - p.lx) + (lz - p.lz) * (lz - p.lz);
-    if (dSq <= 2.65 * 2.65) {
+    if (dSq <= 3.35 * 3.35) {
       return baseY + PAD_TOP_Y;
     }
   }
 
   // Main sandstone apron
-  if (lx >= -10.8 && lx <= 10.8 && lz >= -8.2 && lz <= 8.2) {
+  if (lx >= -12.2 && lx <= 12.2 && lz >= -10.2 && lz <= 10.2) {
     return baseY + APRON_TOP_Y;
   }
 
-  // West stone walkway connecting cleanly to the Ferris wheel plaza east side
-  if (lx >= -13.8 && lx <= -10.4 && lz >= -2.6 && lz <= 2.6) {
+  // North-west stone walkway connecting cleanly to the south-east edge of the Ferris wheel plaza
+  if (lx >= -9.8 && lx <= -4.8 && lz >= -13.4 && lz <= -9.8) {
     return baseY + APRON_TOP_Y;
   }
 
@@ -184,21 +206,21 @@ function makeTubeTransform(a: THREE.Vector3, b: THREE.Vector3): { mat4: THREE.Ma
  * and a decorative scalloped belly band — zero texture memory overhead!
  */
 function createBalloonEnvelopeGeometry(palette: [string, string, string, string]): THREE.BufferGeometry {
-  // Smooth classic hot air balloon silhouette from throat (y=3.05) to crown (y=9.45)
+  // Grand classic hot air balloon silhouette from throat (y=4.7) to crown (y=14.16)
   const profile: Array<[number, number]> = [
-    [0.64, 3.05],
-    [0.72, 3.35],
-    [1.08, 3.85],
-    [1.56, 4.45],
-    [2.04, 5.15],
-    [2.42, 5.9],
-    [2.64, 6.65],
-    [2.66, 7.35],
-    [2.48, 8.0],
-    [2.08, 8.55],
-    [1.46, 9.0],
-    [0.76, 9.32],
-    [0.02, 9.48],
+    [0.98, 4.7],
+    [1.12, 5.15],
+    [1.64, 5.9],
+    [2.32, 6.8],
+    [3.02, 7.85],
+    [3.56, 8.95],
+    [3.86, 10.05],
+    [3.88, 11.05],
+    [3.62, 12.0],
+    [3.04, 12.82],
+    [2.14, 13.48],
+    [1.12, 13.94],
+    [0.03, 14.16],
   ];
   const points = profile.map(([r, y]) => new THREE.Vector2(r, y));
   const radialSegments = 18;
@@ -225,11 +247,11 @@ function createBalloonEnvelopeGeometry(palette: [string, string, string, string]
     if (ang < 0) ang += Math.PI * 2;
     const goreIdx = Math.floor((ang / (Math.PI * 2)) * radialSegments) % radialSegments;
 
-    if (cy < 3.42) {
+    if (cy < 5.25) {
       tmp.copy(throatTint);
-    } else if (cy > 6.55 && cy < 7.42) {
+    } else if (cy > 9.9 && cy < 11.15) {
       tmp.copy(goreIdx % 2 === 0 ? cBand : cB);
-    } else if (cy > 8.95) {
+    } else if (cy > 13.4) {
       tmp.copy(cBand);
     } else {
       const m = goreIdx % 3;
@@ -305,7 +327,7 @@ function createFieldSignTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Builds the scenic, rideable Hot Air Balloon Field directly east of the London Eye Ferris Wheel.
+ * Builds the scenic, rideable Hot Air Balloon Field diagonally behind (SE of) the London Eye Ferris Wheel.
  * Optimized for mobile & desktop:
  * - Zero dynamic PointLights (burner glow uses emissive materials)
  * - Zero shadow casting on balloons (outside directional shadow frustum)
@@ -371,20 +393,20 @@ export function buildHotAirBalloonField(
   });
 
   // --- 1. Ground Apron, Connector Path to Ferris Wheel & 4 Circular Launch Pads ---
-  const apronSlab = new THREE.Mesh(new THREE.BoxGeometry(21.6, 0.85, 16.4), apronMat);
+  const apronSlab = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.85, 20.4), apronMat);
   apronSlab.position.set(0, -0.285, 0);
   apronSlab.receiveShadow = true;
   root.add(apronSlab);
 
-  // Connector walkway bridging cleanly to the east edge of the Ferris wheel plaza
-  const connectorWalk = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.68, 5.0), padStoneMat);
-  connectorWalk.position.set(-12.2, -0.2, 0);
+  // Connector walkway bridging cleanly from the NW edge to the SE edge of the Ferris wheel plaza
+  const connectorWalk = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.68, 3.6), padStoneMat);
+  connectorWalk.position.set(-7.3, -0.2, -11.6);
   connectorWalk.receiveShadow = true;
   root.add(connectorWalk);
 
   // Instanced circular launch pads & decorative outer stone rings
-  const padDiscGeo = new THREE.CylinderGeometry(2.55, 2.7, 0.16, 20);
-  const padRingGeo = new THREE.TorusGeometry(2.58, 0.1, 6, 24);
+  const padDiscGeo = new THREE.CylinderGeometry(3.25, 3.4, 0.16, 24);
+  const padRingGeo = new THREE.TorusGeometry(3.28, 0.11, 6, 28);
   padRingGeo.rotateX(Math.PI / 2);
 
   const padDiscInst = new THREE.InstancedMesh(padDiscGeo, padStoneMat, PAD_LAYOUTS.length);
@@ -429,13 +451,13 @@ export function buildHotAirBalloonField(
     }
   };
 
-  // South border (solid), East border (solid), North & West borders with wide entrances!
-  addFenceSpan(-10.5, 7.9, 10.5, 7.9, 7);
-  addFenceSpan(10.5, -7.9, 10.5, 7.9, 5);
-  addFenceSpan(-10.5, -7.9, -2.5, -7.9, 3);
-  addFenceSpan(2.5, -7.9, 10.5, -7.9, 3);
-  addFenceSpan(-10.5, -7.9, -10.5, -2.8, 2);
-  addFenceSpan(-10.5, 2.8, -10.5, 7.9, 2);
+  // South, East & West borders (solid); North border with wide NW Ferris connector & main Arch entrances!
+  addFenceSpan(-11.9, 9.9, 11.9, 9.9, 8);
+  addFenceSpan(11.9, -9.9, 11.9, 9.9, 6);
+  addFenceSpan(-11.9, -9.9, -11.9, 9.9, 6);
+  addFenceSpan(-11.9, -9.9, -9.8, -9.9, 1);
+  addFenceSpan(-4.8, -9.9, -2.4, -9.9, 1);
+  addFenceSpan(2.4, -9.9, 11.9, -9.9, 4);
 
   const mergedFenceGeo = mergeParts(fenceParts);
   postGeo.dispose();
@@ -445,7 +467,7 @@ export function buildHotAirBalloonField(
 
   // --- 3. Entrance Wooden Arch Sign (North side facing Ring Road & village) ---
   const archGroup = new THREE.Group();
-  archGroup.position.set(0, APRON_TOP_Y, -7.9);
+  archGroup.position.set(0, APRON_TOP_Y, -9.9);
   root.add(archGroup);
 
   const archPostGeo = new THREE.CylinderGeometry(0.13, 0.16, 3.45, 8);
@@ -453,7 +475,7 @@ export function buildHotAirBalloonField(
     const post = new THREE.Mesh(archPostGeo, darkWoodMat);
     post.position.set(sx, 1.72, 0);
     archGroup.add(post);
-    colliders.push({ x: cx + sx, z: cz - 7.9, radius: 0.32, height: 3.4 });
+    colliders.push({ x: cx + sx, z: cz - 9.9, radius: 0.32, height: 3.4 });
   }
   const signTex = createFieldSignTexture();
   const signFaceMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.45 });
@@ -480,13 +502,13 @@ export function buildHotAirBalloonField(
 
   // --- 4. Animated Windsock Pole at NE corner ---
   const sockPole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.08, 4.4, 8), ropeMetalMat);
-  sockPole.position.set(9.6, APRON_TOP_Y + 2.2, -7.1);
+  sockPole.position.set(10.8, APRON_TOP_Y + 2.2, -9.0);
   root.add(sockPole);
-  colliders.push({ x: cx + 9.6, z: cz - 7.1, radius: 0.25, height: 4.4 });
+  colliders.push({ x: cx + 10.8, z: cz - 9.0, radius: 0.25, height: 4.4 });
 
   const windsockPivot = new THREE.Group();
   windsockPivot.userData.dynamicMatrix = true;
-  windsockPivot.position.set(9.6, APRON_TOP_Y + 4.25, -7.1);
+  windsockPivot.position.set(10.8, APRON_TOP_Y + 4.25, -9.0);
   root.add(windsockPivot);
 
   for (let s = 0; s < 4; s++) {
@@ -502,31 +524,32 @@ export function buildHotAirBalloonField(
   }
 
   // --- 5. Shared Merged Basket + Ropes + Burner Frame Geometries (reused by all 4 balloons!) ---
-  const basketW = 1.72;
-  const basketD = 1.72;
-  const basketWallH = 0.82;
-  const basketFloorGeo = new THREE.BoxGeometry(basketW, 0.14, basketD);
-  const basketSideXGeo = new THREE.BoxGeometry(0.12, basketWallH, basketD);
-  const basketSideZGeo = new THREE.BoxGeometry(basketW, basketWallH, 0.12);
-  const basketRimXGeo = new THREE.CylinderGeometry(0.075, 0.075, basketD + 0.08, 8);
-  const basketRimZGeo = new THREE.CylinderGeometry(0.075, 0.075, basketW + 0.08, 8);
-  const sandbagGeo = new THREE.SphereGeometry(0.16, 7, 6);
+  // Spacious 3.1m × 3.1m basket (holds up to 5 bunnies comfortably with zero clipping even for Giant B!)
+  const basketW = 3.1;
+  const basketD = 3.1;
+  const basketWallH = 1.04;
+  const basketFloorGeo = new THREE.BoxGeometry(basketW, 0.16, basketD);
+  const basketSideXGeo = new THREE.BoxGeometry(0.14, basketWallH, basketD);
+  const basketSideZGeo = new THREE.BoxGeometry(basketW, basketWallH, 0.14);
+  const basketRimXGeo = new THREE.CylinderGeometry(0.09, 0.09, basketD + 0.1, 8);
+  const basketRimZGeo = new THREE.CylinderGeometry(0.09, 0.09, basketW + 0.1, 8);
+  const sandbagGeo = new THREE.SphereGeometry(0.21, 7, 6);
 
   const mergedBasketGeo = mergeParts([
-    { geo: basketFloorGeo, mat4: makeTransform(0, 0.07, 0) },
-    { geo: basketSideXGeo, mat4: makeTransform(-basketW * 0.5 + 0.06, 0.14 + basketWallH * 0.5, 0) },
-    { geo: basketSideXGeo, mat4: makeTransform(basketW * 0.5 - 0.06, 0.14 + basketWallH * 0.5, 0) },
-    { geo: basketSideZGeo, mat4: makeTransform(0, 0.14 + basketWallH * 0.5, -basketD * 0.5 + 0.06) },
-    { geo: basketSideZGeo, mat4: makeTransform(0, 0.14 + basketWallH * 0.5, basketD * 0.5 - 0.06) },
-    { geo: basketRimXGeo, mat4: makeTransform(-basketW * 0.5 + 0.06, 0.96, 0, Math.PI / 2, 0, 0) },
-    { geo: basketRimXGeo, mat4: makeTransform(basketW * 0.5 - 0.06, 0.96, 0, Math.PI / 2, 0, 0) },
-    { geo: basketRimZGeo, mat4: makeTransform(0, 0.96, -basketD * 0.5 + 0.06, 0, 0, Math.PI / 2) },
-    { geo: basketRimZGeo, mat4: makeTransform(0, 0.96, basketD * 0.5 - 0.06, 0, 0, Math.PI / 2) },
+    { geo: basketFloorGeo, mat4: makeTransform(0, 0.08, 0) },
+    { geo: basketSideXGeo, mat4: makeTransform(-basketW * 0.5 + 0.07, 0.16 + basketWallH * 0.5, 0) },
+    { geo: basketSideXGeo, mat4: makeTransform(basketW * 0.5 - 0.07, 0.16 + basketWallH * 0.5, 0) },
+    { geo: basketSideZGeo, mat4: makeTransform(0, 0.16 + basketWallH * 0.5, -basketD * 0.5 + 0.07) },
+    { geo: basketSideZGeo, mat4: makeTransform(0, 0.16 + basketWallH * 0.5, basketD * 0.5 - 0.07) },
+    { geo: basketRimXGeo, mat4: makeTransform(-basketW * 0.5 + 0.07, 1.2, 0, Math.PI / 2, 0, 0) },
+    { geo: basketRimXGeo, mat4: makeTransform(basketW * 0.5 - 0.07, 1.2, 0, Math.PI / 2, 0, 0) },
+    { geo: basketRimZGeo, mat4: makeTransform(0, 1.2, -basketD * 0.5 + 0.07, 0, 0, Math.PI / 2) },
+    { geo: basketRimZGeo, mat4: makeTransform(0, 1.2, basketD * 0.5 - 0.07, 0, 0, Math.PI / 2) },
     // 4 cute corner sandbags hanging outside the wicker basket
-    { geo: sandbagGeo, mat4: makeTransform(-basketW * 0.5 - 0.1, 0.42, -basketD * 0.35) },
-    { geo: sandbagGeo, mat4: makeTransform(basketW * 0.5 + 0.1, 0.42, -basketD * 0.35) },
-    { geo: sandbagGeo, mat4: makeTransform(-basketW * 0.5 - 0.1, 0.42, basketD * 0.35) },
-    { geo: sandbagGeo, mat4: makeTransform(basketW * 0.5 + 0.1, 0.42, basketD * 0.35) },
+    { geo: sandbagGeo, mat4: makeTransform(-basketW * 0.5 - 0.13, 0.52, -basketD * 0.35) },
+    { geo: sandbagGeo, mat4: makeTransform(basketW * 0.5 + 0.13, 0.52, -basketD * 0.35) },
+    { geo: sandbagGeo, mat4: makeTransform(-basketW * 0.5 - 0.13, 0.52, basketD * 0.35) },
+    { geo: sandbagGeo, mat4: makeTransform(basketW * 0.5 + 0.13, 0.52, basketD * 0.35) },
   ]);
   basketFloorGeo.dispose();
   basketSideXGeo.dispose();
@@ -535,44 +558,44 @@ export function buildHotAirBalloonField(
   basketRimZGeo.dispose();
   sandbagGeo.dispose();
 
-  // Rigging ropes + overhead burner assembly merged into 1 geometry
+  // Rigging ropes + overhead burner assembly merged into 1 geometry (high clearance for Giant B's ears!)
   const rigParts: Array<{ geo: THREE.BufferGeometry; mat4: THREE.Matrix4 }> = [];
   const corners: Array<[number, number]> = [
-    [-0.78, -0.78],
-    [0.78, -0.78],
-    [-0.78, 0.78],
-    [0.78, 0.78],
+    [-1.42, -1.42],
+    [1.42, -1.42],
+    [-1.42, 1.42],
+    [1.42, 1.42],
   ];
   const ropeGeosToDispose: THREE.BufferGeometry[] = [];
   for (const [rx, rz] of corners) {
-    const pBottom = new THREE.Vector3(rx, 0.92, rz);
-    const pMid = new THREE.Vector3(rx * 0.58, 2.3, rz * 0.58);
-    const pTop = new THREE.Vector3(rx * 0.76, 3.12, rz * 0.76);
+    const pBottom = new THREE.Vector3(rx, 1.16, rz);
+    const pMid = new THREE.Vector3(rx * 0.68, 3.65, rz * 0.68);
+    const pTop = new THREE.Vector3(rx * 0.87, 4.78, rz * 0.87);
     const seg1 = makeTubeTransform(pBottom, pMid);
-    const g1 = new THREE.CylinderGeometry(0.032, 0.032, seg1.len, 6);
+    const g1 = new THREE.CylinderGeometry(0.044, 0.044, seg1.len, 6);
     ropeGeosToDispose.push(g1);
     rigParts.push({ geo: g1, mat4: seg1.mat4 });
 
     const seg2 = makeTubeTransform(pMid, pTop);
-    const g2 = new THREE.CylinderGeometry(0.028, 0.028, seg2.len, 6);
+    const g2 = new THREE.CylinderGeometry(0.038, 0.038, seg2.len, 6);
     ropeGeosToDispose.push(g2);
     rigParts.push({ geo: g2, mat4: seg2.mat4 });
   }
-  const burnerRingGeo = new THREE.TorusGeometry(0.42, 0.045, 6, 14);
+  const burnerRingGeo = new THREE.TorusGeometry(0.58, 0.06, 6, 14);
   burnerRingGeo.rotateX(Math.PI / 2);
-  const burnerNozzleGeo = new THREE.CylinderGeometry(0.11, 0.15, 0.24, 8);
-  rigParts.push({ geo: burnerRingGeo, mat4: makeTransform(0, 2.28, 0) });
-  rigParts.push({ geo: burnerNozzleGeo, mat4: makeTransform(0, 2.38, 0) });
+  const burnerNozzleGeo = new THREE.CylinderGeometry(0.15, 0.21, 0.32, 8);
+  rigParts.push({ geo: burnerRingGeo, mat4: makeTransform(0, 3.65, 0) });
+  rigParts.push({ geo: burnerNozzleGeo, mat4: makeTransform(0, 3.78, 0) });
 
   const mergedRigGeo = mergeParts(rigParts);
   burnerRingGeo.dispose();
   burnerNozzleGeo.dispose();
   for (const g of ropeGeosToDispose) g.dispose();
 
-  const outerFlameGeo = new THREE.ConeGeometry(0.24, 0.78, 8);
-  outerFlameGeo.translate(0, 0.39, 0);
-  const innerFlameGeo = new THREE.ConeGeometry(0.13, 0.5, 7);
-  innerFlameGeo.translate(0, 0.25, 0);
+  const outerFlameGeo = new THREE.ConeGeometry(0.36, 1.12, 8);
+  outerFlameGeo.translate(0, 0.56, 0);
+  const innerFlameGeo = new THREE.ConeGeometry(0.2, 0.72, 7);
+  innerFlameGeo.translate(0, 0.36, 0);
 
   // --- 6. Build the 4 Rideable Hot Air Balloons ---
   interface BalloonRuntime {
@@ -584,6 +607,13 @@ export function buildHotAirBalloonField(
     outerFlameMat: THREE.MeshStandardMaterial;
     innerFlameMat: THREE.MeshStandardMaterial;
     altitude: number;
+    offsetX: number;
+    offsetZ: number;
+    velX: number;
+    velZ: number;
+    targetWorldX: number;
+    targetWorldZ: number;
+    cruiseSpeed: number;
     phase: BalloonFlightPhase;
     stateTimer: number;
     burnerLevel: number;
@@ -596,9 +626,17 @@ export function buildHotAirBalloonField(
 
   for (let i = 0; i < PAD_LAYOUTS.length; i++) {
     const layout = PAD_LAYOUTS[i];
+    const initOffsetX =
+      layout.initialWorldX !== undefined ? layout.initialWorldX - (cx + layout.lx) : 0;
+    const initOffsetZ =
+      layout.initialWorldZ !== undefined ? layout.initialWorldZ - (cz + layout.lz) : 0;
+    const initWorldX = cx + layout.lx + initOffsetX;
+    const initWorldZ = cz + layout.lz + initOffsetZ;
+    const firstWp = pickRandomCityWaypoint(initWorldX, initWorldZ);
+
     const balloonGroup = new THREE.Group();
     balloonGroup.userData.dynamicMatrix = true;
-    balloonGroup.position.set(layout.lx, PAD_TOP_Y + layout.initialAlt, layout.lz);
+    balloonGroup.position.set(layout.lx + initOffsetX, PAD_TOP_Y + layout.initialAlt, layout.lz + initOffsetZ);
     root.add(balloonGroup);
 
     const envelopeGeo = createBalloonEnvelopeGeometry(layout.palette);
@@ -631,32 +669,37 @@ export function buildHotAirBalloonField(
       roughness: 0.2,
     });
     const outerFlame = new THREE.Mesh(outerFlameGeo, outerFlameMat);
-    outerFlame.position.set(0, 2.48, 0);
+    outerFlame.position.set(0, 3.92, 0);
     const innerFlame = new THREE.Mesh(innerFlameGeo, innerFlameMat);
-    innerFlame.position.set(0, 2.5, 0);
+    innerFlame.position.set(0, 3.95, 0);
     balloonGroup.add(outerFlame, innerFlame);
 
-    // 2 spacious standing/viewing spots inside the wicker basket (facing outward/north-west!)
-    const seat0 = new THREE.Object3D();
-    seat0.position.set(-0.36, 0.16, 0.06);
-    seat0.rotation.y = Math.PI;
-    balloonGroup.add(seat0);
-
-    const seat1 = new THREE.Object3D();
-    seat1.position.set(0.36, 0.16, -0.06);
-    seat1.rotation.y = Math.PI;
-    balloonGroup.add(seat1);
+    // 5 spacious viewing spots inside the 3.1m wicker basket (4 corners + center, zero clipping even for Giant B!)
+    const seatSpecs: Array<[number, number, number]> = [
+      [-0.78, -0.78, Math.PI + 0.35],
+      [0.78, -0.78, Math.PI - 0.35],
+      [-0.78, 0.78, Math.PI + 0.55],
+      [0.78, 0.78, Math.PI - 0.55],
+      [0, 0, Math.PI],
+    ];
+    const seats: THREE.Object3D[] = seatSpecs.map(([sx, sz, ry]) => {
+      const s = new THREE.Object3D();
+      s.position.set(sx, 0.18, sz);
+      s.rotation.y = ry;
+      balloonGroup.add(s);
+      return s;
+    });
 
     const padWorldPos = new THREE.Vector3(cx + layout.lx, cy + PAD_TOP_Y, cz + layout.lz);
     const boardingSpot = new THREE.Vector3(
-      cx + layout.lx - 1.55,
-      cy + PAD_TOP_Y,
-      cz + layout.lz - 0.85
-    );
-    const exitSpot = new THREE.Vector3(
-      cx + layout.lx - 1.85,
+      cx + layout.lx - 2.05,
       cy + PAD_TOP_Y,
       cz + layout.lz - 1.25
+    );
+    const exitSpot = new THREE.Vector3(
+      cx + layout.lx - 2.35,
+      cy + PAD_TOP_Y,
+      cz + layout.lz - 1.55
     );
 
     const rt: BalloonRuntime = {
@@ -668,8 +711,15 @@ export function buildHotAirBalloonField(
       outerFlameMat,
       innerFlameMat,
       altitude: layout.initialAlt,
+      offsetX: initOffsetX,
+      offsetZ: initOffsetZ,
+      velX: 0,
+      velZ: 0,
+      targetWorldX: firstWp.x,
+      targetWorldZ: firstWp.z,
+      cruiseSpeed: 4.1 + (i % 3) * 0.45,
       phase: layout.initialPhase,
-      stateTimer: layout.initialPhase === 'docked' ? 14 + i * 5 : 16 + i * 4,
+      stateTimer: layout.initialPhase === 'docked' ? 14 + i * 5 : 38 + i * 7,
       burnerLevel: layout.initialPhase === 'ascending' ? 1 : 0.2,
       riderCount: 0,
       hasPlayer: false,
@@ -684,29 +734,35 @@ export function buildHotAirBalloonField(
       boardingSpot,
       exitSpot,
       group: balloonGroup,
-      seats: [seat0, seat1],
+      seats,
       getAltitude: () => rt.altitude,
       getPhase: () => rt.phase,
-      isBoardable: () => rt.altitude <= 1.35,
+      isBoardable: () => rt.altitude <= 1.35 && Math.hypot(rt.offsetX, rt.offsetZ) <= 1.5,
       requestAscend: () => {
         if (rt.phase === 'docked' || rt.phase === 'descending') {
+          const wp = pickRandomCityWaypoint(cx + layout.lx + rt.offsetX, cz + layout.lz + rt.offsetZ);
+          rt.targetWorldX = wp.x;
+          rt.targetWorldZ = wp.z;
           rt.phase = 'ascending';
-          rt.stateTimer = 24;
+          rt.stateTimer = 42;
         }
       },
       requestDescend: () => {
         if (rt.phase === 'ascending' || rt.phase === 'cruising') {
           rt.phase = 'descending';
-          rt.stateTimer = 14;
+          rt.stateTimer = 24;
         }
       },
       toggleFlight: () => {
         if (rt.phase === 'docked' || rt.phase === 'descending') {
+          const wp = pickRandomCityWaypoint(cx + layout.lx + rt.offsetX, cz + layout.lz + rt.offsetZ);
+          rt.targetWorldX = wp.x;
+          rt.targetWorldZ = wp.z;
           rt.phase = 'ascending';
-          rt.stateTimer = 26;
+          rt.stateTimer = 44;
         } else {
           rt.phase = 'descending';
-          rt.stateTimer = 14;
+          rt.stateTimer = 24;
         }
         return rt.phase;
       },
@@ -728,7 +784,7 @@ export function buildHotAirBalloonField(
 
   const balloons: readonly HotAirBalloon[] = runtimes.map((rt) => rt.controller);
   const center = new THREE.Vector3(cx, cy, cz);
-  const entranceSpot = new THREE.Vector3(cx - 10.2, cy + APRON_TOP_Y, cz);
+  const entranceSpot = new THREE.Vector3(cx, cy + APRON_TOP_Y, cz - 9.8);
 
   return {
     center,
@@ -787,16 +843,54 @@ export function buildHotAirBalloonField(
       windsockPivot.rotation.y = -0.35 + Math.sin(elapsed * 1.6) * 0.16;
       windsockPivot.rotation.z = -0.14 + Math.sin(elapsed * 4.2) * 0.08;
 
-      // Update each hot air balloon flight cycle
+      // Update each hot air balloon flight cycle & city-wide scenic wandering
       for (let i = 0; i < runtimes.length; i++) {
         const rt = runtimes[i];
         const { layout } = rt;
         const ph = layout.phaseOffset;
 
         let targetBurner = 0.08;
+        const wx = cx + layout.lx + rt.offsetX;
+        const wz = cz + layout.lz + rt.offsetZ;
+
+        // Shared smooth avoidance around the Ferris wheel & other airborne balloons
+        const computeAvoidance = (): { ax: number; az: number } => {
+          let ax = 0;
+          let az = 0;
+          // Steer clear of the tall spinning Ferris wheel
+          const fdx = wx - LONDON_EYE_CENTER.x;
+          const fdz = wz - LONDON_EYE_CENTER.z;
+          const fDist = Math.hypot(fdx, fdz);
+          if (fDist < 22.0 && fDist > 0.01) {
+            const push = ((22.0 - fDist) / 22.0) * 6.5;
+            ax += (fdx / fDist) * push;
+            az += (fdz / fDist) * push;
+          }
+          // Gentle separation between airborne balloons so grand envelopes never clip
+          for (let j = 0; j < runtimes.length; j++) {
+            if (j === i) continue;
+            const other = runtimes[j];
+            if (other.altitude < 5.0 || Math.abs(rt.altitude - other.altitude) > 11.0) continue;
+            const ox = cx + other.layout.lx + other.offsetX;
+            const oz = cz + other.layout.lz + other.offsetZ;
+            const bdx = wx - ox;
+            const bdz = wz - oz;
+            const bDist = Math.hypot(bdx, bdz);
+            if (bDist < 12.5 && bDist > 0.01) {
+              const push = ((12.5 - bDist) / 12.5) * 5.2;
+              ax += (bdx / bDist) * push;
+              az += (bdz / bDist) * push;
+            }
+          }
+          return { ax, az };
+        };
 
         if (rt.phase === 'docked') {
           rt.altitude = Math.max(0, rt.altitude - dt * 2.5);
+          rt.offsetX *= Math.exp(-5.0 * dt);
+          rt.offsetZ *= Math.exp(-5.0 * dt);
+          rt.velX = 0;
+          rt.velZ = 0;
           targetBurner = lf > 0.1 ? 0.24 : 0.08;
           // Auto-cycle scenic balloons when player isn't sitting inside waiting to launch
           if (!rt.hasPlayer) {
@@ -805,23 +899,70 @@ export function buildHotAirBalloonField(
               // Keep at least 1 balloon docked on the ground if no riders are aboard, so players can board anytime!
               const dockedCount = runtimes.filter((r) => r.phase === 'docked').length;
               if (rt.riderCount > 0 || dockedCount > 1) {
+                const wp = pickRandomCityWaypoint(wx, wz);
+                rt.targetWorldX = wp.x;
+                rt.targetWorldZ = wp.z;
                 rt.phase = 'ascending';
-                rt.stateTimer = 20 + (i % 2) * 6;
+                rt.stateTimer = 40 + (i % 2) * 10;
               } else {
                 rt.stateTimer = 8;
               }
             }
           }
         } else if (rt.phase === 'ascending') {
-          const ascendSpeed = 2.65;
+          const ascendSpeed = 2.9;
           rt.altitude += ascendSpeed * dt;
           targetBurner = 1.0;
+
+          // Once safely above rooftops & field fence, begin gently drifting toward the city!
+          if (rt.altitude > 9.0) {
+            const dx = rt.targetWorldX - wx;
+            const dz = rt.targetWorldZ - wz;
+            const dist = Math.hypot(dx, dz) || 1;
+            const { ax, az } = computeAvoidance();
+            const ramp = THREE.MathUtils.clamp((rt.altitude - 9.0) / 7.0, 0, 1);
+            const desVx = (dx / dist) * rt.cruiseSpeed * ramp + ax;
+            const desVz = (dz / dist) * rt.cruiseSpeed * ramp + az;
+            const steer = 1 - Math.exp(-1.4 * dt);
+            rt.velX += (desVx - rt.velX) * steer;
+            rt.velZ += (desVz - rt.velZ) * steer;
+            rt.offsetX += rt.velX * dt;
+            rt.offsetZ += rt.velZ * dt;
+          }
+
           if (rt.altitude >= layout.cruiseAlt) {
             rt.altitude = layout.cruiseAlt;
             rt.phase = 'cruising';
-            rt.stateTimer = rt.hasPlayer ? 999 : 18 + (i % 3) * 5;
+            rt.stateTimer = rt.hasPlayer ? 999 : 42 + (i % 3) * 10;
           }
         } else if (rt.phase === 'cruising') {
+          // Drift freely over the entire village from random waypoint to waypoint!
+          let dx = rt.targetWorldX - wx;
+          let dz = rt.targetWorldZ - wz;
+          let dist = Math.hypot(dx, dz);
+          if (dist < 7.5) {
+            const wp = pickRandomCityWaypoint(wx, wz);
+            rt.targetWorldX = wp.x;
+            rt.targetWorldZ = wp.z;
+            dx = rt.targetWorldX - wx;
+            dz = rt.targetWorldZ - wz;
+            dist = Math.hypot(dx, dz) || 1;
+          }
+          const { ax, az } = computeAvoidance();
+          const windX = Math.sin(elapsed * 0.29 + ph * 1.7) * 0.95;
+          const windZ = Math.cos(elapsed * 0.24 + ph * 2.1) * 0.95;
+          const desVx = (dx / dist) * rt.cruiseSpeed + windX + ax;
+          const desVz = (dz / dist) * rt.cruiseSpeed + windZ + az;
+          const steer = 1 - Math.exp(-1.1 * dt);
+          rt.velX += (desVx - rt.velX) * steer;
+          rt.velZ += (desVz - rt.velZ) * steer;
+          rt.offsetX += rt.velX * dt;
+          rt.offsetZ += rt.velZ * dt;
+
+          // Gentle scenic altitude wave while touring across the city
+          const targetAlt = layout.cruiseAlt + Math.sin(elapsed * 0.32 + ph * 1.4) * 1.65;
+          rt.altitude += (targetAlt - rt.altitude) * (1 - Math.exp(-1.2 * dt));
+
           // Periodic warm burner puffs while cruising
           const puffWave = Math.sin(elapsed * 0.9 + ph * 2.1);
           targetBurner = puffWave > 0.55 ? 0.85 : 0.25;
@@ -829,15 +970,53 @@ export function buildHotAirBalloonField(
             rt.stateTimer -= dt;
             if (rt.stateTimer <= 0) {
               rt.phase = 'descending';
-              rt.stateTimer = 14;
+              rt.stateTimer = 24;
             }
           }
         } else {
-          // descending
-          const descendSpeed = 2.35;
-          rt.altitude -= descendSpeed * dt;
-          targetBurner = 0.04;
-          if (rt.altitude <= 0) {
+          // descending: smoothly fly home to the launch pad at safe rooftop clearance, then land!
+          const distToPad = Math.hypot(rt.offsetX, rt.offsetZ);
+          if (distToPad > 0.15) {
+            const returnSpeed = Math.min(9.2, Math.max(1.8, distToPad * 0.7));
+            const { ax, az } = computeAvoidance();
+            // Taper avoidance when right above the home pad so landing is exact
+            const avoidScale = THREE.MathUtils.clamp((distToPad - 4.0) / 10.0, 0, 1);
+            const desVx = (-rt.offsetX / distToPad) * returnSpeed + ax * avoidScale;
+            const desVz = (-rt.offsetZ / distToPad) * returnSpeed + az * avoidScale;
+            const steer = 1 - Math.exp(-2.6 * dt);
+            rt.velX += (desVx - rt.velX) * steer;
+            rt.velZ += (desVz - rt.velZ) * steer;
+            rt.offsetX += rt.velX * dt;
+            rt.offsetZ += rt.velZ * dt;
+          } else {
+            rt.offsetX = 0;
+            rt.offsetZ = 0;
+            rt.velX = 0;
+            rt.velZ = 0;
+          }
+
+          if (distToPad > 14.0) {
+            // Stay safely above cottages & trees while cruising back to the field
+            const approachAlt = Math.max(15.5, layout.cruiseAlt * 0.78);
+            rt.altitude += (approachAlt - rt.altitude) * (1 - Math.exp(-1.8 * dt));
+            targetBurner = 0.45;
+          } else if (distToPad > 2.2) {
+            // Smooth glide slope down as we approach the launch pad
+            const glideAlt = (distToPad / 14.0) * 15.0;
+            if (rt.altitude > glideAlt) {
+              rt.altitude = Math.max(glideAlt, rt.altitude - 2.9 * dt);
+            }
+            targetBurner = 0.14;
+          } else {
+            rt.altitude = Math.max(0, rt.altitude - 2.75 * dt);
+            targetBurner = 0.04;
+          }
+
+          if (distToPad <= 0.45 && rt.altitude <= 0.05) {
+            rt.offsetX = 0;
+            rt.offsetZ = 0;
+            rt.velX = 0;
+            rt.velZ = 0;
             rt.altitude = 0;
             rt.phase = 'docked';
             rt.stateTimer = rt.hasPlayer ? 999 : 16 + i * 4;
@@ -864,19 +1043,25 @@ export function buildHotAirBalloonField(
         // Warm night lantern effect on the balloon envelope (0 PointLights!)
         rt.envelopeMat.emissiveIntensity = 0.03 + lf * (0.28 + flameStrength * 0.34) + flameStrength * 0.08;
 
-        // Apply altitude + gentle wind sway + slow scenic yaw
+        // Apply world-wandering offset + gentle wind sway + subtle velocity banking
         const altRatio = THREE.MathUtils.clamp(rt.altitude / Math.max(1, layout.cruiseAlt), 0, 1);
         const bobY =
           rt.altitude > 0.1
-            ? Math.sin(elapsed * 0.95 + ph) * 0.32 * altRatio
+            ? Math.sin(elapsed * 0.95 + ph) * 0.28 * altRatio
             : Math.sin(elapsed * 1.6 + ph) * 0.025;
-        const driftX = Math.sin(elapsed * 0.38 + ph) * 1.15 * altRatio;
-        const driftZ = Math.cos(elapsed * 0.32 + ph * 1.3) * 0.95 * altRatio;
 
-        rt.group.position.set(layout.lx + driftX, PAD_TOP_Y + rt.altitude + bobY, layout.lz + driftZ);
-        rt.group.rotation.y = Math.sin(elapsed * 0.16 + ph) * 0.45 * altRatio;
-        rt.group.rotation.x = Math.sin(elapsed * 0.72 + ph) * 0.035 * altRatio;
-        rt.group.rotation.z = Math.cos(elapsed * 0.65 + ph) * 0.035 * altRatio;
+        rt.group.position.set(
+          layout.lx + rt.offsetX,
+          PAD_TOP_Y + rt.altitude + bobY,
+          layout.lz + rt.offsetZ
+        );
+        rt.group.rotation.y = Math.sin(elapsed * 0.14 + ph) * 0.55 * altRatio;
+        rt.group.rotation.x =
+          (Math.sin(elapsed * 0.72 + ph) * 0.028 + THREE.MathUtils.clamp(rt.velZ * 0.008, -0.05, 0.05)) *
+          altRatio;
+        rt.group.rotation.z =
+          (Math.cos(elapsed * 0.65 + ph) * 0.028 - THREE.MathUtils.clamp(rt.velX * 0.008, -0.05, 0.05)) *
+          altRatio;
       }
     },
   };

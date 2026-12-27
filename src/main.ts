@@ -6244,7 +6244,7 @@ function init(): void {
   // --- Scenic Rideable Hot Air Balloon Field ("兔兔熱氣球場") ---
   interface BalloonRiderState {
     balloonIndex: number;
-    seatIndex: 0 | 1;
+    seatIndex: number;
     phase: 'walking' | 'riding';
     rideTimer: number;
     chatterTimer: number;
@@ -6268,18 +6268,28 @@ function init(): void {
     return st !== undefined && st.phase === 'riding';
   }
 
-  function findFreeSeatInBalloon(balloonIndex: number): 0 | 1 | -1 {
-    let seat0Taken = false;
-    let seat1Taken = false;
+  function findFreeSeatInBalloon(balloonIndex: number): number {
+    const b = village.balloonField.balloons[balloonIndex];
+    if (!b) return -1;
+    const seatCount = b.seats.length;
+    const taken = new Array<boolean>(seatCount).fill(false);
     for (const st of balloonRiders.values()) {
-      if (st.balloonIndex === balloonIndex) {
-        if (st.seatIndex === 0) seat0Taken = true;
-        if (st.seatIndex === 1) seat1Taken = true;
+      if (st.balloonIndex === balloonIndex && st.seatIndex >= 0 && st.seatIndex < seatCount) {
+        taken[st.seatIndex] = true;
       }
     }
-    if (!seat0Taken) return 0;
-    if (!seat1Taken) return 1;
+    for (let s = 0; s < seatCount; s++) {
+      if (!taken[s]) return s;
+    }
     return -1;
+  }
+
+  function getTotalBalloonSeats(): number {
+    let total = 0;
+    for (const b of village.balloonField.balloons) {
+      total += b.seats.length;
+    }
+    return total;
   }
 
   function syncBalloonOccupancies(): void {
@@ -6356,7 +6366,7 @@ function init(): void {
     for (const actor of balloonRiders.keys()) {
       if (actor !== activeActor) npcCount++;
     }
-    const maxTotalSeats = village.balloonField.balloons.length * 2;
+    const maxTotalSeats = getTotalBalloonSeats();
     const totalOccupied = balloonRiders.size;
     if (totalOccupied >= maxTotalSeats) {
       balloonBoardAllBtn.textContent = tr.allAboardBtn;
@@ -6431,7 +6441,7 @@ function init(): void {
     actor.isOnHotAirBalloon = true;
     balloonRiders.set(actor, {
       balloonIndex: bIdx,
-      seatIndex: seatIdx === 0 ? 0 : 1,
+      seatIndex: seatIdx,
       phase: 'riding',
       rideTimer: 0,
       chatterTimer: 7 + Math.random() * 5,
@@ -6504,7 +6514,7 @@ function init(): void {
   function callRabbitsToBalloons(): void {
     if (!isPlayerOnHotAirBalloon() && !nearBalloonField) return;
     const activeActor = rabbits[activeIndex];
-    const maxTotalSeats = village.balloonField.balloons.length * 2;
+    const maxTotalSeats = getTotalBalloonSeats();
     const freeSlots = maxTotalSeats - balloonRiders.size;
     if (freeSlots <= 0) {
       updateBalloonHudText();
@@ -6531,10 +6541,20 @@ function init(): void {
       )
       .slice(0, freeSlots);
 
+    // Prioritize the player's current balloon first so invited bunnies ride together in the same basket!
+    const playerSt = balloonRiders.get(activeActor);
+    const balloonOrder: number[] = [];
+    if (playerSt && playerSt.phase === 'riding') {
+      balloonOrder.push(playerSt.balloonIndex);
+    }
+    for (let bi = 0; bi < village.balloonField.balloons.length; bi++) {
+      if (!balloonOrder.includes(bi)) balloonOrder.push(bi);
+    }
+
     for (const actor of candidates) {
       let assignedBalloon = -1;
-      let assignedSeat: 0 | 1 | -1 = -1;
-      for (let bi = 0; bi < village.balloonField.balloons.length; bi++) {
+      let assignedSeat = -1;
+      for (const bi of balloonOrder) {
         const s = findFreeSeatInBalloon(bi);
         if (s >= 0) {
           assignedBalloon = bi;
@@ -6565,7 +6585,7 @@ function init(): void {
 
       balloonRiders.set(actor, {
         balloonIndex: assignedBalloon,
-        seatIndex: assignedSeat === 0 ? 0 : 1,
+        seatIndex: assignedSeat,
         phase: 'walking',
         rideTimer: 26 + Math.random() * 14,
         chatterTimer: 6 + Math.random() * 6,
@@ -6601,7 +6621,7 @@ function init(): void {
       for (const st of balloonRiders.values()) {
         if (st.isAuto) autoCount++;
       }
-      if (autoCount < 2) {
+      if (autoCount < 4) {
         const boardableIdx = village.balloonField.findNearestBoardableBalloon(
           village.balloonField.center,
           (idx) => findFreeSeatInBalloon(idx) >= 0
@@ -6626,7 +6646,7 @@ function init(): void {
             candidate.isOnHotAirBalloon = true;
             balloonRiders.set(candidate, {
               balloonIndex: boardableIdx,
-              seatIndex: seatIdx === 0 ? 0 : 1,
+              seatIndex: seatIdx,
               phase: 'walking',
               rideTimer: 22 + Math.random() * 12,
               chatterTimer: 7 + Math.random() * 6,
@@ -13346,7 +13366,7 @@ function init(): void {
       !nearSpinner &&
       !nearSwing &&
       !nearFerrisWheel &&
-      distToBalloonField < 13.5;
+      distToBalloonField < 15.5;
     const showBalloonPrompt =
       !isWeddingPhotoActive && !isTalking && (playerOnBalloon || nearBalloonField);
     if (nearBalloonField !== prevNearBalloon) {

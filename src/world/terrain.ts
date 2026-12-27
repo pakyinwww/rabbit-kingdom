@@ -44,13 +44,13 @@ export const LONDON_EYE_CENTER = {
 };
 
 /**
- * Scenic Hot Air Balloon Launch Field ("兔兔熱氣球場") placed directly beside the east edge of the Ferris Wheel.
+ * Scenic Hot Air Balloon Launch Field ("兔兔熱氣球場") placed diagonally behind (SE of) the Ferris Wheel.
  */
 export const BALLOON_FIELD_CENTER = {
-  x: 42.5,
-  z: 50.5,
-  halfWidth: 11.2,
-  halfDepth: 8.6,
+  x: 35.5,
+  z: 71.5,
+  halfWidth: 12.6,
+  halfDepth: 10.6,
 };
 
 /**
