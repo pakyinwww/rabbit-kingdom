@@ -34,7 +34,10 @@ export type OutfitStyle =
   | 'hanbokMen'
   | 'hanbokWomen'
   | 'kiltMen'
-  | 'flamencoWomen';
+  | 'flamencoWomen'
+  | 'hiphop'
+  | 'yoga'
+  | 'basketball';
 
 export type OutfitCultureRegion =
   | 'india'
@@ -44,6 +47,7 @@ export type OutfitCultureRegion =
   | 'europe'
   | 'western'
   | 'middleEast'
+  | 'streetSport'
   | 'otherWorld';
 
 export type OutfitGender = 'men' | 'women';
@@ -1716,6 +1720,230 @@ export const ITEMS: Record<string, ItemDefinition> = {
       trimColor: '#1c181a',
     },
   },
+
+  // --- 街頭 / 運動 STREETWEAR & SPORTS (黑人 Hip Hop / 瑜珈衫褲 / 籃球球衣) ---
+  outfit_sport_hiphop_men_gold: {
+    id: 'outfit_sport_hiphop_men_gold',
+    icon: '🎤',
+    category: 'equipment',
+    slot: 'outfit',
+    rarity: 'rare',
+    cultureRegion: 'streetSport',
+    outfitGender: 'men',
+    name: { 'zh-TW': '黑金 Hip-Hop 街頭饒舌裝', en: 'Gold Chain Hip-Hop Fit' },
+    description: {
+      'zh-TW': '型爆黑人 Hip-Hop 街頭風！寬鬆黑金衛衣配超粗閃亮金鏈大吊墜、闊腳褲同反戴鴨舌帽！',
+      en: 'Oversized black-and-gold Hip-Hop hoodie, chunky gold chain medallion, baggy pants & backward snapback!',
+    },
+    outfitSpec: {
+      outfitStyle: 'hiphop',
+      shirtColor: '#1b1b22',
+      shirtAccentColor: '#ffd24c',
+      shirtPattern: 'wool',
+      bowColor: '#ffd24c',
+      shortsColor: '#2c303a',
+      sashColor: '#1b1b22',
+      trimColor: '#ffd24c',
+      headWrapColor: '#1b1b22',
+    },
+  },
+  outfit_sport_hiphop_men_crimson: {
+    id: 'outfit_sport_hiphop_men_crimson',
+    icon: '🎧',
+    category: 'equipment',
+    slot: 'outfit',
+    rarity: 'special',
+    cultureRegion: 'streetSport',
+    outfitGender: 'men',
+    name: { 'zh-TW': '紐約紅黑 Hip-Hop 潮牌裝', en: 'NYC Red Hip-Hop Set' },
+    description: {
+      'zh-TW': '東岸街頭 Hip-Hop 男裝！鮮紅寬鬆衛衣配粗金鏈、鬆身牛仔褲同紅黑反戴帽。',
+      en: 'East-coast street Hip-Hop set with crimson oversized hoodie, gold chain, baggy denim & cap.',
+    },
+    outfitSpec: {
+      outfitStyle: 'hiphop',
+      shirtColor: '#c4232d',
+      shirtAccentColor: '#ffffff',
+      shirtPattern: 'stripes',
+      bowColor: '#ffd24c',
+      shortsColor: '#283d5c',
+      sashColor: '#c4232d',
+      trimColor: '#ffd24c',
+      headWrapColor: '#1c1b20',
+    },
+  },
+  outfit_sport_hiphop_women_street: {
+    id: 'outfit_sport_hiphop_women_street',
+    icon: '💿',
+    category: 'equipment',
+    slot: 'outfit',
+    rarity: 'rare',
+    cultureRegion: 'streetSport',
+    outfitGender: 'women',
+    name: { 'zh-TW': '酷炫紫金 Hip-Hop 女團裝', en: 'Street Diva Hip-Hop Set' },
+    description: {
+      'zh-TW': '超型 Hip-Hop 女裝潮服！街頭紫黑寬鬆衛衣配閃亮金鏈大吊墜、闊腳工裝褲同反戴帽。',
+      en: 'Bold women’s purple-and-gold Hip-Hop streetwear with gold medallion chain, baggy pants & snapback.',
+    },
+    outfitSpec: {
+      outfitStyle: 'hiphop',
+      shirtColor: '#562b7c',
+      shirtAccentColor: '#f5cb5c',
+      shirtPattern: 'wool',
+      bowColor: '#f5cb5c',
+      shortsColor: '#1e1d24',
+      sashColor: '#562b7c',
+      trimColor: '#f5cb5c',
+      headWrapColor: '#562b7c',
+    },
+  },
+  outfit_sport_yoga_women_lavender: {
+    id: 'outfit_sport_yoga_women_lavender',
+    icon: '🧘‍♀️',
+    category: 'equipment',
+    slot: 'outfit',
+    rarity: 'special',
+    cultureRegion: 'streetSport',
+    outfitGender: 'women',
+    name: { 'zh-TW': '薰衣草修身瑜珈衫褲', en: 'Lavender Yoga Set' },
+    description: {
+      'zh-TW': '柔霧薰衣草紫女裝瑜珈衫褲！貼身彈性運動背心配高腰修身瑜珈長褲，拉筋超舒服！',
+      en: 'Women’s soft lavender athletic yoga tank paired with sleek high-waisted yoga leggings.',
+    },
+    outfitSpec: {
+      outfitStyle: 'yoga',
+      shirtColor: '#b79fd6',
+      shirtAccentColor: '#d9ccf0',
+      shirtPattern: 'wool',
+      bowColor: '#ffffff',
+      shortsColor: '#7a6399',
+      sashColor: '#7a6399',
+      trimColor: '#f7f4fc',
+    },
+  },
+  outfit_sport_yoga_women_sage: {
+    id: 'outfit_sport_yoga_women_sage',
+    icon: '🌿',
+    category: 'equipment',
+    slot: 'outfit',
+    rarity: 'special',
+    cultureRegion: 'streetSport',
+    outfitGender: 'women',
+    name: { 'zh-TW': '鼠尾草綠瑜珈衫褲', en: 'Sage Green Yoga Wear' },
+    description: {
+      'zh-TW': '清新治癒鼠尾草綠女裝瑜珈套裝！修身運動上衣配貼身瑜珈褲，草地做瑜珈一流！',
+      en: 'Women’s fresh sage-green yoga top and matching fitted stretch leggings for meadow workouts.',
+    },
+    outfitSpec: {
+      outfitStyle: 'yoga',
+      shirtColor: '#7ea892',
+      shirtAccentColor: '#a8ccb9',
+      shirtPattern: 'wool',
+      bowColor: '#f2f7f4',
+      shortsColor: '#4c705e',
+      sashColor: '#4c705e',
+      trimColor: '#f2f7f4',
+    },
+  },
+  outfit_sport_yoga_men_charcoal: {
+    id: 'outfit_sport_yoga_men_charcoal',
+    icon: '🧘‍♂️',
+    category: 'equipment',
+    slot: 'outfit',
+    rarity: 'special',
+    cultureRegion: 'streetSport',
+    outfitGender: 'men',
+    name: { 'zh-TW': '炭灰男裝瑜珈運動套裝', en: 'Charcoal Men’s Yoga Set' },
+    description: {
+      'zh-TW': '簡約透氣男裝瑜珈衫褲！淺灰修身運動背心配深炭灰彈性運動長褲。',
+      en: 'Men’s minimalist athletic yoga tank with sleek charcoal-grey fitted stretch leggings.',
+    },
+    outfitSpec: {
+      outfitStyle: 'yoga',
+      shirtColor: '#8d969e',
+      shirtAccentColor: '#b5bdc4',
+      shirtPattern: 'wool',
+      bowColor: '#ffffff',
+      shortsColor: '#2d3238',
+      sashColor: '#2d3238',
+      trimColor: '#dce3e8',
+    },
+  },
+  outfit_sport_basketball_men_gold: {
+    id: 'outfit_sport_basketball_men_gold',
+    icon: '🏀',
+    category: 'equipment',
+    slot: 'outfit',
+    rarity: 'rare',
+    cultureRegion: 'streetSport',
+    outfitGender: 'men',
+    name: { 'zh-TW': '紫金 24 號籃球球衣', en: 'Purple & Gold #24 Jersey' },
+    description: {
+      'zh-TW': '經典紫金傳奇男裝籃球球衣！無袖 24 號球衣配撞色籃球短褲，全場焦點！',
+      en: 'Men’s iconic gold-and-purple #24 sleeveless basketball jersey with matching hoop shorts.',
+    },
+    outfitSpec: {
+      outfitStyle: 'basketball',
+      shirtColor: '#f5bc2c',
+      shirtAccentColor: '#5c2d8a',
+      shirtPattern: 'wool',
+      bowColor: '#5c2d8a',
+      shortsColor: '#f5bc2c',
+      sashColor: '#5c2d8a',
+      trimColor: '#5c2d8a',
+      buttonColor: '24',
+    },
+  },
+  outfit_sport_basketball_men_bulls: {
+    id: 'outfit_sport_basketball_men_bulls',
+    icon: '🏀',
+    category: 'equipment',
+    slot: 'outfit',
+    rarity: 'rare',
+    cultureRegion: 'streetSport',
+    outfitGender: 'men',
+    name: { 'zh-TW': '烈焰紅黑 23 號籃球球衣', en: 'Crimson #23 Hoops Jersey' },
+    description: {
+      'zh-TW': '熱血紅黑傳奇男裝籃球球衣！23 號無袖球衣配黑白滾邊籃球褲，入樽必備！',
+      en: 'Men’s classic crimson-and-black #23 basketball jersey with white trim & athletic shorts.',
+    },
+    outfitSpec: {
+      outfitStyle: 'basketball',
+      shirtColor: '#cc1d2a',
+      shirtAccentColor: '#1a1a1f',
+      shirtPattern: 'wool',
+      bowColor: '#1a1a1f',
+      shortsColor: '#cc1d2a',
+      sashColor: '#1a1a1f',
+      trimColor: '#ffffff',
+      buttonColor: '23',
+    },
+  },
+  outfit_sport_basketball_women_sky: {
+    id: 'outfit_sport_basketball_women_sky',
+    icon: '🏀',
+    category: 'equipment',
+    slot: 'outfit',
+    rarity: 'special',
+    cultureRegion: 'streetSport',
+    outfitGender: 'women',
+    name: { 'zh-TW': '晴空白藍 7 號女子籃球球衣', en: 'Sky-Blue #7 Hoops Jersey' },
+    description: {
+      'zh-TW': '清爽活力女裝籃球球衣！晴空藍白 7 號無袖球衣配撞色籃球短褲。',
+      en: 'Women’s fresh sky-blue & white #7 sleeveless basketball jersey with matching hoop shorts.',
+    },
+    outfitSpec: {
+      outfitStyle: 'basketball',
+      shirtColor: '#3a9ad9',
+      shirtAccentColor: '#ffffff',
+      shirtPattern: 'wool',
+      bowColor: '#1e4b7a',
+      shortsColor: '#3a9ad9',
+      sashColor: '#1e4b7a',
+      trimColor: '#ffffff',
+      buttonColor: '7',
+    },
+  },
 };
 
 /** Boutique-exclusive outfits sold at the village clothing stall. */
@@ -1753,6 +1981,15 @@ export const BOUTIQUE_OUTFIT_IDS: string[] = [
   'outfit_world_korea_women_hanbok',
   'outfit_world_scotland_men_kilt',
   'outfit_world_spain_women_flamenco',
+  'outfit_sport_hiphop_men_gold',
+  'outfit_sport_hiphop_men_crimson',
+  'outfit_sport_hiphop_women_street',
+  'outfit_sport_yoga_women_lavender',
+  'outfit_sport_yoga_women_sage',
+  'outfit_sport_yoga_men_charcoal',
+  'outfit_sport_basketball_men_gold',
+  'outfit_sport_basketball_men_bulls',
+  'outfit_sport_basketball_women_sky',
 ];
 
 /** Featured outfit picks highlighted by each rotating clothing stall shopkeeper. */

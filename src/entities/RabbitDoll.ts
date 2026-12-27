@@ -1540,6 +1540,9 @@ export class RabbitDoll {
     const isHanbokWomen = spec.outfitStyle === 'hanbokWomen';
     const isKiltMen = spec.outfitStyle === 'kiltMen';
     const isFlamencoWomen = spec.outfitStyle === 'flamencoWomen';
+    const isHiphop = spec.outfitStyle === 'hiphop';
+    const isYoga = spec.outfitStyle === 'yoga';
+    const isBasketball = spec.outfitStyle === 'basketball';
     const isEthnicStyle =
       isHanfuMen ||
       isHanfuWomen ||
@@ -1558,10 +1561,21 @@ export class RabbitDoll {
       isHanbokMen ||
       isHanbokWomen ||
       isKiltMen ||
-      isFlamencoWomen;
+      isFlamencoWomen ||
+      isHiphop ||
+      isYoga ||
+      isBasketball;
     const isWideSleeve = isHanfuMen || isHanfuWomen || isKimonoMen || isKimonoWomen;
     const isPuffSleeve = isRoyalWomen || isFlamencoWomen;
-    const sleeveless = isVest || isTunic || isBride || isRibbon || isSanta || isSleevelessDress;
+    const sleeveless =
+      isVest ||
+      isTunic ||
+      isBride ||
+      isRibbon ||
+      isSanta ||
+      isSleevelessDress ||
+      isBasketball ||
+      isYoga;
     const longSleeves =
       isHoodie ||
       isKnitHoodie ||
@@ -1576,7 +1590,8 @@ export class RabbitDoll {
       isMiddleEastWomen ||
       isHanbokMen ||
       isHanbokWomen ||
-      isKiltMen;
+      isKiltMen ||
+      isHiphop;
     const isRobeOrLongSkirt =
       isHanfuMen ||
       isHanfuWomen ||
@@ -1661,23 +1676,51 @@ export class RabbitDoll {
       metalness: 0.04,
     });
 
-    // --- SHORTS LEGS & CUFFS ---
+    // --- SHORTS / LEGGINGS / BAGGY PANTS ---
     if (!noShorts) {
       for (const legSlot of [this.leftLegOutfitSlot, this.rightLegOutfitSlot]) {
-        const shortLeg = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.122, 0.128, 0.21, 16),
-          shortsMaterial
-        );
-        shortLeg.position.y = -0.105;
-        shortLeg.castShadow = true;
-        const cuff = new THREE.Mesh(
-          new THREE.TorusGeometry(0.124, 0.024, 10, 20),
-          shortsMaterial
-        );
-        cuff.rotation.x = Math.PI / 2;
-        cuff.position.y = -0.205;
-        cuff.castShadow = true;
-        legSlot.add(shortLeg, cuff);
+        if (isYoga) {
+          // Sleek full-length fitted yoga leggings
+          const legging = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.118, 0.096, 0.44, 16),
+            shortsMaterial
+          );
+          legging.position.y = -0.22;
+          legging.castShadow = true;
+          legSlot.add(legging);
+        } else if (isHiphop) {
+          // Baggy hip-hop streetwear pants with cuff
+          const baggyLeg = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.132, 0.146, 0.42, 16),
+            shortsMaterial
+          );
+          baggyLeg.position.y = -0.21;
+          baggyLeg.castShadow = true;
+          const cuff = new THREE.Mesh(
+            new THREE.TorusGeometry(0.142, 0.022, 8, 18),
+            shortsMaterial
+          );
+          cuff.rotation.x = Math.PI / 2;
+          cuff.position.y = -0.41;
+          legSlot.add(baggyLeg, cuff);
+        } else {
+          const shortLeg = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.122, 0.128, 0.21, 16),
+            shortsMaterial
+          );
+          shortLeg.position.y = -0.105;
+          shortLeg.castShadow = true;
+          const cuff = new THREE.Mesh(
+            new THREE.TorusGeometry(0.124, 0.024, 10, 20),
+            isBasketball && spec.trimColor
+              ? new THREE.MeshStandardMaterial({ color: spec.trimColor, roughness: 0.65 })
+              : shortsMaterial
+          );
+          cuff.rotation.x = Math.PI / 2;
+          cuff.position.y = -0.205;
+          cuff.castShadow = true;
+          legSlot.add(shortLeg, cuff);
+        }
         this.tagEquippedGroup(legSlot);
       }
     }
@@ -2675,6 +2718,138 @@ export class RabbitDoll {
         rose.position.set(0.11, 0.54, 0.235);
         rose.scale.set(1.0, 1.0, 0.65);
         this.outfitBodySlot.add(rose);
+      } else if (isHiphop) {
+        // Chunky gleaming gold hip-hop Cuban link chain + big gold medallion pendant
+        const blingMat = new THREE.MeshStandardMaterial({
+          color: spec.trimColor ?? '#ffd24c',
+          roughness: 0.2,
+          metalness: 0.85,
+        });
+        const chainCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.17, 0.59, 0.04),
+          new THREE.Vector3(-0.14, 0.45, 0.22),
+          new THREE.Vector3(0, 0.34, 0.275),
+          new THREE.Vector3(0.14, 0.45, 0.22),
+          new THREE.Vector3(0.17, 0.59, 0.04),
+          new THREE.Vector3(0, 0.61, -0.19),
+          new THREE.Vector3(-0.17, 0.59, 0.04),
+        ]);
+        const chain = new THREE.Mesh(new THREE.TubeGeometry(chainCurve, 32, 0.022, 8), blingMat);
+        chain.castShadow = true;
+        this.outfitBodySlot.add(chain);
+        const medallion = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.02, 18), blingMat);
+        medallion.rotation.x = Math.PI / 2;
+        medallion.position.set(0, 0.31, 0.285);
+        medallion.castShadow = true;
+        this.outfitBodySlot.add(medallion);
+
+        // Relaxed hoodie collar around back of neck
+        const collarHood = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.058, 10, 20), shirtMaterial);
+        collarHood.rotation.x = Math.PI / 2 - 0.16;
+        collarHood.position.set(0, 0.6, -0.03);
+        this.outfitBodySlot.add(collarHood);
+
+        // Streetwear backward snapback cap on head slot!
+        const capMat = new THREE.MeshStandardMaterial({
+          color: spec.headWrapColor ?? spec.sashColor ?? '#1b1b22',
+          roughness: 0.72,
+        });
+        const capDome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.375, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.46),
+          capMat
+        );
+        capDome.position.set(0, 0.38, -0.01);
+        capDome.scale.set(0.96, 1.0, 0.95);
+        this.outfitHeadSlot.add(capDome);
+        // Flat visor pointing backward for hip-hop style!
+        const visorMat = new THREE.MeshStandardMaterial({
+          color: spec.trimColor ?? '#ffd24c',
+          roughness: 0.55,
+        });
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.028, 0.26), visorMat);
+        visor.position.set(0, 0.47, -0.34);
+        visor.rotation.x = 0.14;
+        this.outfitHeadSlot.add(visor);
+        this.tagEquippedGroup(this.outfitHeadSlot);
+      } else if (isYoga) {
+        // High-waisted athletic waistband + subtle contrast sporty trim
+        const bandMat = new THREE.MeshStandardMaterial({
+          color: spec.sashColor ?? spec.shortsColor,
+          roughness: 0.72,
+        });
+        const waistband = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.268, 0.292, 0.11, 24),
+          bandMat
+        );
+        waistband.position.y = 0.21;
+        waistband.scale.set(1.05, 1, 0.9);
+        this.outfitBodySlot.add(waistband);
+        const trimLine = new THREE.Mesh(
+          new THREE.TorusGeometry(0.272, 0.012, 8, 24),
+          new THREE.MeshStandardMaterial({ color: spec.trimColor ?? '#ffffff', roughness: 0.6 })
+        );
+        trimLine.rotation.x = Math.PI / 2;
+        trimLine.position.y = 0.265;
+        trimLine.scale.set(1.05, 0.9, 1.0);
+        this.outfitBodySlot.add(trimLine);
+        const neckTrim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.195, 0.016, 8, 22),
+          new THREE.MeshStandardMaterial({ color: spec.trimColor ?? '#ffffff', roughness: 0.6 })
+        );
+        neckTrim.rotation.x = Math.PI / 2;
+        neckTrim.position.y = 0.6;
+        this.outfitBodySlot.add(neckTrim);
+      } else if (isBasketball) {
+        // Ribbed contrast jersey neckline + armhole trim + chest stripe + bold jersey number badge
+        const trimMat = new THREE.MeshStandardMaterial({
+          color: spec.trimColor ?? '#ffffff',
+          roughness: 0.62,
+        });
+        const neckRib = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.024, 8, 24), trimMat);
+        neckRib.rotation.x = Math.PI / 2;
+        neckRib.position.y = 0.6;
+        this.outfitBodySlot.add(neckRib);
+
+        // Chest team stripe across torso
+        const chestBand = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.242, 0.262, 0.11, 24),
+          sashMat
+        );
+        chestBand.position.y = 0.4;
+        chestBand.scale.set(1.06, 1, 0.91);
+        this.outfitBodySlot.add(chestBand);
+
+        // Crisp jersey number emblem on front & back
+        const numCanvas = document.createElement('canvas');
+        numCanvas.width = 128;
+        numCanvas.height = 128;
+        const nctx = numCanvas.getContext('2d')!;
+        nctx.clearRect(0, 0, 128, 128);
+        nctx.fillStyle = spec.trimColor ?? '#ffffff';
+        nctx.font = '900 84px sans-serif';
+        nctx.textAlign = 'center';
+        nctx.textBaseline = 'middle';
+        nctx.fillText(spec.buttonColor ?? '23', 64, 68);
+        const numTex = new THREE.CanvasTexture(numCanvas);
+        numTex.colorSpace = THREE.SRGBColorSpace;
+        const numMat = new THREE.MeshBasicMaterial({
+          map: numTex,
+          transparent: true,
+          depthWrite: false,
+        });
+        const frontNum = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), numMat);
+        frontNum.position.set(0, 0.37, 0.258);
+        const backNum = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), numMat);
+        backNum.position.set(0, 0.37, -0.258);
+        backNum.rotation.y = Math.PI;
+        this.outfitBodySlot.add(frontNum, backNum);
+
+        // Sporty waistband on shorts
+        const waistTrim = new THREE.Mesh(new THREE.TorusGeometry(0.275, 0.02, 8, 24), trimMat);
+        waistTrim.rotation.x = Math.PI / 2;
+        waistTrim.position.y = 0.15;
+        waistTrim.scale.set(1.06, 0.9, 1.0);
+        this.outfitBodySlot.add(waistTrim);
       }
     } else if (!isBride && !isSanta && !isSleevelessDress) {
       const bowGroup = this.createCollarBow(bowMaterial);

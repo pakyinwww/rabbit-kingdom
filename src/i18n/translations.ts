@@ -213,6 +213,7 @@ export interface Translations {
       europe: string;
       western: string;
       middleEast: string;
+      streetSport: string;
       otherWorld: string;
     };
     buyerHappyLines: string[];
@@ -977,6 +978,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         europe: '👑 歐洲宮廷',
         western: '🤠 西部牛仔',
         middleEast: '🕌 中東',
+        streetSport: '🏀 街頭／運動',
         otherWorld: '✈️ 其他國家',
       },
       buyerHappyLines: [
@@ -3344,6 +3346,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         europe: '👑 Royal Court',
         western: '🤠 Cowboy',
         middleEast: '🕌 Middle East',
+        streetSport: '🏀 Street & Sport',
         otherWorld: '✈️ More Nations',
       },
       buyerHappyLines: [

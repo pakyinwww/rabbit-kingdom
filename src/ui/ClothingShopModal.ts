@@ -39,6 +39,7 @@ const REGION_ORDER: OutfitCultureRegion[] = [
   'europe',
   'western',
   'middleEast',
+  'streetSport',
   'otherWorld',
 ];
 
