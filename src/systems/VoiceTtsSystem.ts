@@ -34,13 +34,16 @@ function loadInitialVoiceTtsVolume(): number {
   return 1.0;
 }
 
+interface ActiveVoiceChannel {
+  audio: HTMLAudioElement;
+  baseVolume: number;
+  isDialogue: boolean;
+}
+
 export class VoiceTtsSystem {
   private enabled: boolean;
   private volume: number;
-  private currentAudio: HTMLAudioElement | null = null;
-  private currentBaseVolume = VOICE_TTS_VOLUME;
-  private currentSpeakerId: string | null = null;
-  private currentIsDialogue = false;
+  private readonly activeChannels = new Map<string, ActiveVoiceChannel>();
   private readonly audioCache = new Map<string, HTMLAudioElement>();
 
   constructor() {
@@ -70,8 +73,8 @@ export class VoiceTtsSystem {
     } catch {
       // ignore storage errors
     }
-    if (this.currentAudio) {
-      this.currentAudio.volume = Math.max(0, Math.min(1, this.currentBaseVolume * this.volume));
+    for (const ch of this.activeChannels.values()) {
+      ch.audio.volume = Math.max(0, Math.min(1, ch.baseVolume * this.volume));
     }
   }
 
@@ -92,21 +95,39 @@ export class VoiceTtsSystem {
     return this.enabled;
   }
 
-  public isPlaying(): boolean {
-    return Boolean(this.currentAudio && !this.currentAudio.paused && !this.currentAudio.ended);
+  public isPlaying(rabbitId?: string): boolean {
+    if (rabbitId !== undefined) {
+      const ch = this.activeChannels.get(rabbitId);
+      return Boolean(ch && !ch.audio.paused && !ch.audio.ended);
+    }
+    for (const ch of this.activeChannels.values()) {
+      if (!ch.audio.paused && !ch.audio.ended) return true;
+    }
+    return false;
   }
 
-  public stop(): void {
-    if (!this.currentAudio) return;
+  public stopSpeaker(rabbitId: string): void {
+    const ch = this.activeChannels.get(rabbitId);
+    if (!ch) return;
     try {
-      this.currentAudio.pause();
-      this.currentAudio.currentTime = 0;
+      ch.audio.pause();
+      ch.audio.currentTime = 0;
     } catch {
       // ignore playback reset errors
     }
-    this.currentAudio = null;
-    this.currentSpeakerId = null;
-    this.currentIsDialogue = false;
+    this.activeChannels.delete(rabbitId);
+  }
+
+  public stop(): void {
+    for (const ch of this.activeChannels.values()) {
+      try {
+        ch.audio.pause();
+        ch.audio.currentTime = 0;
+      } catch {
+        // ignore playback reset errors
+      }
+    }
+    this.activeChannels.clear();
   }
 
   private playWithVolume(
@@ -119,6 +140,9 @@ export class VoiceTtsSystem {
     const key = `${rabbitId}|${locale}|${text}`;
     const relPath = TTS_MANIFEST[key];
     if (!relPath) return false;
+
+    // Replace only this speaker's own active voice; other speakers keep playing independently.
+    this.stopSpeaker(rabbitId);
 
     const base = import.meta.env.BASE_URL || '/';
     const url = `${base.endsWith('/') ? base : `${base}/`}${relPath}`;
@@ -134,26 +158,24 @@ export class VoiceTtsSystem {
     const scaledVolume = Math.max(0, Math.min(1, volume * this.volume));
     audio.volume = scaledVolume;
 
-    this.currentAudio = audio;
-    this.currentBaseVolume = volume;
-    this.currentSpeakerId = rabbitId;
-    this.currentIsDialogue = isDialogue;
+    const channel: ActiveVoiceChannel = {
+      audio,
+      baseVolume: volume,
+      isDialogue,
+    };
+    this.activeChannels.set(rabbitId, channel);
 
     audio.onended = () => {
-      if (this.currentAudio === audio) {
-        this.currentAudio = null;
-        this.currentSpeakerId = null;
-        this.currentIsDialogue = false;
+      if (this.activeChannels.get(rabbitId) === channel) {
+        this.activeChannels.delete(rabbitId);
       }
     };
 
     const playPromise = audio.play();
     if (playPromise) {
       playPromise.catch(() => {
-        if (this.currentAudio === audio) {
-          this.currentAudio = null;
-          this.currentSpeakerId = null;
-          this.currentIsDialogue = false;
+        if (this.activeChannels.get(rabbitId) === channel) {
+          this.activeChannels.delete(rabbitId);
         }
       });
     }
@@ -161,7 +183,6 @@ export class VoiceTtsSystem {
   }
 
   public playLine(rabbitId: string, locale: Locale, text: string): boolean {
-    this.stop();
     if (!this.enabled || document.hidden) return false;
     return this.playWithVolume(rabbitId, locale, text, VOICE_TTS_VOLUME, true);
   }
@@ -175,13 +196,9 @@ export class VoiceTtsSystem {
     if (!this.enabled || document.hidden) return false;
     if (distanceToPlayer > CLOUD_TTS_MAX_DISTANCE) return false;
 
-    // Never interrupt an active DialogueBox voice or another rabbit's cloud,
-    // but allow the same rabbit's newer cloud to replace its own previous cloud cleanly.
-    if (this.isPlaying()) {
-      if (this.currentIsDialogue || this.currentSpeakerId !== rabbitId) {
-        return false;
-      }
-      this.stop();
+    const existing = this.activeChannels.get(rabbitId);
+    if (existing && existing.isDialogue && !existing.audio.paused && !existing.audio.ended) {
+      return false;
     }
 
     const t = Math.max(
