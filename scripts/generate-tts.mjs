@@ -39,14 +39,15 @@ loadEnvLocal();
 
 const API_KEY = process.env.ELEVENLABS_API_KEY;
 
-// ElevenLabs v3 voice profiles per rabbit
+// ElevenLabs v4 voice profiles per rabbit (native Cantonese via languageCode: 'yue')
 const VOICE_PROFILES = {
   // 蠢蠢 — custom voice
   willow: {
     displayName: '蠢蠢',
     voiceName: 'Custom Willow',
     voiceId: 'zKFoYl8cbmNOV24Pd47z',
-    modelId: 'eleven_v3',
+    modelId: 'eleven_v4',
+    languageCode: 'yue',
     defaultTag: '[cheerfully]',
     laughTag: '[giggles]',
     voiceSettings: {
@@ -59,7 +60,8 @@ const VOICE_PROFILES = {
     displayName: '大B',
     voiceName: 'Custom Heartie',
     voiceId: 'iN00I1rG0iipkjK4TRQ9',
-    modelId: 'eleven_v3',
+    modelId: 'eleven_v4',
+    languageCode: 'yue',
     defaultTag: '[warmly]',
     laughTag: '[chuckles]',
     voiceSettings: {
@@ -72,7 +74,8 @@ const VOICE_PROFILES = {
     displayName: '旁白',
     voiceName: 'Custom Narrator',
     voiceId: 'SPRXwABrRtJGzRFBpO1H',
-    modelId: 'eleven_v3',
+    modelId: 'eleven_v4',
+    languageCode: 'yue',
     defaultTag: '[warmly]',
     laughTag: '[chuckles]',
     voiceSettings: {
@@ -428,6 +431,9 @@ async function synthesizeSpeech(profile, ttsText, attempt = 1) {
     model_id: profile.modelId,
     voice_settings: profile.voiceSettings,
   };
+  if (profile.languageCode) {
+    body.language_code = profile.languageCode;
+  }
 
   const res = await fetch(url, {
     method: 'POST',
