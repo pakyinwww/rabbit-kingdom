@@ -377,7 +377,12 @@ export class BackpackModal {
           entry.itemId === 'food_fish_pond' && ctx.nearBbq
             ? 'inv-action-btn secondary'
             : 'inv-action-btn primary';
-        useBtn.textContent = tr.btnUse;
+        useBtn.textContent =
+          entry.itemId === 'photo_balloon_couple'
+            ? locale === 'en'
+              ? 'View 📸'
+              : '查看 📸'
+            : tr.btnUse;
         useBtn.addEventListener('click', () => {
           this.callbacks.onUseConsumable(ctx.id, entry.itemId);
         });

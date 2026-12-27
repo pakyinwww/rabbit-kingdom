@@ -28,6 +28,14 @@ import type { DialogueCloud } from './DialogueCloud';
 
 export type NightCoupleActivity = 'nightIgloo' | 'nightBoating' | 'nightShopping';
 type MorningActivity = 'balloonField' | 'boating' | 'coupleShopping' | 'soloShopping';
+type RidePhonePhotoStage =
+  | 'waiting'
+  | 'photoPose'
+  | 'photoScold'
+  | 'pauseBetween'
+  | 'selfiePose'
+  | 'selfieScold'
+  | 'done';
 
 export type BalloonCouplePhase =
   | 'morningAway'
@@ -292,7 +300,11 @@ export class BalloonCoupleManager {
   private wangVaultYaw = 0;
   private disembarkKissTriggered = false;
   private rideSawFireworks = false;
+  private ridePhoneStage: RidePhonePhotoStage = 'waiting';
+  private ridePhoneTimer = 0;
+  private phoneShutterPending = false;
   private ferrisGreetCooldown = 0;
+  private cloudBlowCooldown = 0;
   private ferrisGreetSpeakerToggle = 0;
   private ferrisGreetLookTimer = 0;
   private readonly ferrisGreetTargetPos = new THREE.Vector3();
@@ -618,6 +630,53 @@ export class BalloonCoupleManager {
       this.pendingLeungReplyTimer = 1.5;
       this.pendingLeungReplyText = pickRandom(leungLines);
     }
+    return true;
+  }
+
+  /** Returns true once when 王柏然 snaps a phone photo/selfie on the balloon, so main.ts can play shutter SFX. */
+  public consumePhoneShutterSfx(): boolean {
+    if (!this.phoneShutterPending) return false;
+    this.phoneShutterPending = false;
+    return true;
+  }
+
+  private isRidePhoneSequenceActive(): boolean {
+    return (
+      this.ridePhoneStage !== 'waiting' &&
+      this.ridePhoneStage !== 'done'
+    );
+  }
+
+  /**
+   * Called when the couple's hot air balloon comedically blows & spins a passing cloud aside!
+   * 王柏然 & 梁敏嬋 exchange a funny reaction without interrupting greetings, fireworks, or scolding.
+   */
+  public reactToCloudBlown(): boolean {
+    if (
+      this.phase !== 'riding' ||
+      !this.leung.root.visible ||
+      !this.wang.root.visible ||
+      this.cloudBlowCooldown > 0 ||
+      this.ferrisGreetLookTimer > 0 ||
+      this.fireworkRomanceTimer > 0 ||
+      this.scoldAnimTimer > 0 ||
+      this.isRidePhoneSequenceActive() ||
+      this.pendingWangReplyTimer > 0 ||
+      this.pendingLeungReplyTimer > 0 ||
+      this.leung.dialogueCloud.isVisiblyShowing() ||
+      this.wang.dialogueCloud.isVisiblyShowing()
+    ) {
+      return false;
+    }
+    const pairs = t().founderLeung.cloudBlowPairs;
+    if (!pairs || pairs.length === 0) return false;
+    const pair = pickRandom(pairs);
+    this.cloudBlowCooldown = 11.5 + Math.random() * 5.0;
+    this.rideChatterTimer = Math.max(this.rideChatterTimer, 6.2);
+    this.leung.dialogueCloud.showTemporaryLine(pair.leung, 3.8);
+    this.pendingWangReplyTimer = 1.9;
+    this.pendingWangReplyText = pair.wang;
+    this.pendingWangReplyFlinch = false;
     return true;
   }
 
@@ -1212,6 +1271,9 @@ export class BalloonCoupleManager {
     this.scoldAnimTimer = 0;
     this.fireworkRomanceTimer = 0;
     this.rideSawFireworks = false;
+    this.ridePhoneStage = 'waiting';
+    this.ridePhoneTimer = 0;
+    this.phoneShutterPending = false;
     this.disembarkKissTriggered = false;
     this.walkToIglooWaypoints = [];
     this.walkToIglooBedIndex = -1;
@@ -1327,6 +1389,9 @@ export class BalloonCoupleManager {
     this.scoldAnimTimer = 0;
     this.fireworkRomanceTimer = 0;
     this.rideSawFireworks = false;
+    this.ridePhoneStage = 'waiting';
+    this.ridePhoneTimer = 0;
+    this.phoneShutterPending = false;
     this.disembarkKissTriggered = false;
     this.walkToIglooWaypoints = [];
     this.walkToIglooBedIndex = -1;
@@ -1399,6 +1464,9 @@ export class BalloonCoupleManager {
     this.scoldAnimTimer = 0;
     this.fireworkRomanceTimer = 0;
     this.rideSawFireworks = false;
+    this.ridePhoneStage = 'waiting';
+    this.ridePhoneTimer = 0;
+    this.phoneShutterPending = false;
     this.disembarkKissTriggered = false;
     this.walkToIglooWaypoints = [];
     this.walkToIglooBedIndex = -1;
@@ -1567,6 +1635,9 @@ export class BalloonCoupleManager {
     }
     if (this.ferrisGreetCooldown > 0) {
       this.ferrisGreetCooldown = Math.max(0, this.ferrisGreetCooldown - dt);
+    }
+    if (this.cloudBlowCooldown > 0) {
+      this.cloudBlowCooldown = Math.max(0, this.cloudBlowCooldown - dt);
     }
     if (this.ferrisGreetLookTimer > 0) {
       this.ferrisGreetLookTimer = Math.max(0, this.ferrisGreetLookTimer - dt);
@@ -2165,7 +2236,11 @@ export class BalloonCoupleManager {
               this.phaseTimer = 0;
               this.rideHasLiftedOff = false;
               this.rideSawFireworks = false;
+              this.ridePhoneStage = 'waiting';
+              this.ridePhoneTimer = 0;
+              this.phoneShutterPending = false;
               this.ferrisGreetCooldown = 0;
+              this.cloudBlowCooldown = 0;
               this.greetedFerrisRabbitNames.clear();
               this.disembarkKissTriggered = false;
               this.rideChatterTimer = 6.5;
@@ -2224,8 +2299,82 @@ export class BalloonCoupleManager {
           }
         }
 
+        // Between leaving the Ferris wheel and before fireworks begin, 王柏然 tries taking a photo
+        // of 梁敏嬋 and then a couple selfie with his phone—failing at both and getting scolded!
+        if (fireworksActive || this.rideSawFireworks || coupleEventMode !== 'none') {
+          if (this.ridePhoneStage !== 'done') {
+            this.ridePhoneStage = 'done';
+            this.ridePhoneTimer = 0;
+          }
+        } else if (this.ridePhoneStage === 'waiting') {
+          b.getWorldPosition(this.tmpBasketPos);
+          const passedFerris =
+            b.getAltitude() > 8.0 &&
+            (this.tmpBasketPos.x < 2.0 || this.tmpBasketPos.z < 46.0) &&
+            this.tmpBasketPos.x < 10.0;
+          if (
+            passedFerris &&
+            this.ferrisGreetLookTimer <= 0 &&
+            this.scoldAnimTimer <= 0 &&
+            this.pendingWangReplyTimer <= 0 &&
+            this.pendingLeungReplyTimer <= 0 &&
+            !this.leung.dialogueCloud.isVisiblyShowing() &&
+            !this.wang.dialogueCloud.isVisiblyShowing()
+          ) {
+            this.ridePhoneStage = 'photoPose';
+            this.ridePhoneTimer = 2.4;
+            this.rideChatterTimer = Math.max(this.rideChatterTimer, 10.0);
+          }
+        } else if (this.ridePhoneStage !== 'done') {
+          this.ridePhoneTimer -= dt;
+          if (this.ridePhoneStage === 'photoPose' && this.ridePhoneTimer <= 0) {
+            this.wang.triggerPhoneFlash();
+            this.phoneShutterPending = true;
+            const pair = pickRandom(
+              tr.ridePhotoFailPairs.length > 0 ? tr.ridePhotoFailPairs : tr.rideScoldPairs
+            );
+            this.clearPendingReply();
+            this.leung.dialogueCloud.showTemporaryLine(pair.leung, 4.2);
+            this.leung.triggerScoldBurst();
+            this.scoldAnimTimer = 4.2;
+            this.pendingWangReplyTimer = 2.2;
+            this.pendingWangReplyText = pair.wang;
+            this.pendingWangReplyFlinch = true;
+            this.ridePhoneStage = 'photoScold';
+            this.ridePhoneTimer = 6.0;
+            this.rideChatterTimer = Math.max(this.rideChatterTimer, 10.0);
+          } else if (this.ridePhoneStage === 'photoScold' && this.ridePhoneTimer <= 0) {
+            this.ridePhoneStage = 'pauseBetween';
+            this.ridePhoneTimer = 2.2;
+            this.rideChatterTimer = Math.max(this.rideChatterTimer, 10.0);
+          } else if (this.ridePhoneStage === 'pauseBetween' && this.ridePhoneTimer <= 0) {
+            this.ridePhoneStage = 'selfiePose';
+            this.ridePhoneTimer = 2.6;
+            this.rideChatterTimer = Math.max(this.rideChatterTimer, 10.0);
+          } else if (this.ridePhoneStage === 'selfiePose' && this.ridePhoneTimer <= 0) {
+            this.wang.triggerPhoneFlash();
+            this.phoneShutterPending = true;
+            const pair = pickRandom(
+              tr.rideSelfieFailPairs.length > 0 ? tr.rideSelfieFailPairs : tr.rideScoldPairs
+            );
+            this.clearPendingReply();
+            this.leung.dialogueCloud.showTemporaryLine(pair.leung, 4.2);
+            this.leung.triggerScoldBurst();
+            this.scoldAnimTimer = 4.2;
+            this.pendingWangReplyTimer = 2.2;
+            this.pendingWangReplyText = pair.wang;
+            this.pendingWangReplyFlinch = true;
+            this.ridePhoneStage = 'selfieScold';
+            this.ridePhoneTimer = 6.0;
+            this.rideChatterTimer = Math.max(this.rideChatterTimer, 9.0);
+          } else if (this.ridePhoneStage === 'selfieScold' && this.ridePhoneTimer <= 0) {
+            this.ridePhoneStage = 'done';
+            this.ridePhoneTimer = 0;
+          }
+        }
+
         // Mid-air banter: after fireworks, 100% sweet love talk (情話); before fireworks, view + playful scolding!
-        if (b.getAltitude() > 5.0 && coupleEventMode === 'none') {
+        if (b.getAltitude() > 5.0 && coupleEventMode === 'none' && !this.isRidePhoneSequenceActive()) {
           this.rideChatterTimer -= dt;
           if (this.rideChatterTimer <= 0) {
             if (this.rideSawFireworks) {
@@ -2266,6 +2415,18 @@ export class BalloonCoupleManager {
             leungPose = coupleEventMode;
             wangPose = coupleEventMode;
           }
+        } else if (this.ridePhoneStage === 'photoPose') {
+          leungPose = 'photoSmile';
+          wangPose = 'phonePhoto';
+        } else if (this.ridePhoneStage === 'photoScold' && this.ridePhoneTimer > 5.65) {
+          leungPose = 'rideScold';
+          wangPose = 'phonePhoto';
+        } else if (this.ridePhoneStage === 'selfiePose') {
+          leungPose = 'photoSmile';
+          wangPose = 'phoneSelfie';
+        } else if (this.ridePhoneStage === 'selfieScold' && this.ridePhoneTimer > 5.65) {
+          leungPose = 'rideScold';
+          wangPose = 'phoneSelfie';
         } else {
           leungPose = !this.rideSawFireworks && this.scoldAnimTimer > 0 ? 'rideScold' : 'rideHappy';
           wangPose = !this.rideSawFireworks && this.scoldAnimTimer > 0 ? 'surrounded' : 'idle';
@@ -2985,6 +3146,33 @@ export class BalloonCoupleManager {
         this.wang.root.rotation.y = Math.atan2(wdx, wdz);
         this.wang.root.position.x += (wdx / wLen) * 0.28;
         this.wang.root.position.z += (wdz / wLen) * 0.28;
+      }
+      return;
+    }
+
+    // When 王柏然 is taking a phone photo of 梁敏嬋, face each other; for selfie, lean slightly toward his outstretched phone!
+    if (this.ridePhoneStage === 'photoPose') {
+      const dx = this.wang.root.position.x - this.leung.root.position.x;
+      const dz = this.wang.root.position.z - this.leung.root.position.z;
+      if (Math.hypot(dx, dz) > 0.05) {
+        const yaw = Math.atan2(dx, dz);
+        this.leung.root.rotation.y = yaw;
+        this.wang.root.rotation.y = yaw + Math.PI;
+      }
+      return;
+    }
+    if (this.ridePhoneStage === 'selfiePose') {
+      const dx = this.wang.root.position.x - this.leung.root.position.x;
+      const dz = this.wang.root.position.z - this.leung.root.position.z;
+      const sep = Math.hypot(dx, dz);
+      if (sep > 0.05) {
+        // Angle 梁敏嬋 slightly toward 王柏然's raised selfie phone right in front of them
+        const phoneApproxX = this.wang.root.position.x + Math.sin(this.wang.root.rotation.y) * 0.85;
+        const phoneApproxZ = this.wang.root.position.z + Math.cos(this.wang.root.rotation.y) * 0.85;
+        this.leung.root.rotation.y = Math.atan2(
+          phoneApproxX - this.leung.root.position.x,
+          phoneApproxZ - this.leung.root.position.z
+        );
       }
       return;
     }

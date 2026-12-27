@@ -10,6 +10,8 @@ export type FounderWangPose =
   | 'fenceVault'
   | 'boardHop'
   | 'photoSmile'
+  | 'phonePhoto'
+  | 'phoneSelfie'
   | 'champagneWatch'
   | 'champagneReceive'
   | 'champagneToast'
@@ -355,6 +357,9 @@ export class FounderWangDoll {
   private readonly leftLegPivot: THREE.Group;
   private readonly rightLegPivot: THREE.Group;
   private readonly phoneGroup: THREE.Group;
+  private readonly phoneFlashMesh: THREE.Mesh;
+  private readonly phoneFlashMat: THREE.MeshBasicMaterial;
+  private phoneFlashTimer = 0;
   private readonly chefHatGroup: THREE.Group;
   private readonly ladleGroup: THREE.Group;
   private readonly chopsticksGroup: THREE.Group;
@@ -934,7 +939,17 @@ export class FounderWangDoll {
     const phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.094, 0.184), phoneScreenMat);
     phoneScreen.position.z = -0.0105;
     phoneScreen.rotation.y = Math.PI; // faces back toward his eyes when arm is raised!
-    this.phoneGroup.add(phoneShell, phoneScreen);
+    this.phoneFlashMat = new THREE.MeshBasicMaterial({
+      color: '#fffef2',
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.phoneFlashMesh = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), this.phoneFlashMat);
+    this.phoneFlashMesh.position.set(0, 0.05, 0.025);
+    this.phoneFlashMesh.visible = false;
+    this.phoneGroup.add(phoneShell, phoneScreen, this.phoneFlashMesh);
     this.phoneGroup.visible = false;
     this.rightArmPivot.add(this.phoneGroup);
 
@@ -1099,6 +1114,11 @@ export class FounderWangDoll {
     }
   }
 
+  /** Triggers a brief bright flash pulse on his 3D smartphone when snapping a photo/selfie. */
+  public triggerPhoneFlash(): void {
+    this.phoneFlashTimer = 0.24;
+  }
+
   public update(opts: FounderWangUpdateOptions): void {
     const {
       dt,
@@ -1176,7 +1196,29 @@ export class FounderWangDoll {
     }
     this.dialogueCloud.setVerticalOffset(isLying || tumblePitch !== undefined ? -1.25 : 0);
 
-    this.phoneGroup.visible = pose === 'bedPhone';
+    const showPhone = pose === 'bedPhone' || pose === 'phonePhoto' || pose === 'phoneSelfie';
+    this.phoneGroup.visible = showPhone;
+    if (pose === 'phonePhoto') {
+      this.phoneGroup.position.set(0.06, -0.54, 0.04);
+      this.phoneGroup.rotation.set(Math.PI / 2, 0, 0);
+    } else if (pose === 'phoneSelfie') {
+      this.phoneGroup.position.set(0.05, -0.55, 0.04);
+      this.phoneGroup.rotation.set(Math.PI / 2 + 0.28, 0, 0);
+    } else if (pose === 'bedPhone') {
+      this.phoneGroup.position.set(0.14, -0.52, 0.06);
+      this.phoneGroup.rotation.set(1.24, -0.16, 0.14);
+    }
+    if (this.phoneFlashTimer > 0) {
+      this.phoneFlashTimer = Math.max(0, this.phoneFlashTimer - dt);
+      const flashAlpha = this.phoneFlashTimer / 0.24;
+      this.phoneFlashMesh.visible = showPhone;
+      this.phoneFlashMesh.scale.setScalar(0.8 + (1 - flashAlpha) * 1.6);
+      this.phoneFlashMat.opacity = flashAlpha * 0.92;
+      this.phoneFlashMesh.position.z = pose === 'phoneSelfie' ? -0.025 : 0.025;
+    } else if (this.phoneFlashMesh.visible) {
+      this.phoneFlashMesh.visible = false;
+      this.phoneFlashMat.opacity = 0;
+    }
     this.chefHatGroup.visible = pose === 'weirdCook';
     this.ladleGroup.visible = pose === 'weirdCook';
     this.chopsticksGroup.visible = pose === 'diningEat';
@@ -1467,6 +1509,34 @@ export class FounderWangDoll {
       leftArmZ = 0.34 + Math.sin(elapsed * 7.4) * 0.18;
       rightArmX = -0.35;
       rightArmZ = -0.22;
+    } else if (pose === 'phonePhoto') {
+      // Holding up his smartphone in the balloon basket trying (and fumbling!) to photograph 梁敏嬋!
+      const sway = Math.sin(elapsed * 3.8);
+      bodyY = 1.02 + Math.sin(elapsed * 2.6) * 0.018;
+      bodyRotX = 0.08 + Math.sin(elapsed * 2.2) * 0.03;
+      bodyRotZ = sway * 0.06;
+      headRotX = -0.04;
+      headRotY = sway * 0.08;
+      headRotZ = -sway * 0.09;
+      // Right arm holds the phone up in front aiming forward; left hand steadies/taps!
+      rightArmX = -1.56 + Math.sin(elapsed * 5.2) * 0.07;
+      rightArmZ = 0.18 + sway * 0.06;
+      leftArmX = -1.32 + Math.cos(elapsed * 5.2) * 0.06;
+      leftArmZ = -0.22;
+    } else if (pose === 'phoneSelfie') {
+      // Extending his right arm outward/upward for a balloon couple selfie (wobbling in the breeze!)
+      const wobble = Math.sin(elapsed * 5.6);
+      bodyY = 1.02 + Math.abs(Math.sin(elapsed * 3.2)) * 0.022;
+      bodyRotX = -0.04;
+      bodyRotZ = -0.06 + wobble * 0.04;
+      headRotX = -0.1;
+      headRotY = -0.08 + Math.sin(elapsed * 2.6) * 0.06;
+      headRotZ = -0.12 + wobble * 0.05;
+      // Right arm stretched high/forward holding the phone; left arm cheerfully raised!
+      rightArmX = -1.86 + wobble * 0.09;
+      rightArmZ = -0.18 + Math.cos(elapsed * 4.4) * 0.08;
+      leftArmX = -0.55;
+      leftArmZ = 0.34;
     } else if (pose === 'champagneWatch') {
       // Excitedly watching & cheering as the player shakes & pops the champagne!
       const cheer = Math.abs(Math.sin(elapsed * 7.2));

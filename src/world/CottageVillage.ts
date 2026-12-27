@@ -547,6 +547,7 @@ export interface VillageWorld {
   parkingSpots: VillageParkingSpots;
   londonEye: LondonEyeController;
   balloonField: HotAirBalloonFieldController;
+  getCloudBlownBalloonIndices: () => ReadonlySet<number>;
   setFireworkSkyClear: (active: boolean) => void;
   breakLampPost: (id: number, hitDirX: number, hitDirZ: number, impactSpeed?: number) => boolean;
   startRepairLampPost: (id: number) => boolean;
@@ -1465,6 +1466,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   const lastCloudColor = new THREE.Color(-1, -1, -1);
   const lastCloudEmissive = new THREE.Color(-1, -1, -1);
   const balloonCloudTmpPos = new THREE.Vector3();
+  const cloudBlownBalloonIndices = new Set<number>();
   let fireworkSkyClear = false;
 
   return {
@@ -1496,6 +1498,9 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     parkingSpots,
     londonEye,
     balloonField,
+    getCloudBlownBalloonIndices() {
+      return cloudBlownBalloonIndices;
+    },
     setFireworkSkyClear(active: boolean) {
       fireworkSkyClear = active;
     },
@@ -2213,6 +2218,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
 
       // Drifting clouds — hot air balloons comedically blow & spin nearby clouds aside,
       // and a gentle night breeze clears all clouds inside the Ring Road when fireworks are about to start!
+      cloudBlownBalloonIndices.clear();
       const cloudBlowRadius = 15.5;
       for (const cloud of clouds) {
         if (fireworkSkyClear) {
@@ -2231,7 +2237,8 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
           }
         }
 
-        for (const b of balloonField.balloons) {
+        for (let bIdx = 0; bIdx < balloonField.balloons.length; bIdx++) {
+          const b = balloonField.balloons[bIdx];
           if (b.getAltitude() <= 4.0) continue;
           b.getWorldPosition(balloonCloudTmpPos);
           const dx = cloud.group.position.x - balloonCloudTmpPos.x;
@@ -2239,6 +2246,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
           const dy = cloud.group.position.y - (balloonCloudTmpPos.y + 7.5);
           const hDist = Math.hypot(dx, dz);
           if (hDist < cloudBlowRadius && Math.abs(dy) < 13.5) {
+            cloudBlownBalloonIndices.add(bIdx);
             const nx = hDist > 0.1 ? dx / hDist : 0;
             const nz = hDist > 0.1 ? dz / hDist : 1;
             const strength = 1 - hDist / cloudBlowRadius;

@@ -279,6 +279,7 @@ export interface Translations {
     boardLines: string[];
     launchLines: string[];
     cruiseLines: string[];
+    cloudBlowLines: string[];
     exitLines: string[];
     callLines: string[];
     fireworkSleepyLines: string[];
@@ -722,6 +723,9 @@ export interface Translations {
     waitNextBalloonLines: string[];
     rideHappyLines: string[];
     rideScoldPairs: Array<{ leung: string; wang: string }>;
+    ridePhotoFailPairs: Array<{ leung: string; wang: string }>;
+    rideSelfieFailPairs: Array<{ leung: string; wang: string }>;
+    cloudBlowPairs: Array<{ leung: string; wang: string }>;
     fireworkSweetPairs: Array<{ wang: string; leung: string }>;
     postFireworkLovePairs: Array<{ wang: string; leung: string }>;
     morningShopLines: string[];
@@ -1302,6 +1306,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '喺高空望住摩天輪同全村好靚呀！🎈🎡',
         '微風吹過嚟好舒服，好似喺雲入面漂浮～ ☁️',
         '呢個高度影相一流！成條村一覽無遺！✨',
+      ],
+      cloudBlowLines: [
+        '嘩！舊雲俾我哋撞到轉晒圈呀！☁️🌀😂',
+        '借過借過～熱氣球大爺要過路，啲雲行開啲呀！🎈💨',
+        '哈哈！成舊棉花糖雲俾我哋吹飛咗去隔離！☁️😆',
+        '咦？頭先舊雲係咪俾我哋吹到變咗扁皮鴨？！☁️🤣',
+        '熱氣球自帶超級大風扇，雲朵都要讓路～💨🎈',
+        '唔好意思呀雲小姐！撞到你頭都暈埋添～☁️😂',
       ],
       exitLines: [
         '安全降落啦！搭熱氣球好好玩！🎈',
@@ -2289,11 +2301,25 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '坐熱氣球升到咁高，煩惱都俾陣風吹走晒啦！🌬️💕',
         '王柏然你睇下下面間玻璃屋，由上面望落去好似粒水晶球咁靚呀！🔮✨',
       ],
-      rideScoldPairs: [
+      cloudBlowPairs: [
         {
-          leung: '王柏然唔好成個人挨出個籃度！跌落去點算呀你！！💢😱',
-          wang: '無嘢無嘢！我幫你影張靚相啫⋯⋯好啦我退返入嚟！😅📸',
+          leung: '嘩！王柏然你睇！舊雲俾我哋隻熱氣球吹到轉晒圈呀！☁️🌀😂',
+          wang: '哈哈我哋呢架係「破雲號」嘛！連啲雲都要避開我老婆！😎🎈',
         },
+        {
+          leung: '唔好意思呀雲朵！撞到你扁晒兼飛走咗添～☁️🤣',
+          wang: '唔緊要！吹走啲雲先睇得清成個兔兔王國嘛～💨✨',
+        },
+        {
+          leung: '哎呀舊棉花糖雲俾我哋吹到變形啦！好似我搓緊嘅麵團咁！☁️😆',
+          wang: '咪講笑，頭先差啲食咗一啖雲入個口度呀！😂🎈',
+        },
+        {
+          leung: '哇塞！啲雲見到我哋即刻彈開，好似見到巨星出場咁！✨☁️',
+          wang: '梗係啦，全村最靚嘅梁敏嬋坐熱氣球，啲雲都要行開讓路！💖💨',
+        },
+      ],
+      rideScoldPairs: [
         {
           leung: '做咩隻汽球搖得咁勁？！係咪你隻腳喺度亂郁呀王柏然！！😤🎈',
           wang: '冤枉呀！！係高空有風吹過咋，我企到實一實㗎！😭💨',
@@ -2305,10 +2331,6 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           leung: '喂王柏然唔好亂搞個噴火爐呀！一陣燒燶我啲頭髮點算！！😤🔥',
           wang: '我唔敢掂啦！！雙手舉高投降好未～🙌😅',
-        },
-        {
-          leung: '叫你幫我同風景影張相，你點解又影咗你自己大頭呀王柏然！！💢📸',
-          wang: '哎呀開錯咗前置鏡頭咋！我即刻幫你重新影過十張！😂🙏',
         },
         {
           leung: '王柏然你唔好喺半空大叫呀！嚇親下面啲兔仔點算！！😤🐰',
@@ -2346,9 +2368,25 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           leung: '喂王柏然你唔好突然大力呼氣扮噴火呀，嚇死我啦！！😤🔥',
           wang: '哈哈哈哈見你嚇一跳好得意嘛～好啦唔玩啦唔玩啦！😂🙏',
         },
+      ],
+      ridePhotoFailPairs: [
         {
           leung: '影相影到我閉晒眼你都話靚，王柏然你個攝影技術幾時先有進步呀？！💢📷',
           wang: '因為你閉住眼都咁靚呀嘛！好啦今次數一二三再影過！😅✨',
+        },
+        {
+          leung: '王柏然唔好成個人挨出個籃度！跌落去點算呀你！！💢😱',
+          wang: '無嘢無嘢！我幫你影張靚相啫⋯⋯好啦我退返入嚟！😅📸',
+        },
+      ],
+      rideSelfieFailPairs: [
+        {
+          leung: '叫你幫我同風景影張相，你點解又影咗你自己大頭呀王柏然！！💢📸',
+          wang: '哎呀開錯咗前置鏡頭咋！我即刻幫你重新影過十張！😂🙏',
+        },
+        {
+          leung: '喂王柏然！自拍點解淨係影到你塊大頭同隻手指，我個人 cut 走咗一半呀！！💢📱',
+          wang: '哎呀個風吹到隻手震咗一震咋！下次一定影到你全個靚樣！😅📸',
         },
       ],
       fireworkSweetPairs: [
@@ -4450,6 +4488,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Drifting gently on the breeze feels magical~ ☁️',
         'Best panoramic seat in Rabbit Kingdom! ✨',
       ],
+      cloudBlowLines: [
+        'Whoa! We just spun that cloud like a top! ☁️🌀😂',
+        'Beep beep! Balloon coming through—clouds, make way! 🎈💨',
+        'Haha! That marshmallow cloud went flying sideways! ☁️😆',
+        'Wait, did we just squish that cloud into a pancake?! ☁️🤣',
+        'Turbo balloon breeze—even the clouds have to dodge us! 💨🎈',
+        'Oops, sorry Mr. Cloud! Didn’t mean to make you dizzy~ ☁️😂',
+      ],
       exitLines: [
         'Soft landing! That balloon flight was unforgettable! 🎈',
         'Back on solid ground—what a view up there! ✨',
@@ -5429,11 +5475,25 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Floating this high up, every little worry just drifts away with the breeze! 🌬️💕',
         'Look down at the Glass Igloos, Pak Yin—they shimmer like little crystal globes from up here! 🔮✨',
       ],
-      rideScoldPairs: [
+      cloudBlowPairs: [
         {
-          leung: 'Pak Yin, stop leaning over the basket edge! What if you fall out?! 💢😱',
-          wang: 'Relax, I was just getting a good angle for your photo... okay, stepping back! 😅📸',
+          leung: 'Whoa! Look, Pak Yin! Our balloon just sent that cloud spinning like crazy! ☁️🌀😂',
+          wang: 'Haha, we’re aboard the Cloud-Buster Express! Even clouds make way for my wife! 😎🎈',
         },
+        {
+          leung: 'Oops, sorry little cloud! We squished you flat and blew you away~ ☁️🤣',
+          wang: 'All good! Clearing the clouds gives us a better view of Rabbit Kingdom~ 💨✨',
+        },
+        {
+          leung: 'Hehe that marshmallow cloud got totally squished—looks like bread dough now! ☁️😆',
+          wang: 'No joke, I almost accidentally ate a mouthful of cloud just now! 😂🎈',
+        },
+        {
+          leung: 'Look! The clouds bounced right out of our way like we’re VIP celebrities! ✨☁️',
+          wang: 'Of course! When the prettiest Man Sim rides a balloon, the sky clears the runway! 💖💨',
+        },
+      ],
+      rideScoldPairs: [
         {
           leung: 'Why is the basket swaying so much?! Are you fidgeting again, Pak Yin?! 😤🎈',
           wang: 'I swear it is just the wind up here! My feet are glued to the floor! 😭💨',
@@ -5445,10 +5505,6 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           leung: 'Hey Pak Yin, hands off the burner! Do not singe my hair up here!! 😤🔥',
           wang: 'Hands up, not touching a thing! Total surrender~ 🙌😅',
-        },
-        {
-          leung: 'I asked for a scenic photo of me—why is it another selfie of your giant face, Pak Yin?! 💢📸',
-          wang: 'Oops, front camera was on! Taking ten proper ones right now! 😂🙏',
         },
         {
           leung: 'Do not shout from up in the sky, Pak Yin! You are going to startle the bunnies below!! 😤🐰',
@@ -5486,9 +5542,25 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           leung: 'Hey Pak Yin, stop blowing loud puffs pretending to be the flame burner—you scared me!! 😤🔥',
           wang: 'Hahaha your startled face is too cute~ Okay, okay, I will behave! 😂🙏',
         },
+      ],
+      ridePhotoFailPairs: [
         {
           leung: 'My eyes were closed in that photo and you still called it great—when will your photo skills improve?! 💢📷',
           wang: 'Because you look stunning even with your eyes closed! Okay, counting to three this time! 😅✨',
+        },
+        {
+          leung: 'Pak Yin, stop leaning over the basket edge! What if you fall out?! 💢😱',
+          wang: 'Relax, I was just getting a good angle for your photo... okay, stepping back! 😅📸',
+        },
+      ],
+      rideSelfieFailPairs: [
+        {
+          leung: 'I asked for a scenic photo of me—why is it another selfie of your giant face, Pak Yin?! 💢📸',
+          wang: 'Oops, front camera was on! Taking ten proper ones right now! 😂🙏',
+        },
+        {
+          leung: 'Hey Pak Yin! Why is our selfie just your giant face and thumb with half of me cut off?! 💢📱',
+          wang: 'Oops, the wind shook my hand! Next time I promise to fit your whole gorgeous smile in! 😅📸',
         },
       ],
       fireworkSweetPairs: [

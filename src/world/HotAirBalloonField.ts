@@ -44,6 +44,7 @@ export interface HotAirBalloonFieldController {
   findNearestBalloon: (pos: THREE.Vector3) => number;
   launchAllWithRiders: () => void;
   recallAllBalloons: () => void;
+  setFireworkSlowdown: (active: boolean) => void;
   updateMatrixWorld: () => void;
   update: (dt: number, elapsed: number, lampFactor: number) => void;
 }
@@ -1166,6 +1167,8 @@ export function buildHotAirBalloonField(
   const center = new THREE.Vector3(cx, cy, cz);
   const entWorld = balloonFieldLocalToWorldXZ(0, -9.8);
   const entranceSpot = new THREE.Vector3(entWorld.x, cy + APRON_TOP_Y, entWorld.z);
+  let fireworkSlowTarget = 1.0;
+  let fireworkSlowFactor = 1.0;
 
   return {
     center,
@@ -1212,11 +1215,15 @@ export function buildHotAirBalloonField(
         }
       }
     },
+    setFireworkSlowdown: (active: boolean) => {
+      fireworkSlowTarget = active ? 0.36 : 1.0;
+    },
     updateMatrixWorld: () => {
       root.updateMatrixWorld(true);
     },
     update: (dt: number, elapsed: number, lampFactor: number) => {
       const lf = THREE.MathUtils.clamp(lampFactor, 0, 1);
+      fireworkSlowFactor += (fireworkSlowTarget - fireworkSlowFactor) * (1 - Math.exp(-2.2 * dt));
       lanternBulbMat.emissiveIntensity = 0.14 + lf * 1.25;
       basketFloorLightMat.emissiveIntensity = 0.14 + lf * 1.45;
       basketFloorGlowMat.opacity = lf * 0.46;
@@ -1462,12 +1469,12 @@ export function buildHotAirBalloonField(
           const { routeThrottle } = computeTrafficThrottle();
           rt.yieldFactor += (routeThrottle - rt.yieldFactor) * (1 - Math.exp(-3.2 * dt));
 
-          // Gently cruise slower while passing behind the Ferris wheel so riders have plenty of time to wave & admire it!
+          // Gently cruise slower while passing behind the Ferris wheel, and even slower during fireworks!
           const ferrisPassFactor =
             rt.routeDist < 84.0
               ? THREE.MathUtils.lerp(0.62, 1.0, THREE.MathUtils.smoothstep(rt.routeDist, 60.0, 84.0))
               : 1.0;
-          const effSpeed = rt.cruiseSpeed * ferrisPassFactor * rt.yieldFactor;
+          const effSpeed = rt.cruiseSpeed * ferrisPassFactor * fireworkSlowFactor * rt.yieldFactor;
           rt.routeDist += effSpeed * dt;
 
           // Check if we completed the full Ring Road loop back to the Hot Air Balloon Field
@@ -1483,7 +1490,7 @@ export function buildHotAirBalloonField(
           const dz = lookTarget.z - wz;
           const dist = Math.hypot(dx, dz) || 1;
           const { ax, az } = computeAvoidance(lookTarget.x, lookTarget.z);
-          const windScale = 0.35 * rt.yieldFactor;
+          const windScale = 0.35 * rt.yieldFactor * (0.4 + 0.6 * fireworkSlowFactor);
           const windX = Math.sin(elapsed * 0.29 + ph * 1.7) * windScale;
           const windZ = Math.cos(elapsed * 0.24 + ph * 2.1) * windScale;
           // Blend speed smoothly toward the look-ahead point so balloons hug the Ring Road cleanly

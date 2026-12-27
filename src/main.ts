@@ -27,7 +27,11 @@ import {
 import { WEST_COTTAGE_BED_STYLE } from './textures/bedBlanketTextures';
 import type { KungFuPose } from './entities/RabbitDoll';
 import { getLondonEyeFloorHeight } from './world/LondonEyeWheel';
-import { getBalloonFieldFloorHeight } from './world/HotAirBalloonField';
+import {
+  getBalloonFieldFloorHeight,
+  resolveBalloonPadExclusion,
+  type HotAirBalloon,
+} from './world/HotAirBalloonField';
 import {
   applyHomeActivityAnimation,
   bindRabbitHomes,
@@ -540,8 +544,17 @@ function init(): void {
     playerCloudTimer: 0,
     pendingCapture: false,
     polaroidDelayTimeout: null as number | null,
+    polaroidAutoStowTimeout: null as number | null,
+    polaroidStowFinishTimeout: null as number | null,
+    photoAwarded: false,
     toastClinked: false,
   };
+  let savedBalloonCouplePhotoUrl: string | null = null;
+  try {
+    savedBalloonCouplePhotoUrl = window.localStorage.getItem('rk_balloon_couple_photo_v1');
+  } catch {
+    savedBalloonCouplePhotoUrl = null;
+  }
   // Golden 3D sparkle starburst at the center of the three champagne flutes when they clink ("乾杯!")
   const toastSparkGroup = new THREE.Group();
   toastSparkGroup.visible = false;
@@ -596,6 +609,14 @@ function init(): void {
       window.clearTimeout(balloonCouplePhoto.polaroidDelayTimeout);
       balloonCouplePhoto.polaroidDelayTimeout = null;
     }
+    if (balloonCouplePhoto.polaroidAutoStowTimeout !== null) {
+      window.clearTimeout(balloonCouplePhoto.polaroidAutoStowTimeout);
+      balloonCouplePhoto.polaroidAutoStowTimeout = null;
+    }
+    if (balloonCouplePhoto.polaroidStowFinishTimeout !== null) {
+      window.clearTimeout(balloonCouplePhoto.polaroidStowFinishTimeout);
+      balloonCouplePhoto.polaroidStowFinishTimeout = null;
+    }
     if (balloonCouplePhoto.actor) {
       balloonCouplePhoto.actor.doll.setCameraVisible(false);
       balloonCouplePhoto.actor.doll.setChampagneBottleVisible(false);
@@ -612,6 +633,7 @@ function init(): void {
     balloonCouplePhoto.shotsTaken = 0;
     balloonCouplePhoto.playerCloudTimer = 0;
     balloonCouplePhoto.pendingCapture = false;
+    balloonCouplePhoto.photoAwarded = false;
     balloonCouplePhoto.toastClinked = false;
   };
   const founderIndoor = new FounderIndoorManager(interior, rabbits);
@@ -1266,10 +1288,67 @@ function init(): void {
     polaroidModalEl.classList.remove('hidden');
   }
 
+  function awardBalloonCouplePhotoItem(actor: RabbitActor): void {
+    if (balloonCouplePhoto.photoAwarded) return;
+    balloonCouplePhoto.photoAwarded = true;
+    inventory.addItem(actor.doll.config.id, 'photo_balloon_couple', 1);
+    backpackBtn.classList.remove('hud-btn-bag-pop');
+    void backpackBtn.offsetWidth;
+    backpackBtn.classList.add('hud-btn-bag-pop');
+    window.setTimeout(() => {
+      backpackBtn.classList.remove('hud-btn-bag-pop');
+    }, 620);
+  }
+
+  function stowPolaroidToBackpack(onDone?: () => void): void {
+    if (balloonCouplePhoto.polaroidAutoStowTimeout !== null) {
+      window.clearTimeout(balloonCouplePhoto.polaroidAutoStowTimeout);
+      balloonCouplePhoto.polaroidAutoStowTimeout = null;
+    }
+    if (!isPolaroidOpen()) {
+      onDone?.();
+      return;
+    }
+    if (polaroidCardEl) {
+      const cardRect = polaroidCardEl.getBoundingClientRect();
+      const bagRect = backpackBtn.getBoundingClientRect();
+      const targetX = bagRect.width > 0 ? bagRect.left + bagRect.width * 0.5 : window.innerWidth - 52;
+      const targetY = bagRect.height > 0 ? bagRect.top + bagRect.height * 0.5 : window.innerHeight - 52;
+      const dx = targetX - (cardRect.left + cardRect.width * 0.5);
+      const dy = targetY - (cardRect.top + cardRect.height * 0.5);
+      polaroidCardEl.style.setProperty('--stow-x', `${dx.toFixed(1)}px`);
+      polaroidCardEl.style.setProperty('--stow-y', `${dy.toFixed(1)}px`);
+      polaroidCardEl.classList.remove('just-snapped', 'stowing-to-bag');
+      void polaroidCardEl.offsetWidth;
+      polaroidModalEl.classList.add('stowing');
+      polaroidCardEl.classList.add('stowing-to-bag');
+    }
+    if (balloonCouplePhoto.polaroidStowFinishTimeout !== null) {
+      window.clearTimeout(balloonCouplePhoto.polaroidStowFinishTimeout);
+    }
+    balloonCouplePhoto.polaroidStowFinishTimeout = window.setTimeout(() => {
+      balloonCouplePhoto.polaroidStowFinishTimeout = null;
+      closePolaroidModal();
+      onDone?.();
+    }, 620);
+  }
+
   function closePolaroidModal(): void {
+    if (balloonCouplePhoto.polaroidAutoStowTimeout !== null) {
+      window.clearTimeout(balloonCouplePhoto.polaroidAutoStowTimeout);
+      balloonCouplePhoto.polaroidAutoStowTimeout = null;
+    }
+    if (balloonCouplePhoto.polaroidStowFinishTimeout !== null) {
+      window.clearTimeout(balloonCouplePhoto.polaroidStowFinishTimeout);
+      balloonCouplePhoto.polaroidStowFinishTimeout = null;
+    }
+    polaroidModalEl.classList.remove('stowing');
     polaroidModalEl.classList.add('hidden');
     if (polaroidCardEl) {
-      polaroidCardEl.classList.remove('just-snapped');
+      polaroidCardEl.classList.remove('just-snapped', 'stowing-to-bag');
+    }
+    if (balloonCouplePhoto.stage === 'viewing' && balloonCouplePhoto.actor) {
+      awardBalloonCouplePhotoItem(balloonCouplePhoto.actor);
     }
   }
 
@@ -6974,6 +7053,7 @@ function init(): void {
   const FERRIS_WAVE_MIN_HEIGHT = 15.4;
   const balloonWaveCooldowns = new WeakMap<RabbitActor, number>();
   const coupleBalloonWaveCooldowns = new WeakMap<RabbitActor, number>();
+  const balloonCloudBlowCooldowns = new WeakMap<RabbitActor, number>();
   const nearFerrisBalloonIndices = new Set<number>();
   const balloonWaveTargetPos = new Map<number, THREE.Vector3>();
   const balloonWaveTargetDistSq = new Map<number, number>();
@@ -7193,7 +7273,7 @@ function init(): void {
           dizzy: actor.dizzy,
         });
 
-        if (wavingAtBalloon) {
+        if (wavingAtBalloon && !balloonCinemaCamEnabled) {
           if (wavingAtCoupleBalloon) {
             const nextCoupleWaveAt = coupleBalloonWaveCooldowns.get(actor) ?? 0;
             const rabbitDisplayName =
@@ -7368,6 +7448,7 @@ function init(): void {
   const balloonSeatWorldQuat = new THREE.Quaternion();
   const balloonSeatEuler = new THREE.Euler(0, 0, 0, 'YXZ');
   const balloonAudioTmpPos = new THREE.Vector3();
+  const balloonQueueSpotTmp = new THREE.Vector3();
   const champagnePourTargetTmp = new THREE.Vector3();
   const champagnePourStepOffset = new THREE.Vector3();
   let nearBalloonField = false;
@@ -7388,6 +7469,11 @@ function init(): void {
     );
   }
 
+  function isBalloonAcceptingBoarders(b: HotAirBalloon): boolean {
+    const phase = b.getPhase();
+    return b.isBoardable() && (phase === 'docked' || phase === 'descending');
+  }
+
   function findFreeSeatInBalloon(balloonIndex: number): number {
     const b = village.balloonField.balloons[balloonIndex];
     if (!b) return -1;
@@ -7402,6 +7488,94 @@ function init(): void {
       if (!taken[s] && !balloonCouple.isSeatReserved(balloonIndex, s)) return s;
     }
     return -1;
+  }
+
+  function findAlternativeBalloonForWalker(
+    pos: THREE.Vector3,
+    currentBalloonIndex: number
+  ): { balloonIndex: number; seatIndex: number } | null {
+    const balloons = village.balloonField.balloons;
+    let bestBoardableIdx = -1;
+    let bestBoardableSeat = -1;
+    let bestBoardableScore = Infinity;
+
+    for (let i = 0; i < balloons.length; i++) {
+      if (i === currentBalloonIndex) continue;
+      const b = balloons[i];
+      if (!isBalloonAcceptingBoarders(b)) continue;
+      const seat = findFreeSeatInBalloon(i);
+      if (seat < 0) continue;
+      const distSq = pos.distanceToSquared(b.boardingSpot);
+      // Prefer already-docked balloons over ones still descending, then nearest pad
+      const score = (b.getPhase() === 'docked' ? 0 : 10000) + distSq;
+      if (score < bestBoardableScore) {
+        bestBoardableScore = score;
+        bestBoardableIdx = i;
+        bestBoardableSeat = seat;
+      }
+    }
+    if (bestBoardableIdx >= 0 && bestBoardableSeat >= 0) {
+      return { balloonIndex: bestBoardableIdx, seatIndex: bestBoardableSeat };
+    }
+
+    // If the current balloon flew away (ascending/cruising), prefer another balloon that is already descending
+    const currentB = balloons[currentBalloonIndex];
+    if (currentB) {
+      const curPhase = currentB.getPhase();
+      if (curPhase === 'ascending' || curPhase === 'cruising') {
+        let bestDescIdx = -1;
+        let bestDescSeat = -1;
+        let bestDescAlt = Infinity;
+        for (let i = 0; i < balloons.length; i++) {
+          if (i === currentBalloonIndex) continue;
+          const b = balloons[i];
+          if (b.getPhase() !== 'descending') continue;
+          const seat = findFreeSeatInBalloon(i);
+          if (seat < 0) continue;
+          const alt = b.getAltitude();
+          if (alt < bestDescAlt) {
+            bestDescAlt = alt;
+            bestDescIdx = i;
+            bestDescSeat = seat;
+          }
+        }
+        if (bestDescIdx >= 0 && bestDescSeat >= 0) {
+          return { balloonIndex: bestDescIdx, seatIndex: bestDescSeat };
+        }
+      }
+    }
+
+    return null;
+  }
+
+  function computeBalloonQueueSpot(
+    balloonIndex: number,
+    queueRank: number,
+    out: THREE.Vector3
+  ): THREE.Vector3 {
+    const b = village.balloonField.balloons[balloonIndex];
+    const padX = b.padWorldPos.x;
+    const padZ = b.padWorldPos.z;
+    const baseDx = b.boardingSpot.x - padX;
+    const baseDz = b.boardingSpot.z - padZ;
+    const baseRadius = Math.hypot(baseDx, baseDz) || 4.15;
+    const baseAngle = Math.atan2(baseDz, baseDx);
+
+    // Arrange up to 5 queuing rabbits along a neat spaced arc outside the launch pad ring (~1.44m apart)
+    const row = Math.floor(queueRank / 5);
+    const col = queueRank % 5;
+    const angleOffset =
+      col === 0 ? 0 : (col % 2 === 1 ? 1 : -1) * Math.ceil(col / 2) * 0.34;
+    const radius = Math.max(baseRadius, 4.25) + row * 1.35;
+    const angle = baseAngle + angleOffset;
+
+    out.set(padX + Math.cos(angle) * radius, b.boardingSpot.y, padZ + Math.sin(angle) * radius);
+    resolveBalloonPadExclusion(out, 0.48);
+    out.y = Math.max(
+      getTerrainHeight(out.x, out.z),
+      getBalloonFieldFloorHeight(out.x, out.z)
+    );
+    return out;
   }
 
   function getTotalBalloonSeats(): number {
@@ -7739,14 +7913,31 @@ function init(): void {
       )
       .slice(0, freeSlots);
 
-    // Prioritize the player's current balloon, then already-boardable balloons, then airborne ones
+    // Prioritize the player's current balloon (if boardable), then already-boardable balloons, then descending, then airborne ones
     const playerSt = balloonRiders.get(activeActor);
     const balloonOrder: number[] = [];
     if (playerSt && playerSt.phase === 'riding') {
+      const playerBalloon = village.balloonField.balloons[playerSt.balloonIndex];
+      if (playerBalloon && isBalloonAcceptingBoarders(playerBalloon)) {
+        balloonOrder.push(playerSt.balloonIndex);
+      }
+    }
+    for (let bi = 0; bi < village.balloonField.balloons.length; bi++) {
+      if (
+        !balloonOrder.includes(bi) &&
+        isBalloonAcceptingBoarders(village.balloonField.balloons[bi])
+      ) {
+        balloonOrder.push(bi);
+      }
+    }
+    if (playerSt && playerSt.phase === 'riding' && !balloonOrder.includes(playerSt.balloonIndex)) {
       balloonOrder.push(playerSt.balloonIndex);
     }
     for (let bi = 0; bi < village.balloonField.balloons.length; bi++) {
-      if (!balloonOrder.includes(bi) && village.balloonField.balloons[bi].isBoardable()) {
+      if (
+        !balloonOrder.includes(bi) &&
+        village.balloonField.balloons[bi].getPhase() === 'descending'
+      ) {
         balloonOrder.push(bi);
       }
     }
@@ -7913,6 +8104,47 @@ function init(): void {
       }
     }
 
+    // First pass: if a walking/queuing rabbit's assigned balloon flew away (or isn't boardable),
+    // smoothly redirect it to another boardable (or descending) balloon with a free seat!
+    for (const [actor, st] of Array.from(balloonRiders.entries())) {
+      if (actor === activeActor || st.phase !== 'walking') continue;
+      const b = village.balloonField.balloons[st.balloonIndex];
+      if (!b) {
+        detachNpcFromHotAirBalloon(actor, false);
+        continue;
+      }
+      if (!isBalloonAcceptingBoarders(b)) {
+        const alt = findAlternativeBalloonForWalker(actor.doll.root.position, st.balloonIndex);
+        if (alt) {
+          st.balloonIndex = alt.balloonIndex;
+          st.seatIndex = alt.seatIndex;
+          st.walkElapsed = 0;
+          st.stuckTimer = 0;
+        }
+      }
+    }
+
+    // Build deterministic per-balloon queue ranks (sorted by seatIndex) so queuing rabbits never stack
+    const queueRankByActor = new Map<RabbitActor, number>();
+    const walkersByBalloon = new Map<number, Array<{ actor: RabbitActor; seatIndex: number }>>();
+    for (const [actor, st] of balloonRiders.entries()) {
+      if (actor === activeActor || st.phase !== 'walking') continue;
+      let list = walkersByBalloon.get(st.balloonIndex);
+      if (!list) {
+        list = [];
+        walkersByBalloon.set(st.balloonIndex, list);
+      }
+      list.push({ actor, seatIndex: st.seatIndex });
+    }
+    for (const list of walkersByBalloon.values()) {
+      list.sort((a, b) => a.seatIndex - b.seatIndex);
+      for (let idx = 0; idx < list.length; idx++) {
+        queueRankByActor.set(list[idx].actor, idx);
+      }
+    }
+
+    const activeWalkers: RabbitActor[] = [];
+
     for (const [actor, st] of Array.from(balloonRiders.entries())) {
       if (actor === activeActor) continue;
       const b = village.balloonField.balloons[st.balloonIndex];
@@ -7923,12 +8155,29 @@ function init(): void {
 
       if (st.phase === 'walking') {
         const pos = actor.doll.root.position;
-        const dist = Math.hypot(pos.x - b.boardingSpot.x, pos.z - b.boardingSpot.z);
-        if (dist > 0.75) {
+        const queueRank = queueRankByActor.get(actor) ?? 0;
+        const queueSpot = computeBalloonQueueSpot(st.balloonIndex, queueRank, balloonQueueSpotTmp);
+        const dist = Math.hypot(pos.x - queueSpot.x, pos.z - queueSpot.z);
+        const canBoardNow = isBalloonAcceptingBoarders(b);
+
+        if (canBoardNow && dist <= 0.85) {
+          inventory.unequipSlot(actor.doll.config.id, 'hand');
+          st.phase = 'boarding';
+          st.boardProgress = 0;
+          st.boardStartPos = pos.clone();
+          st.boardStartYaw = actor.doll.root.rotation.y;
+          st.boardHopSfxPlayed = false;
+          actor.velocity.set(0, 0, 0);
+          actor.verticalVelocity = 0;
+          actor.isGrounded = true;
+          syncBalloonOccupancies();
+          actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.boardLines), 2.8);
+          updateBalloonHudText();
+        } else if (dist > 0.45) {
           const walkSpeed = stepRabbitTowardTarget(
             actor,
-            b.boardingSpot.x,
-            b.boardingSpot.z,
+            queueSpot.x,
+            queueSpot.z,
             5.0,
             dt,
             7.0,
@@ -7956,11 +8205,7 @@ function init(): void {
               actor.pauseTimer = 0.8 + Math.random() * 1.2;
               continue;
             } else {
-              const spotY = Math.max(
-                getTerrainHeight(b.boardingSpot.x, b.boardingSpot.z),
-                getBalloonFieldFloorHeight(b.boardingSpot.x, b.boardingSpot.z)
-              );
-              pos.set(b.boardingSpot.x, spotY, b.boardingSpot.z);
+              pos.set(queueSpot.x, queueSpot.y, queueSpot.z);
               st.stuckTimer = 0;
               st.walkElapsed = 0;
             }
@@ -7975,21 +8220,15 @@ function init(): void {
             isGrounded: true,
             justLanded: false,
           });
-        } else if (b.isBoardable()) {
-          inventory.unequipSlot(actor.doll.config.id, 'hand');
-          st.phase = 'boarding';
-          st.boardProgress = 0;
-          st.boardStartPos = pos.clone();
-          st.boardStartYaw = actor.doll.root.rotation.y;
-          st.boardHopSfxPlayed = false;
-          actor.velocity.set(0, 0, 0);
-          actor.verticalVelocity = 0;
-          actor.isGrounded = true;
-          syncBalloonOccupancies();
-          actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.boardLines), 2.8);
-          updateBalloonHudText();
+          activeWalkers.push(actor);
         } else {
-          // Wait politely on the pad while the balloon descends
+          // Wait politely at their own spaced queue spot facing the balloon pad
+          const faceYaw = Math.atan2(b.padWorldPos.x - pos.x, b.padWorldPos.z - pos.z);
+          let dyaw = faceYaw - actor.doll.root.rotation.y;
+          while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+          while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+          actor.doll.root.rotation.y += dyaw * Math.min(1, dt * 8);
+
           const floorY = Math.max(
             getTerrainHeight(pos.x, pos.z),
             getLondonEyeFloorHeight(pos.x, pos.z),
@@ -8005,6 +8244,7 @@ function init(): void {
             isGrounded: true,
             justLanded: false,
           });
+          activeWalkers.push(actor);
         }
       } else if (st.phase === 'riding') {
         // Riding inside the basket — enjoy the full Ring Road loop and do a cute hop-out once back at the field!
@@ -8031,6 +8271,40 @@ function init(): void {
         }
       }
     }
+
+    // Gentle pairwise separation among walking/queuing balloon riders so they never overlap en route or in line
+    const MIN_QUEUE_SEP = 1.05;
+    for (let i = 0; i < activeWalkers.length; i++) {
+      const aPos = activeWalkers[i].doll.root.position;
+      for (let j = i + 1; j < activeWalkers.length; j++) {
+        const bPos = activeWalkers[j].doll.root.position;
+        const dx = bPos.x - aPos.x;
+        const dz = bPos.z - aPos.z;
+        const distSq = dx * dx + dz * dz;
+        if (distSq < MIN_QUEUE_SEP * MIN_QUEUE_SEP) {
+          let nx: number;
+          let nz: number;
+          let push: number;
+          if (distSq > 1e-6) {
+            const dist = Math.sqrt(distSq);
+            nx = dx / dist;
+            nz = dz / dist;
+            push = (MIN_QUEUE_SEP - dist) * 0.5;
+          } else {
+            const ang = (i * 1.7 + j * 2.3) % (Math.PI * 2);
+            nx = Math.cos(ang);
+            nz = Math.sin(ang);
+            push = MIN_QUEUE_SEP * 0.5;
+          }
+          aPos.x -= nx * push;
+          aPos.z -= nz * push;
+          bPos.x += nx * push;
+          bPos.z += nz * push;
+          resolveBalloonPadExclusion(aPos, 0.45);
+          resolveBalloonPadExclusion(bPos, 0.45);
+        }
+      }
+    }
   }
 
   function syncBalloonRidersToBaskets(dt: number, elapsed: number): void {
@@ -8041,6 +8315,18 @@ function init(): void {
       couplePhase === 'disembarkingBalloon';
     balloonCouple.setBasketWarmGlow(coupleRiding ? skyAtmosphere.state.lampFactor : 0);
     if (balloonRiders.size === 0 && !coupleRiding) return;
+    const cloudBlownBalloons = village.getCloudBlownBalloonIndices();
+    const activeBalloonActor = rabbits[activeIndex];
+    if (
+      couplePhase === 'riding' &&
+      cloudBlownBalloons.has(balloonCouple.getRidingBalloonIndex()) &&
+      balloonCouplePhoto.stage === 'idle' &&
+      balloonCinemaFerrisTarget === null &&
+      balloonFireworks.getPhase() === 'idle' &&
+      !balloonFireworks.isFireworksVisible()
+    ) {
+      balloonCouple.reactToCloudBlown();
+    }
     village.balloonField.updateMatrixWorld();
     if (coupleRiding) {
       const couplePhotoTarget =
@@ -8441,7 +8727,7 @@ function init(): void {
         expression: isTakingCouplePhoto || wavingAtFerris ? 'happy' : undefined,
       });
 
-      if (wavingAtFerris) {
+      if (wavingAtFerris && !balloonCinemaCamEnabled) {
         const nextWaveAt = balloonWaveCooldowns.get(actor) ?? 0;
         if (elapsed >= nextWaveAt && !actor.dialogueCloud.isVisiblyShowing()) {
           const lines = getLocale() === 'en' ? BALLOON_WAVE_LINES_EN : BALLOON_WAVE_LINES_ZH;
@@ -8450,6 +8736,20 @@ function init(): void {
             3.2
           );
           balloonWaveCooldowns.set(actor, elapsed + 14 + Math.random() * 6);
+        }
+      }
+
+      // Funny reaction when this hot air balloon blows & spins a passing cloud aside!
+      if (
+        cloudBlownBalloons.has(st.balloonIndex) &&
+        !isTakingCouplePhoto &&
+        !(actor === activeBalloonActor && balloonCinemaCamEnabled)
+      ) {
+        const nextBlowAt = balloonCloudBlowCooldowns.get(actor) ?? 0;
+        if (elapsed >= nextBlowAt && !actor.dialogueCloud.isVisiblyShowing()) {
+          actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.cloudBlowLines), 3.6);
+          balloonCloudBlowCooldowns.set(actor, elapsed + 10.5 + Math.random() * 5.5);
+          st.chatterTimer = Math.max(st.chatterTimer, 5.5);
         }
       }
 
@@ -11084,6 +11384,28 @@ function init(): void {
       }
     },
     onUseConsumable: (rabbitId, itemId) => {
+      if (itemId === 'photo_balloon_couple') {
+        backpackModal.close();
+        const isEn = getLocale() === 'en';
+        if (savedBalloonCouplePhotoUrl) {
+          openPolaroidModal(
+            savedBalloonCouplePhotoUrl,
+            isEn
+              ? 'Pak Yin ❤️ Man Sim · Starry Balloon Photo 🎈📸'
+              : '王柏然 ❤️ 梁敏嬋 · 熱氣球星空合照 🎈📸',
+            isEn ? 'Close ✨' : '關閉相片 ✨',
+            'rabbit-kingdom-balloon-photo.png'
+          );
+        } else {
+          showPlayerBbqBubble(
+            isEn
+              ? '📸 Starry Balloon Photo · Treasured safely in your backpack! ✨'
+              : '📸 熱氣球星空合照 · 珍藏喺背包入面嘅美好回憶！✨',
+            3.6
+          );
+        }
+        return;
+      }
       const used = inventory.useConsumable(rabbitId, itemId);
       if (!used) return;
       const actor = rabbits.find((r) => r.doll.config.id === rabbitId);
@@ -16026,6 +16348,13 @@ function init(): void {
       playerAuroraBedIndex,
       coupleEventModeNow
     );
+    if (balloonCouple.consumePhoneShutterSfx()) {
+      const distToWang = activePos.distanceTo(balloonCouple.wang.root.position);
+      const vol = THREE.MathUtils.clamp(1 - distToWang / 32, 0, 1);
+      if (vol > 0.05) {
+        sfxSystem.playCameraShutter(vol * 0.75);
+      }
+    }
     if (balloonFireworks.consumeILoveUBurst()) {
       balloonCouple.reactToILoveUFirework();
     }
@@ -16290,6 +16619,11 @@ function init(): void {
           fwPhaseNow === 'launching' ||
           fwPhaseNow === 'celebrating'
       );
+      village.balloonField.setFireworkSlowdown(
+        fwPhaseNow === 'launching' ||
+          fwPhaseNow === 'celebrating' ||
+          balloonFireworks.isFireworksVisible()
+      );
       const fwPhaseChanged = fwPhaseNow !== lastBalloonFwPhaseForCaption;
       if (fwPhaseNow === 'launching' && lastBalloonFwPhaseForCaption !== 'launching') {
         balloonCinemaLaunchCaptionTimer = 4.2;
@@ -16449,26 +16783,28 @@ function init(): void {
         } else if (
           balloonCouplePhoto.stage === 'viewing' &&
           balloonCouplePhoto.polaroidDelayTimeout === null &&
+          balloonCouplePhoto.polaroidStowFinishTimeout === null &&
           !isPolaroidOpen()
         ) {
-          // Once the user closes the Polaroid print, return to third-person for the couple's thanks & chat!
+          // Once the Polaroid has turned into a backpack keepsake, briefly exchange thanks & start champagne!
+          awardBalloonCouplePhotoItem(activeActor);
           balloonCouplePhoto.stage = 'thanks';
-          balloonCouplePhoto.timer = 3.6;
-          balloonCouplePhoto.stageDuration = 3.6;
+          balloonCouplePhoto.timer = 2.6;
+          balloonCouplePhoto.stageDuration = 2.6;
           activeActor.doll.setCameraVisible(false);
           balloonCouple.leung.dialogueCloud.showTemporaryLine(
             isEn
               ? 'Thank you so much for taking such lovely photos for us! 💖🎈'
               : '多謝你幫我哋影得咁靚！今晚真係最難忘嘅回憶～ 💖🎈',
-            3.8
+            3.2
           );
           activeActor.dialogueCloud.showTemporaryLine(
             isEn
-              ? 'You’re very welcome! You two look wonderful together~ ✨😊'
-              : '唔使客氣！你哋好登對呀～ ✨😊',
-            3.4
+              ? 'Saved the photo to my bag! You two look wonderful together~ 📸✨'
+              : '相片已經收好入背包啦！你哋真係好登對呀～ 📸✨',
+            2.8
           );
-          balloonCouplePhoto.playerCloudTimer = 3.6;
+          balloonCouplePhoto.playerCloudTimer = 2.8;
         } else if (balloonCouplePhoto.stage === 'thanks' && balloonCouplePhoto.timer <= 0) {
           // After chatting for a bit, the player pulls out a champagne bottle and shakes it!
           balloonCouplePhoto.stage = 'champagneShake';
@@ -17617,13 +17953,24 @@ function init(): void {
         activeActor.dialogueCloud.hideImmediately(1.2);
         try {
           const capturedDataUrl = captureFlashPhotoDataUrl(4.5);
+          savedBalloonCouplePhotoUrl = capturedDataUrl;
+          try {
+            window.localStorage.setItem('rk_balloon_couple_photo_v1', capturedDataUrl);
+          } catch {
+            // Ignore localStorage quota errors for large canvas snapshots
+          }
+          balloonCouplePhoto.photoAwarded = false;
           const isEn = getLocale() === 'en';
           const caption = isEn
             ? 'Pak Yin ❤️ Man Sim · Starry Balloon Photo 🎈📸'
             : '王柏然 ❤️ 梁敏嬋 · 熱氣球星空合照 🎈📸';
-          const closeLabel = isEn ? 'Done ✨' : '收起相片 ✨';
+          const closeLabel = isEn ? 'Save to Bag ✨' : '收入背包 ✨';
           if (balloonCouplePhoto.polaroidDelayTimeout !== null) {
             window.clearTimeout(balloonCouplePhoto.polaroidDelayTimeout);
+          }
+          if (balloonCouplePhoto.polaroidAutoStowTimeout !== null) {
+            window.clearTimeout(balloonCouplePhoto.polaroidAutoStowTimeout);
+            balloonCouplePhoto.polaroidAutoStowTimeout = null;
           }
           // Let the bright flash burst register cleanly before the Polaroid prints in!
           balloonCouplePhoto.polaroidDelayTimeout = window.setTimeout(() => {
@@ -17635,6 +17982,18 @@ function init(): void {
                 closeLabel,
                 'rabbit-kingdom-balloon-photo.png'
               );
+              // Automatically shrink & stow the Polaroid into the backpack after a few seconds!
+              balloonCouplePhoto.polaroidAutoStowTimeout = window.setTimeout(() => {
+                balloonCouplePhoto.polaroidAutoStowTimeout = null;
+                if (balloonCouplePhoto.stage === 'viewing' && isPolaroidOpen()) {
+                  const stowActor = balloonCouplePhoto.actor;
+                  stowPolaroidToBackpack(() => {
+                    if (stowActor) {
+                      awardBalloonCouplePhotoItem(stowActor);
+                    }
+                  });
+                }
+              }, 3200);
             }
           }, 190);
         } catch {

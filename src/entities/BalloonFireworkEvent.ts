@@ -117,16 +117,10 @@ const FIREWORK_PALETTES: readonly (readonly [number, number, number])[] = [
 
 const PATTERNS: readonly FireworkRocket['pattern'][] = [
   'chrysanthemum',
-  'bunny',
   'heart',
-  'money',
   'ring',
-  'zzz',
   'willow',
   'rainbow',
-  'bunny',
-  'money',
-  'zzz',
 ];
 
 function pickLine(lines: string[]): string {
@@ -174,6 +168,8 @@ export class BalloonFireworkEvent {
   private tubeCursor = 0;
   private launchRocketIndex = 0;
   private signatureQueue: FireworkRocket['pattern'][] = [];
+  private shapedShowcaseActive = false;
+  private shapedShowcaseTimer = 0;
 
   private readonly lastBalloonPos = new THREE.Vector3();
   private readonly standTarget = new THREE.Vector3(LAUNCH_SPOT_X, 0, LAUNCH_SPOT_Z);
@@ -804,8 +800,8 @@ export class BalloonFireworkEvent {
     elapsed: number
   ): void {
     this.phase = 'launching';
-    // Continuously launch fireworks for 5–10 seconds (randomized 5.8s – 9.4s)
-    this.phaseTimer = 5.8 + Math.random() * 3.6;
+    // Opening warm-up barrage of regular fireworks (~2.6s), followed by solo shaped fireworks one by one!
+    this.phaseTimer = 2.6;
     this.nextRocketTimer = 0.08;
     this.lineTimer = 2.8 + Math.random() * 1.2;
     this.spectatorLineTimer = 3.6;
@@ -813,12 +809,8 @@ export class BalloonFireworkEvent {
     this.riderReacted = false;
     this.launchRocketIndex = 0;
     this.signatureQueue = ['bunny', 'money', 'zzz'];
-    for (let i = this.signatureQueue.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = this.signatureQueue[i];
-      this.signatureQueue[i] = this.signatureQueue[j];
-      this.signatureQueue[j] = tmp;
-    }
+    this.shapedShowcaseActive = false;
+    this.shapedShowcaseTimer = 0;
 
     const actor = this.launcher;
     if (actor) {
@@ -879,46 +871,39 @@ export class BalloonFireworkEvent {
     const startY = this.crateWorldPos.y + muzzleLocal.y;
     const startZ = this.crateWorldPos.z - muzzleLocal.x * sinY + muzzleLocal.z * cosY;
 
-    const isFinale = patternOverride === 'iLoveU';
+    const chosenPattern: FireworkRocket['pattern'] =
+      patternOverride ?? PATTERNS[Math.floor(Math.random() * PATTERNS.length)];
+    const isFinale = chosenPattern === 'iLoveU';
+    const isShaped =
+      chosenPattern === 'bunny' || chosenPattern === 'money' || chosenPattern === 'zzz';
 
     // Aim bursts into the sky above the town center at balloon viewing altitude
-    const targetAlt = isFinale
-      ? THREE.MathUtils.clamp(Math.max(this.lastBalloonPos.y + 6.5, 26.0), 24.0, 38.0)
-      : THREE.MathUtils.clamp(
-          this.lastBalloonPos.y + (Math.random() * 9.0 - 1.5),
-          19.0,
-          33.0
-        );
+    const targetAlt =
+      isFinale || isShaped
+        ? THREE.MathUtils.clamp(Math.max(this.lastBalloonPos.y + 5.8, 25.0), 23.0, 36.0)
+        : THREE.MathUtils.clamp(
+            this.lastBalloonPos.y + (Math.random() * 9.0 - 1.5),
+            19.0,
+            33.0
+          );
     const climbHeight = Math.max(10.0, targetAlt - startY);
-    const flightTime = isFinale ? 0.96 : 0.76 + Math.random() * 0.34;
+    const flightTime = isFinale ? 0.96 : isShaped ? 0.9 : 0.76 + Math.random() * 0.34;
 
-    // Keep bursts centered right over the town-center plaza with a festive bouquet spread
+    // Keep bursts centered right over the town-center plaza; solo shapes bloom front-and-center!
     const spreadAng = Math.random() * Math.PI * 2;
-    const spreadDist = isFinale ? 1.5 : 3.5 + Math.random() * 8.5;
+    const spreadDist = isFinale ? 1.5 : isShaped ? 2.2 : 3.5 + Math.random() * 8.5;
     const goalX =
-      THREE.MathUtils.lerp(startX, this.lastBalloonPos.x, isFinale ? 0.08 : 0.12) +
+      THREE.MathUtils.lerp(startX, this.lastBalloonPos.x, isFinale || isShaped ? 0.08 : 0.12) +
       Math.cos(spreadAng) * spreadDist;
     const goalZ =
-      THREE.MathUtils.lerp(startZ, this.lastBalloonPos.z, isFinale ? 0.08 : 0.12) +
+      THREE.MathUtils.lerp(startZ, this.lastBalloonPos.z, isFinale || isShaped ? 0.08 : 0.12) +
       Math.sin(spreadAng) * spreadDist;
 
     const gravity = -3.8;
     const vy = (climbHeight - 0.5 * gravity * flightTime * flightTime) / flightTime;
     const vx = (goalX - startX) / flightTime;
     const vz = (goalZ - startZ) / flightTime;
-
-    let chosenPattern: FireworkRocket['pattern'];
-    if (patternOverride) {
-      chosenPattern = patternOverride;
-    } else {
-      this.launchRocketIndex++;
-      // Guarantee every firework show includes at least one 兔兔 (bunny), $ (money), and Zzz!
-      if (this.signatureQueue.length > 0 && this.launchRocketIndex % 2 === 0) {
-        chosenPattern = this.signatureQueue.shift()!;
-      } else {
-        chosenPattern = PATTERNS[Math.floor(Math.random() * PATTERNS.length)];
-      }
-    }
+    this.launchRocketIndex++;
 
     slot.active = true;
     slot.pos.set(startX, startY, startZ);
@@ -1715,35 +1700,49 @@ export class BalloonFireworkEvent {
         this.launcher.isLaunchingFireworks = false;
         this.launcher = null;
       }
-      this.phaseTimer -= dt;
-      this.nextRocketTimer -= dt;
       this.lineTimer -= dt;
       this.spectatorLineTimer -= dt;
 
-      if (this.nextRocketTimer <= 0 && this.phaseTimer > 0.35) {
-        this.spawnRocket(ctx.playLaunchSfx);
-        // Continuous rapid-fire cadence throughout the 5–10s show!
-        this.nextRocketTimer = 0.42 + Math.random() * 0.42;
+      if (!this.shapedShowcaseActive) {
+        this.phaseTimer -= dt;
+        this.nextRocketTimer -= dt;
+        if (this.nextRocketTimer <= 0 && this.phaseTimer > 0.3) {
+          this.spawnRocket(ctx.playLaunchSfx);
+          this.nextRocketTimer = 0.46 + Math.random() * 0.32;
+        }
+        if (this.phaseTimer <= 0) {
+          // Pause briefly so the night sky clears, then launch 兔兔型, $型, ZZZ型 strictly one by one!
+          this.shapedShowcaseActive = true;
+          this.shapedShowcaseTimer = 1.15;
+        }
+      } else {
+        this.shapedShowcaseTimer -= dt;
+        if (this.shapedShowcaseTimer <= 0) {
+          if (this.signatureQueue.length > 0) {
+            const nextShape = this.signatureQueue.shift()!;
+            this.spawnRocket(ctx.playLaunchSfx, nextShape);
+            // Full solo showcase window (~0.9s climb + ~3.2s glow & couple reaction) before the next shape
+            this.shapedShowcaseTimer = 4.1;
+          } else {
+            // Grand Night Finale: launch the final "I ❤️ U" firework!
+            this.spawnRocket(ctx.playLaunchSfx, 'iLoveU');
+            this.phase = 'celebrating';
+            this.phaseTimer = 7.6;
+          }
+        }
       }
 
-      if (this.lineTimer <= 0 && this.phaseTimer > 1.2 && this.launcher) {
+      if (this.lineTimer <= 0 && this.launcher) {
         const tr = t().balloon;
         const lines =
           this.launcher === this.sleepy ? tr.fireworkSleepyLines : tr.fireworkHelperLines;
         this.launcher.dialogueCloud.showTemporaryLine(pickLine(lines), 3.0);
-        this.lineTimer = 3.0 + Math.random() * 1.4;
+        this.lineTimer = 3.2 + Math.random() * 1.4;
       }
 
-      if (this.spectatorLineTimer <= 0 && this.phaseTimer > 1.0) {
+      if (this.spectatorLineTimer <= 0) {
         this.announceLauncherToSpectators(this.launcher, ctx.activeActor, 1);
-        this.spectatorLineTimer = 4.2;
-      }
-
-      if (this.phaseTimer <= 0) {
-        // Grand Night Finale: launch the final "I ❤️ U" firework!
-        this.spawnRocket(ctx.playLaunchSfx, 'iLoveU');
-        this.phase = 'celebrating';
-        this.phaseTimer = 7.6;
+        this.spectatorLineTimer = 4.5;
       }
     } else if (this.phase === 'celebrating') {
       if (

@@ -372,6 +372,21 @@ export const ITEMS: Record<string, ItemDefinition> = {
       en: 'Whoa, sizzling charcoal-grilled fish?! Smells heavenly, thank you! 🐟🔥💕',
     },
   },
+  photo_balloon_couple: {
+    id: 'photo_balloon_couple',
+    icon: '📸',
+    category: 'consumable',
+    rarity: 'rare',
+    name: { 'zh-TW': '熱氣球星空合照', en: 'Starry Balloon Photo' },
+    description: {
+      'zh-TW': '喺熱氣球上為王柏然同梁敏嬋拍下嘅即影即有合照，已收藏喺背包，隨時可以打開重溫！',
+      en: 'A romantic Polaroid snapped for Pak Yin & Man Sim aboard the hot air balloon—stored safely in your backpack to view anytime!',
+    },
+    giftReaction: {
+      'zh-TW': '哇！係王柏然同梁敏嬋喺熱氣球嘅星空合照呀！好浪漫，我會好好珍藏！📸🎈💖',
+      en: 'Whoa! The starry hot air balloon photo of Pak Yin & Man Sim! So romantic—I’ll treasure it forever! 📸🎈💖',
+    },
+  },
   food_bbq_marshmallow: {
     id: 'food_bbq_marshmallow',
     icon: '🍡',
