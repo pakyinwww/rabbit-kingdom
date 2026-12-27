@@ -3,6 +3,7 @@ import type { KungFuPose } from '../entities/RabbitDoll';
 import { cancelRabbitSnackEat, type RabbitActor } from '../entities/rabbitFamily';
 import { getTerrainHeight } from '../world/terrain';
 import { getLondonEyeFloorHeight } from '../world/LondonEyeWheel';
+import { getBalloonFieldFloorHeight } from '../world/HotAirBalloonField';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
 
 const WALK_SPEED = 4.6;
@@ -22,6 +23,8 @@ export class PlayerController {
   private hopQueued = false;
   private airHopsRemaining = 1;
   private heliToggle = false;
+  private helicopterActive = false;
+  private helicopterRising = false;
   private spaceHoldTime = 0;
   private kungfuPose: KungFuPose = 'none';
   private kungfuTimer = 0;
@@ -54,6 +57,8 @@ export class PlayerController {
   public clearQueuedActions(): void {
     this.hopQueued = false;
     this.spaceHoldTime = 0;
+    this.helicopterActive = false;
+    this.helicopterRising = false;
   }
 
   public setTouchInput(moveX: number, moveY: number, sprint: boolean, holdJump: boolean): void {
@@ -74,6 +79,14 @@ export class PlayerController {
 
   public isHelicopterToggled(): boolean {
     return this.heliToggle;
+  }
+
+  public isHelicopterActive(): boolean {
+    return this.helicopterActive;
+  }
+
+  public isHelicopterRising(): boolean {
+    return this.helicopterRising;
   }
 
   public hasMovementInput(): boolean {
@@ -268,7 +281,11 @@ export class PlayerController {
 
     const groundY = indoorBounds
       ? 0
-      : Math.max(getTerrainHeight(pos.x, pos.z), getLondonEyeFloorHeight(pos.x, pos.z));
+      : Math.max(
+          getTerrainHeight(pos.x, pos.z),
+          getLondonEyeFloorHeight(pos.x, pos.z),
+          getBalloonFieldFloorHeight(pos.x, pos.z)
+        );
     let justLanded = false;
 
     // Helicopter ears flight: press F to toggle, or hold Space/Hop in mid-air!
@@ -281,6 +298,8 @@ export class PlayerController {
     const isHelicopter =
       !indoorBounds &&
       (this.heliToggle || (!actor.isGrounded && holdingSpace && this.spaceHoldTime > 0.24));
+    this.helicopterActive = isHelicopter;
+    this.helicopterRising = isHelicopter && holdingSpace;
 
     if (isHelicopter) {
       actor.isGrounded = false;

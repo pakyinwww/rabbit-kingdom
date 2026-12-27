@@ -6,6 +6,7 @@ import doorCloseUrl from '../assets/audio/sfx/door-close.mp3?url';
 import footstepGrassUrl from '../assets/audio/sfx/footstep-grass.mp3?url';
 import footstepWoodUrl from '../assets/audio/sfx/footstep-wood.mp3?url';
 import hopUrl from '../assets/audio/sfx/hop.mp3?url';
+import helicopterRotorUrl from '../assets/audio/sfx/helicopter-rotor.mp3?url';
 import shoveBoopUrl from '../assets/audio/sfx/shove-boop.mp3?url';
 import impactHitUrl from '../assets/audio/sfx/impact-hit.mp3?url';
 import cameraShutterUrl from '../assets/audio/sfx/camera-shutter.mp3?url';
@@ -55,6 +56,11 @@ export class SoundEffectsSystem {
   private showerVolume = 0;
   private showerAttemptingPlay = false;
 
+  private readonly helicopterAudio: HTMLAudioElement;
+  private helicopterVolume = 0;
+  private helicopterRate = 1.04;
+  private helicopterAttemptingPlay = false;
+
   constructor(isEnabledFn: () => boolean, getVolumeFn: () => number = () => 1) {
     this.isEnabledFn = isEnabledFn;
     this.getVolumeFn = getVolumeFn;
@@ -84,6 +90,12 @@ export class SoundEffectsSystem {
     this.showerAudio.preload = 'none';
     this.showerAudio.volume = 0;
 
+    this.helicopterAudio = new Audio(helicopterRotorUrl);
+    this.helicopterAudio.loop = true;
+    this.helicopterAudio.preload = 'none';
+    this.helicopterAudio.volume = 0;
+    disablePitchPreservation(this.helicopterAudio);
+
     const markUnlocked = (): void => {
       this.unlocked = true;
     };
@@ -95,6 +107,7 @@ export class SoundEffectsSystem {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.pauseShower();
+        this.pauseHelicopter();
       }
     });
   }
@@ -154,6 +167,52 @@ export class SoundEffectsSystem {
     this.showerAudio.volume = 0;
     if (!this.showerAudio.paused) {
       this.showerAudio.pause();
+    }
+  }
+
+  private pauseHelicopter(): void {
+    this.helicopterVolume = 0;
+    this.helicopterAudio.volume = 0;
+    if (!this.helicopterAudio.paused) {
+      this.helicopterAudio.pause();
+    }
+  }
+
+  public updateHelicopterLoop(dt: number, active: boolean, rising = false): void {
+    const enabled = this.isEnabledFn() && this.unlocked && !document.hidden;
+    const baseVol = rising ? 0.44 : 0.34;
+    const targetVol = enabled && active ? baseVol * this.getVolumeFn() : 0;
+    const smooth = Math.min(1, dt * 7.5);
+    this.helicopterVolume += (targetVol - this.helicopterVolume) * smooth;
+
+    const targetRate = rising ? 1.22 : 1.04;
+    this.helicopterRate += (targetRate - this.helicopterRate) * Math.min(1, dt * 6.0);
+
+    if (this.helicopterVolume < 0.003 && targetVol <= 0.001) {
+      this.pauseHelicopter();
+      return;
+    }
+
+    this.helicopterAudio.volume = Math.max(0, Math.min(1, this.helicopterVolume));
+    const clampedRate = Math.max(0.5, Math.min(2.0, this.helicopterRate));
+    if (Math.abs(this.helicopterAudio.playbackRate - clampedRate) > 0.015) {
+      try {
+        this.helicopterAudio.playbackRate = clampedRate;
+      } catch {
+        // ignore unsupported playbackRate values
+      }
+    }
+
+    if (this.helicopterAudio.paused && !this.helicopterAttemptingPlay) {
+      this.helicopterAttemptingPlay = true;
+      const p = this.helicopterAudio.play();
+      if (p) {
+        p.catch(() => {}).finally(() => {
+          this.helicopterAttemptingPlay = false;
+        });
+      } else {
+        this.helicopterAttemptingPlay = false;
+      }
     }
   }
 

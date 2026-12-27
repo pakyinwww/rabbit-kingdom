@@ -110,6 +110,10 @@ All gameplay sound effects in `sfx/` are licensed under **CC0 1.0 Universal (Pub
   Source: https://freesound.org/people/Qvantor/sounds/882279/  
   License: CC0 1.0
 
+- `sfx/helicopter-rotor.mp3` — **Helicopter Loop** by *AntumDeluge*  
+  Source: https://freesound.org/people/AntumDeluge/sounds/584326/  
+  License: CC0 1.0
+
 - `sfx/shove-boop.mp3` — **Cartoon Bonk Head Hit** by *Qvantor*  
   Source: https://freesound.org/people/Qvantor/sounds/882289/  
   License: CC0 1.0

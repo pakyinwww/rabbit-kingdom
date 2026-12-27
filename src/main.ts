@@ -13285,6 +13285,21 @@ function init(): void {
       (isTakingBath ||
         (bathroomShower.isOccupied() && bathroomShower.getActiveActivity() === 'shower'));
     sfxSystem.updateShowerLoop(dt, showerSoundActive);
+    const playerHelicopterActive =
+      !isIndoors &&
+      !isDriving &&
+      !isBiking &&
+      playerBusRole === 'none' &&
+      !isSleeping &&
+      !isRunningTreadmill &&
+      !isWeddingPhotoActive &&
+      !activeActor.vehicleTransition &&
+      playerController.isHelicopterActive();
+    sfxSystem.updateHelicopterLoop(
+      dt,
+      playerHelicopterActive,
+      playerController.isHelicopterRising()
+    );
     const cancelRoutines = (actor: RabbitActor) => {
       lampRepair.cancel(actor);
       bbqReplace.cancel(actor);
