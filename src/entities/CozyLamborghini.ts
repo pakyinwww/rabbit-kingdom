@@ -254,7 +254,6 @@ export class CozyLamborghini {
     }
     const headerBar = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.055, 0.06), carbonMat);
     headerBar.position.set(0, 0.28, 0);
-    headerBar.castShadow = true;
     windshieldGroup.add(headerBar);
 
     this.bodyTilt.add(windshieldGroup);
@@ -271,7 +270,6 @@ export class CozyLamborghini {
       // Sleek speedster roll-hoop fairing right behind the cockpit
       const rollHoop = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.03, 8, 16, Math.PI), carbonMat);
       rollHoop.position.set(side * 0.42, 0.82, -0.66);
-      rollHoop.castShadow = true;
       this.bodyTilt.add(rollHoop);
     }
 
@@ -288,11 +286,9 @@ export class CozyLamborghini {
     // Wide sculpted racing bucket seat (accommodates Giant B's full plush width!)
     const seatBase = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.16, 0.64), seatLeatherMat);
     seatBase.position.set(0, 0.36, -0.18);
-    seatBase.castShadow = true;
     const seatBack = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.54, 0.14), seatLeatherMat);
     seatBack.position.set(0, 0.64, -0.48);
     seatBack.rotation.x = -0.18;
-    seatBack.castShadow = true;
     this.bodyTilt.add(seatBase, seatBack);
 
     // Giallo Orion yellow racing bolsters flanking the seat
@@ -307,7 +303,6 @@ export class CozyLamborghini {
     this.boosterCushion = new THREE.Group();
     const cushionPad = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.0, 0.50), seatLeatherMat);
     cushionPad.position.y = 0.5;
-    cushionPad.castShadow = true;
     const cushionTrim = new THREE.Mesh(new THREE.BoxGeometry(0.71, 0.14, 0.53), yellowTrimMat);
     cushionTrim.position.y = 0.93;
     this.boosterCushion.add(cushionPad, cushionTrim);
@@ -374,14 +369,12 @@ export class CozyLamborghini {
       const mirrorCap = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.085, 0.13), paintMat);
       mirrorCap.position.set(side * 0.98, 0.80, 0.42);
       mirrorCap.rotation.y = -side * 0.22;
-      mirrorCap.castShadow = true;
       this.bodyTilt.add(mirrorStalk, mirrorCap);
     }
 
     // --- 5. Aggressive Front Splitter, Hex Intakes & Y-Shaped LED Headlights ---
     const frontSplitter = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.06, 0.46), carbonMat);
     frontSplitter.position.set(0, 0.17, 1.98);
-    frontSplitter.castShadow = true;
     this.bodyTilt.add(frontSplitter);
 
     const frontGrille = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.20, 0.10), matteBlackMat);
@@ -438,7 +431,6 @@ export class CozyLamborghini {
       const louver = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.032, 0.16), carbonMat);
       louver.position.set(0, 0.93 - i * 0.035, -0.82 - i * 0.26);
       louver.rotation.x = -0.26;
-      louver.castShadow = true;
       this.bodyTilt.add(louver);
     }
 
@@ -452,13 +444,11 @@ export class CozyLamborghini {
     for (const side of [-1, 1]) {
       const endplate = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.19, 0.34), paintMat);
       endplate.position.set(side * 0.94, 1.11, -1.94);
-      endplate.castShadow = true;
       this.bodyTilt.add(endplate);
 
       const strut = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.28, 0.14), carbonMat);
       strut.position.set(side * 0.46, 0.96, -1.86);
       strut.rotation.x = -0.18;
-      strut.castShadow = true;
       this.bodyTilt.add(strut);
     }
 
@@ -574,6 +564,23 @@ export class CozyLamborghini {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
+
+    this.root.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh && (obj as THREE.Mesh).castShadow) {
+        this.shadowCasters.push(obj as THREE.Mesh);
+      }
+    });
+  }
+
+  private readonly shadowCasters: THREE.Mesh[] = [];
+  private shadowsEnabled = true;
+
+  public setShadowsEnabled(enabled: boolean): void {
+    if (this.shadowsEnabled === enabled) return;
+    this.shadowsEnabled = enabled;
+    for (let i = 0; i < this.shadowCasters.length; i++) {
+      this.shadowCasters[i].castShadow = enabled;
+    }
   }
 
   /**

@@ -9,6 +9,11 @@ export type FounderWangPose =
   | 'holdHandWalk'
   | 'fenceVault'
   | 'boardHop'
+  | 'photoSmile'
+  | 'champagneWatch'
+  | 'champagneReceive'
+  | 'champagneToast'
+  | 'champagneSip'
   | 'kissed'
   | 'surrounded'
   | 'kicked'
@@ -343,6 +348,7 @@ export class FounderWangDoll {
   private readonly headGroup: THREE.Group;
   private readonly glassesGroup: THREE.Group;
   private readonly mouthSmile: THREE.Mesh;
+  private readonly mouthBigSmile: THREE.Group;
   private readonly mouthShock: THREE.Mesh;
   private readonly leftArmPivot: THREE.Group;
   private readonly rightArmPivot: THREE.Group;
@@ -352,9 +358,16 @@ export class FounderWangDoll {
   private readonly chefHatGroup: THREE.Group;
   private readonly ladleGroup: THREE.Group;
   private readonly chopsticksGroup: THREE.Group;
+  private champagneFluteGroup: THREE.Group | null = null;
+  private champagneFluteLiquidMesh: THREE.Mesh | null = null;
+  private champagneFluteVisible = false;
+  private champagneFluteFill = 0;
 
   private readonly hitBurstGroup: THREE.Group;
   private readonly hitStars: KickStarParticle[] = [];
+  private readonly skinMat: THREE.MeshStandardMaterial;
+  private readonly faceMat: THREE.MeshStandardMaterial;
+  private basketWarmGlow = 0;
 
   private animTime = 0;
   private walkPhase = 0;
@@ -401,6 +414,8 @@ export class FounderWangDoll {
       roughness: 0.76,
       metalness: 0.0,
     });
+    this.skinMat = skinMat;
+    this.faceMat = faceMat;
     const hairMat = new THREE.MeshStandardMaterial({
       map: hairTex,
       color: '#ffffff',
@@ -549,6 +564,35 @@ export class FounderWangDoll {
     this.mouthSmile.position.set(0, 0.145, 0.276);
     this.mouthSmile.rotation.z = Math.PI + Math.PI * 0.09;
     this.headGroup.add(this.mouthSmile);
+
+    // Big cheerful beaming photo smile (開心笑) with bright white teeth!
+    this.mouthBigSmile = new THREE.Group();
+    const bigSmileInnerMat = new THREE.MeshStandardMaterial({
+      color: '#b84452',
+      roughness: 0.62,
+      side: THREE.DoubleSide,
+    });
+    const bigSmileInner = new THREE.Mesh(
+      new THREE.CircleGeometry(0.065, 18, Math.PI, Math.PI),
+      bigSmileInnerMat
+    );
+    bigSmileInner.position.set(0, 0.152, 0.28);
+    bigSmileInner.scale.set(1.22, 0.92, 1);
+    const bigSmileTeeth = new THREE.Mesh(
+      new THREE.BoxGeometry(0.118, 0.024, 0.014),
+      new THREE.MeshBasicMaterial({ color: '#fffdf8' })
+    );
+    bigSmileTeeth.position.set(0, 0.144, 0.283);
+    const bigSmileRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.065, 0.011, 8, 18, Math.PI * 0.88),
+      mouthMat
+    );
+    bigSmileRim.position.set(0, 0.153, 0.282);
+    bigSmileRim.rotation.z = Math.PI + Math.PI * 0.06;
+    bigSmileRim.scale.set(1.22, 0.92, 1);
+    this.mouthBigSmile.add(bigSmileInner, bigSmileTeeth, bigSmileRim);
+    this.mouthBigSmile.visible = false;
+    this.headGroup.add(this.mouthBigSmile);
 
     const shockInnerMat = new THREE.MeshStandardMaterial({ color: '#7a2c30', roughness: 0.7 });
     this.mouthShock = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), shockInnerMat);
@@ -1018,6 +1062,23 @@ export class FounderWangDoll {
     this.dialogueCloud = new DialogueCloud('founderWang', '#232730', 1.1, 7);
     this.dialogueCloud.sprite.position.set(0, 2.88, 0);
     this.root.add(this.dialogueCloud.sprite);
+
+    this.root.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh && (obj as THREE.Mesh).castShadow) {
+        this.shadowCasters.push(obj as THREE.Mesh);
+      }
+    });
+  }
+
+  private readonly shadowCasters: THREE.Mesh[] = [];
+  private shadowsEnabled = true;
+
+  public setShadowsEnabled(enabled: boolean): void {
+    if (this.shadowsEnabled === enabled) return;
+    this.shadowsEnabled = enabled;
+    for (let i = 0; i < this.shadowCasters.length; i++) {
+      this.shadowCasters[i].castShadow = enabled;
+    }
   }
 
   /** Triggers a funny shin-kick flinch + comic star burst whenever a bunny kicks him to say hi! */
@@ -1082,14 +1143,22 @@ export class FounderWangDoll {
       }
     }
 
-    // Mouth expression: surprised "O" when getting kicked, panicked sprinting, or fallen on floor!
+    // Mouth expression: surprised "O" when getting kicked/panicked, or big beaming smile for photos!
     const isPanicked =
       isFlinching ||
       pose === 'treadmillSprint' ||
       pose === 'treadmillFallen' ||
       tumblePitch !== undefined;
-    this.mouthSmile.visible = !isPanicked;
+    const isPhotoSmile =
+      (pose === 'photoSmile' ||
+        pose === 'champagneWatch' ||
+        pose === 'champagneReceive' ||
+        pose === 'champagneToast' ||
+        pose === 'champagneSip') &&
+      !isPanicked;
+    this.mouthSmile.visible = !isPanicked && !isPhotoSmile;
     this.mouthShock.visible = isPanicked;
+    this.mouthBigSmile.visible = isPhotoSmile;
 
     // Base animation targets
     const isLying =
@@ -1386,6 +1455,59 @@ export class FounderWangDoll {
       rightArmZ = -0.14 + stirCos * 0.22;
       leftArmX = -1.12 + Math.sin(elapsed * 11.5) * 0.16;
       leftArmZ = 0.28 + Math.sin(elapsed * 5.2) * 0.12;
+    } else if (pose === 'photoSmile') {
+      // Big beaming happy laugh & cheerful camera pose when someone takes a photo of the couple!
+      const laughBob = Math.abs(Math.sin(elapsed * 4.4));
+      bodyY = 1.02 + laughBob * 0.024;
+      bodyRotZ = Math.sin(elapsed * 2.4) * 0.025;
+      headRotX = -0.05;
+      headRotY = 0;
+      headRotZ = -0.07 + Math.sin(elapsed * 2.5) * 0.03;
+      leftArmX = -2.35;
+      leftArmZ = 0.34 + Math.sin(elapsed * 7.4) * 0.18;
+      rightArmX = -0.35;
+      rightArmZ = -0.22;
+    } else if (pose === 'champagneWatch') {
+      // Excitedly watching & cheering as the player shakes & pops the champagne!
+      const cheer = Math.abs(Math.sin(elapsed * 7.2));
+      bodyY = 1.02 + cheer * 0.038;
+      bodyRotZ = Math.sin(elapsed * 4.4) * 0.035;
+      headRotX = -0.08;
+      headRotZ = Math.sin(elapsed * 3.8) * 0.05;
+      leftArmX = -1.45 - cheer * 0.35;
+      leftArmZ = 0.36;
+      rightArmX = -1.45 - cheer * 0.35;
+      rightArmZ = -0.36;
+    } else if (pose === 'champagneReceive') {
+      // Holding his crystal champagne flute steadily forward to be poured!
+      bodyY = 1.02 + Math.sin(elapsed * 2.8) * 0.014;
+      bodyRotX = 0.04;
+      headRotX = 0.04;
+      headRotZ = -0.04;
+      rightArmX = -1.32;
+      rightArmZ = -0.14;
+      leftArmX = -0.28;
+      leftArmZ = 0.24;
+    } else if (pose === 'champagneToast') {
+      // Raising his filled champagne flute high & forward to clink ("乾杯!")!
+      const cheerBob = Math.sin(elapsed * 6.0) * 0.025;
+      bodyY = 1.02 + Math.abs(cheerBob) * 0.8;
+      bodyRotX = -0.03;
+      headRotX = -0.06;
+      headRotZ = -0.06;
+      rightArmX = -1.82 + cheerBob * 1.4;
+      rightArmZ = -0.12;
+      leftArmX = -0.42;
+      leftArmZ = 0.34;
+    } else if (pose === 'champagneSip') {
+      // Happy celebratory sip from his champagne flute!
+      bodyY = 1.02 + Math.sin(elapsed * 2.5) * 0.012;
+      headRotX = -0.14;
+      headRotZ = -0.04;
+      rightArmX = -1.96;
+      rightArmZ = 0.28;
+      leftArmX = -0.3;
+      leftArmZ = 0.24;
     } else if (pose === 'kissed') {
       // Happily flustered & melting with joy as 梁敏嬋 kisses him!
       const blushBounce = Math.abs(Math.sin(elapsed * 5.6));
@@ -1484,5 +1606,124 @@ export class FounderWangDoll {
     this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, rightLegX, k);
     this.leftLegPivot.rotation.z = THREE.MathUtils.lerp(this.leftLegPivot.rotation.z, leftLegZ, k);
     this.rightLegPivot.rotation.z = THREE.MathUtils.lerp(this.rightLegPivot.rotation.z, rightLegZ, k);
+
+    if (this.champagneFluteGroup && this.champagneFluteVisible) {
+      const targetFluteRotX =
+        pose === 'champagneSip'
+          ? Math.PI * 0.68
+          : pose === 'champagneToast'
+            ? Math.PI * 0.56
+            : Math.PI * 0.42;
+      this.champagneFluteGroup.rotation.x = THREE.MathUtils.lerp(
+        this.champagneFluteGroup.rotation.x,
+        targetFluteRotX,
+        1 - Math.exp(-10 * dt)
+      );
+    }
+  }
+
+  /** Shows or hides a slender crystal champagne flute held in his right hand (lazily built). */
+  public setChampagneFluteVisible(visible: boolean, fill = 0): void {
+    this.champagneFluteVisible = visible;
+    if (!visible) {
+      if (this.champagneFluteGroup) this.champagneFluteGroup.visible = false;
+      return;
+    }
+    if (!this.champagneFluteGroup) {
+      const flute = new THREE.Group();
+      flute.position.set(0.01, -0.5, 0.11);
+      flute.rotation.set(Math.PI * 0.44, 0, 0.06);
+
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: '#f2fbff',
+        transparent: true,
+        opacity: 0.46,
+        roughness: 0.08,
+        metalness: 0.18,
+        depthWrite: false,
+      });
+      const rimMat = new THREE.MeshStandardMaterial({
+        color: '#fff6d1',
+        roughness: 0.2,
+        metalness: 0.4,
+      });
+      const liquidMat = new THREE.MeshStandardMaterial({
+        color: '#ffe073',
+        emissive: '#f5b82e',
+        emissiveIntensity: 0.45,
+        roughness: 0.18,
+      });
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.042, 0.01, 12), glassMat);
+      base.position.y = -0.04;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.11, 8), glassMat);
+      stem.position.y = 0.02;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.023, 0.155, 12), glassMat);
+      bowl.position.y = 0.145;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.004, 6, 14), rimMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.222;
+
+      const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.019, 0.12, 12), liquidMat);
+      liquid.position.y = 0.082;
+      liquid.visible = false;
+      this.champagneFluteLiquidMesh = liquid;
+
+      flute.add(base, stem, bowl, rim, liquid);
+      this.rightArmPivot.add(flute);
+      this.champagneFluteGroup = flute;
+    }
+    this.champagneFluteGroup.visible = true;
+    this.setChampagneFluteFill(fill);
+  }
+
+  /** Updates the golden champagne fill level (0..1) inside his flute. */
+  public setChampagneFluteFill(fill: number): void {
+    this.champagneFluteFill = THREE.MathUtils.clamp(fill, 0, 1);
+    if (!this.champagneFluteLiquidMesh) return;
+    if (this.champagneFluteFill <= 0.02) {
+      this.champagneFluteLiquidMesh.visible = false;
+    } else {
+      this.champagneFluteLiquidMesh.visible = true;
+      const h = 0.12 * this.champagneFluteFill;
+      this.champagneFluteLiquidMesh.scale.set(
+        0.65 + 0.35 * this.champagneFluteFill,
+        this.champagneFluteFill,
+        0.65 + 0.35 * this.champagneFluteFill
+      );
+      this.champagneFluteLiquidMesh.position.y = 0.08 + h * 0.5;
+    }
+  }
+
+  /** Returns the world-space center of his champagne flute rim (false if hidden). */
+  public getChampagneFluteRimWorldPosition(out: THREE.Vector3): boolean {
+    if (!this.champagneFluteGroup || !this.champagneFluteGroup.visible) return false;
+    this.champagneFluteGroup.updateWorldMatrix(true, false);
+    out.set(0, 0.222, 0).applyMatrix4(this.champagneFluteGroup.matrixWorld);
+    return true;
+  }
+
+  /** Zero-PointLight warm face & skin glow when riding inside a lit hot air balloon basket at night. */
+  public setBasketWarmGlow(amount: number): void {
+    const clamped = THREE.MathUtils.clamp(amount, 0, 1);
+    if (Math.abs(clamped - this.basketWarmGlow) < 0.01) return;
+    this.basketWarmGlow = clamped;
+    const active = clamped > 0.01;
+    const targetEmissiveMap = active ? this.faceMat.map : null;
+    if (this.faceMat.emissiveMap !== targetEmissiveMap) {
+      this.faceMat.emissiveMap = targetEmissiveMap;
+      this.faceMat.needsUpdate = true;
+    }
+    if (active) {
+      this.faceMat.emissive.set('#ffebd0');
+      this.faceMat.emissiveIntensity = clamped * 0.62;
+      this.skinMat.emissive.set('#ffdfc0');
+      this.skinMat.emissiveIntensity = clamped * 0.42;
+    } else {
+      this.faceMat.emissive.set('#000000');
+      this.faceMat.emissiveIntensity = 0;
+      this.skinMat.emissive.set('#000000');
+      this.skinMat.emissiveIntensity = 0;
+    }
   }
 }

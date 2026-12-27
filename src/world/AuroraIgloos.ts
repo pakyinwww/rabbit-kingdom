@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { freezeStaticMatrices, IS_MOBILE } from '../config/performance';
 import type { CircleCollider } from './CottageVillage';
 import {
@@ -22,7 +23,9 @@ export interface AuroraIglooBedData {
 }
 
 export interface AuroraIgloosController {
+  center: THREE.Vector3;
   beds: readonly AuroraIglooBedData[];
+  setLod: (visible: boolean) => void;
   update: (dt: number, elapsed: number) => void;
 }
 
@@ -280,9 +283,16 @@ export function buildAuroraIgloos(
 
   freezeStaticMatrices(staticGroup);
 
+  const center = new THREE.Vector3(AURORA_IGLOOS_CENTER.x, 0, AURORA_IGLOOS_CENTER.z);
+
   return {
+    center,
     beds,
+    setLod(visible: boolean): void {
+      group.visible = visible;
+    },
     update(_dt: number, elapsed: number): void {
+      if (!group.visible) return;
       for (let i = 0; i < flames.length; i++) {
         const f = flames[i];
         const flicker = 0.86 + Math.sin(elapsed * 9.5 + f.phase) * 0.14 + Math.cos(elapsed * 14.3 + f.phase * 1.7) * 0.08;
@@ -312,32 +322,42 @@ function buildCourtyardBase(
   parent.add(snowPad);
 
   // Cedar boardwalk running North-South connecting the two West-facing igloo entrances along x ~ 77.2
+  // + Welcoming West entrance spur boardwalk — batched into a single InstancedMesh (32 planks -> 1 draw call)
   const bridgePlanks = 24;
+  const spurPlanks = 8;
   const startZ = AURORA_IGLOO_SPOTS[0].z;
   const endZ = AURORA_IGLOO_SPOTS[1].z;
   const walkX = 77.2;
+  const plankGeo = new THREE.BoxGeometry(1, 0.07, 1);
+  const plankInst = new THREE.InstancedMesh(plankGeo, oakFloorMat, bridgePlanks + spurPlanks);
+  plankInst.receiveShadow = true;
+  const plankDummy = new THREE.Object3D();
+  let plankIdx = 0;
   for (let i = 0; i < bridgePlanks; i++) {
     const t = i / (bridgePlanks - 1);
     const pz = THREE.MathUtils.lerp(startZ, endZ, t);
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.07, 0.46), oakFloorMat);
-    plank.position.set(walkX, baseY + 0.06, pz);
-    plank.receiveShadow = true;
-    parent.add(plank);
+    plankDummy.position.set(walkX, baseY + 0.06, pz);
+    plankDummy.rotation.set(0, 0, 0);
+    plankDummy.scale.set(1.55, 1, 0.46);
+    plankDummy.updateMatrix();
+    plankInst.setMatrixAt(plankIdx++, plankDummy.matrix);
   }
+  for (let i = 0; i < spurPlanks; i++) {
+    const px = walkX - 0.9 - i * 0.55;
+    plankDummy.position.set(px, baseY + 0.06, cz);
+    plankDummy.rotation.set(0, 0, 0);
+    plankDummy.scale.set(0.42, 1, 1.7);
+    plankDummy.updateMatrix();
+    plankInst.setMatrixAt(plankIdx++, plankDummy.matrix);
+  }
+  plankInst.instanceMatrix.needsUpdate = true;
+  parent.add(plankInst);
+
   // Two longitudinal boardwalk sleepers underneath
   for (const dx of [-0.55, 0.55]) {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, endZ - startZ + 0.5), darkTimberMat);
     rail.position.set(walkX + dx, baseY + 0.03, (startZ + endZ) * 0.5);
     parent.add(rail);
-  }
-
-  // Welcoming West entrance spur boardwalk extending toward the village & Giant B
-  for (let i = 0; i < 8; i++) {
-    const px = walkX - 0.9 - i * 0.55;
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 1.7), oakFloorMat);
-    plank.position.set(px, baseY + 0.06, cz);
-    plank.receiveShadow = true;
-    parent.add(plank);
   }
 }
 
@@ -404,37 +424,51 @@ function buildSingleAuroraIgloo(
   igloo.add(floorDisc);
 
   // 2. Low circular Nordic pine-log perimeter wall with open doorway gap at local +Z (theta ~ PI/2)
-  // Using 22 wall segments around the circle, skipping the front entrance arc (~±0.26 rad around +Z)
+  // Batched into 2 InstancedMeshes (wall logs + snow caps) instead of 40 separate meshes
   const wallSegs = 22;
   const doorHalfAngle = 0.26; // ~2.25m wide open doorway — completely clear of wall & glass!
+  const segLen = (2 * Math.PI * (R + 0.06)) / wallSegs + 0.06;
+  const wallSpecs: Array<{ lx: number; lz: number; mid: number }> = [];
   for (let i = 0; i < wallSegs; i++) {
     const a0 = (i / wallSegs) * Math.PI * 2;
     const a1 = ((i + 1) / wallSegs) * Math.PI * 2;
     const mid = (a0 + a1) * 0.5;
-    // Local +Z corresponds to sin(mid) ~ 1, cos(mid) ~ 0 -> angle from +Z is atan2(lx, lz)
     const lx = Math.sin(mid) * (R + 0.06);
     const lz = Math.cos(mid) * (R + 0.06);
     const angleFromFront = Math.abs(Math.atan2(lx, lz));
     if (angleFromFront < doorHalfAngle) continue;
-
-    const segLen = (2 * Math.PI * (R + 0.06)) / wallSegs + 0.06;
-    const seg = new THREE.Mesh(new THREE.BoxGeometry(segLen, wallH, 0.22), mats.pineLogMat);
-    seg.position.set(lx, floorY + wallH * 0.5, lz);
-    seg.rotation.y = mid;
-    seg.castShadow = !IS_MOBILE;
-    seg.receiveShadow = true;
-    igloo.add(seg);
-
-    // Snow-frosted timber sill cap on top of the low wall
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.04, 0.1, 0.3), mats.snowMat);
-    cap.position.set(lx, floorY + wallH + 0.04, lz);
-    cap.rotation.y = mid;
-    igloo.add(cap);
-
-    // Perimeter wall collider
+    wallSpecs.push({ lx, lz, mid });
     const wp = toWorld(lx, lz);
     colliders.push({ x: wp.x, z: wp.z, radius: 0.42, height: 3.2 });
   }
+  const wallInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(segLen, wallH, 0.22),
+    mats.pineLogMat,
+    wallSpecs.length
+  );
+  wallInst.castShadow = !IS_MOBILE;
+  wallInst.receiveShadow = true;
+  const capInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(segLen + 0.04, 0.1, 0.3),
+    mats.snowMat,
+    wallSpecs.length
+  );
+  const segDummy = new THREE.Object3D();
+  for (let i = 0; i < wallSpecs.length; i++) {
+    const { lx, lz, mid } = wallSpecs[i];
+    segDummy.position.set(lx, floorY + wallH * 0.5, lz);
+    segDummy.rotation.set(0, mid, 0);
+    segDummy.scale.set(1, 1, 1);
+    segDummy.updateMatrix();
+    wallInst.setMatrixAt(i, segDummy.matrix);
+
+    segDummy.position.set(lx, floorY + wallH + 0.04, lz);
+    segDummy.updateMatrix();
+    capInst.setMatrixAt(i, segDummy.matrix);
+  }
+  wallInst.instanceMatrix.needsUpdate = true;
+  capInst.instanceMatrix.needsUpdate = true;
+  igloo.add(wallInst, capInst);
 
   // 3. Open-Sky Geodesic Glass Dome rising from y = floorY + wallH:
   //    - Entrance arc (±doorHalfAngle around +Z) has NO glass or steel bars blocking the doorway!
@@ -475,10 +509,8 @@ function buildSingleAuroraIgloo(
   upperDomeMesh.position.y = domeBaseY;
   igloo.add(upperDomeMesh);
 
-  // Dark anthracite geodesic steel meridian ribs:
-  // - Regular ribs outside doorway run from elev 0 .. maxDomeElev
-  // - Doorway-edge framing ribs at ±doorHalfAngle run from elev 0 .. maxDomeElev
-  // - Front-center rib (m = 0) starts above the vestibule roof (doorClearElev .. maxDomeElev)
+  // Dark anthracite geodesic steel meridian ribs & rings — merged into 1 single Mesh!
+  const steelParts: THREE.BufferGeometry[] = [];
   const addMeridianRib = (az: number, startElev: number, endElev: number): void => {
     const ribPts: THREE.Vector3[] = [];
     const steps = endElev - startElev > 0.7 ? 8 : 5;
@@ -489,11 +521,7 @@ function buildSingleAuroraIgloo(
       ribPts.push(new THREE.Vector3(Math.sin(az) * rHoriz, y, Math.cos(az) * rHoriz));
     }
     const curve = new THREE.CatmullRomCurve3(ribPts);
-    const rib = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, IS_MOBILE ? 6 : 10, 0.045, 6, false),
-      mats.steelFrameMat
-    );
-    igloo.add(rib);
+    steelParts.push(new THREE.TubeGeometry(curve, IS_MOBILE ? 6 : 10, 0.045, 6, false));
   };
 
   addMeridianRib(-doorHalfAngle, 0, maxDomeElev);
@@ -509,15 +537,10 @@ function buildSingleAuroraIgloo(
     }
   }
 
-  // Helper to build an open-arc horizontal ring that skips the entrance doorway (±doorHalfAngle around +Z)
-  const buildOpenArcRing = (
-    elev: number,
-    tubeRadius: number,
-    mat: THREE.Material,
-    radialOffset = 0.02
-  ): void => {
-    const ringR = Math.cos(elev) * (R + radialOffset);
-    const ringY = domeBaseY + Math.sin(elev) * R;
+  // Bottom open-arc steel ring (skips doorway)
+  {
+    const ringR = Math.cos(0.015) * (R + 0.02);
+    const ringY = domeBaseY + Math.sin(0.015) * R;
     const arcPts: THREE.Vector3[] = [];
     const arcSteps = IS_MOBILE ? 22 : 30;
     const azStart = doorHalfAngle;
@@ -527,25 +550,26 @@ function buildSingleAuroraIgloo(
       arcPts.push(new THREE.Vector3(Math.sin(az) * ringR, ringY, Math.cos(az) * ringR));
     }
     const curve = new THREE.CatmullRomCurve3(arcPts);
-    const ring = new THREE.Mesh(new THREE.TubeGeometry(curve, arcSteps, tubeRadius, 6, false), mat);
-    igloo.add(ring);
-  };
+    steelParts.push(new THREE.TubeGeometry(curve, arcSteps, 0.042, 6, false));
+  }
 
-  // Bottom open-arc steel ring (skips doorway) + mid & top full circular steel rings above the vestibule
-  buildOpenArcRing(0.015, 0.042, mats.steelFrameMat);
+  // Mid & top full circular steel rings above the vestibule
   for (const [elev, tubeR] of [
     [doorClearElev, 0.044],
     [maxDomeElev, 0.06],
   ] as const) {
     const ringR = Math.cos(elev) * (R + 0.02);
     const ringY = domeBaseY + Math.sin(elev) * R;
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(ringR, tubeR, 7, IS_MOBILE ? 24 : 32),
-      mats.steelFrameMat
-    );
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = ringY;
-    igloo.add(ring);
+    const torus = new THREE.TorusGeometry(ringR, tubeR, 7, IS_MOBILE ? 24 : 32);
+    torus.rotateX(Math.PI / 2);
+    torus.translate(0, ringY, 0);
+    steelParts.push(torus);
+  }
+
+  const mergedSteelGeo = mergeGeometries(steelParts, false);
+  for (const g of steelParts) g.dispose();
+  if (mergedSteelGeo) {
+    igloo.add(new THREE.Mesh(mergedSteelGeo, mats.steelFrameMat));
   }
 
   // Subtle aurora-tinted LED crown ring around the open top-1/3 sky oculus
@@ -618,18 +642,27 @@ function buildSingleAuroraIgloo(
   porchHalo.scale.set(2.3, 2.3, 1);
   igloo.add(porchHalo);
 
-  // 5. Interior Fairy-Light String along the wooden base rim (makes both glass domes glow magically at night!)
+  // 5. Interior Fairy-Light String along the wooden base rim (batched into 1 InstancedMesh)
   const bulbCount = 12;
+  const bulbCoords: Array<{ lx: number; lz: number; b: number }> = [];
   for (let b = 0; b < bulbCount; b++) {
     const ang = (b / bulbCount) * Math.PI * 2;
     const lx = Math.sin(ang) * (R - 0.14);
     const lz = Math.cos(ang) * (R - 0.14);
     if (Math.abs(Math.atan2(lx, lz)) < doorHalfAngle + 0.05) continue;
-
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 6), mats.warmGlowMat);
-    bulb.position.set(lx, floorY + wallH - 0.05, lz);
-    igloo.add(bulb);
-
+    bulbCoords.push({ lx, lz, b });
+  }
+  const bulbInst = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.075, 7, 6),
+    mats.warmGlowMat,
+    bulbCoords.length
+  );
+  const bulbDummy = new THREE.Object3D();
+  for (let i = 0; i < bulbCoords.length; i++) {
+    const { lx, lz, b } = bulbCoords[i];
+    bulbDummy.position.set(lx, floorY + wallH - 0.05, lz);
+    bulbDummy.updateMatrix();
+    bulbInst.setMatrixAt(i, bulbDummy.matrix);
     if (b % 3 === 0) {
       const halo = new THREE.Sprite(mats.warmHaloMat);
       halo.position.set(lx, floorY + wallH - 0.05, lz);
@@ -637,6 +670,8 @@ function buildSingleAuroraIgloo(
       igloo.add(halo);
     }
   }
+  bulbInst.instanceMatrix.needsUpdate = true;
+  igloo.add(bulbInst);
 
   // 6. Cozy Finnish Interior Furnishings!
   // 6a. Plush cream sheepskin rug in center
@@ -802,17 +837,24 @@ function buildOutdoorFirepitLounge(
   pitGroup.position.set(fx, fy, fz);
   staticParent.add(pitGroup);
 
-  // Ring of 10 river stones
+  // Ring of 10 river stones (batched into 1 InstancedMesh)
   const stoneCount = 10;
+  const stoneInst = new THREE.InstancedMesh(
+    new THREE.DodecahedronGeometry(0.26, 0),
+    mats.stoneMat,
+    stoneCount
+  );
+  const stoneDummy = new THREE.Object3D();
   for (let i = 0; i < stoneCount; i++) {
     const ang = (i / stoneCount) * Math.PI * 2;
-    const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26, 0), mats.stoneMat);
-    st.scale.set(1.2, 0.72, 1.0);
-    st.position.set(Math.cos(ang) * 0.88, 0.14, Math.sin(ang) * 0.88);
-    st.rotation.y = ang;
-    st.castShadow = !IS_MOBILE;
-    pitGroup.add(st);
+    stoneDummy.position.set(Math.cos(ang) * 0.88, 0.14, Math.sin(ang) * 0.88);
+    stoneDummy.rotation.set(0, ang, 0);
+    stoneDummy.scale.set(1.2, 0.72, 1.0);
+    stoneDummy.updateMatrix();
+    stoneInst.setMatrixAt(i, stoneDummy.matrix);
   }
+  stoneInst.instanceMatrix.needsUpdate = true;
+  pitGroup.add(stoneInst);
 
   // Crossed firewood logs & glowing embers
   for (let i = 0; i < 3; i++) {
@@ -947,35 +989,56 @@ function buildLaplandSpruces(
     [77.8, 48.6, 0.98],
   ];
 
-  for (const [tx, tz, sc] of spots) {
+  // Batched into 3 InstancedMeshes (trunks, pine cones, snow caps) instead of 49 separate meshes
+  const tiers: Array<[number, number, number]> = [
+    [1.35, 1.6, 1.65],
+    [1.05, 1.45, 2.55],
+    [0.72, 1.25, 3.35],
+  ];
+  const trunkInst = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.16, 0.24, 1.4, 7),
+    trunkMat,
+    spots.length
+  );
+  const coneInst = new THREE.InstancedMesh(
+    new THREE.ConeGeometry(1, 1, 8),
+    pineLeafMat,
+    spots.length * tiers.length
+  );
+  const snowInst = new THREE.InstancedMesh(
+    new THREE.ConeGeometry(1, 1, 8),
+    snowMat,
+    spots.length * tiers.length
+  );
+  const dummy = new THREE.Object3D();
+  let tierIdx = 0;
+
+  for (let i = 0; i < spots.length; i++) {
+    const [tx, tz, sc] = spots[i];
     const ty = getRawTerrainHeight(tx, tz);
-    const tree = new THREE.Group();
-    tree.position.set(tx, ty, tz);
-    tree.scale.setScalar(sc);
-    parent.add(tree);
+    dummy.position.set(tx, ty + 0.7 * sc, tz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(sc);
+    dummy.updateMatrix();
+    trunkInst.setMatrixAt(i, dummy.matrix);
 
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.4, 7), trunkMat);
-    trunk.position.y = 0.7;
-    trunk.castShadow = !IS_MOBILE;
-    tree.add(trunk);
-
-    // 3 tiered Nordic spruce cones with snowy tips
-    const tiers: Array<[number, number, number]> = [
-      [1.35, 1.6, 1.65],
-      [1.05, 1.45, 2.55],
-      [0.72, 1.25, 3.35],
-    ];
     for (const [r, h, y] of tiers) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), pineLeafMat);
-      cone.position.y = y;
-      cone.castShadow = !IS_MOBILE;
-      tree.add(cone);
+      dummy.position.set(tx, ty + y * sc, tz);
+      dummy.scale.set(r * sc, h * sc, r * sc);
+      dummy.updateMatrix();
+      coneInst.setMatrixAt(tierIdx, dummy.matrix);
 
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.62, h * 0.45, 8), snowMat);
-      snowCap.position.y = y + h * 0.3;
-      tree.add(snowCap);
+      dummy.position.set(tx, ty + (y + h * 0.3) * sc, tz);
+      dummy.scale.set(r * 0.62 * sc, h * 0.45 * sc, r * 0.62 * sc);
+      dummy.updateMatrix();
+      snowInst.setMatrixAt(tierIdx, dummy.matrix);
+      tierIdx++;
     }
 
     colliders.push({ x: tx, z: tz, radius: 0.55 * sc, height: 4.0 * sc });
   }
+  trunkInst.instanceMatrix.needsUpdate = true;
+  coneInst.instanceMatrix.needsUpdate = true;
+  snowInst.instanceMatrix.needsUpdate = true;
+  parent.add(trunkInst, coneInst, snowInst);
 }

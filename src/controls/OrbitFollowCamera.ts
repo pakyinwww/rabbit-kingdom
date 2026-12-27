@@ -226,7 +226,12 @@ export class OrbitFollowCamera {
     this.pitch += (this.eyeLevelPitch - this.pitch) * alpha;
   }
 
-  public update(targetWorldPos: THREE.Vector3, dt: number, indoorMode = false): void {
+  public update(
+    targetWorldPos: THREE.Vector3,
+    dt: number,
+    indoorMode = false,
+    smoothScale = 1
+  ): void {
     if (this.keyboardOrbitGate()) {
       const yawInput =
         (this.orbitKeys.has('ArrowLeft') ? 1 : 0) -
@@ -252,11 +257,12 @@ export class OrbitFollowCamera {
       targetWorldPos.z
     );
 
+    const clampedSmooth = THREE.MathUtils.clamp(smoothScale, 0.1, 1);
     if (!this.initialized) {
       this.currentTarget.copy(this.desiredTarget);
       this.initialized = true;
     } else {
-      const followAlpha = 1 - Math.exp(-8.5 * dt);
+      const followAlpha = 1 - Math.exp(-8.5 * clampedSmooth * dt);
       this.currentTarget.lerp(this.desiredTarget, followAlpha);
     }
 
@@ -278,7 +284,7 @@ export class OrbitFollowCamera {
       this.desiredPos.y = groundClearance;
     }
 
-    const posAlpha = 1 - Math.exp(-12 * dt);
+    const posAlpha = 1 - Math.exp(-12 * clampedSmooth * dt);
     this.camera.position.lerp(this.desiredPos, posAlpha);
     this.camera.lookAt(this.currentTarget);
 
@@ -298,17 +304,30 @@ export class OrbitFollowCamera {
     desiredCamPos: THREE.Vector3,
     desiredLookTarget: THREE.Vector3,
     dt: number,
-    smoothSpeed = 3.2
+    smoothSpeed = 3.2,
+    lookSmoothSpeed = smoothSpeed
   ): void {
-    const alpha = 1 - Math.exp(-smoothSpeed * dt);
+    const posAlpha = 1 - Math.exp(-smoothSpeed * dt);
+    const lookAlpha = 1 - Math.exp(-lookSmoothSpeed * dt);
     if (!this.initialized) {
       this.currentTarget.copy(desiredLookTarget);
       this.camera.position.copy(desiredCamPos);
       this.initialized = true;
     } else {
-      this.currentTarget.lerp(desiredLookTarget, alpha);
-      this.camera.position.lerp(desiredCamPos, alpha);
+      this.currentTarget.lerp(desiredLookTarget, lookAlpha);
+      this.camera.position.lerp(desiredCamPos, posAlpha);
     }
+    this.camera.lookAt(this.currentTarget);
+  }
+
+  /**
+   * Immediately snaps the camera and internal look target to a cinematic pose (zero velocity lag),
+   * while keeping internal state synced so subsequent smooth transitions are seamless.
+   */
+  public snapCinematic(camPos: THREE.Vector3, lookTarget: THREE.Vector3): void {
+    this.currentTarget.copy(lookTarget);
+    this.camera.position.copy(camPos);
+    this.initialized = true;
     this.camera.lookAt(this.currentTarget);
   }
 }

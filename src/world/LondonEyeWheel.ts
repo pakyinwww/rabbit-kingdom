@@ -37,6 +37,7 @@ export interface LondonEyeController {
   findClosestBottomCapsule: (predicate: (capsuleIndex: number) => boolean) => number;
   updateMatrixWorld: () => void;
   setDetailVisible: (visible: boolean) => void;
+  setOccupiedCapsules: (capsuleIndices: readonly number[]) => void;
   update: (dt: number, elapsed: number, lampFactor: number) => void;
 }
 
@@ -872,6 +873,27 @@ export function buildLondonEyeWheel(
   const boardingSpot = new THREE.Vector3(cx, cy + DECK_TOP_Y, cz + deckZ + 1.1);
   const exitSpot = new THREE.Vector3(cx + 2.2, cy + DECK_TOP_Y, cz + deckZ - 0.35);
 
+  // Pooled warm 4-point cabin fill lights (front, back, left-foot, right-foot) placed ONLY on occupied pods at night
+  // so seated rabbits' faces and all sides of their feet are evenly illuminated from every viewing angle!
+  const MAX_OCCUPIED_POD_LIGHT_SLOTS = 3;
+  const occupiedPodLightRigs: Array<[THREE.PointLight, THREE.PointLight, THREE.PointLight, THREE.PointLight]> = [];
+  for (let i = 0; i < MAX_OCCUPIED_POD_LIGHT_SLOTS; i++) {
+    const makePodLight = () => {
+      const l = new THREE.PointLight('#ffe8b8', 0, 6.8, 1.15);
+      l.userData.dynamicMatrix = true;
+      l.visible = false;
+      return l;
+    };
+    const frontLight = makePodLight();
+    const backLight = makePodLight();
+    const leftFootLight = makePodLight();
+    const rightFootLight = makePodLight();
+    root.add(frontLight, backLight, leftFootLight, rightFootLight);
+    occupiedPodLightRigs.push([frontLight, backLight, leftFootLight, rightFootLight]);
+  }
+  const activeOccupiedCapsules: number[] = [];
+  const tmpLightWorldPos = new THREE.Vector3();
+
   // --- Runtime Animation State ---
   let wheelAngle = 0;
   let speedMode: FerrisSpeedMode = 'normal';
@@ -982,6 +1004,13 @@ export function buildLondonEyeWheel(
         podDetailInsts[i].visible = visible;
       }
     },
+    setOccupiedCapsules: (capsuleIndices: readonly number[]) => {
+      activeOccupiedCapsules.length = 0;
+      const limit = Math.min(capsuleIndices.length, MAX_OCCUPIED_POD_LIGHT_SLOTS);
+      for (let i = 0; i < limit; i++) {
+        activeOccupiedCapsules.push(capsuleIndices[i]);
+      }
+    },
     update: (dt: number, elapsed: number, lampFactor: number) => {
       const modeSpeed =
         speedMode === 'paused'
@@ -1018,6 +1047,52 @@ export function buildLondonEyeWheel(
         hubLedMat.emissiveIntensity = 0.12;
         capsuleInteriorLightMat.emissiveIntensity = 0.12;
         queueMarkerMat.emissiveIntensity = 0.12;
+      }
+
+      // Position warm 4-point cabin fill PointLights (front, back, left-foot, right-foot) on occupied pods at night
+      // so seated rabbits' faces and both sides of their feet are evenly illuminated from every angle!
+      const showPodLights = lf > 0.04 && activeOccupiedCapsules.length > 0;
+      for (let i = 0; i < occupiedPodLightRigs.length; i++) {
+        const [frontLight, backLight, leftFootLight, rightFootLight] = occupiedPodLightRigs[i];
+        if (showPodLights && i < activeOccupiedCapsules.length) {
+          const cap = capsules[activeOccupiedCapsules[i]];
+          if (cap) {
+            const ang = cap.baseAngle + wheelAngle;
+            const px = Math.cos(ang) * CAPSULE_ORBIT_RADIUS;
+            const pyCenter = HUB_HEIGHT + Math.sin(ang) * CAPSULE_ORBIT_RADIUS;
+            const pyFace = pyCenter - 0.35;
+            const pyFoot = pyCenter - 1.05;
+
+            tmpLightWorldPos.set(px, pyFace, WHEEL_Z_OFFSET - 1.35);
+            frontLight.position.copy(tmpLightWorldPos);
+            frontLight.intensity = lf * 11.2;
+            frontLight.visible = true;
+
+            tmpLightWorldPos.set(px, pyFace, WHEEL_Z_OFFSET + 1.35);
+            backLight.position.copy(tmpLightWorldPos);
+            backLight.intensity = lf * 11.2;
+            backLight.visible = true;
+
+            tmpLightWorldPos.set(px - 1.45, pyFoot, WHEEL_Z_OFFSET + 0.15);
+            leftFootLight.position.copy(tmpLightWorldPos);
+            leftFootLight.intensity = lf * 9.6;
+            leftFootLight.visible = true;
+
+            tmpLightWorldPos.set(px + 1.45, pyFoot, WHEEL_Z_OFFSET + 0.15);
+            rightFootLight.position.copy(tmpLightWorldPos);
+            rightFootLight.intensity = lf * 9.6;
+            rightFootLight.visible = true;
+            continue;
+          }
+        }
+        frontLight.intensity = 0;
+        frontLight.visible = false;
+        backLight.intensity = 0;
+        backLight.visible = false;
+        leftFootLight.intensity = 0;
+        leftFootLight.visible = false;
+        rightFootLight.intensity = 0;
+        rightFootLight.visible = false;
       }
     },
   };

@@ -163,6 +163,7 @@ export class DialogueCloud {
   private lyingDownGetter: (() => boolean) | null = null;
   private lyingBlend = 0;
   private suppressedFor2dHud = false;
+  private autoChatter = true;
 
   constructor(rabbitId: string, accentHex: string, scale = 1, seed = 1) {
     this.rabbitId = rabbitId;
@@ -307,8 +308,22 @@ export class DialogueCloud {
 
   /** Re-renders the dialogue cloud immediately when the UI language changes. */
   public refreshLocale(): void {
+    if (!this.autoChatter) return;
     const lines = this.getLines();
     this.setText(lines[this.lineIndex % lines.length], false);
+  }
+
+  /**
+   * Enables or disables automatic random idle lines and proximity greetings.
+   * When disabled, the cloud only displays lines pushed via `showTemporaryLine` / `showScreamLine`
+   * and fades out once their timer expires.
+   */
+  public setAutoChatter(enabled: boolean): void {
+    this.autoChatter = enabled;
+    if (!enabled && !this.visiblePhase) {
+      this.currentText = '';
+      this.phaseTimer = 0;
+    }
   }
 
   /** Immediately pops up a custom line (e.g. during a hug or playful plushie fight). */
@@ -360,16 +375,18 @@ export class DialogueCloud {
     this.inPhotoMode = photoMode;
     if (isNight !== this.isNight) {
       this.isNight = isNight;
-      const hasNightLines = (t().nightRabbitLines[this.rabbitId]?.length ?? 0) > 0;
-      if (hasNightLines && !photoMode) {
-        this.lineQueue = [];
-        const nightLines = this.getLines();
-        this.lineIndex = Math.floor(Math.random() * nightLines.length);
-        if (this.visiblePhase) {
-          this.setText(nightLines[this.lineIndex]);
-          this.phaseTimer = Math.max(this.phaseTimer, 4.0);
-        } else {
-          this.greetedNearby = false;
+      if (this.autoChatter) {
+        const hasNightLines = (t().nightRabbitLines[this.rabbitId]?.length ?? 0) > 0;
+        if (hasNightLines && !photoMode) {
+          this.lineQueue = [];
+          const nightLines = this.getLines();
+          this.lineIndex = Math.floor(Math.random() * nightLines.length);
+          if (this.visiblePhase) {
+            this.setText(nightLines[this.lineIndex]);
+            this.phaseTimer = Math.max(this.phaseTimer, 4.0);
+          } else {
+            this.greetedNearby = false;
+          }
         }
       }
     }
@@ -411,26 +428,34 @@ export class DialogueCloud {
       return;
     }
 
-    // If the player walks close, immediately pop up a friendly dialogue cloud
-    if (distanceToPlayer < 4.5 && !this.greetedNearby) {
-      this.greetedNearby = true;
-      if (!this.visiblePhase) {
-        this.setNextLine();
-        this.visiblePhase = true;
+    if (this.autoChatter) {
+      // If the player walks close, immediately pop up a friendly dialogue cloud
+      if (distanceToPlayer < 4.5 && !this.greetedNearby) {
+        this.greetedNearby = true;
+        if (!this.visiblePhase) {
+          this.setNextLine();
+          this.visiblePhase = true;
+        }
+        this.phaseTimer = 5.0;
+      } else if (distanceToPlayer > 6.5) {
+        this.greetedNearby = false;
       }
-      this.phaseTimer = 5.0;
-    } else if (distanceToPlayer > 6.5) {
-      this.greetedNearby = false;
-    }
 
-    this.phaseTimer -= dt;
-    if (this.phaseTimer <= 0) {
-      this.visiblePhase = !this.visiblePhase;
-      if (this.visiblePhase) {
-        this.setNextLine();
-        this.phaseTimer = 4.2 + Math.random() * 2.6;
-      } else {
-        this.phaseTimer = 2.6 + Math.random() * 3.4;
+      this.phaseTimer -= dt;
+      if (this.phaseTimer <= 0) {
+        this.visiblePhase = !this.visiblePhase;
+        if (this.visiblePhase) {
+          this.setNextLine();
+          this.phaseTimer = 4.2 + Math.random() * 2.6;
+        } else {
+          this.phaseTimer = 2.6 + Math.random() * 3.4;
+        }
+      }
+    } else if (this.visiblePhase) {
+      this.phaseTimer -= dt;
+      if (this.phaseTimer <= 0) {
+        this.visiblePhase = false;
+        this.phaseTimer = 0;
       }
     }
 

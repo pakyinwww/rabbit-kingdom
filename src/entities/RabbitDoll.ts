@@ -172,6 +172,10 @@ export interface RabbitAnimationInput {
   catwalk?: 'none' | 'strut' | 'pose';
   /** True when raising a handheld camera with both paws to photograph the catwalk! */
   takingPhoto?: boolean;
+  /** Balloon champagne celebration animation ('shake' | 'pop' | 'pour' | 'pourSelf' | 'toast' | 'sip'). */
+  champagneMode?: 'none' | 'shake' | 'pop' | 'pour' | 'pourSelf' | 'toast' | 'sip';
+  /** Optional world-space target flute rim position so the champagne pour stream lands accurately inside the glass. */
+  champagnePourTarget?: THREE.Vector3;
   /** True when happily eating food (at BBQ, dining table, or munching a snack from the backpack)! */
   eating?: boolean;
   /** 0..1 progress through an eating animation so the 3D food visibly shrinks bite by bite. */
@@ -190,8 +194,8 @@ export interface RabbitAnimationInput {
   screaming?: boolean;
   /** True when cheerfully waving hello (e.g. between Ferris wheel capsules & passing hot air balloons!). */
   waving?: boolean;
-  /** Firework launching choreography: carrying crate, setting it down, lighting fuse, covering ears! */
-  fireworkAction?: 'none' | 'carry' | 'place' | 'lightFuse' | 'coverEars';
+  /** Firework launching choreography: carrying crate, setting it down, lighting fuse, covering ears, or tossing crate to plaza! */
+  fireworkAction?: 'none' | 'carry' | 'place' | 'lightFuse' | 'coverEars' | 'throw';
 }
 
 /**
@@ -352,6 +356,34 @@ export class RabbitDoll {
   private proposalRingDiamondMat: THREE.MeshStandardMaterial | null = null;
   private proposalRingSparkle: THREE.Mesh | null = null;
   private proposalRingProp = false;
+
+  // Lazily created 3D champagne bottle (with flying cork, foam spray & golden pour stream) + crystal flute
+  private champagneBottleGroup: THREE.Group | null = null;
+  private champagneCorkMesh: THREE.Mesh | null = null;
+  private champagnePourPivot: THREE.Group | null = null;
+  private champagnePourStreamMesh: THREE.Mesh | null = null;
+  private readonly _champagneBottleWorldQuat = new THREE.Quaternion();
+  private readonly _champagneStreamWorldQuat = new THREE.Quaternion();
+  private readonly _champagneMuzzleWorld = new THREE.Vector3();
+  private readonly _champagneTargetWorld = new THREE.Vector3();
+  private readonly _champagneStreamDir = new THREE.Vector3();
+  private readonly _champagneDownAxis = new THREE.Vector3(0, -1, 0);
+  private champagneSprayBurstGroup: THREE.Group | null = null;
+  private champagneSprayParticles: Array<{
+    mesh: THREE.Mesh;
+    mat: THREE.MeshBasicMaterial;
+    vel: THREE.Vector3;
+    life: number;
+    maxLife: number;
+    baseScale: number;
+  }> = [];
+  private champagneBottleProp = false;
+  private champagneCorkPopped = false;
+  private champagneCorkTimer = 0;
+  private champagneFluteGroup: THREE.Group | null = null;
+  private champagneFluteLiquidMesh: THREE.Mesh | null = null;
+  private champagneFluteProp = false;
+  private champagneFluteFill = 0;
 
   // Lazily created bath/shower visuals (towel wrap + head shampoo foam) & comic scream burst
   private bathingMode = false;
@@ -3684,6 +3716,94 @@ export class RabbitDoll {
     this.noseFlowerGroup.visible = true;
   }
 
+  private ferrisSpotlightIntensity = 0;
+  private ferrisSpotlightMats: Array<{
+    mat: THREE.MeshStandardMaterial;
+    origEmissive: THREE.Color;
+    origIntensity: number;
+    origEmissiveMap: THREE.Texture | null;
+    origFog: boolean;
+    isDarkBase: boolean;
+  }> | null = null;
+  private readonly ferrisSpotWarmColor = new THREE.Color('#fff2cc');
+  private readonly ferrisSpotDarkFillColor = new THREE.Color('#8c7f70');
+
+  /**
+   * Warmly illuminates the rabbit doll as if under an overhead Ferris wheel cabin spotlight at night,
+   * making the rabbit's entire face, body, and feet clearly stand out even from the hot air balloon
+   * without over-brightening the pod itself.
+   */
+  public setFerrisSpotlight(amount: number): void {
+    const clamped = THREE.MathUtils.clamp(amount, 0, 1);
+    if (Math.abs(clamped - this.ferrisSpotlightIntensity) < 0.01) return;
+    this.ferrisSpotlightIntensity = clamped;
+
+    if (!this.ferrisSpotlightMats) {
+      const collected: Array<{
+        mat: THREE.MeshStandardMaterial;
+        origEmissive: THREE.Color;
+        origIntensity: number;
+        origEmissiveMap: THREE.Texture | null;
+        origFog: boolean;
+        isDarkBase: boolean;
+      }> = [];
+      const seen = new Set<THREE.Material>();
+      const furCol = new THREE.Color(this.config.furColor);
+      const furLum = 0.2126 * furCol.r + 0.7152 * furCol.g + 0.0722 * furCol.b;
+      this.root.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (m instanceof THREE.MeshStandardMaterial && !seen.has(m)) {
+            seen.add(m);
+            if (m === this.eyeMaterial || m.emissiveIntensity > 0.25) continue;
+            const cLum = 0.2126 * m.color.r + 0.7152 * m.color.g + 0.0722 * m.color.b;
+            const isDarkBase = (m === this.furMaterial && furLum < 0.16) || cLum < 0.14;
+            collected.push({
+              mat: m,
+              origEmissive: m.emissive.clone(),
+              origIntensity: m.emissiveIntensity,
+              origEmissiveMap: m.emissiveMap,
+              origFog: m.fog,
+              isDarkBase,
+            });
+          }
+        }
+      });
+      this.ferrisSpotlightMats = collected;
+    }
+
+    const active = clamped > 0.01;
+    for (let i = 0; i < this.ferrisSpotlightMats.length; i++) {
+      const entry = this.ferrisSpotlightMats[i];
+      const targetFog = active ? false : entry.origFog;
+      // For dark-furred rabbits (like Poppy) or black dresses, don't multiply emissive by a near-black map
+      const useMapAsEmissive =
+        active && !entry.isDarkBase && entry.mat.map && !entry.origEmissiveMap;
+      const targetEmissiveMap = useMapAsEmissive ? entry.mat.map : entry.origEmissiveMap;
+      if (entry.mat.fog !== targetFog || entry.mat.emissiveMap !== targetEmissiveMap) {
+        entry.mat.fog = targetFog;
+        entry.mat.emissiveMap = targetEmissiveMap;
+        entry.mat.needsUpdate = true;
+      }
+      if (active) {
+        if (entry.isDarkBase) {
+          entry.mat.emissive.copy(this.ferrisSpotDarkFillColor);
+          entry.mat.emissiveIntensity = entry.origIntensity + clamped * 0.55;
+        } else if (entry.mat.map) {
+          entry.mat.emissive.copy(this.ferrisSpotWarmColor);
+          entry.mat.emissiveIntensity = entry.origIntensity + clamped * 1.42;
+        } else {
+          entry.mat.emissive.copy(entry.mat.color).lerp(this.ferrisSpotWarmColor, 0.52);
+          entry.mat.emissiveIntensity = entry.origIntensity + clamped * 1.15;
+        }
+      } else {
+        entry.mat.emissive.copy(entry.origEmissive);
+        entry.mat.emissiveIntensity = entry.origIntensity;
+      }
+    }
+  }
+
   /** Shows or hides a romantic open velvet ring box with a sparkling diamond ring in the right paw (lazily built). */
   public setProposalRingVisible(visible: boolean): void {
     this.proposalRingProp = visible;
@@ -3822,6 +3942,240 @@ export class RabbitDoll {
       this.mulledWineMugGroup = mug;
     }
     this.mulledWineMugGroup.visible = true;
+  }
+
+  /** Shows or hides a festive 3D champagne bottle held in the right paw (lazily built). */
+  public setChampagneBottleVisible(visible: boolean): void {
+    this.champagneBottleProp = visible;
+    if (!visible) {
+      if (this.champagneBottleGroup) this.champagneBottleGroup.visible = false;
+      if (this.champagnePourStreamMesh) this.champagnePourStreamMesh.visible = false;
+      if (this.champagneSprayBurstGroup) this.champagneSprayBurstGroup.visible = false;
+      this.champagneCorkPopped = false;
+      this.champagneCorkTimer = 0;
+      if (this.champagneCorkMesh) {
+        this.champagneCorkMesh.visible = true;
+        this.champagneCorkMesh.position.set(0, 0.365, 0);
+        this.champagneCorkMesh.rotation.set(0, 0, 0);
+      }
+      return;
+    }
+    if (!this.champagneBottleGroup) {
+      const bottle = new THREE.Group();
+      bottle.position.set(-0.04, -0.46, 0.14);
+      bottle.rotation.set(Math.PI * 0.36, 0, 0.12);
+
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: '#12462a',
+        roughness: 0.18,
+        metalness: 0.15,
+      });
+      const goldFoilMat = new THREE.MeshStandardMaterial({
+        color: '#f2c94c',
+        emissive: '#6e4e08',
+        emissiveIntensity: 0.25,
+        roughness: 0.24,
+        metalness: 0.72,
+      });
+      const labelMat = new THREE.MeshStandardMaterial({
+        color: '#fff6df',
+        roughness: 0.55,
+      });
+      const corkMat = new THREE.MeshStandardMaterial({
+        color: '#c6935a',
+        roughness: 0.82,
+      });
+
+      // Lower cylinder body
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.23, 14), glassMat);
+      body.position.y = 0.04;
+      body.castShadow = true;
+      // Tapered shoulder
+      const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.068, 0.12, 14), glassMat);
+      shoulder.position.y = 0.215;
+      // Slender neck
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.095, 12), glassMat);
+      neck.position.y = 0.31;
+      // Gold foil collar around neck
+      const foil = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.036, 0.095, 12), goldFoilMat);
+      foil.position.y = 0.295;
+      // Cream & gold festive label
+      const label = new THREE.Mesh(new THREE.CylinderGeometry(0.0705, 0.0715, 0.105, 14), labelMat);
+      label.position.y = 0.055;
+      const labelBand = new THREE.Mesh(new THREE.CylinderGeometry(0.0715, 0.072, 0.018, 14), goldFoilMat);
+      labelBand.position.y = 0.098;
+      // Champagne cork sitting in the neck (detaches & launches on pop!)
+      const cork = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.048, 10), corkMat);
+      cork.position.y = 0.365;
+      this.champagneCorkMesh = cork;
+
+      // Golden sparkling pour stream anchored at bottle muzzle, oriented downward under gravity!
+      const pourPivot = new THREE.Group();
+      pourPivot.position.set(0, 0.36, 0);
+      const streamMat = new THREE.MeshBasicMaterial({
+        color: '#ffe88a',
+        transparent: true,
+        opacity: 0.82,
+        depthWrite: false,
+      });
+      const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.018, 0.38, 8), streamMat);
+      stream.position.set(0, -0.188, 0.0265);
+      stream.rotation.x = -0.14;
+      stream.visible = false;
+      pourPivot.add(stream);
+      this.champagnePourPivot = pourPivot;
+      this.champagnePourStreamMesh = stream;
+
+      // Fizzy champagne foam & golden bubble spray burst at bottle muzzle
+      const sprayGroup = new THREE.Group();
+      sprayGroup.position.set(0, 0.36, 0);
+      sprayGroup.visible = false;
+      const bubbleGeo = new THREE.SphereGeometry(0.032, 7, 7);
+      const sprayColors = [0xfffef2, 0xffe88c, 0xfff5c0, 0xffd166];
+      for (let i = 0; i < 22; i++) {
+        const pMat = new THREE.MeshBasicMaterial({
+          color: sprayColors[i % sprayColors.length],
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        });
+        const pMesh = new THREE.Mesh(bubbleGeo, pMat);
+        pMesh.scale.setScalar(0.001);
+        sprayGroup.add(pMesh);
+        this.champagneSprayParticles.push({
+          mesh: pMesh,
+          mat: pMat,
+          vel: new THREE.Vector3(),
+          life: 0,
+          maxLife: 0.7,
+          baseScale: 0.55 + (i % 5) * 0.22,
+        });
+      }
+      this.champagneSprayBurstGroup = sprayGroup;
+
+      bottle.add(body, shoulder, neck, foil, label, labelBand, cork, pourPivot, sprayGroup);
+      this.rightArmPivot.add(bottle);
+      this.champagneBottleGroup = bottle;
+    }
+    this.champagneBottleGroup.visible = true;
+    this.champagneCorkPopped = false;
+    this.champagneCorkTimer = 0;
+    if (this.champagneCorkMesh) {
+      this.champagneCorkMesh.visible = true;
+      this.champagneCorkMesh.position.set(0, 0.365, 0);
+      this.champagneCorkMesh.rotation.set(0, 0, 0);
+    }
+  }
+
+  /** Launches the champagne cork upward and erupts a festive golden foam & bubble spray! */
+  public triggerChampagnePop(): void {
+    if (!this.champagneBottleGroup) {
+      this.setChampagneBottleVisible(true);
+    }
+    this.champagneCorkPopped = true;
+    this.champagneCorkTimer = 0.001;
+    if (this.champagneSprayBurstGroup) {
+      this.champagneSprayBurstGroup.visible = true;
+    }
+    for (let i = 0; i < this.champagneSprayParticles.length; i++) {
+      const p = this.champagneSprayParticles[i];
+      p.mesh.position.set(
+        (Math.random() - 0.5) * 0.03,
+        Math.random() * 0.04,
+        (Math.random() - 0.5) * 0.03
+      );
+      const ang = (i / this.champagneSprayParticles.length) * Math.PI * 2 + Math.random() * 0.5;
+      const spread = 0.26 + Math.random() * 0.42;
+      p.vel.set(
+        Math.cos(ang) * spread,
+        1.45 + Math.random() * 1.45,
+        Math.sin(ang) * spread
+      );
+      p.life = 0.001;
+      p.maxLife = 0.55 + Math.random() * 0.55;
+      p.mat.opacity = 0.95;
+    }
+  }
+
+  /** Shows or hides a slender crystal champagne flute held in the left paw (lazily built). */
+  public setChampagneFluteVisible(visible: boolean, fill = 0): void {
+    this.champagneFluteProp = visible;
+    if (!visible) {
+      if (this.champagneFluteGroup) this.champagneFluteGroup.visible = false;
+      return;
+    }
+    if (!this.champagneFluteGroup) {
+      const flute = new THREE.Group();
+      flute.position.set(0.03, -0.47, 0.14);
+      flute.rotation.set(Math.PI * 0.44, 0, -0.08);
+
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: '#f2fbff',
+        transparent: true,
+        opacity: 0.46,
+        roughness: 0.08,
+        metalness: 0.18,
+        depthWrite: false,
+      });
+      const rimMat = new THREE.MeshStandardMaterial({
+        color: '#fff6d1',
+        roughness: 0.2,
+        metalness: 0.4,
+      });
+      const liquidMat = new THREE.MeshStandardMaterial({
+        color: '#ffe073',
+        emissive: '#f5b82e',
+        emissiveIntensity: 0.45,
+        roughness: 0.18,
+      });
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.044, 0.01, 12), glassMat);
+      base.position.y = -0.04;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 0.11, 8), glassMat);
+      stem.position.y = 0.02;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.024, 0.16, 12), glassMat);
+      bowl.position.y = 0.15;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.004, 6, 14), rimMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.23;
+
+      const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.02, 0.125, 12), liquidMat);
+      liquid.position.y = 0.085;
+      liquid.visible = false;
+      this.champagneFluteLiquidMesh = liquid;
+
+      flute.add(base, stem, bowl, rim, liquid);
+      this.leftArmPivot.add(flute);
+      this.champagneFluteGroup = flute;
+    }
+    this.champagneFluteGroup.visible = true;
+    this.setChampagneFluteFill(fill);
+  }
+
+  /** Updates the golden champagne fill level (0..1) inside the player's flute. */
+  public setChampagneFluteFill(fill: number): void {
+    this.champagneFluteFill = THREE.MathUtils.clamp(fill, 0, 1);
+    if (!this.champagneFluteLiquidMesh) return;
+    if (this.champagneFluteFill <= 0.02) {
+      this.champagneFluteLiquidMesh.visible = false;
+    } else {
+      this.champagneFluteLiquidMesh.visible = true;
+      const h = 0.125 * this.champagneFluteFill;
+      this.champagneFluteLiquidMesh.scale.set(
+        0.65 + 0.35 * this.champagneFluteFill,
+        this.champagneFluteFill,
+        0.65 + 0.35 * this.champagneFluteFill
+      );
+      this.champagneFluteLiquidMesh.position.y = 0.082 + h * 0.5;
+    }
+  }
+
+  /** Returns the world-space center of the player's champagne flute rim (false if hidden). */
+  public getChampagneFluteRimWorldPosition(out: THREE.Vector3): boolean {
+    if (!this.champagneFluteGroup || !this.champagneFluteGroup.visible) return false;
+    this.champagneFluteGroup.updateWorldMatrix(true, false);
+    out.set(0, 0.23, 0).applyMatrix4(this.champagneFluteGroup.matrixWorld);
+    return true;
   }
 
   /** Shows or hides a cozy wooden cooking ladle/spatula held in the right paw (lazily built). */
@@ -4277,7 +4631,13 @@ export class RabbitDoll {
     if (!this.handheldCameraProp) {
       this.setCameraVisible(true);
     }
-    this.handheldCameraFlashTimer = 0.34;
+    this.handheldCameraFlashTimer = 0.42;
+    if (this.handheldCameraFlashLight) {
+      this.handheldCameraFlashLight.intensity = 16.0;
+    }
+    if (this.handheldCameraFlashMat) {
+      this.handheldCameraFlashMat.emissiveIntensity = 7.0;
+    }
   }
 
   /** Shows or hides 聖誕兔's warm copper mulled wine pitcher with pouring ruby stream (lazily built). */
@@ -4847,6 +5207,8 @@ export class RabbitDoll {
       pouringMulledWine = false,
       catwalk = 'none',
       takingPhoto = false,
+      champagneMode = 'none',
+      champagnePourTarget,
       eating = false,
       eatProgress = 0,
       cooking = false,
@@ -4958,6 +5320,7 @@ export class RabbitDoll {
       pouringMulledWine ||
       repairing ||
       takingPhoto ||
+      champagneMode !== 'none' ||
       this.handheldCameraProp ||
       this.carriedFishVisible ||
       eating ||
@@ -5528,6 +5891,15 @@ export class RabbitDoll {
       bodyPitch = -0.12;
       bodyRoll = jitter * 0.6;
       headPitch = -0.18;
+    } else if (fireworkAction === 'throw') {
+      // Enthusiastic two-paw heave tossing the firework crate toward the town center!
+      const swing = Math.sin(elapsed * 14.0) * 0.08;
+      leftArmX = -2.45 + swing;
+      rightArmX = -2.45 + swing;
+      leftArmZ = 0.34;
+      rightArmZ = -0.34;
+      bodyPitch = -0.14;
+      headPitch = -0.26;
     } else if (fireworkAction === 'carry') {
       // Carrying the heavy red firework crate in front with both paws
       const bob = isMoving ? Math.sin(this.walkPhase * 2) * 0.06 : Math.sin(elapsed * 3.0) * 0.025;
@@ -5699,6 +6071,70 @@ export class RabbitDoll {
       headPitch = 0.06;
       headRoll = 0.09;
       headYaw = 0;
+    } else if (champagneMode === 'shake') {
+      // Energetic two-paw champagne bottle shaking aimed outward & upward toward the sky!
+      const shake = Math.sin(elapsed * 22.0);
+      const bounce = Math.abs(Math.sin(elapsed * 11.0));
+      rightArmX = -1.55 + shake * 0.24;
+      rightArmZ = -0.22 + Math.cos(elapsed * 22.0) * 0.08;
+      leftArmX = -1.42 - shake * 0.2;
+      leftArmZ = 0.28;
+      bodyPitch = -0.04 + shake * 0.03;
+      bodyRoll = shake * 0.06;
+      headPitch = -0.14 + bounce * 0.05;
+      headRoll = shake * 0.07;
+    } else if (champagneMode === 'pop') {
+      // Dramatic celebratory cork-pop pose: bottle aimed outward & high into the night sky!
+      const cheer = Math.sin(elapsed * 10.0);
+      rightArmX = -1.72 + cheer * 0.08;
+      rightArmZ = -0.24;
+      leftArmX = -1.85 + cheer * 0.14;
+      leftArmZ = 0.42;
+      bodyPitch = -0.08;
+      bodyRoll = Math.sin(elapsed * 6.0) * 0.05;
+      headPitch = -0.18;
+      headRoll = -0.08;
+    } else if (champagneMode === 'pour') {
+      // Reaching forward & slightly up so the bottle muzzle hovers cleanly above 梁敏嬋 / 王柏然's flute!
+      const pourSway = Math.sin(elapsed * 4.8) * 0.035;
+      rightArmX = -1.78 + pourSway;
+      rightArmZ = -0.14;
+      leftArmX = -0.52;
+      leftArmZ = 0.32;
+      bodyPitch = 0.14;
+      bodyRoll = -0.04;
+      headPitch = 0.06;
+      headRoll = -0.05;
+    } else if (champagneMode === 'pourSelf') {
+      // Holding own flute steady & lower in left paw while pouring accurately from above with right paw!
+      const pourSway = Math.sin(elapsed * 4.5) * 0.03;
+      rightArmX = -1.72 + pourSway;
+      rightArmZ = -0.44;
+      leftArmX = -1.02;
+      leftArmZ = 0.36;
+      bodyPitch = 0.08;
+      headPitch = 0.14;
+      headRoll = -0.04;
+    } else if (champagneMode === 'toast') {
+      // Raising filled champagne flute high & forward to clink ("乾杯!") with the couple!
+      const cheerBob = Math.sin(elapsed * 6.5) * 0.04;
+      leftArmX = -1.78 + cheerBob;
+      leftArmZ = 0.16;
+      rightArmX = -0.55 + Math.sin(elapsed * 4.2) * 0.08;
+      rightArmZ = -0.36;
+      bodyPitch = -0.05;
+      bodyRoll = 0.05;
+      headPitch = -0.06;
+      headRoll = 0.08;
+    } else if (champagneMode === 'sip') {
+      // Cozy happy sip from the champagne flute!
+      leftArmX = -1.92;
+      leftArmZ = 0.46;
+      rightArmX = -0.45;
+      rightArmZ = -0.28;
+      bodyPitch = -0.04;
+      headPitch = -0.14;
+      headRoll = 0.06;
     } else if (this.carriedFishVisible) {
       // Proudly holding a freshly caught fish in the right paw while trotting to the BBQ pit!
       rightArmX = -0.96 + Math.sin(elapsed * 4.5 + this.idleOffset) * 0.07;
@@ -6117,6 +6553,147 @@ export class RabbitDoll {
       this.mulledWinePitcherGroup.visible = false;
     }
 
+    if (this.champagneBottleGroup && this.champagneBottleProp && !sleeping) {
+      this.champagneBottleGroup.visible = true;
+      // Tilt bottle skyward & outward when shaking/popping, and downward past horizontal when pouring!
+      const isPouringChampagne = champagneMode === 'pour' || champagneMode === 'pourSelf';
+      const targetBottleRotX =
+        champagneMode === 'pour'
+          ? Math.PI * 1.15
+          : champagneMode === 'pourSelf'
+            ? Math.PI * 1.14
+            : champagneMode === 'pop'
+              ? Math.PI * 0.72
+              : champagneMode === 'shake'
+                ? Math.PI * 0.68
+                : Math.PI * 0.36;
+      const targetBottleRotZ = champagneMode === 'pourSelf' ? 0.56 : 0.1;
+      const bk = 1 - Math.exp(-12 * dt);
+      this.champagneBottleGroup.rotation.x = THREE.MathUtils.lerp(
+        this.champagneBottleGroup.rotation.x,
+        targetBottleRotX,
+        bk
+      );
+      this.champagneBottleGroup.rotation.z = THREE.MathUtils.lerp(
+        this.champagneBottleGroup.rotation.z,
+        targetBottleRotZ,
+        bk
+      );
+      if (this.champagnePourStreamMesh) {
+        const bottleTiltedDown = this.champagneBottleGroup.rotation.x > Math.PI * 0.9;
+        const showStream = isPouringChampagne && bottleTiltedDown;
+        this.champagnePourStreamMesh.visible = showStream;
+        if (showStream) {
+          const pulse = 0.82 + Math.sin(elapsed * 22) * 0.18;
+          if (this.champagnePourPivot) {
+            this.champagneBottleGroup.updateWorldMatrix(true, false);
+            this.champagneBottleGroup.getWorldQuaternion(this._champagneBottleWorldQuat);
+            this.champagnePourPivot.updateWorldMatrix(false, false);
+            this.champagnePourPivot.getWorldPosition(this._champagneMuzzleWorld);
+
+            let hasAccurateTarget = false;
+            if (champagneMode === 'pourSelf') {
+              hasAccurateTarget = this.getChampagneFluteRimWorldPosition(this._champagneTargetWorld);
+            } else if (champagnePourTarget) {
+              this._champagneTargetWorld.copy(champagnePourTarget);
+              hasAccurateTarget = true;
+            }
+
+            if (hasAccurateTarget && this._champagneTargetWorld.y < this._champagneMuzzleWorld.y - 0.03) {
+              this._champagneStreamDir.subVectors(
+                this._champagneTargetWorld,
+                this._champagneMuzzleWorld
+              );
+              const worldDist = THREE.MathUtils.clamp(this._champagneStreamDir.length(), 0.1, 1.35);
+              this._champagneStreamDir.normalize();
+              this._champagneStreamWorldQuat.setFromUnitVectors(
+                this._champagneDownAxis,
+                this._champagneStreamDir
+              );
+              this.champagnePourPivot.quaternion
+                .copy(this._champagneBottleWorldQuat)
+                .invert()
+                .multiply(this._champagneStreamWorldQuat);
+              const localLen = worldDist / Math.max(0.25, this.root.scale.y);
+              this.champagnePourStreamMesh.position.set(0, -localLen * 0.5, 0);
+              this.champagnePourStreamMesh.rotation.set(0, 0, 0);
+              this.champagnePourStreamMesh.scale.set(pulse, localLen / 0.38, pulse);
+            } else {
+              this.champagnePourPivot.quaternion
+                .copy(this._champagneBottleWorldQuat)
+                .invert()
+                .multiply(this.root.quaternion);
+              this.champagnePourStreamMesh.position.set(0, -0.188, 0.0265);
+              this.champagnePourStreamMesh.rotation.set(-0.14, 0, 0);
+              this.champagnePourStreamMesh.scale.set(pulse, 1, pulse);
+            }
+          } else {
+            this.champagnePourStreamMesh.scale.set(pulse, 1, pulse);
+          }
+        }
+      }
+      // Animate popped cork launching upward & tumbling away!
+      if (this.champagneCorkPopped && this.champagneCorkMesh) {
+        this.champagneCorkTimer += dt;
+        const ct = this.champagneCorkTimer;
+        if (ct < 1.35) {
+          this.champagneCorkMesh.visible = true;
+          this.champagneCorkMesh.position.set(
+            ct * 0.32,
+            0.365 + ct * 3.1 - 0.5 * 5.2 * ct * ct,
+            ct * 0.28
+          );
+          this.champagneCorkMesh.rotation.x = ct * 14;
+          this.champagneCorkMesh.rotation.z = ct * 10;
+        } else {
+          this.champagneCorkMesh.visible = false;
+        }
+      }
+      // Animate sparkling foam & bubble spray burst!
+      if (this.champagneSprayBurstGroup && this.champagneSprayBurstGroup.visible) {
+        let anyAlive = false;
+        for (const p of this.champagneSprayParticles) {
+          if (p.life <= 0) continue;
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            p.life = 0;
+            p.mat.opacity = 0;
+            p.mesh.scale.setScalar(0.001);
+            continue;
+          }
+          anyAlive = true;
+          p.vel.y -= 3.6 * dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          const frac = p.life / p.maxLife;
+          p.mat.opacity = (1 - frac) * 0.92;
+          p.mesh.scale.setScalar(p.baseScale * (0.45 + Math.sin(frac * Math.PI) * 1.1));
+        }
+        if (!anyAlive) {
+          this.champagneSprayBurstGroup.visible = false;
+        }
+      }
+    } else if (this.champagneBottleGroup) {
+      this.champagneBottleGroup.visible = false;
+    }
+
+    if (this.champagneFluteGroup && this.champagneFluteProp && !sleeping) {
+      this.champagneFluteGroup.visible = true;
+      // Keep the flute upright during pourSelf/toast, and gently tilt toward mouth during sip!
+      const targetFluteRotX =
+        champagneMode === 'sip'
+          ? Math.PI * 0.66
+          : champagneMode === 'toast'
+            ? Math.PI * 0.52
+            : Math.PI * 0.4;
+      this.champagneFluteGroup.rotation.x = THREE.MathUtils.lerp(
+        this.champagneFluteGroup.rotation.x,
+        targetFluteRotX,
+        1 - Math.exp(-10 * dt)
+      );
+    } else if (this.champagneFluteGroup) {
+      this.champagneFluteGroup.visible = false;
+    }
+
     if (this.proposalRingGroup && this.proposalRingProp && !sleeping) {
       this.proposalRingGroup.visible = true;
       if (this.proposalRingDiamondMat) {
@@ -6420,6 +6997,7 @@ export class RabbitDoll {
       feedingDuck ||
       pouringMulledWine ||
       drinkingMulledWine ||
+      champagneMode !== 'none' ||
       cooking ||
       ((driving || biking) && moveFactor > 0.35)
     ) {

@@ -284,6 +284,7 @@ export interface Translations {
     fireworkSleepyLines: string[];
     fireworkHelperLines: string[];
     fireworkPrepLines: string[];
+    fireworkThrowLines: string[];
     fireworkRiderLines: string[];
     fireworkSpectatorLines: string[];
   };
@@ -294,6 +295,8 @@ export interface Translations {
     speedFastBtn: string;
     speedTurboBtn: string;
     speedPausedBtn: string;
+    boardOneBtn: string;
+    boardPairBtn: string;
     boardAllBtn: string;
     boardingBtn: string;
     allAboardBtn: string;
@@ -302,6 +305,7 @@ export interface Translations {
     dizzyLabel: string;
     queueStatus: string;
     callLines: string[];
+    pairCallLines: string[];
     selfRideLines: string[];
     boardLines: string[];
     rideLines: string[];
@@ -711,6 +715,7 @@ export interface Translations {
     waitBalloonLines: string[];
     waitWangPatrolLines: string[];
     wangArriveLines: string[];
+    wangVaultTeaseLines: string[];
     groundScoldPairs: Array<{ leung: string; wang: string }>;
     boardBalloonLines: string[];
     wangBoardLines: string[];
@@ -731,6 +736,7 @@ export interface Translations {
     dayShopPairs: Array<{ leung: string; wang: string }>;
     disembarkScoldLines: string[];
     disembarkKissPairs: Array<{ leung: string; wang: string }>;
+    walkToIglooPairs: Array<{ wang: string; leung: string }>;
     wangFarewellLines: string[];
   };
   founderIndoor: {
@@ -1325,6 +1331,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '喂，你睇下{name}在做什麼呢？🤔✨',
         '{name}搬個紅箱去中心點做緊咩呀？👀',
       ],
+      fireworkThrowLines: [
+        '哎呀過唔到去！直接拋煙花盒去中心點發射！🎇🙌',
+        '前面俾嘢阻住啦！睇我遠距離拋煙花去市中心！🎆💨',
+        '來唔切行過去啦，煙花盒飛去市中心噴啦！🚀🎇',
+      ],
       fireworkRiderLines: [
         '哇！！下面市中心係{name}幫我哋放煙花呀！🎆✨',
         '係{name}喺下面放緊煙花！喺熱氣球上面近距離睇超夢幻！🎇🎈',
@@ -1343,6 +1354,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       speedFastBtn: '速度：快速 💨 (R)',
       speedTurboBtn: '速度：高速極旋 🌀 (R)',
       speedPausedBtn: '速度：暫停觀景 (R)',
+      boardOneBtn: '一隻一隻叫上去 (N)',
+      boardPairBtn: '兩隻兩隻叫上去 (J)',
       boardAllBtn: '叫全部兔仔順序上 (G)',
       boardingBtn: '順序排隊上車中',
       allAboardBtn: '全員已上摩天輪 ✨',
@@ -1355,6 +1368,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '等埋我！我跟喺後面排隊！✨',
         '兔兔之眼！順序上車囉～ 🐾',
         '排好隊一個跟一個上！🎡💨',
+      ],
+      pairCallLines: [
+        '我哋兩隻一齊坐同一卡啦！🎡💕',
+        '拍住上摩天輪！一齊睇風景～ ✨🐾',
+        '兩隻坐一卡最開心啦！出發！🎡',
       ],
       selfRideLines: [
         '自己行過嚟坐轉摩天輪先～ 🎡✨',
@@ -2144,6 +2162,32 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '老婆我嚟啦！！唔好嬲呀，今日陪你坐熱氣球！🌼😅🎈',
         '梁敏嬋我趕到啦！頭先俾啲兔仔圍住甩唔到身呀～🏃‍♂️💦',
         '哈囉～王柏然準時（少少遲）報到！一齊坐汽球升空啦！🎈😎',
+        '敏嬋等陣呀我衝緊過嚟！！熱氣球仲未飛走呀嘛？！🏃‍♂️🎈',
+        '王柏然極速趕到現場！老婆大人請上熱氣球～🌼✨',
+        '呼～跑過嚟連副黃花眼鏡都差啲飛甩，今日一定陪你坐汽球！😎💦',
+        '老婆我嚟接你升空啦！啱啱先同啲兔仔講完拜拜～🐰🎈',
+        '嚟到啦嚟到啦！唔好黑面呀梁敏嬋，一陣上到天超靚㗎！😅💕',
+        '叮咚～你嘅專屬熱氣球護花使者王柏然正式登場！🎈🌟',
+      ],
+      wangVaultTeaseLines: [
+        '喂王柏然，你都老啦仲學人東莞仔跳欄？小心跌親閃親腰呀！🙄💢',
+        '有門唔行係要跳欄扮型，你老咗啦跌倒邊個扶你呀王柏然！😤🚧',
+        '唔好喺度扮型啦王柏然！成個阿叔咁跳欄，陣間撻低我唔會扶你㗎！🙄😂',
+        '又扮東莞仔跨欄？！你幾廿歲人啦小心跌倒扭親腳呀！💢🤦‍♀️',
+        '嘩～好型喎王柏然（講笑咋），你老啦唔好再跳欄啦陣間跌親你！😏🚧',
+        '夜晚黑麻麻仲跳欄扮型？老咗骨頭脆呀王柏然，乖乖哋行入嚟啦！😤🌙',
+        '睇下你跳欄個款，仲以為自己廿歲呀？小心聽日腰骨痛呀王柏然！🙄🦴',
+        '前面明明有大門行，係要學東莞仔跨欄扮有型，跌倒唔好喊呀！😤🚪',
+        '王柏然你唔好再扮型跳欄啦！陣間勾到隻腳仆街我笑你一世㗎！😂🚧',
+        '哎呀媽呀你又跨欄？！老咗筋骨硬啦，唔好咁搏命得唔得呀！🤦‍♀️💢',
+        '係咪睇得黑社會太多呀王柏然？你呢個年紀跳欄小心閃到條腰呀！🙄🎬',
+        '唔好以為黑媽媽跳欄就好型呀，跌親膝頭哥聽日又要我幫你搽藥酒！😤🩹',
+        '哇又嚟東莞仔式跳欄！你老啦王柏然，行多兩步入正門會死呀？😒🚧',
+        '小心跌倒呀大叔！扮型跳欄陣間連副花花眼鏡都飛埋出嚟呀！😂🌼',
+        '你以為自己好輕盈呀王柏然？老咗就咪學人跨欄啦，睇見都替你牙煙！🙄💦',
+        '行正門得幾步路都要跳欄扮型，陣間抽筋唔好叫我救命呀！😤🏃‍♂️',
+        '王柏然你條腰頂唔頂得順㗎？成日夜晚學人跳欄，跌倒我真係唔理你！💢🌙',
+        '好啦好啦知你扮東莞仔好型啦，快啲落地啦老嘢，小心扭親柴呀！😏🚧',
       ],
       groundScoldPairs: [
         {
@@ -2166,24 +2210,84 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           leung: '王柏然行快兩步啦！人哋隻汽球就快俾兔仔搶晒位啦！💢🏃‍♀️',
           wang: '嚟緊嚟緊！我長腿行快啲追上你啦～🏃‍♂️💨',
         },
+        {
+          leung: '你頭先係咪又喺玻璃屋訓到唔記得時間呀王柏然？！😤⏰',
+          wang: '邊有呀！我係喺度幫你睇定邊隻熱氣球最靚咋嘛～😅🎈',
+        },
+        {
+          leung: '每次約你坐熱氣球都遲到，你係咪想我同啲兔仔一齊飛走呀？！💢🐰',
+          wang: '千祈唔好呀老婆！我而家即刻拖實你上籃，唔俾兔仔搶走你！😭💕',
+        },
+        {
+          leung: '你睇下自己跑到喘晒氣咁，叫你平時喺跑步機行多啲又唔聽！😤🏃‍♂️',
+          wang: '收到收到！聽日即刻加操多半個鐘跑步機～💦😅',
+        },
+        {
+          leung: '頭先等咗你成十分鐘，隻草莓熱氣球都飛走咗兩轉啦王柏然！💢🍓',
+          wang: '唔緊要！下一隻仲靚，我保證今次陪你坐到夠本！🙏🎈',
+        },
+        {
+          leung: '你個頭咁亂嘅，係咪又喺梳化睇外星人睇到唔記得梳頭呀？！😤👽',
+          wang: '哎呀我啱啱飛奔過嚟吹亂咗啫，一陣坐汽球吹風一樣咁型！😎💨',
+        },
+        {
+          leung: '王柏然你行過嚟仲笑笑口，知唔知我企喺度吹風吹咗幾耐呀？！💢🌬️',
+          wang: '知道知道！我即刻幫老婆擋風，快啲上汽球暖一暖啦～😅🔥',
+        },
+        {
+          leung: '叫你帶部相機幫我影靚相，你唔好同我講又唔記得拎呀王柏然！😤📸',
+          wang: '帶咗帶咗！電都充到百分百，今日影夠一百張都得！😄📷',
+        },
+        {
+          leung: '成個汽球場啲兔仔都上晒去，得我一個喺度等你個大忙人！💢🎈',
+          wang: '對唔住老婆大人！以後我一定早過啲兔仔嚟霸位！🙇‍♂️😅',
+        },
+        {
+          leung: '你件衫個領口又歪咗啦王柏然，成日都要我幫你執手尾！😤👔',
+          wang: '嘿嘿～有老婆幫我整衫最幸福啦，唔好嬲豬啦～🥰💦',
+        },
+        {
+          leung: '好啦唔同你嘈住，再唔行過去連最後一隻熱氣球都飛走埋啦！💢🎈',
+          wang: '遵命！老婆行先我跟尾，衝呀～🏃‍♂️💨',
+        },
       ],
       boardBalloonLines: [
         '快啲上籃啦王柏然！唔好阻住汽球起飛呀！🎈💢',
         '終於有汽球坐啦～王柏然你企好啲唔好亂郁！🎈✨',
+        '我上咗嚟啦！王柏然你快啲跳上嚟唔好拖慢晒！🏃‍♀️🎈',
+        '呢隻熱氣球好靚呀～王柏然你企我隔離唔准企太遠！💕🎈',
+        '嘩個藤籃好穩陣喎！快啲上嚟啦王柏然，就起飛啦！✨🎈',
+        '排咗咁耐終於輪到我哋啦！王柏然快啲跟實我上籃！🎈😤',
       ],
       wangBoardLines: [
         '上咗嚟啦！準備點火升空～🔥🎈',
         '捉實個藤籃呀，我哋起飛啦！🎈😎',
+        '一跳上籃！王柏然穩穩陣陣企喺老婆隔離～✨🎈',
+        '上到嚟啦！各位乘客請扣好安全心情，準備升空！🔥😄',
+        '嚟緊啦老婆！我企實啲幫你頂住啲風～💪🎈',
+        '點火升空囉！兔兔王國高空之旅正式出發！🎈🚀',
       ],
       waitNextBalloonLines: [
         '呢架冇同一邊相鄰嘅位一齊企喎，我哋等下一架啦！🎈',
         '王柏然我要同你企埋同一邊睇風景㗎，唔啱位就等下隻汽球！💕🎈',
         '呢隻汽球冇相鄰空位啦，等下一架落嚟先上～☁️🎈',
+        '啲兔仔坐晒相鄰位啦，我一定要同王柏然拍住上，等下一架！🐰🎈',
+        '唔制呀，分開企點影合照呀？王柏然我哋等下隻汽球落嚟啦！📸💕',
+        '呢個籃冇兩個拍埋一齊嘅位喎，等下隻空少少嘅先上啦～🎈✨',
+        '我要同你企同一邊吹風睇景呀王柏然，呢隻唔啱位，等下隻！🌬️💕',
+        '算啦呢架太多兔仔迫住，我哋等下一隻先一齊浪漫升空～🎈🐰',
+        '冇相鄰位我就唔上㗎！王柏然乖乖哋陪我等下一隻汽球落嚟！😤🎈',
       ],
       rideHappyLines: [
         '哇～喺半空望落兔兔王國真係好靚呀！☁️✨🎈',
         '吹住微風坐熱氣球好舒服～早知早啲上嚟啦！🎈💕',
         '睇下下面啲兔仔細細粒好得意呀～🐰☁️',
+        '喺上面望到成條河同大湖閃令令，好似童話世界咁呀！🌊✨',
+        '哇連摩天輪同小屋仔都一覽無遺，呢個景真係無得頂！🎡💖',
+        '高空嘅空氣好清新呀～同你一齊飄喺半空好寫意！☁️🥰',
+        '睇下嗰邊啲燈火一閃一閃，成個兔兔王國好溫馨呀～✨🎈',
+        '坐熱氣球升到咁高，煩惱都俾陣風吹走晒啦！🌬️💕',
+        '王柏然你睇下下面間玻璃屋，由上面望落去好似粒水晶球咁靚呀！🔮✨',
       ],
       rideScoldPairs: [
         {
@@ -2206,6 +2310,46 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           leung: '叫你幫我同風景影張相，你點解又影咗你自己大頭呀王柏然！！💢📸',
           wang: '哎呀開錯咗前置鏡頭咋！我即刻幫你重新影過十張！😂🙏',
         },
+        {
+          leung: '王柏然你唔好喺半空大叫呀！嚇親下面啲兔仔點算！！😤🐰',
+          wang: '我係開心到忍唔住啫～好啦我收細聲啲講我愛你！😅💕',
+        },
+        {
+          leung: '你隻手捉住我件衫做咩呀王柏然？你係咪其實畏高呀？！😏🎈',
+          wang: '邊、邊有畏高呀！我係驚大風吹走我老婆咋嘛！😳💦',
+        },
+        {
+          leung: '喂你唔好一路坐汽球一路偷食零食呀，啲碎跌晒落人哋頭頂啦！💢🍪',
+          wang: '俾你發現咗添⋯⋯好啦留返一半俾老婆你食！😅🙏',
+        },
+        {
+          leung: '王柏然你睇風景定睇電話呀？！升到半空仲要覆咩訊息呀！！😤📱',
+          wang: '無覆訊息呀！我幫你查緊今晚幾點有流星雨咋～🌟😅',
+        },
+        {
+          leung: '你企埋啲啦但又唔好踩住我隻腳呀王柏然！個籃咁大都踩中！💢👟',
+          wang: '對唔住對唔住！我縮返半步，淨係拖實你隻手好無？😅🤝',
+        },
+        {
+          leung: '做咩你對腳震震下呀王柏然？頭先跳欄唔係好威㗎咩？！😂🎈',
+          wang: '唔係震呀，呢啲叫高空節奏感！我完全唔驚㗎！😎💦',
+        },
+        {
+          leung: '王柏然你唔好指住下面啲兔仔笑呀，陣間落返地佢哋又踢你㗎啦！😤🐰',
+          wang: '有道理！喺上面低調啲，唔好招惹廣場班兔仔惡霸！😅🙏',
+        },
+        {
+          leung: '叫你幫我拎住個手袋，你唔好放喺個籃邊呀一陣跌落湖呀！！💢👜',
+          wang: '即刻抱實喺心口！保護老婆手袋係我頭號任務！🫡😅',
+        },
+        {
+          leung: '喂王柏然你唔好突然大力呼氣扮噴火呀，嚇死我啦！！😤🔥',
+          wang: '哈哈哈哈見你嚇一跳好得意嘛～好啦唔玩啦唔玩啦！😂🙏',
+        },
+        {
+          leung: '影相影到我閉晒眼你都話靚，王柏然你個攝影技術幾時先有進步呀？！💢📷',
+          wang: '因為你閉住眼都咁靚呀嘛！好啦今次數一二三再影過！😅✨',
+        },
       ],
       fireworkSweetPairs: [
         {
@@ -2223,6 +2367,38 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           wang: '連個天都放緊心形煙花賀我哋呀，敏嬋我真係好愛你！❤️🎆',
           leung: '我都好鍾意同你坐熱氣球睇煙花呀，王柏然～🥰🎈✨',
+        },
+        {
+          wang: '嘩你睇嗰朵金色煙花喺我哋隔離爆開，好似特登為你綻放咁！🎆🌟',
+          leung: '好靚呀王柏然！企喺半空咁近睇煙花真係好似發緊夢咁！😍✨',
+        },
+        {
+          wang: '煙花映落你塊面度真係靚到我都唔識講嘢，老婆我好鍾意你！🎇💘',
+          leung: '淨係識讚人～不過今晚啲煙花加埋你，滿分啦王柏然！🥰🎆',
+        },
+        {
+          wang: '每一朵煙花升上天，都代表我對梁敏嬋嘅一份心意！🎆❤️',
+          leung: '講到咁好聽，咁今晚放咗幾十朵你咪要錫我幾十倍？🤭💕',
+        },
+        {
+          wang: '快啲許個願啦老婆，喺煙花下面許嘅願實會成真！🎇✨',
+          leung: '唔使講出嚟都知啦～梗係希望日日都同你咁開心啦傻佬！🥰💖',
+        },
+        {
+          wang: '平時成日俾你鬧，但見到你睇煙花笑得咁開心，我咩都值晒！🎆😊',
+          leung: '哼～其實我鬧你都係緊張你啫，多謝你陪我睇咁靚嘅煙花！💕🎇',
+        },
+        {
+          wang: '喺熱氣球上面近距離睇煙花，全個世界好似得返我同你兩個人！🎈🎆',
+          leung: '真係好浪漫呀老公～呢一幕我要記住一世！🥹✨',
+        },
+        {
+          wang: '敏嬋，煙花一閃即逝，但係我會一直留喺你身邊陪你睇下一場！🎇💞',
+          leung: '把口抹咗蜜糖呀你？好啦拖實我唔准放手呀王柏然！🥰🎆',
+        },
+        {
+          wang: '嘭一聲成個夜空都變咗粉紅色，同我望住你個心跳一樣！🎆💓',
+          leung: '肉麻死啦王柏然！不過⋯⋯我個心都一樣卜卜跳緊呀～😊💖',
         },
       ],
       postFireworkLovePairs: [
@@ -2249,6 +2425,54 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           wang: '多謝你肯嫁俾我，陪我起咗呢個咁靚嘅兔兔王國，我愛你！👑💕',
           leung: '我都愛你呀老公～頭先場煙花我一世都唔會唔記得！🎆💖',
+        },
+        {
+          wang: '睇完煙花個夜空靜晒，淨係聽到風聲同我哋兩個人嘅心跳聲～🌙💓',
+          leung: '好舒服好安心呀⋯⋯靠住你膊頭坐熱氣球真係好幸福！🥰🎈',
+        },
+        {
+          wang: '老婆你隻手凍唔凍呀？俾我揸實幫你暖下佢先！🤝🔥',
+          leung: '有你捉住就唔凍啦～老公你隻手好暖呀！😊💕',
+        },
+        {
+          wang: '頭先你望住煙花個眼神閃令令，比全個星空加埋仲要靚！✨😍',
+          leung: '王柏然你今晚係咪偷睇咗情話大全呀？不過我好受落～🤭💖',
+        },
+        {
+          wang: '無論第日老到行唔郁，我都一樣會陪你坐熱氣球睇風景！🎈👴👵',
+          leung: '到時你唔准再學東莞仔跳欄啦知唔知？要健健康康陪我老去呀！🥰💕',
+        },
+        {
+          wang: '兔兔王國有咁多靚地方，但我最鍾意嘅永遠係企喺你隔離呢一格！💖✨',
+          leung: '傻瓜～我身邊呢個位一世都留俾你一個㗎王柏然！😊💍',
+        },
+        {
+          wang: '今晚嘅月光、星光同煙花，全部都係我哋愛情嘅見證！🌙🎆',
+          leung: '唔怪得我今日特別開心，原來係因為有你咁錫我呀老公！🥹❤️',
+        },
+        {
+          wang: '如果時間可以停喺呢一刻就好啦，想一直同你飄喺星空下面～🌌💕',
+          leung: '唔使停啦，因為落返地仲有好多幸福嘅每一日等住我哋呀！✨🥰',
+        },
+        {
+          wang: '敏嬋，多謝你包容我成日咁大頭蝦，以後我會越嚟越錫你！🙇‍♂️💖',
+          leung: '知錯就好啦～唔好再遲到同煮黑暗料理就滿分啦老公！😘✨',
+        },
+        {
+          wang: '喺半空望住萬家燈火，最想返去嘅地方永遠係有你喺度嘅屋企！🏡❤️',
+          leung: '聽到你咁講好暖心呀～有你喺度先係我最甜嘅屋企！🥰💕',
+        },
+        {
+          wang: '老婆，今晚個約會你俾幾多分呀？我有冇合格先？😅💘',
+          leung: '雖然頭先跳欄好曳，但場煙花加埋你咁甜，俾你一百分啦！💯😘',
+        },
+        {
+          wang: '下次再坐熱氣球，我準備多啲驚喜俾你，務求令你次次都笑！🎈🎁',
+          leung: '唔使咁破費啦傻佬，只要你準時出現陪住我就已經係最好嘅驚喜！💖✨',
+        },
+        {
+          wang: '梁敏嬋，我真係好幸運可以遇見你，今世同下世都要做你老公！💍❤️',
+          leung: '講好咗就唔准走數呀王柏然！我都要一世做你最錫嘅老婆！🥹💕',
         },
       ],
       morningShopLines: [
@@ -2294,6 +2518,38 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           leung: '王柏然你睇！我哋一齊許個願啦，極光好似越嚟越光呀～🌟💚',
           wang: '我嘅願望好簡單，就係日日都陪住你周圍玩！🥰🌌',
+        },
+        {
+          leung: '坐完熱氣球再瞓喺玻璃屋張暖笠笠大床睇極光，真係人生一大享受！🛏️🌌',
+          wang: '老婆鍾意就最好啦！張被暖唔暖呀？我幫你拉高啲～🥰✨',
+        },
+        {
+          leung: '嘩頭頂嗰條極光好似絲帶咁舞緊呀，王柏然你睇唔睇到呀？💚✨',
+          wang: '睇到呀！不過就算有極光，我每隔兩秒都忍唔住偷望你一眼～😍🌌',
+        },
+        {
+          leung: '玻璃屋出面靜英英，入面得我哋兩個睇極光好治癒呀～❄️💕',
+          wang: '呢度係我哋兩個嘅秘密浪漫基地，幾時想嚟瞓都得！🏡💖',
+        },
+        {
+          leung: '王柏然唔好講講下嘢就恰眼瞓呀！極光仲未睇夠㗎！😤🌌',
+          wang: '邊有恰眼瞓呀！我精神到可以陪你睇到天光～👀✨',
+        },
+        {
+          leung: '今晚由坐汽球睇煙花到而家瞓玻璃屋睇極光，好似發咗場靚夢咁！🎈🌌',
+          wang: '呢個唔係夢呀老婆，以後每晚我都可以帶你過童話生活！🥰💘',
+        },
+        {
+          leung: '紫色極光映落個玻璃頂度好夢幻呀～王柏然拖住我隻手睇啦！💜🤝',
+          wang: '捉實啦！唔止今晚，以後每一個極光夜我都捉實你隻手！💕🌌',
+        },
+        {
+          leung: '你睇啲星星喺極光後面眨下眨下，好似啲兔仔喺度同我哋打招呼咁！🌟🐰',
+          wang: '連星星都羨慕我哋咁恩愛呀敏嬋～今晚真係太完美啦！✨🥰',
+        },
+        {
+          leung: '瞓喺度望住成片極光真係唔捨得眨眼，多謝你起咗呢間玻璃屋呀老公！🥹💚',
+          wang: '只要你住得開心，要我起十間玻璃屋俾你睇極光我都願意！💖🌌',
         },
       ],
       nightBoatPairs: [
@@ -2364,6 +2620,12 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '落返地啦！王柏然下次再遲到就唔同你坐汽球㗎！😤🎈',
         '總算安全著陸～王柏然你唔准再亂郁個籃知唔知！💢👋',
         '好啦今日風景唔錯，原諒你一半啦王柏然！哼～🎈😊',
+        '腳踏實地感覺真好！王柏然你下次唔准再喺半空嚇我啦！😤🎈',
+        '落到地啦～唔好再扮型跳欄走呀王柏然，乖乖哋行大門！🙄🚧',
+        '總算落返嚟啦，頭先吹到我啲頭髮亂晒，你幫我執返靚佢！😤💨',
+        '好啦今次坐熱氣球算你合格，下次記住早啲到唔好要我等！🎈✨',
+        '著陸成功！王柏然你睇下你頭先喺上面幾論盡，下次要乖啲呀！💢😂',
+        '落返地面啦～今晚個景真係靚，勉強原諒你頭先遲到啦！😊🎈',
       ],
       disembarkKissPairs: [
         {
@@ -2377,6 +2639,56 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           leung: '過嚟啦王柏然～唔鬧你啦，錫返你一啖多謝你咁錫我！😘💖',
           wang: '嘿嘿～呢啖係成個兔兔王國最甜嘅禮物！我愛你呀敏嬋！🥰❤️',
+        },
+        {
+          leung: '頭先坐汽球好浪漫呀老公，趁冇兔仔望住偷錫你一啖！💋🤭',
+          wang: '就算成個廣場嘅兔仔望住我都唔怕，老婆錫我就係最幸福！😍💕',
+        },
+        {
+          leung: '合埋眼呀王柏然～獎勵你今晚表現一百分嘅甜甜一吻！😘🌟',
+          wang: '嘩個心甜到飛起啦！！比頭先坐熱氣球飛得仲高呀！🥰🎈',
+        },
+        {
+          leung: '多謝你成日氹我開心呀傻佬，過嚟俾我錫一啖先！💋💖',
+          wang: '氹老婆開心係我終身職業！呢啖我會記住成個禮拜㗎！😍❤️',
+        },
+        {
+          leung: '落地第一件事梗係要錫返我最愛嘅老公一啖啦！😘✨',
+          wang: '收到老婆大人嘅愛心蓋章！王柏然幸福到暈低啦～🥰💘',
+        },
+        {
+          leung: '哼～雖然頭先酸咗你兩句，但今晚真係好sweet，錫返啖補數！💋💕',
+          wang: '俾老婆酸完再錫返啖，直頭係雙重甜蜜享受呀！😂❤️',
+        },
+        {
+          leung: '王柏然企定定唔好郁～老婆要頒發今晚最佳老公獎：香吻一個！😘🏆',
+          wang: '多謝評審梁敏嬋！我一定會繼續努力拎滿分㗎！🥰💖',
+        },
+      ],
+      walkToIglooPairs: [
+        {
+          wang: '拖實我隻手～一齊行出熱氣球場，去玻璃屋瞓喺床度睇北極光啦！💑🌌',
+          leung: '好呀老公～拖住你隻手行去玻璃屋睇極光好浪漫呀！🥰✨',
+        },
+        {
+          wang: '坐完熱氣球仲有下半場！拖住你慢慢行返玻璃屋睇極光啦～🤝🌙',
+          leung: '哇仲有極光睇呀？拖實你隻手行夜路好暖心呀老公！💕🌌',
+        },
+        {
+          wang: '老婆行慢啲呀，今晚月色咁靚，我哋拖住手仔散步去玻璃屋～🌙💑',
+          leung: '嗯～吹住晚風同你拍住拖行返玻璃屋，成晚都好幸福呀！🥰✨',
+        },
+        {
+          wang: '頭先跳欄入嚟俾你笑，而家我乖乖哋拖住你行正門去玻璃屋啦！😅🚪',
+          leung: '算你醒目啦王柏然！乖乖哋拖實我行過去睇極光先似樣嘛～🤭💕',
+        },
+        {
+          wang: '玻璃屋張床已經鋪好晒啦，我哋拖住手仔返去瞓低睇極光！🛏️🌌',
+          leung: '好期待呀～坐完汽球再瞓玻璃屋，今晚行程滿分呀老公！😍✨',
+        },
+        {
+          wang: '唔准放手呀梁敏嬋，我要一直拖住你由汽球場行到入玻璃屋！🤝💖',
+          leung: '放心啦唔會放手㗎～一世都拖實你隻手呀王柏然！🥰🌌',
         },
       ],
       wangFarewellLines: [
@@ -4166,6 +4478,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Hey, look! What is {name} doing? 🤔✨',
         'What is {name} setting up with that red box? 👀',
       ],
+      fireworkThrowLines: [
+        'Ack, blocked! Tossing the firework box straight to the plaza! 🎇🙌',
+        'Can’t get through—long-distance firework toss to town center! 🎆💨',
+        'No time to walk! Launching the firework box to the center! 🚀🎇',
+      ],
       fireworkRiderLines: [
         'Whoa!! It’s {name} setting off fireworks right below us! 🎆✨',
         '{name} is launching fireworks down there—watching from a balloon is magical! 🎇🎈',
@@ -4184,6 +4501,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       speedFastBtn: 'Speed: Fast 💨 (R)',
       speedTurboBtn: 'Speed: TURBO 🌀 (R)',
       speedPausedBtn: 'Speed: Paused (R)',
+      boardOneBtn: 'Call 1 Bunny Up (N)',
+      boardPairBtn: 'Call 2 Bunnies Up (J)',
       boardAllBtn: 'Board All Bunnies in Order (G)',
       boardingBtn: 'Boarding in Order',
       allAboardBtn: 'All Bunnies Aboard ✨',
@@ -4196,6 +4515,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Wait for me! Joining the queue! ✨',
         'Rabbit Eye! Boarding in order~ 🐾',
         'Single file, one by one! 🎡💨',
+      ],
+      pairCallLines: [
+        'Let’s share a pod together! 🎡💕',
+        'Two by two onto the Ferris wheel~ ✨🐾',
+        'Riding together in the same capsule! 🎡',
       ],
       selfRideLines: [
         'Gonna hop on the Rabbit Eye for a spin~ 🎡✨',
@@ -4978,6 +5302,32 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Honey I am here!! Do not be mad—ready for our balloon ride! 🌼😅🎈',
         'Man Sim, I made it! The bunnies swarmed me on the way over~ 🏃‍♂️💦',
         'Pak Yin reporting in (only slightly late)! Let us catch a balloon! 🎈😎',
+        'Wait for me, Man Sim—sprinting over right now! The balloon has not left yet, right?! 🏃‍♂️🎈',
+        'Pak Yin arriving at top speed! Your royal balloon escort is here~ 🌼✨',
+        'Phew~ Ran so fast my flower sunglasses almost flew off—ready to fly with you! 😎💦',
+        'Coming to whisk you up into the sky, sweetheart! Just finished saying hi to the bunnies~ 🐰🎈',
+        'I am here, I am here! No frowning, Man Sim—the view up there will be amazing! 😅💕',
+        'Ta-da~ Your personal hot air balloon bodyguard Pak Yin has officially arrived! 🎈🌟',
+      ],
+      wangVaultTeaseLines: [
+        'Hey Pak Yin, you are too old for Dongguan-zai fence vaults! Watch out or you will pull your back! 🙄💢',
+        'There is a perfectly good gate! Stop trying to act cool—you are getting old, careful not to fall! 😤🚧',
+        'Quit showing off, Pak Yin! Vaulting fences at your age—if you faceplant I am not helping you up! 🙄😂',
+        'Doing the triad fence vault AGAIN?! You are not twenty anymore, watch out or you will trip! 💢🤦‍♀️',
+        'Ooooh so cool, Pak Yin (not!). You are too old for stunts—careful you do not fall flat! 😏🚧',
+        'Trying to act cool jumping a fence in the dark? Watch those aging knees and just walk in! 😤🌙',
+        'Look at that fence vault—do you still think you are twenty?! Watch out for back pain tomorrow! 🙄🦴',
+        'The wide-open gate is literally right there! Stop copying Dongguan-zai or you will eat dirt! 😤🚪',
+        'Stop acting tough jumping rails, Pak Yin! If your foot catches and you wipe out I am laughing forever! 😂🚧',
+        'Oh for goodness sake, vaulting again?! Your joints are too stiff for this—stop risking your knees! 🤦‍♀️💢',
+        'Watched too many gangster movies, Pak Yin? At your age one bad vault and your back is toast! 🙄🎬',
+        'Jumping fences in the dark is not cool—if you scrape your knees I am not rubbing ointment on you! 😤🩹',
+        'Another Dongguan-zai vault?! You are too old for this, Pak Yin—would two extra steps through the gate kill you? 😒🚧',
+        'Careful not to fall, uncle! Keep showing off and those flower shades will fly right off! 😂🌼',
+        'Think you are still light on your feet, Pak Yin? Watching you vault at your age gives me a heart attack! 🙄💦',
+        'The entrance is three steps away and you still vault the fence—do not yell for help if you cramp up! 😤🏃‍♂️',
+        'Can your lower back really handle these midnight fence stunts, Pak Yin? Fall over and I am leaving you there! 💢🌙',
+        'Okay okay, super cool Dongguan-zai pose—now land safely, old man, before you twist an ankle! 😏🚧',
       ],
       groundScoldPairs: [
         {
@@ -5000,24 +5350,84 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           leung: 'Hurry up, Pak Yin! The bunnies are going to take all the balloon seats! 💢🏃‍♀️',
           wang: 'Coming, coming! Speed-walking right behind you~ 🏃‍♂️💨',
         },
+        {
+          leung: 'Did you fall asleep in the Glass Igloo and lose track of time again, Pak Yin?! 😤⏰',
+          wang: 'Never! I was just scouting out which hot air balloon looked prettiest for you~ 😅🎈',
+        },
+        {
+          leung: 'Late to every single balloon date—do you want me to fly away with the bunnies instead?! 💢🐰',
+          wang: 'Please no, sweetheart! Holding your hand right now—no bunny is stealing you away! 😭💕',
+        },
+        {
+          leung: 'Look at you panting just from jogging over! I told you to spend more time on the treadmill! 😤🏃‍♂️',
+          wang: 'Message received! Adding an extra half hour of treadmill training tomorrow~ 💦😅',
+        },
+        {
+          leung: 'I waited ten whole minutes and Strawberry Sunset took off twice without us, Pak Yin! 💢🍓',
+          wang: 'Do not worry! The next balloon is even prettier—we will ride until you are totally happy! 🙏🎈',
+        },
+        {
+          leung: 'Your hair is a total mess—were you watching Aliens on the sofa and forgot to comb it?! 😤👽',
+          wang: 'Hey, it was just the wind from sprinting over! Wind-swept hair looks cool up in a balloon! 😎💨',
+        },
+        {
+          leung: 'How can you stroll over grinning like that after leaving me standing in the breeze?! 💢🌬️',
+          wang: 'My bad, my bad! I will block the wind for you—let us hop in and warm up by the burner~ 😅🔥',
+        },
+        {
+          leung: 'Tell me you did NOT forget the camera for my balloon photos again, Pak Yin! 😤📸',
+          wang: 'Got it right here! Battery at 100%—ready to snap a hundred photos of you! 😄📷',
+        },
+        {
+          leung: 'Every single bunny at the field already boarded while I stood here waiting for Mr. Busy! 💢🎈',
+          wang: 'Forgive me, my queen! Next time I will beat every bunny to the launch pad! 🙇‍♂️😅',
+        },
+        {
+          leung: 'Your shirt collar is crooked again, Pak Yin—I always have to fix you up! 😤👔',
+          wang: 'Hehe~ Having my wife straighten my collar is the sweetest thing ever, do not be mad~ 🥰💦',
+        },
+        {
+          leung: 'Enough arguing—walk faster or the last hot air balloon is going to lift off without us! 💢🎈',
+          wang: 'Yes ma\'am! Lead the way, full speed ahead~ 🏃‍♂️💨',
+        },
       ],
       boardBalloonLines: [
         'Hop in already, Pak Yin! Stop holding up takeoff! 🎈💢',
         'Finally boarding a balloon~ Stand still and behave, Pak Yin! 🎈✨',
+        'I am already in! Jump up here, Pak Yin, do not slow us down! 🏃‍♀️🎈',
+        'This balloon is so pretty~ Stand right beside me, do not wander off! 💕🎈',
+        'Ooh, the wicker basket feels super sturdy! Hurry up, Pak Yin, we are lifting off! ✨🎈',
+        'Waited all this time and it is finally our turn! Follow me right into the basket! 🎈😤',
       ],
       wangBoardLines: [
         'I am in! Firing up the burner for liftoff~ 🔥🎈',
         'Hold onto the wicker rail—up, up, and away! 🎈😎',
+        'One smooth hop in! Standing right beside my favorite co-pilot~ ✨🎈',
+        'All aboard! Passengers please fasten your smiles—ready for takeoff! 🔥😄',
+        'Right behind you, sweetheart! Standing firm to shield you from the breeze~ 💪🎈',
+        'Burners on! Rabbit Kingdom sky tour officially launching now! 🎈🚀',
       ],
       waitNextBalloonLines: [
         'No side-by-side spots left on this balloon—let us wait for the next one! 🎈',
         'I want to stand right next to you on the same side, Pak Yin! Waiting for the next balloon~ 💕🎈',
         'No adjacent seats here, let us catch the next balloon coming down! ☁️🎈',
+        'The bunnies took the side-by-side spots—I only ride next to Pak Yin, so we wait! 🐰🎈',
+        'No way, how do we take couple photos if we stand apart? Waiting for the next balloon! 📸💕',
+        'Not two neighboring spots left in this basket—let us wait for a roomier one~ 🎈✨',
+        'I want to enjoy the breeze right beside you, Pak Yin—skipping this one for the next! 🌬️💕',
+        'Too crowded with bunnies on this flight—let us catch the next one for a cozy ride~ 🎈🐰',
+        'No side-by-side seats, no boarding! Be a good hubby and wait for the next balloon with me! 😤🎈',
       ],
       rideHappyLines: [
         'Wow~ Rabbit Kingdom looks so cozy and magical from up here! ☁️✨🎈',
         'The breeze up in the sky is so relaxing~ I love hot air balloons! 🎈💕',
         'Look how tiny and cute all the bunnies look down below~ 🐰☁️',
+        'The river and Big Lake are sparkling like a fairytale from up here! 🌊✨',
+        'Whoa, you can see the Ferris wheel and all the cottages at once—incredible view! 🎡💖',
+        'The sky air feels so crisp and fresh~ Floating up here with you is pure bliss! ☁️🥰',
+        'Look at all those twinkling lights below—Rabbit Kingdom feels so warm and cozy~ ✨🎈',
+        'Floating this high up, every little worry just drifts away with the breeze! 🌬️💕',
+        'Look down at the Glass Igloos, Pak Yin—they shimmer like little crystal globes from up here! 🔮✨',
       ],
       rideScoldPairs: [
         {
@@ -5040,6 +5450,46 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           leung: 'I asked for a scenic photo of me—why is it another selfie of your giant face, Pak Yin?! 💢📸',
           wang: 'Oops, front camera was on! Taking ten proper ones right now! 😂🙏',
         },
+        {
+          leung: 'Do not shout from up in the sky, Pak Yin! You are going to startle the bunnies below!! 😤🐰',
+          wang: 'I just got too excited~ Okay, whispering "I love you" instead! 😅💕',
+        },
+        {
+          leung: 'Why are you clutching my sleeve so tight, Pak Yin? Are you secretly afraid of heights?! 😏🎈',
+          wang: 'N-not afraid at all! I am just making sure the wind does not blow my wife away! 😳💦',
+        },
+        {
+          leung: 'Stop sneaking snacks mid-flight, Pak Yin—you are dropping crumbs on everyone below! 💢🍪',
+          wang: 'Busted... alright, saving the rest of the cookies for you, sweetheart! 😅🙏',
+        },
+        {
+          leung: 'Are you enjoying the view or checking your phone?! Put it away up here, Pak Yin!! 😤📱',
+          wang: 'Not texting! I was just checking what time the meteor shower starts tonight~ 🌟😅',
+        },
+        {
+          leung: 'Stand closer, yes, but stop stepping on my shoes in this huge basket, Pak Yin! 💢👟',
+          wang: 'Sorry, sorry! Backing up half an inch—can I still hold your hand though? 😅🤝',
+        },
+        {
+          leung: 'Why are your knees shaking, Pak Yin? You acted so fearless vaulting that fence earlier! 😂🎈',
+          wang: 'Not shaking—that is just high-altitude rhythm! Zero fear right here! 😎💦',
+        },
+        {
+          leung: 'Stop pointing and laughing at the bunnies down there—they will kick you again when we land! 😤🐰',
+          wang: 'Good point! Keeping a low profile up here so the plaza bunny gang stays calm! 😅🙏',
+        },
+        {
+          leung: 'I asked you to hold my handbag—do NOT balance it on the rim over the lake!! 💢👜',
+          wang: 'Hugging it tight to my chest! Protecting your handbag is mission number one! 🫡😅',
+        },
+        {
+          leung: 'Hey Pak Yin, stop blowing loud puffs pretending to be the flame burner—you scared me!! 😤🔥',
+          wang: 'Hahaha your startled face is too cute~ Okay, okay, I will behave! 😂🙏',
+        },
+        {
+          leung: 'My eyes were closed in that photo and you still called it great—when will your photo skills improve?! 💢📷',
+          wang: 'Because you look stunning even with your eyes closed! Okay, counting to three this time! 😅✨',
+        },
       ],
       fireworkSweetPairs: [
         {
@@ -5057,6 +5507,38 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           wang: 'Even the sky is bursting with hearts for us—I love you so much, Man Sim! ❤️🎆',
           leung: 'I love riding balloons and watching fireworks with you too, Pak Yin~ 🥰🎈✨',
+        },
+        {
+          wang: 'Look at that golden burst blooming right beside us—it is like the sky lit up just for you! 🎆🌟',
+          leung: 'So gorgeous, Pak Yin! Seeing fireworks this close up in mid-air feels like a dream! 😍✨',
+        },
+        {
+          wang: 'The firework glow on your face leaves me speechless—I adore you so much, sweetheart! 🎇💘',
+          leung: 'Always sweet-talking~ Still, tonight\'s fireworks plus you gets a ten out of ten! 🥰🎆',
+        },
+        {
+          wang: 'Every firework soaring into the night represents a piece of my heart for you, Man Sim! 🎆❤️',
+          leung: 'Smooth line—with dozens of bursts tonight, does that mean dozens of extra kisses too? 🤭💕',
+        },
+        {
+          wang: 'Quick, make a wish, sweetheart—wishes made under sky-high fireworks always come true! 🎇✨',
+          leung: 'You already know my wish~ Being this happy with you every single day, you silly guy! 🥰💖',
+        },
+        {
+          wang: 'You scold me plenty, sure—but seeing your face light up at these fireworks makes it all worth it! 🎆😊',
+          leung: 'Hmph~ I only nag because I care! Thank you for sharing such a beautiful show with me! 💕🎇',
+        },
+        {
+          wang: 'Watching fireworks up close from a hot air balloon—it feels like we are the only two people in the world! 🎈🎆',
+          leung: 'So romantic, hubby~ I am going to keep this moment in my heart forever! 🥹✨',
+        },
+        {
+          wang: 'Fireworks fade in a heartbeat, Man Sim, but I will always stay right beside you for the next show! 🎇💞',
+          leung: 'Did you dip your tongue in honey tonight? Hold my hand tight and do not let go, Pak Yin! 🥰🎆',
+        },
+        {
+          wang: 'Boom—the whole night sky turned rosy pink, matching my racing heart when I look at you! 🎆💓',
+          leung: 'So cheesy, Pak Yin! Though... my heart is fluttering just as fast right now~ 😊💖',
         },
       ],
       postFireworkLovePairs: [
@@ -5083,6 +5565,54 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           wang: 'Thank you for building this cozy Rabbit Kingdom with me—I love you so much! 👑💕',
           leung: 'I love you too, hubby~ I will treasure those fireworks in my heart forever! 🎆💖',
+        },
+        {
+          wang: 'Now that the sky is quiet again, all I hear is the breeze and our two heartbeats~ 🌙💓',
+          leung: 'So peaceful and safe... leaning on your shoulder in a hot air balloon feels like heaven! 🥰🎈',
+        },
+        {
+          wang: 'Are your hands chilly up here, sweetheart? Let me hold them tight and warm them up! 🤝🔥',
+          leung: 'Not cold at all when you hold them~ Your hands are so warm, hubby! 😊💕',
+        },
+        {
+          wang: 'The sparkle in your eyes during the fireworks outshone every single star in the sky! ✨😍',
+          leung: 'Did you secretly memorize a romance book tonight, Pak Yin? Because it is totally working~ 🤭💖',
+        },
+        {
+          wang: 'Even when we are old and gray, I will still bring you up in hot air balloons to see the view! 🎈👴👵',
+          leung: 'Just promise no more Dongguan-zai fence vaults by then—stay healthy and grow old with me! 🥰💕',
+        },
+        {
+          wang: 'Rabbit Kingdom has so many pretty spots, yet my favorite place will always be right beside you! 💖✨',
+          leung: 'Silly~ That spot next to me is reserved for you for life, Pak Yin! 😊💍',
+        },
+        {
+          wang: 'Tonight\'s moonlight, starlight, and fireworks are all witnesses to how much I love you! 🌙🎆',
+          leung: 'No wonder I feel extra happy tonight—it is because I have such a loving hubby! 🥹❤️',
+        },
+        {
+          wang: 'If I could freeze time right here, I would drift under the stars with you forever~ 🌌💕',
+          leung: 'No need to freeze time—we have so many more wonderful days waiting for us back on the ground! ✨🥰',
+        },
+        {
+          wang: 'Thank you for putting up with my goofy habits, Man Sim—I will spoil you even more from now on! 🙇‍♂️💖',
+          leung: 'Glad you know it~ Just show up on time and skip the mystery cooking and you are perfect! 😘✨',
+        },
+        {
+          wang: 'Looking down at all those warm lights, my favorite home will always be wherever you are! 🏡❤️',
+          leung: 'That melts my heart~ Home is only sweet because you are right there with me! 🥰💕',
+        },
+        {
+          wang: 'So, sweetheart, how many points does tonight\'s date earn? Did I pass the test? 😅💘',
+          leung: 'Even with that goofy fence vault earlier, the fireworks and sweet talk earn a full 100! 💯😘',
+        },
+        {
+          wang: 'Next balloon ride, I will plan even more surprises just to see that big smile of yours! 🎈🎁',
+          leung: 'No need to go overboard, silly—showing up on time and being with me is the best surprise! 💖✨',
+        },
+        {
+          wang: 'Man Sim, I am so lucky to have met you—I want to be your husband in this life and the next! 💍❤️',
+          leung: 'No going back on that promise, Pak Yin! I want to be your spoiled wife forever too! 🥹💕',
         },
       ],
       morningShopLines: [
@@ -5128,6 +5658,38 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           leung: 'Look, Pak Yin! The aurora is getting even brighter—let us make a wish together~ 🌟💚',
           wang: 'Easy wish: exploring Rabbit Kingdom together every single day! 🥰🌌',
+        },
+        {
+          leung: 'A hot air balloon ride followed by a warm bed under the aurora—this is pure paradise! 🛏️🌌',
+          wang: 'So glad you love it! Warm enough under the blanket? Let me tuck you in~ 🥰✨',
+        },
+        {
+          leung: 'Whoa, that green ribbon right above the dome is dancing like silk—do you see it, Pak Yin? 💚✨',
+          wang: 'I see it! Though even with the aurora up there, I keep sneaking glances at you every two seconds~ 😍🌌',
+        },
+        {
+          leung: 'Everything outside is so quiet and peaceful—just the two of us watching the aurora together~ ❄️💕',
+          wang: 'Our own secret cozy hideaway—we can come lie under the stars anytime you want! 🏡💖',
+        },
+        {
+          leung: 'Hey Pak Yin, do not start nodding off mid-sentence! We are not done watching the aurora! 😤🌌',
+          wang: 'Wide awake! I have enough energy to watch the Northern Lights with you until sunrise~ 👀✨',
+        },
+        {
+          leung: 'From balloon fireworks to aurora lights in a glass igloo—tonight feels like a sweet dream! 🎈🌌',
+          wang: 'Not a dream at all, sweetheart—every night with me is your own fairytale! 🥰💘',
+        },
+        {
+          leung: 'The violet glow across the glass dome is so dreamy~ Hold my hand while we watch, Pak Yin! 💜🤝',
+          wang: 'Holding tight! Not just tonight, but every aurora night forever! 💕🌌',
+        },
+        {
+          leung: 'Look at the stars twinkling behind the aurora—almost like little bunnies waving at us! 🌟🐰',
+          wang: 'Even the stars are jealous of how sweet we are together, Man Sim~ What a perfect night! ✨🥰',
+        },
+        {
+          leung: 'I do not even want to blink watching this aurora—thank you for building this glass igloo, hubby! 🥹💚',
+          wang: 'As long as it makes you smile, I would build ten glass igloos just for you! 💖🌌',
         },
       ],
       nightBoatPairs: [
@@ -5198,6 +5760,12 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Back on solid ground! Be late next time and I am riding without you, Pak Yin! 😤🎈',
         'Safe landing at last~ Do not rock the basket next time, got it?! 💢👋',
         'Okay, the view was lovely—I will forgive you half-way, Pak Yin! Hmph~ 🎈😊',
+        'Feels good to have solid ground under my feet! Do not scare me up in the air next time! 😤🎈',
+        'We landed~ Do NOT vault the fence on the way out, Pak Yin, use the gate like a normal person! 🙄🚧',
+        'Safe and sound, though the wind messed up my hair—help me fix it right now! 😤💨',
+        'Alright, you get a passing grade for today\'s balloon ride—just show up early next time! 🎈✨',
+        'Touchdown! You were so clumsy up there, Pak Yin—promise to behave on our next flight! 💢😂',
+        'Back on the ground~ That view was gorgeous, so I will grudgingly forgive you for being late! 😊🎈',
       ],
       disembarkKissPairs: [
         {
@@ -5211,6 +5779,56 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           leung: 'Come here, Pak Yin~ No scolding today—just a big kiss for spoiling me so much! 😘💖',
           wang: 'Hehe~ Best gift ever! I love you so much, Man Sim! 🥰❤️',
+        },
+        {
+          leung: 'That flight was so romantic, hubby—stealing a quick kiss while no bunnies are looking! 💋🤭',
+          wang: 'Even if the whole plaza of bunnies watched, getting a kiss from you is pure bliss! 😍💕',
+        },
+        {
+          leung: 'Close your eyes, Pak Yin~ Rewarding your 10/10 performance tonight with a sweet kiss! 😘🌟',
+          wang: 'Whoa, my heart is floating even higher than the hot air balloon just did!! 🥰🎈',
+        },
+        {
+          leung: 'Thanks for always making me smile, you silly guy—come over here for a kiss! 💋💖',
+          wang: 'Making my wife happy is my full-time job! I will remember this kiss all week! 😍❤️',
+        },
+        {
+          leung: 'First order of business after landing: a big kiss for my favorite husband! 😘✨',
+          wang: 'Love stamp received! Pak Yin is officially dizzy with happiness~ 🥰💘',
+        },
+        {
+          leung: 'Hmph~ I teased you earlier, sure, but tonight was super sweet—here is a kiss to make up for it! 💋💕',
+          wang: 'Roasted AND kissed by my wife? That is a double-scoop luxury treat! 😂❤️',
+        },
+        {
+          leung: 'Stand still, Pak Yin~ Presenting tonight\'s Best Husband Award: one big kiss! 😘🏆',
+          wang: 'Thank you, Judge Man Sim! I promise to keep earning top marks every day! 🥰💖',
+        },
+      ],
+      walkToIglooPairs: [
+        {
+          wang: 'Hold my hand~ Let us stroll out to the Glass Igloo and watch the Northern Lights! 💑🌌',
+          leung: 'Okay hubby~ Walking hand in hand with you to the Glass Igloo is so cozy! 🥰✨',
+        },
+        {
+          wang: 'The balloon ride was just act one! Let us walk hand in hand back to the Glass Igloo for the aurora~ 🤝🌙',
+          leung: 'Ooh, Northern Lights next?! Walking through the night holding your hand feels so warm! 💕🌌',
+        },
+        {
+          wang: 'Take it slow, sweetheart—the moonlight is lovely for a hand-in-hand stroll to the Glass Igloo~ 🌙💑',
+          leung: 'Mm~ Walking to the igloo with you in the evening breeze makes the whole night magical! 🥰✨',
+        },
+        {
+          wang: 'You teased me for vaulting in earlier, so I am politely walking you out the front gate to the igloo! 😅🚪',
+          leung: 'Smart move, Pak Yin! Walking properly hand in hand to see the aurora is much better~ 🤭💕',
+        },
+        {
+          wang: 'The cozy bed in the Glass Igloo is all ready—let us stroll over and lie back under the aurora! 🛏️🌌',
+          leung: 'Cannot wait~ Hot air balloon plus Aurora Igloo—tonight\'s date itinerary is perfection! 😍✨',
+        },
+        {
+          wang: 'Do not let go, Man Sim—I am holding your hand all the way from the balloon field to the Glass Igloo! 🤝💖',
+          leung: 'Not letting go for a second~ Holding your hand forever, Pak Yin! 🥰🌌',
         },
       ],
       wangFarewellLines: [

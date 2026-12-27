@@ -20,6 +20,14 @@ import {
   normalizeFounderLine,
   type FounderDialogueScript,
 } from '../i18n/founderWangDialogues';
+import {
+  FOUNDER_LEUNG_DIALOGUES,
+  getFounderLeungDialoguePoolInfo,
+  getFounderLeungDialogueScript,
+  normalizeFounderLeungLine,
+  type FounderLeungDialogueScript,
+  type FounderLeungReaction,
+} from '../i18n/founderLeungDialogues';
 
 function shuffleArrayInPlace<T>(arr: T[]): T[] {
   for (let i = arr.length - 1; i > 0; i--) {
@@ -29,7 +37,7 @@ function shuffleArrayInPlace<T>(arr: T[]): T[] {
   return arr;
 }
 
-type DialogueMode = 'standard' | 'chiefOffice' | 'founderWang';
+type DialogueMode = 'standard' | 'chiefOffice' | 'founderWang' | 'founderLeung';
 type DialoguePhase = 'opening' | 'choices' | 'reply' | 'followUpChoices' | 'followUpReply' | 'done';
 
 export interface DialogueBoxCallbacks {
@@ -41,6 +49,9 @@ export interface DialogueBoxCallbacks {
   onFounderReact?: (kicked: boolean) => void;
   onFounderLineShown?: (text: string) => void;
   onFounderClose?: (farewellCloud?: string) => void;
+  onFounderLeungReact?: (reaction: FounderLeungReaction) => void;
+  onFounderLeungLineShown?: (text: string) => void;
+  onFounderLeungClose?: (farewellCloud?: string) => void;
 }
 
 export class DialogueBox {
@@ -60,6 +71,7 @@ export class DialogueBox {
   private npc: RabbitActor | null = null;
   private script: DialogueScript | null = null;
   private founderScript: FounderDialogueScript | null = null;
+  private founderLeungScript: FounderLeungDialogueScript | null = null;
   private currentChatIndex = 0;
   private currentOpeningIndex = 0;
   private isNight = false;
@@ -123,11 +135,18 @@ export class DialogueBox {
   }
 
   public isOpen(): boolean {
-    return this.player !== null && (this.npc !== null || this.mode === 'founderWang');
+    return (
+      this.player !== null &&
+      (this.npc !== null || this.mode === 'founderWang' || this.mode === 'founderLeung')
+    );
   }
 
   public isTalkingToFounder(): boolean {
     return this.player !== null && this.mode === 'founderWang';
+  }
+
+  public isTalkingToFounderLeung(): boolean {
+    return this.player !== null && this.mode === 'founderLeung';
   }
 
   public getNpc(): RabbitActor | null {
@@ -191,6 +210,7 @@ export class DialogueBox {
     this.player = player;
     this.npc = npc;
     this.founderScript = null;
+    this.founderLeungScript = null;
     this.isNight = isNight;
     const key = `${isNight ? 'night:' : ''}${player.doll.config.id}:${npc.doll.config.id}`;
     this.currentChatIndex = this.pickNextChatIndex(key);
@@ -246,6 +266,7 @@ export class DialogueBox {
     this.player = player;
     this.npc = null;
     this.script = null;
+    this.founderLeungScript = null;
     this.isNight = isNight;
     const key = `founder:${isNight ? 'night:' : ''}${player.doll.config.id}`;
     this.currentChatIndex = this.pickNextFounderChatIndex(key);
@@ -254,6 +275,82 @@ export class DialogueBox {
     this.syncGiftBtnVisibility();
     this.rootEl.classList.remove('hidden');
     this.callbacks.onFounderReact?.(false);
+  }
+
+  private pickNextFounderLeungChatIndex(key: string): number {
+    if (!this.player) return 0;
+    const { total, hasPersonalSpecial } = getFounderLeungDialoguePoolInfo(
+      getLocale(),
+      this.player.doll.config.id,
+      this.isNight
+    );
+    if (total <= 1) return 0;
+
+    let queue = this.chatQueues.get(key);
+    if (!queue || queue.length === 0) {
+      const isFirstTime = !this.lastChatIndex.has(key);
+      if (isFirstTime && hasPersonalSpecial) {
+        const rest = Array.from({ length: total - 1 }, (_, i) => i + 1);
+        shuffleArrayInPlace(rest);
+        queue = [0, ...rest];
+      } else {
+        queue = Array.from({ length: total }, (_, i) => i);
+        shuffleArrayInPlace(queue);
+        const prev = this.lastChatIndex.get(key);
+        if (prev !== undefined && queue[0] === prev) {
+          const swapIdx = 1 + Math.floor(Math.random() * (total - 1));
+          [queue[0], queue[swapIdx]] = [queue[swapIdx], queue[0]];
+        }
+      }
+      this.chatQueues.set(key, queue);
+    }
+
+    const next = queue.shift()!;
+    this.lastChatIndex.set(key, next);
+    return next;
+  }
+
+  public startFounderLeungChat(player: RabbitActor, isNight = false): void {
+    this.mode = 'founderLeung';
+    this.player = player;
+    this.npc = null;
+    this.script = null;
+    this.founderScript = null;
+    this.isNight = isNight;
+    const key = `founderLeung:${isNight ? 'night:' : ''}${player.doll.config.id}`;
+    this.currentChatIndex = this.pickNextFounderLeungChatIndex(key);
+
+    this.loadFounderLeungScript(this.currentChatIndex);
+    this.syncGiftBtnVisibility();
+    this.rootEl.classList.remove('hidden');
+    this.callbacks.onFounderLeungReact?.('happy');
+  }
+
+  private loadFounderLeungScript(chatIndex: number): void {
+    if (!this.player) return;
+    const locale = getLocale();
+    const { script, isPersonalSpecial } = getFounderLeungDialogueScript(
+      locale,
+      this.player.doll.config.id,
+      chatIndex,
+      this.isNight
+    );
+    const openings = getScriptOpenings(script);
+    const scriptKey = `founderLeung:${this.isNight ? 'night:' : ''}${this.player.doll.config.id}:${chatIndex}`;
+    this.currentOpeningIndex = this.pickNextOpeningIndex(scriptKey, openings.length);
+
+    this.founderLeungScript = script;
+    this.phase = 'opening';
+    this.selectedChoiceIndex = -1;
+    this.lines = openings[this.currentOpeningIndex].map(normalizeFounderLeungLine);
+    this.lineIndex = 0;
+
+    const pack = FOUNDER_LEUNG_DIALOGUES[locale];
+    this.pairBadgeEl.textContent = isPersonalSpecial ? pack.pairBadge : pack.badge;
+    this.pairBadgeEl.classList.remove('hidden');
+    this.closeBtn.title = t().talk.escHint;
+
+    this.showCurrentLine();
   }
 
   private loadFounderScript(chatIndex: number): void {
@@ -363,7 +460,7 @@ export class DialogueBox {
 
   private showCurrentLine(): void {
     if (!this.player) return;
-    if (this.mode !== 'founderWang' && !this.npc) return;
+    if (this.mode !== 'founderWang' && this.mode !== 'founderLeung' && !this.npc) return;
     const line = this.lines[this.lineIndex];
     if (!line) return;
 
@@ -372,6 +469,11 @@ export class DialogueBox {
       this.speakerNameEl.textContent = tr.founderPatrol.founderName;
       this.swatchEl.style.background = '#f5c71a';
       this.swatchEl.style.setProperty('--shirt-color', '#22262e');
+      this.cardEl.classList.remove('player-speaking');
+    } else if (this.mode === 'founderLeung' && line.speaker !== 'player') {
+      this.speakerNameEl.textContent = tr.founderLeung.name;
+      this.swatchEl.style.background = '#f5f1ec';
+      this.swatchEl.style.setProperty('--shirt-color', '#c8a97e');
       this.cardEl.classList.remove('player-speaking');
     } else {
       const speakerActor = line.speaker === 'player' ? this.player : this.npc!;
@@ -395,6 +497,8 @@ export class DialogueBox {
 
     if (this.mode === 'founderWang' && line.speaker !== 'player') {
       this.callbacks.onFounderLineShown?.(line.text);
+    } else if (this.mode === 'founderLeung' && line.speaker !== 'player') {
+      this.callbacks.onFounderLeungLineShown?.(line.text);
     } else {
       const speakerActor = line.speaker === 'player' ? this.player : this.npc!;
       this.callbacks.onLineShown?.(speakerActor, line.text);
@@ -406,7 +510,12 @@ export class DialogueBox {
       this.showOfficeMainChoices();
       return;
     }
-    const choices = this.mode === 'founderWang' ? this.founderScript?.choices : this.script?.choices;
+    const choices =
+      this.mode === 'founderWang'
+        ? this.founderScript?.choices
+        : this.mode === 'founderLeung'
+          ? this.founderLeungScript?.choices
+          : this.script?.choices;
     if (!choices) return;
     this.phase = 'choices';
     this.hintEl.classList.add('hidden');
@@ -617,6 +726,22 @@ export class DialogueBox {
       return;
     }
 
+    if (this.mode === 'founderLeung') {
+      if (!this.founderLeungScript) return;
+      const choice = this.founderLeungScript.choices[choiceIndex];
+      if (!choice) return;
+      this.selectedChoiceIndex = choiceIndex;
+      this.phase = 'reply';
+      this.lines = choice.reply.map(normalizeFounderLeungLine);
+      this.lineIndex = 0;
+      if (this.player) {
+        this.callbacks.onChoicePicked?.(this.player, choice.label);
+      }
+      this.callbacks.onFounderLeungReact?.(choice.reaction ?? 'happy');
+      this.showCurrentLine();
+      return;
+    }
+
     if (!this.script || !this.npc) return;
     const choice = this.script.choices[choiceIndex];
     if (!choice) return;
@@ -639,6 +764,14 @@ export class DialogueBox {
       this.currentChatIndex = this.pickNextFounderChatIndex(key);
       this.loadFounderScript(this.currentChatIndex);
       this.callbacks.onFounderReact?.(false);
+      return;
+    }
+    if (this.mode === 'founderLeung') {
+      if (!this.player) return;
+      const key = `founderLeung:${this.isNight ? 'night:' : ''}${this.player.doll.config.id}`;
+      this.currentChatIndex = this.pickNextFounderLeungChatIndex(key);
+      this.loadFounderLeungScript(this.currentChatIndex);
+      this.callbacks.onFounderLeungReact?.('happy');
       return;
     }
     if (!this.player || !this.npc) return;
@@ -676,7 +809,9 @@ export class DialogueBox {
       const hasChoices =
         this.mode === 'founderWang'
           ? Boolean(this.founderScript && this.founderScript.choices.length > 0)
-          : Boolean(this.script && this.script.choices.length > 0);
+          : this.mode === 'founderLeung'
+            ? Boolean(this.founderLeungScript && this.founderLeungScript.choices.length > 0)
+            : Boolean(this.script && this.script.choices.length > 0);
       if (hasChoices) {
         this.showChoices();
       } else {
@@ -712,7 +847,9 @@ export class DialogueBox {
       const hasChoices =
         this.mode === 'founderWang'
           ? Boolean(this.founderScript && this.founderScript.choices.length > 0)
-          : Boolean(this.script && this.script.choices.length > 0);
+          : this.mode === 'founderLeung'
+            ? Boolean(this.founderLeungScript && this.founderLeungScript.choices.length > 0)
+            : Boolean(this.script && this.script.choices.length > 0);
       if (this.phase === 'opening' && hasChoices) {
         this.showChoices();
       } else if (this.phase === 'reply') {
@@ -742,6 +879,10 @@ export class DialogueBox {
     if (!this.isOpen() || !this.player) return;
     if (this.mode === 'founderWang') {
       this.refreshFounderLocale();
+      return;
+    }
+    if (this.mode === 'founderLeung') {
+      this.refreshFounderLeungLocale();
       return;
     }
     if (!this.npc) return;
@@ -910,6 +1051,57 @@ export class DialogueBox {
     }
   }
 
+  private refreshFounderLeungLocale(): void {
+    if (!this.player) return;
+    const locale = getLocale();
+    const { script, isPersonalSpecial } = getFounderLeungDialogueScript(
+      locale,
+      this.player.doll.config.id,
+      this.currentChatIndex,
+      this.isNight
+    );
+    this.founderLeungScript = script;
+    const pack = FOUNDER_LEUNG_DIALOGUES[locale];
+    this.pairBadgeEl.textContent = isPersonalSpecial ? pack.pairBadge : pack.badge;
+    this.pairBadgeEl.classList.remove('hidden');
+    this.closeBtn.title = t().talk.escHint;
+
+    const applyCurLine = (rawLines: Array<string | DialogueLine>) => {
+      this.lines = rawLines.map(normalizeFounderLeungLine);
+      this.lineIndex = Math.min(this.lineIndex, Math.max(0, this.lines.length - 1));
+      const cur = this.lines[this.lineIndex];
+      if (cur && this.player) {
+        this.fullText = cur.text;
+        this.revealedChars = this.fullText.length;
+        this.textEl.textContent = this.fullText;
+        this.speakerNameEl.textContent =
+          cur.speaker === 'player'
+            ? (t().rabbitNames[this.player.doll.config.id] ?? this.player.doll.config.name)
+            : t().founderLeung.name;
+      }
+    };
+
+    if (this.phase === 'opening' || this.phase === 'choices') {
+      const openings = getScriptOpenings(script);
+      applyCurLine(openings[this.currentOpeningIndex % openings.length] ?? script.opening);
+      if (this.phase === 'choices') {
+        this.showChoices();
+      } else {
+        this.hintEl.textContent = t().talk.nextHint;
+      }
+    } else {
+      const choice = script.choices[this.selectedChoiceIndex];
+      if (choice) {
+        applyCurLine(choice.reply);
+      }
+      if (this.phase === 'done') {
+        this.showEndOptions();
+      } else {
+        this.hintEl.textContent = t().talk.nextHint;
+      }
+    }
+  }
+
   public close(suppressFarewell = false): void {
     if (!this.isOpen()) return;
     if (this.mode === 'founderWang') {
@@ -919,11 +1111,27 @@ export class DialogueBox {
       this.npc = null;
       this.script = null;
       this.founderScript = null;
+      this.founderLeungScript = null;
       this.lines = [];
       this.rootEl.classList.add('hidden');
       this.choicesEl.innerHTML = '';
       this.syncGiftBtnVisibility();
       this.callbacks.onFounderClose?.(farewell);
+      return;
+    }
+    if (this.mode === 'founderLeung') {
+      const farewell = suppressFarewell ? undefined : this.founderLeungScript?.farewellCloud;
+      this.mode = 'standard';
+      this.player = null;
+      this.npc = null;
+      this.script = null;
+      this.founderScript = null;
+      this.founderLeungScript = null;
+      this.lines = [];
+      this.rootEl.classList.add('hidden');
+      this.choicesEl.innerHTML = '';
+      this.syncGiftBtnVisibility();
+      this.callbacks.onFounderLeungClose?.(farewell);
       return;
     }
     const finishedNpc = this.npc!;

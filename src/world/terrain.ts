@@ -140,6 +140,7 @@ interface RiverSegFast {
   invLenSq: number;
   hwA: number;
   hwDiff: number;
+  hwMax: number;
 }
 
 const RIVER_COARSE_SAMPLES = buildRiverSamples(22);
@@ -159,6 +160,7 @@ const RIVER_FAST_SEGS: readonly RiverSegFast[] = (() => {
       invLenSq: lenSq > 0 ? 1 / lenSq : 0,
       hwA: a.halfWidth,
       hwDiff: b.halfWidth - a.halfWidth,
+      hwMax: Math.max(a.halfWidth, b.halfWidth),
     });
   }
   return segs;
@@ -254,7 +256,12 @@ export function getRiverSignedDistance(x: number, z: number): number {
     else if (frac > 1) frac = 1;
     const dx = wx - frac * s.vx;
     const dz = wz - frac * s.vz;
-    const signed = Math.sqrt(dx * dx + dz * dz) - (s.hwA + frac * s.hwDiff);
+    const dSq = dx * dx + dz * dz;
+    if (bestSigned < Infinity) {
+      const limit = bestSigned + s.hwMax;
+      if (limit > 0 && dSq >= limit * limit) continue;
+    }
+    const signed = Math.sqrt(dSq) - (s.hwA + frac * s.hwDiff);
     if (signed < bestSigned) bestSigned = signed;
   }
   return bestSigned;
@@ -712,7 +719,7 @@ const SCENIC_EAST_PATH_SEGS: readonly ScenicPathSegFast[] = (() => {
         'centripetal',
         0.5
       );
-      const steps = Math.max(12, branch.length * 5);
+      const steps = Math.max(8, branch.length * 2);
       const p = new THREE.Vector3();
       for (let i = 0; i <= steps; i++) {
         curve.getPoint(i / steps, p);

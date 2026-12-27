@@ -242,7 +242,8 @@ const BALLOON_MIN_XZ_SEP = 18.0;
 
 /**
  * Fixed scenic flight route for all hot air balloons:
- * 1. Depart the Hot Air Balloon Field (SE) heading West behind the Ferris Wheel (South side, z ≈ 63)
+ * 1. Depart the Hot Air Balloon Field (SE) heading further South-West behind the Ferris Wheel (z ≈ 72.5)
+ *    so riders get a wide, unobstructed view of the whole Ferris wheel & rabbits to wave at!
  * 2. Emerge cleanly from the West side of the Ferris Wheel (between the wheel and Building 256)
  * 3. Merge onto Rabbit Kingdom's Ring Road and circle clockwise (SW -> W -> N -> E -> SE)
  * 4. Peel off SE from the Ring Road and return to the Hot Air Balloon Field to land!
@@ -250,12 +251,12 @@ const BALLOON_MIN_XZ_SEP = 18.0;
 const SCENIC_ROUTE_CURVE: THREE.CatmullRomCurve3 = (() => {
   const pts: THREE.Vector3[] = [
     new THREE.Vector3(BALLOON_FIELD_CENTER.x, 0, BALLOON_FIELD_CENTER.z),
-    new THREE.Vector3(52.0, 0, 64.0),
-    new THREE.Vector3(36.0, 0, 63.2),
-    new THREE.Vector3(LONDON_EYE_CENTER.x, 0, 62.8),
-    new THREE.Vector3(4.0, 0, 62.0),
-    new THREE.Vector3(-6.5, 0, 58.0),
-    new THREE.Vector3(-8.5, 0, 50.5),
+    new THREE.Vector3(54.0, 0, 68.5),
+    new THREE.Vector3(38.0, 0, 72.0),
+    new THREE.Vector3(LONDON_EYE_CENTER.x, 0, 72.5),
+    new THREE.Vector3(3.0, 0, 70.5),
+    new THREE.Vector3(-8.0, 0, 63.5),
+    new THREE.Vector3(-9.5, 0, 52.0),
   ];
 
   // Circle clockwise along Rabbit Kingdom's outer Ring Road (SW -> W -> N -> E -> SE)
@@ -532,6 +533,25 @@ function createFieldSignTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function createBasketFloorGlowTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+    grad.addColorStop(0, 'rgba(255, 240, 206, 0.92)');
+    grad.addColorStop(0.55, 'rgba(255, 224, 168, 0.48)');
+    grad.addColorStop(0.85, 'rgba(255, 214, 148, 0.24)');
+    grad.addColorStop(1, 'rgba(255, 210, 140, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /**
  * Builds the scenic, rideable Hot Air Balloon Field diagonally behind (SE of) the London Eye Ferris Wheel.
  * Optimized for mobile & desktop:
@@ -594,6 +614,26 @@ export function buildHotAirBalloonField(
     emissive: '#ffcf70',
     emissiveIntensity: 0.16,
     roughness: 0.3,
+  });
+  const basketFloorLightMat = new THREE.MeshStandardMaterial({
+    color: '#fff6e6',
+    emissive: '#ffdf9e',
+    emissiveIntensity: 0.14,
+    roughness: 0.24,
+  });
+  const basketLightBezelMat = new THREE.MeshStandardMaterial({
+    color: '#b8945e',
+    roughness: 0.4,
+    metalness: 0.55,
+  });
+  const basketFloorGlowMat = new THREE.MeshBasicMaterial({
+    map: createBasketFloorGlowTexture(),
+    color: '#ffe4b5',
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
   });
   const windsockRedMat = new THREE.MeshStandardMaterial({
     color: '#f26b5e',
@@ -771,6 +811,47 @@ export function buildHotAirBalloonField(
   basketRimZGeo.dispose();
   sandbagGeo.dispose();
 
+  // Warm recessed basket bottom lights (inner floor-edge LED strips + 4 corner uplight discs + center diffuser ring)
+  const floorStripXGeo = new THREE.BoxGeometry(2.68, 0.055, 0.065);
+  const floorStripZGeo = new THREE.BoxGeometry(0.065, 0.055, 2.68);
+  const cornerLensGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.03, 12);
+  const cornerBezelGeo = new THREE.CylinderGeometry(0.19, 0.2, 0.024, 12);
+  const centerDiffuserGeo = new THREE.TorusGeometry(0.42, 0.032, 6, 20);
+  centerDiffuserGeo.rotateX(Math.PI / 2);
+
+  const floorLightCorners: Array<[number, number]> = [
+    [-1.14, -1.14],
+    [1.14, -1.14],
+    [-1.14, 1.14],
+    [1.14, 1.14],
+  ];
+  const mergedBasketFloorLightGeo = mergeParts([
+    { geo: floorStripXGeo, mat4: makeTransform(0, 0.19, -1.36) },
+    { geo: floorStripXGeo, mat4: makeTransform(0, 0.19, 1.36) },
+    { geo: floorStripZGeo, mat4: makeTransform(-1.36, 0.19, 0) },
+    { geo: floorStripZGeo, mat4: makeTransform(1.36, 0.19, 0) },
+    ...floorLightCorners.map(([fx, fz]) => ({
+      geo: cornerLensGeo,
+      mat4: makeTransform(fx, 0.176, fz),
+    })),
+    { geo: centerDiffuserGeo, mat4: makeTransform(0, 0.175, 0) },
+  ]);
+  const mergedBasketLightBezelGeo = mergeParts(
+    floorLightCorners.map(([fx, fz]) => ({
+      geo: cornerBezelGeo,
+      mat4: makeTransform(fx, 0.172, fz),
+    }))
+  );
+  const basketFloorGlowGeo = new THREE.CircleGeometry(1.38, 24);
+  basketFloorGlowGeo.rotateX(-Math.PI / 2);
+  basketFloorGlowGeo.translate(0, 0.178, 0);
+
+  floorStripXGeo.dispose();
+  floorStripZGeo.dispose();
+  cornerLensGeo.dispose();
+  cornerBezelGeo.dispose();
+  centerDiffuserGeo.dispose();
+
   // Rigging ropes + overhead burner assembly merged into 1 geometry (high clearance for Giant B's ears,
   // with ropes anchored cleanly into the envelope throat rim & struts supporting the burner ring!)
   const rigParts: Array<{ geo: THREE.BufferGeometry; mat4: THREE.Matrix4 }> = [];
@@ -833,8 +914,8 @@ export function buildHotAirBalloonField(
     innerFlame: THREE.Mesh;
     outerFlameMat: THREE.MeshStandardMaterial;
     innerFlameMat: THREE.MeshStandardMaterial;
-    nightLight: THREE.PointLight;
     nightGlowMesh: THREE.Mesh;
+    floorGlowMesh: THREE.Mesh;
     altitude: number;
     offsetX: number;
     offsetZ: number;
@@ -900,6 +981,12 @@ export function buildHotAirBalloonField(
     const basketMesh = new THREE.Mesh(mergedBasketGeo, wickerMat);
     balloonGroup.add(basketMesh);
 
+    const basketFloorLightMesh = new THREE.Mesh(mergedBasketFloorLightGeo, basketFloorLightMat);
+    const basketLightBezelMesh = new THREE.Mesh(mergedBasketLightBezelGeo, basketLightBezelMat);
+    const floorGlowMesh = new THREE.Mesh(basketFloorGlowGeo, basketFloorGlowMat);
+    floorGlowMesh.visible = false;
+    balloonGroup.add(basketFloorLightMesh, basketLightBezelMesh, floorGlowMesh);
+
     const rigMesh = new THREE.Mesh(mergedRigGeo, ropeMetalMat);
     balloonGroup.add(rigMesh);
 
@@ -921,24 +1008,19 @@ export function buildHotAirBalloonField(
     innerFlame.position.set(0, 3.95, 0);
     balloonGroup.add(outerFlame, innerFlame);
 
-    // Bright warm night lantern glow & PointLight illuminating the basket and envelope at night
+    // Bright warm night lantern glow (pure emissive/additive mesh — zero dynamic PointLights!)
     const nightGlowMat = new THREE.MeshBasicMaterial({
       color: '#ffd98e',
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.56,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
     });
-    const nightGlowMesh = new THREE.Mesh(new THREE.SphereGeometry(0.58, 10, 8), nightGlowMat);
+    const nightGlowMesh = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), nightGlowMat);
     nightGlowMesh.position.set(0, 3.55, 0);
     nightGlowMesh.visible = false;
     balloonGroup.add(nightGlowMesh);
-
-    const nightLight = new THREE.PointLight('#ffd28a', 0, 22, 1.3);
-    nightLight.position.set(0, 3.35, 0);
-    nightLight.visible = false;
-    balloonGroup.add(nightLight);
 
     // 5 spacious viewing spots inside the 3.1m wicker basket (4 corners + center, zero clipping even for Giant B!)
     const seatSpecs: Array<[number, number, number]> = [
@@ -982,8 +1064,8 @@ export function buildHotAirBalloonField(
       innerFlame,
       outerFlameMat,
       innerFlameMat,
-      nightLight,
       nightGlowMesh,
+      floorGlowMesh,
       altitude: layout.initialAlt,
       offsetX: initOffsetX,
       offsetZ: initOffsetZ,
@@ -1059,6 +1141,25 @@ export function buildHotAirBalloonField(
     runtimes.push(rt);
   }
 
+  // Ultra-lightweight 2-point diagonal bottom beauty light placed ONLY on the single highest-priority
+  // occupied balloon at dusk/night (at most 2 PointLights total in the entire scene!).
+  const BASKET_LIGHT_OFFSETS: readonly [number, number, number][] = [
+    [-1.05, 0.88, -1.05],
+    [1.05, 0.88, 1.05],
+  ];
+  const makeBasketLight = () => {
+    const l = new THREE.PointLight('#ffebd0', 0, 6.4, 1.15);
+    l.userData.dynamicMatrix = true;
+    l.visible = false;
+    return l;
+  };
+  const basketFillLights: [THREE.PointLight, THREE.PointLight] = [
+    makeBasketLight(),
+    makeBasketLight(),
+  ];
+  root.add(basketFillLights[0], basketFillLights[1]);
+  const tmpBasketLightPos = new THREE.Vector3();
+
   freezeStaticMatrices(root);
 
   const balloons: readonly HotAirBalloon[] = runtimes.map((rt) => rt.controller);
@@ -1117,6 +1218,8 @@ export function buildHotAirBalloonField(
     update: (dt: number, elapsed: number, lampFactor: number) => {
       const lf = THREE.MathUtils.clamp(lampFactor, 0, 1);
       lanternBulbMat.emissiveIntensity = 0.14 + lf * 1.25;
+      basketFloorLightMat.emissiveIntensity = 0.14 + lf * 1.45;
+      basketFloorGlowMat.opacity = lf * 0.46;
 
       // Gentle breeze on the windsock
       windsockPivot.rotation.y = -0.35 + Math.sin(elapsed * 1.6) * 0.16;
@@ -1323,14 +1426,14 @@ export function buildHotAirBalloonField(
 
           // Hold gently at lower altitude if yielding to a front balloon that just took off
           const waitingForFront = ascentThrottle < 0.5 && rt.altitude >= 11.5;
-          const ascendSpeed = waitingForFront ? 0.18 : 2.9 * ascentThrottle;
+          const ascendSpeed = waitingForFront ? 0.14 : 1.55 * ascentThrottle;
           rt.altitude = Math.min(layout.cruiseAlt, rt.altitude + ascendSpeed * dt);
           targetBurner = waitingForFront ? 0.42 : 0.45 + 0.55 * ascentThrottle;
 
-          // Once safely above rooftops & field fence, begin gliding along the scenic route behind the Ferris wheel!
-          if (rt.altitude > 9.0) {
-            const ramp = THREE.MathUtils.clamp((rt.altitude - 9.0) / 7.0, 0, 1);
-            const effSpeed = rt.cruiseSpeed * ramp * rt.yieldFactor;
+          // Once safely above rooftops & field fence, begin gliding gently behind the Ferris wheel so riders can admire it longer!
+          if (rt.altitude > 10.5) {
+            const ramp = THREE.MathUtils.clamp((rt.altitude - 10.5) / 9.0, 0, 1);
+            const effSpeed = rt.cruiseSpeed * 0.58 * ramp * rt.yieldFactor;
             rt.routeDist = Math.min(SCENIC_ROUTE_LENGTH, rt.routeDist + effSpeed * dt);
             const lookTarget = sampleScenicRouteXZ(
               Math.min(SCENIC_ROUTE_LENGTH, rt.routeDist + 10.0)
@@ -1359,7 +1462,12 @@ export function buildHotAirBalloonField(
           const { routeThrottle } = computeTrafficThrottle();
           rt.yieldFactor += (routeThrottle - rt.yieldFactor) * (1 - Math.exp(-3.2 * dt));
 
-          const effSpeed = rt.cruiseSpeed * rt.yieldFactor;
+          // Gently cruise slower while passing behind the Ferris wheel so riders have plenty of time to wave & admire it!
+          const ferrisPassFactor =
+            rt.routeDist < 84.0
+              ? THREE.MathUtils.lerp(0.62, 1.0, THREE.MathUtils.smoothstep(rt.routeDist, 60.0, 84.0))
+              : 1.0;
+          const effSpeed = rt.cruiseSpeed * ferrisPassFactor * rt.yieldFactor;
           rt.routeDist += effSpeed * dt;
 
           // Check if we completed the full Ring Road loop back to the Hot Air Balloon Field
@@ -1465,18 +1573,15 @@ export function buildHotAirBalloonField(
           rt.innerFlameMat.emissiveIntensity = 1.2 + flameStrength * 1.6;
         }
 
-        // Bright warm night lantern effect on the balloon envelope & basket light
+        // Bright warm night lantern effect on the balloon envelope & basket glow (no PointLight!)
         rt.envelopeMat.emissiveIntensity =
-          0.03 + lf * (0.68 + flameStrength * 0.52) + flameStrength * 0.1;
+          0.03 + lf * (0.76 + flameStrength * 0.56) + flameStrength * 0.12;
         const nightOn = lf > 0.04;
-        rt.nightLight.visible = nightOn;
         rt.nightGlowMesh.visible = nightOn;
+        rt.floorGlowMesh.visible = nightOn;
         if (nightOn) {
-          rt.nightLight.intensity = lf * (4.4 + flameStrength * 2.4);
-          const glowScale = 0.85 + lf * (0.55 + flameStrength * 0.48);
+          const glowScale = 0.9 + lf * (0.62 + flameStrength * 0.5);
           rt.nightGlowMesh.scale.setScalar(glowScale);
-        } else {
-          rt.nightLight.intensity = 0;
         }
 
         // Apply world-wandering offset + gentle wind sway + subtle velocity banking
@@ -1522,6 +1627,44 @@ export function buildHotAirBalloonField(
         rt.group.rotation.z =
           (Math.cos(elapsed * 0.65 + ph) * 0.028 - THREE.MathUtils.clamp(rt.velX * 0.008, -0.05, 0.05)) *
           altRatio;
+      }
+
+      // Position the lightweight 2-point diagonal bottom beauty light on the single highest-priority
+      // occupied balloon at dusk/night (player first, then couple, then most riders).
+      let primaryLitBalloon: BalloonRuntime | null = null;
+      let bestPriority = -1;
+      if (lf > 0.04) {
+        for (let i = 0; i < runtimes.length; i++) {
+          const rt = runtimes[i];
+          if (rt.riderCount <= 0) continue;
+          const priority =
+            (rt.hasPlayer ? 1000 : 0) +
+            (rt.centerFocusSideYaw !== null ? 100 : 0) +
+            rt.riderCount;
+          if (priority > bestPriority) {
+            bestPriority = priority;
+            primaryLitBalloon = rt;
+          }
+        }
+      }
+      if (primaryLitBalloon) {
+        const shimmer = 0.96 + 0.04 * Math.sin(elapsed * 2.2 + primaryLitBalloon.layout.phaseOffset);
+        const intensity = lf * 9.5 * shimmer;
+        for (let k = 0; k < 2; k++) {
+          const [lx, ly, lz] = BASKET_LIGHT_OFFSETS[k];
+          tmpBasketLightPos
+            .set(lx, ly, lz)
+            .applyQuaternion(primaryLitBalloon.group.quaternion)
+            .add(primaryLitBalloon.group.position);
+          basketFillLights[k].position.copy(tmpBasketLightPos);
+          basketFillLights[k].intensity = intensity;
+          basketFillLights[k].visible = true;
+        }
+      } else {
+        for (let k = 0; k < 2; k++) {
+          basketFillLights[k].intensity = 0;
+          basketFillLights[k].visible = false;
+        }
       }
     },
   };

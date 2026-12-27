@@ -16,7 +16,13 @@ import {
   type RabbitActor,
 } from './rabbitFamily';
 
-export type BalloonFireworkPhase = 'idle' | 'walking' | 'preparing' | 'launching' | 'celebrating';
+export type BalloonFireworkPhase =
+  | 'idle'
+  | 'walking'
+  | 'throwing'
+  | 'preparing'
+  | 'launching'
+  | 'celebrating';
 
 export interface BalloonFireworkUpdateContext {
   isNight: boolean;
@@ -40,7 +46,16 @@ interface FireworkRocket {
   burstAlt: number;
   trailTimer: number;
   palette: readonly [number, number, number];
-  pattern: 'chrysanthemum' | 'ring' | 'willow' | 'rainbow' | 'heart' | 'iLoveU';
+  pattern:
+    | 'chrysanthemum'
+    | 'ring'
+    | 'willow'
+    | 'rainbow'
+    | 'heart'
+    | 'bunny'
+    | 'money'
+    | 'zzz'
+    | 'iLoveU';
 }
 
 interface FireworkSpark {
@@ -54,6 +69,7 @@ interface FireworkSpark {
   drag: number;
   twinklePhase: number;
   color: THREE.Color;
+  holdPlateau: boolean;
 }
 
 interface BurstFlash {
@@ -83,7 +99,7 @@ const MIN_BALLOON_ALT = 7.5;
 const EXCLUDED_LAUNCHER_IDS = new Set(['groom', 'bride', 'noel', 'chloe']);
 
 const MAX_ROCKETS = 18;
-const MAX_SPARKS = 1200;
+const MAX_SPARKS = 1800;
 const MAX_FLASHES = 28;
 const PREP_DURATION = 3.9;
 
@@ -99,11 +115,16 @@ const FIREWORK_PALETTES: readonly (readonly [number, number, number])[] = [
 
 const PATTERNS: readonly FireworkRocket['pattern'][] = [
   'chrysanthemum',
+  'bunny',
   'heart',
+  'money',
   'ring',
+  'zzz',
   'willow',
   'rainbow',
-  'chrysanthemum',
+  'bunny',
+  'money',
+  'zzz',
 ];
 
 function pickLine(lines: string[]): string {
@@ -123,8 +144,17 @@ export class BalloonFireworkEvent {
 
   private phase: BalloonFireworkPhase = 'idle';
   private launcher: RabbitActor | null = null;
+  private lastLauncherId: string | null = null;
+  private lastLauncherFallbackName = '';
   private phaseTimer = 0;
   private walkTimer = 0;
+  private walkBestDist = Infinity;
+  private walkNoProgressTimer = 0;
+  private throwElapsed = 0;
+  private throwWindup = 0;
+  private throwFlightDuration = 1.0;
+  private throwApexY = 5.0;
+  private throwSparkTimer = 0;
   private nextRocketTimer = 0;
   private lineTimer = 0;
   private spectatorLineTimer = 0;
@@ -133,16 +163,21 @@ export class BalloonFireworkEvent {
   private prepAnnounced = false;
   private playerCloudTimer = 0;
   private justFinished = false;
+  private iLoveUBurstPending = false;
 
   // Pass tracking so it fires once per town-center pass, then re-arms after leaving or re-boarding
   private triggeredThisPass = false;
   private cooldown = 0;
   private tubeCursor = 0;
+  private launchRocketIndex = 0;
+  private signatureQueue: FireworkRocket['pattern'][] = [];
 
   private readonly lastBalloonPos = new THREE.Vector3();
   private readonly standTarget = new THREE.Vector3(LAUNCH_SPOT_X, 0, LAUNCH_SPOT_Z);
   private readonly crateWorldPos = new THREE.Vector3();
   private readonly prepStartPos = new THREE.Vector3();
+  private readonly throwStartPos = new THREE.Vector3();
+  private readonly throwEndPos = new THREE.Vector3();
   private prepYaw = 0;
   private fuseSparkEmitTimer = 0;
 
@@ -198,6 +233,7 @@ export class BalloonFireworkEvent {
     const rocketMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       toneMapped: false,
+      fog: false,
     });
     this.rocketMesh = new THREE.InstancedMesh(rocketGeo, rocketMat, MAX_ROCKETS);
     this.rocketMesh.frustumCulled = false;
@@ -208,6 +244,7 @@ export class BalloonFireworkEvent {
     const sparkMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       toneMapped: false,
+      fog: false,
     });
     this.sparkMesh = new THREE.InstancedMesh(sparkGeo, sparkMat, MAX_SPARKS);
     this.sparkMesh.frustumCulled = false;
@@ -222,6 +259,7 @@ export class BalloonFireworkEvent {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false,
+      fog: false,
     });
     this.flashMesh = new THREE.InstancedMesh(flashGeo, flashMat, MAX_FLASHES);
     this.flashMesh.frustumCulled = false;
@@ -257,6 +295,7 @@ export class BalloonFireworkEvent {
         drag: 1.9,
         twinklePhase: 0,
         color: new THREE.Color(0xffffff),
+        holdPlateau: false,
       });
       this.sparkMesh.setMatrixAt(i, this.zeroMatrix);
       this.sparkMesh.setColorAt(i, this.tmpColor.setHex(0xffffff));
@@ -378,17 +417,38 @@ export class BalloonFireworkEvent {
     return this.phase;
   }
 
-  /** Copies the assigned firework launcher rabbit's world position into `out`, returning false if none. */
+  /** Copies the assigned firework launcher rabbit's (or flying/placed crate's) world position into `out`. */
   public getLauncherWorldPosition(out: THREE.Vector3): boolean {
-    if (!this.launcher || this.phase === 'idle') return false;
-    out.copy(this.launcher.doll.root.position);
-    return true;
+    if (this.phase === 'idle') return false;
+    if (this.phase === 'throwing') {
+      if (this.throwElapsed < this.throwWindup && this.launcher) {
+        out.copy(this.launcher.doll.root.position);
+        return true;
+      }
+      if (this.crateGroup.visible) {
+        out.copy(this.crateGroup.position);
+        return true;
+      }
+    }
+    if (this.launcher) {
+      out.copy(this.launcher.doll.root.position);
+      return true;
+    }
+    if (this.crateGroup.visible) {
+      out.copy(this.crateWorldPos);
+      return true;
+    }
+    return false;
   }
 
   /** Returns the localized display name of the assigned firework launcher rabbit, or null if idle. */
   public getLauncherDisplayName(): string | null {
-    if (!this.launcher || this.phase === 'idle') return null;
-    return this.getLauncherName(this.launcher);
+    if (this.phase === 'idle') return null;
+    if (this.launcher) return this.getLauncherName(this.launcher);
+    if (this.lastLauncherId) {
+      return t().rabbitNames[this.lastLauncherId] ?? this.lastLauncherFallbackName;
+    }
+    return null;
   }
 
   /** True whenever fireworks are actively launching or bursting in the sky. */
@@ -425,8 +485,36 @@ export class BalloonFireworkEvent {
     return true;
   }
 
+  /** Returns true once on the frame the grand finale "I ❤️ U" firework bursts in the sky. */
+  public consumeILoveUBurst(): boolean {
+    if (!this.iLoveUBurstPending) return false;
+    this.iLoveUBurstPending = false;
+    return true;
+  }
+
   public cancel(actor?: RabbitActor): void {
-    if (actor && this.launcher !== actor) return;
+    if (actor) {
+      if (this.launcher !== actor) return;
+      // If a specific rabbit is interrupted/reassigned mid-event, don't abort the fireworks:
+      // toss the firework box to the town center (or let an already-placed/firing box finish)!
+      this.launcher.isLaunchingFireworks = false;
+      this.launcher = null;
+      this.lighterGroup.visible = false;
+      if (this.phase === 'walking') {
+        this.startThrowToCenter(true, null, undefined);
+      } else if (this.phase === 'preparing') {
+        const distToCenter = Math.hypot(
+          this.crateWorldPos.x - LAUNCH_SPOT_X,
+          this.crateWorldPos.z - LAUNCH_SPOT_Z
+        );
+        if (distToCenter > 2.5) {
+          this.startThrowToCenter(true, null, undefined);
+        }
+      } else if (this.phase === 'throwing') {
+        this.throwElapsed = Math.max(this.throwElapsed, this.throwWindup);
+      }
+      return;
+    }
     if (this.phase === 'launching' || this.phase === 'celebrating') {
       this.justFinished = true;
     }
@@ -434,13 +522,114 @@ export class BalloonFireworkEvent {
       this.launcher.isLaunchingFireworks = false;
       this.launcher = null;
     }
+    this.lastLauncherId = null;
+    this.lastLauncherFallbackName = '';
     this.phase = 'idle';
     this.phaseTimer = 0;
     this.walkTimer = 0;
+    this.walkBestDist = Infinity;
+    this.walkNoProgressTimer = 0;
+    this.throwElapsed = 0;
     this.prepAnnounced = false;
     this.crateGroup.visible = false;
+    this.crateGroup.rotation.set(0, 0, 0);
     this.lighterGroup.visible = false;
     this.fuseSparkMesh.visible = false;
+  }
+
+  /** Returns true if another ground rabbit is standing right on the intended plaza launch spot. */
+  private isSpotCrowdedByOtherRabbit(launcher: RabbitActor): boolean {
+    for (const r of this.rabbits) {
+      if (r === launcher) continue;
+      if (!r.doll.root.visible || r.doll.root.position.y > 3.0) continue;
+      const dx = r.doll.root.position.x - LAUNCH_SPOT_X;
+      const dz = r.doll.root.position.z - LAUNCH_SPOT_Z;
+      if (dx * dx + dz * dz <= 0.95 * 0.95) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Launches the red firework crate in a parabolic arc straight into the town center plaza. */
+  private startThrowToCenter(
+    isAccident: boolean,
+    ctx: BalloonFireworkUpdateContext | null,
+    elapsed?: number
+  ): void {
+    const actor = this.launcher;
+    if (this.crateGroup.visible) {
+      this.throwStartPos.copy(this.crateGroup.position);
+    } else if (actor) {
+      const p = actor.doll.root.position;
+      const yaw = actor.doll.root.rotation.y;
+      this.throwStartPos.set(
+        p.x + Math.sin(yaw) * 0.48,
+        p.y + 0.52,
+        p.z + Math.cos(yaw) * 0.48
+      );
+    } else {
+      this.throwStartPos.set(
+        TOWN_CENTER_X,
+        getTerrainHeight(TOWN_CENTER_X, TOWN_CENTER_Z) + 0.5,
+        TOWN_CENTER_Z
+      );
+    }
+
+    const endY = getTerrainHeight(LAUNCH_SPOT_X, LAUNCH_SPOT_Z);
+    this.throwEndPos.set(LAUNCH_SPOT_X, endY, LAUNCH_SPOT_Z);
+
+    const toBx = this.lastBalloonPos.x - LAUNCH_SPOT_X;
+    const toBz = this.lastBalloonPos.z - LAUNCH_SPOT_Z;
+    this.prepYaw = Math.hypot(toBx, toBz) > 0.1 ? Math.atan2(toBx, toBz) : 0;
+
+    const dist = Math.hypot(
+      this.throwEndPos.x - this.throwStartPos.x,
+      this.throwEndPos.z - this.throwStartPos.z
+    );
+    this.throwFlightDuration = THREE.MathUtils.clamp(0.7 + dist * 0.022, 0.78, 1.6);
+    this.throwApexY =
+      Math.max(this.throwStartPos.y, this.throwEndPos.y) +
+      THREE.MathUtils.clamp(2.6 + dist * 0.22, 3.0, 12.5);
+    this.throwElapsed = 0;
+    this.throwSparkTimer = 0;
+    this.throwWindup = isAccident || !actor ? 0 : 0.34;
+    if (elapsed !== undefined) {
+      this.hopPhase = elapsed;
+    }
+
+    this.phase = 'throwing';
+    this.crateGroup.visible = true;
+    this.crateGroup.position.copy(this.throwStartPos);
+    this.crateGroup.rotation.set(0, this.prepYaw, 0);
+    this.crateWorldPos.copy(this.throwStartPos);
+    this.lighterGroup.visible = false;
+    this.fusePivot.visible = true;
+    this.fusePivot.scale.set(1, 1, 0.55);
+    this.fuseSparkMesh.visible = true;
+    this.fuseSparkMesh.position.set(0.06, 0.22, -0.38);
+
+    if (actor) {
+      if (isAccident) {
+        actor.isLaunchingFireworks = false;
+        this.launcher = null;
+      } else {
+        actor.velocity.set(0, 0, 0);
+        actor.verticalVelocity = 0;
+        actor.isGrounded = true;
+        const toCx = this.throwEndPos.x - actor.doll.root.position.x;
+        const toCz = this.throwEndPos.z - actor.doll.root.position.z;
+        if (Math.hypot(toCx, toCz) > 0.1) {
+          actor.doll.root.rotation.y = Math.atan2(toCx, toCz);
+        }
+        const tr = t().balloon;
+        actor.dialogueCloud.showTemporaryLine(pickLine(tr.fireworkThrowLines), 3.2);
+        if (!this.prepAnnounced && ctx) {
+          this.prepAnnounced = true;
+          this.announcePrepToCharacters(actor, ctx);
+        }
+      }
+    }
   }
 
   private pickLauncherRabbit(
@@ -479,12 +668,15 @@ export class BalloonFireworkEvent {
   }
 
   private announceLauncherToSpectators(
-    launcher: RabbitActor,
+    launcher: RabbitActor | null,
     activeActor: RabbitActor,
     maxSpeakers = 2
   ): void {
     const tr = t().balloon;
-    const launcherName = this.getLauncherName(launcher);
+    const launcherName = launcher
+      ? this.getLauncherName(launcher)
+      : this.getLauncherDisplayName() ?? '';
+    if (!launcherName) return;
     const refX = this.crateGroup.visible ? this.crateWorldPos.x : TOWN_CENTER_X;
     const refZ = this.crateGroup.visible ? this.crateWorldPos.z : TOWN_CENTER_Z;
 
@@ -600,7 +792,6 @@ export class BalloonFireworkEvent {
     ctx: BalloonFireworkUpdateContext,
     elapsed: number
   ): void {
-    if (!this.launcher) return;
     this.phase = 'launching';
     // Continuously launch fireworks for 5–10 seconds (randomized 5.8s – 9.4s)
     this.phaseTimer = 5.8 + Math.random() * 3.6;
@@ -609,30 +800,44 @@ export class BalloonFireworkEvent {
     this.spectatorLineTimer = 3.6;
     this.hopPhase = elapsed;
     this.riderReacted = false;
+    this.launchRocketIndex = 0;
+    this.signatureQueue = ['bunny', 'money', 'zzz'];
+    for (let i = this.signatureQueue.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = this.signatureQueue[i];
+      this.signatureQueue[i] = this.signatureQueue[j];
+      this.signatureQueue[j] = tmp;
+    }
 
     const actor = this.launcher;
-    actor.velocity.set(0, 0, 0);
-    actor.verticalVelocity = 0;
-    actor.isGrounded = true;
+    if (actor) {
+      actor.velocity.set(0, 0, 0);
+      actor.verticalVelocity = 0;
+      actor.isGrounded = true;
+    }
 
-    // Keep the firework mortar crate planted where it was set down, with fuse spent
+    // Keep the firework mortar crate planted where it was set down (or landed), with fuse spent
     this.crateGroup.position.copy(this.crateWorldPos);
-    this.crateGroup.rotation.y = this.prepYaw;
+    this.crateGroup.rotation.set(0, this.prepYaw, 0);
     this.crateGroup.visible = true;
     this.fusePivot.visible = false;
     this.fuseSparkMesh.visible = false;
     this.lighterGroup.visible = false;
 
     const tr = t().balloon;
-    const launcherName = this.getLauncherName(actor);
-    const lines = actor === this.sleepy ? tr.fireworkSleepyLines : tr.fireworkHelperLines;
-    actor.dialogueCloud.showTemporaryLine(pickLine(lines), 3.4);
+    const launcherName = actor
+      ? this.getLauncherName(actor)
+      : this.getLauncherDisplayName() ?? '';
+    if (actor) {
+      const lines = actor === this.sleepy ? tr.fireworkSleepyLines : tr.fireworkHelperLines;
+      actor.dialogueCloud.showTemporaryLine(pickLine(lines), 3.4);
+    }
 
     // Spectators on the ground below the balloon call out which rabbit is launching the fireworks!
     this.announceLauncherToSpectators(actor, ctx.activeActor, 2);
 
     // Delighted reaction from the player in the balloon basket naming the launcher rabbit!
-    if (ctx.playerOnBalloon && !this.riderReacted) {
+    if (ctx.playerOnBalloon && !this.riderReacted && launcherName) {
       this.riderReacted = true;
       const riderLine = pickLine(tr.fireworkRiderLines).replace(/\{name\}/g, launcherName);
       ctx.activeActor.dialogueCloud.showTemporaryLine(riderLine, 4.0);
@@ -667,7 +872,7 @@ export class BalloonFireworkEvent {
 
     // Aim bursts into the sky above the town center at balloon viewing altitude
     const targetAlt = isFinale
-      ? THREE.MathUtils.clamp(Math.max(this.lastBalloonPos.y + 4.5, 24.0), 22.0, 34.0)
+      ? THREE.MathUtils.clamp(Math.max(this.lastBalloonPos.y + 6.5, 26.0), 24.0, 38.0)
       : THREE.MathUtils.clamp(
           this.lastBalloonPos.y + (Math.random() * 9.0 - 1.5),
           19.0,
@@ -691,6 +896,19 @@ export class BalloonFireworkEvent {
     const vx = (goalX - startX) / flightTime;
     const vz = (goalZ - startZ) / flightTime;
 
+    let chosenPattern: FireworkRocket['pattern'];
+    if (patternOverride) {
+      chosenPattern = patternOverride;
+    } else {
+      this.launchRocketIndex++;
+      // Guarantee every firework show includes at least one 兔兔 (bunny), $ (money), and Zzz!
+      if (this.signatureQueue.length > 0 && this.launchRocketIndex % 2 === 0) {
+        chosenPattern = this.signatureQueue.shift()!;
+      } else {
+        chosenPattern = PATTERNS[Math.floor(Math.random() * PATTERNS.length)];
+      }
+    }
+
     slot.active = true;
     slot.pos.set(startX, startY, startZ);
     slot.vel.set(vx, vy, vz);
@@ -700,8 +918,14 @@ export class BalloonFireworkEvent {
     slot.trailTimer = 0;
     slot.palette = isFinale
       ? [0xff4d79, 0xffe066, 0xfff6cc]
-      : FIREWORK_PALETTES[Math.floor(Math.random() * FIREWORK_PALETTES.length)];
-    slot.pattern = patternOverride ?? PATTERNS[Math.floor(Math.random() * PATTERNS.length)];
+      : chosenPattern === 'bunny'
+        ? [0xff85b3, 0xffd6e8, 0xffffff]
+        : chosenPattern === 'money'
+          ? [0xffd166, 0xffe66d, 0x52e596]
+          : chosenPattern === 'zzz'
+            ? [0x818cf8, 0x7dd3fc, 0xe0f2fe]
+            : FIREWORK_PALETTES[Math.floor(Math.random() * FIREWORK_PALETTES.length)];
+    slot.pattern = chosenPattern;
 
     // Distance-attenuated launch whistle (clearly audible from the Ring Road balloon route)
     const dist = slot.pos.distanceTo(this.lastBalloonPos);
@@ -720,7 +944,9 @@ export class BalloonFireworkEvent {
     baseScale: number,
     gravity: number,
     drag: number,
-    colorHex: number
+    colorHex: number,
+    holdPlateau = false,
+    brightnessBoost = 1.0
   ): void {
     for (const s of this.sparks) {
       if (!s.active) {
@@ -734,6 +960,10 @@ export class BalloonFireworkEvent {
         s.drag = drag;
         s.twinklePhase = Math.random() * Math.PI * 2;
         s.color.setHex(colorHex);
+        if (brightnessBoost !== 1.0) {
+          s.color.multiplyScalar(brightnessBoost);
+        }
+        s.holdPlateau = holdPlateau;
         return;
       }
     }
@@ -760,28 +990,34 @@ export class BalloonFireworkEvent {
     const { pos, palette, pattern } = rocket;
 
     // 1. Grand dual-layer additive flash halo at burst center
-    this.spawnFlash(pos, 0.38, 6.4 + Math.random() * 2.0, palette[0]);
-    this.spawnFlash(pos, 0.25, 3.2 + Math.random() * 0.8, 0xffffff);
+    const flashMult = pattern === 'iLoveU' ? 1.55 : 1.0;
+    this.spawnFlash(pos, 0.38, (6.4 + Math.random() * 2.0) * flashMult, palette[0]);
+    this.spawnFlash(pos, 0.25, (3.2 + Math.random() * 0.8) * flashMult, 0xffffff);
 
     // 2. Large, lush multi-layer spark bursts!
     if (pattern === 'iLoveU') {
-      // Grand Night Finale: luminous "I ❤️ U" in the night sky facing the player's balloon!
+      this.iLoveUBurstPending = true;
+      // Extra warm lingering glow halo behind the grand finale "I ❤️ U"
+      this.spawnFlash(pos, 2.4, 16.0, 0xff85a1);
+      this.spawnFlash(pos, 1.6, 9.5, 0xfff6cc);
+
+      // Grand Night Finale: luminous "I ❤️ U" in the night sky facing the player's balloon (1.7x grand scale, extra bright & long-lasting)!
       const toBx = this.lastBalloonPos.x - pos.x;
       const toBz = this.lastBalloonPos.z - pos.z;
       const faceYaw = Math.hypot(toBx, toBz) > 0.2 ? Math.atan2(toBx, toBz) : 0;
       const cosY = Math.cos(faceYaw);
       const sinY = Math.sin(faceYaw);
-      const glyphBoost = 1.45;
+      const glyphBoost = 1.45 * 1.7;
 
       const spawnGlyphSpark = (
         localX: number,
         localY: number,
         colorHex: number,
-        scale = 1.95
+        scale = 3.25
       ) => {
         const sx = localX * glyphBoost;
         const sy = localY * glyphBoost;
-        const localZ = (Math.random() - 0.5) * 0.6;
+        const localZ = (Math.random() - 0.5) * 0.7;
         const vx = sx * cosY + localZ * sinY;
         const vz = -sx * sinY + localZ * cosY;
         this.spawnSpark(
@@ -789,30 +1025,32 @@ export class BalloonFireworkEvent {
           pos.y,
           pos.z,
           vx,
-          sy + 1.1,
+          sy + 1.2,
           vz,
-          3.3 + Math.random() * 0.4,
+          6.4 + Math.random() * 0.6,
           scale,
-          -0.85,
-          2.15,
-          colorHex
+          -0.22,
+          2.25,
+          colorHex,
+          true,
+          1.45
         );
       };
 
       // Letter "I" on the left (x around -11.5, y from -6.2 to +6.2)
-      for (let i = 0; i < 7; i++) {
-        const x = -13.8 + (i / 6) * 4.6;
-        const col = i % 2 === 0 ? 0xffe066 : 0xfff6cc;
+      for (let i = 0; i < 9; i++) {
+        const x = -13.8 + (i / 8) * 4.6;
+        const col = i % 2 === 0 ? 0xfff59d : 0xffffff;
         spawnGlyphSpark(x, 6.2, col);
         spawnGlyphSpark(x, -6.2, col);
       }
-      for (let i = 1; i <= 11; i++) {
-        const y = -6.2 + (i / 12) * 12.4;
-        spawnGlyphSpark(-11.5, y, i % 2 === 0 ? 0xfff6cc : 0xffd166);
+      for (let i = 1; i <= 15; i++) {
+        const y = -6.2 + (i / 16) * 12.4;
+        spawnGlyphSpark(-11.5, y, i % 2 === 0 ? 0xffffff : 0xffe66d);
       }
 
       // Vivid glowing Red Heart "❤️" in the center (x around 0)
-      const heartCount = 44;
+      const heartCount = 58;
       for (let i = 0; i < heartCount; i++) {
         const th = (i / heartCount) * Math.PI * 2;
         const hx = 16 * Math.pow(Math.sin(th), 3);
@@ -821,33 +1059,216 @@ export class BalloonFireworkEvent {
           5 * Math.cos(2 * th) -
           2 * Math.cos(3 * th) -
           Math.cos(4 * th);
-        const col = i % 4 === 0 ? 0xffb3c6 : i % 2 === 0 ? 0xff2a5f : 0xff4d79;
-        spawnGlyphSpark(hx * 0.36, hy * 0.36 + 0.4, col, 2.15);
+        const col = i % 4 === 0 ? 0xffd6e5 : i % 2 === 0 ? 0xff3870 : 0xff6b9d;
+        spawnGlyphSpark(hx * 0.36, hy * 0.36 + 0.4, col, 3.55);
       }
       // Inner heart shimmer so the heart reads unmistakably as ❤️
-      for (let i = 0; i < 14; i++) {
-        const th = (i / 14) * Math.PI * 2;
+      for (let i = 0; i < 20; i++) {
+        const th = (i / 20) * Math.PI * 2;
         const hx = 16 * Math.pow(Math.sin(th), 3);
         const hy =
           13 * Math.cos(th) -
           5 * Math.cos(2 * th) -
           2 * Math.cos(3 * th) -
           Math.cos(4 * th);
-        spawnGlyphSpark(hx * 0.19, hy * 0.19 + 0.4, 0xff85a1, 1.65);
+        spawnGlyphSpark(hx * 0.19, hy * 0.19 + 0.4, 0xffb3c6, 2.75);
       }
 
       // Letter "U" on the right (x from +8.8 to +14.2, y from -6.2 to +6.2)
-      for (let i = 0; i < 10; i++) {
-        const y = 6.2 - (i / 9) * 9.0; // +6.2 down to -2.8
-        const col = i % 2 === 0 ? 0xffe066 : 0xfff6cc;
+      for (let i = 0; i < 13; i++) {
+        const y = 6.2 - (i / 12) * 9.0; // +6.2 down to -2.8
+        const col = i % 2 === 0 ? 0xfff59d : 0xffffff;
         spawnGlyphSpark(8.8, y, col);
         spawnGlyphSpark(14.2, y, col);
       }
-      for (let i = 1; i < 12; i++) {
-        const ang = Math.PI + (i / 12) * Math.PI; // semicircle bottom from left to right
+      for (let i = 1; i < 15; i++) {
+        const ang = Math.PI + (i / 15) * Math.PI; // semicircle bottom from left to right
         const ux = 11.5 + Math.cos(ang) * 2.7;
         const uy = -2.8 + Math.sin(ang) * 3.4;
-        spawnGlyphSpark(ux, uy, i % 2 === 0 ? 0xfff6cc : 0xffd166);
+        spawnGlyphSpark(ux, uy, i % 2 === 0 ? 0xffffff : 0xffe66d);
+      }
+    } else if (pattern === 'bunny' || pattern === 'money' || pattern === 'zzz') {
+      // Custom shaped fireworks facing the player's hot air balloon: 兔兔型, 錢符號 ($), Zzz!
+      const toBx = this.lastBalloonPos.x - pos.x;
+      const toBz = this.lastBalloonPos.z - pos.z;
+      const faceYaw = Math.hypot(toBx, toBz) > 0.2 ? Math.atan2(toBx, toBz) : 0;
+      const cosY = Math.cos(faceYaw);
+      const sinY = Math.sin(faceYaw);
+      const shapeBoost = 2.15;
+
+      const spawnShapeSpark = (
+        localX: number,
+        localY: number,
+        colorHex: number,
+        scale = 2.25,
+        gravity = -0.5,
+        baseAge = 2.85
+      ) => {
+        const sx = localX * shapeBoost;
+        const sy = localY * shapeBoost;
+        const localZ = (Math.random() - 0.5) * 0.65;
+        const vx = sx * cosY + localZ * sinY;
+        const vz = -sx * sinY + localZ * cosY;
+        this.spawnSpark(
+          pos.x,
+          pos.y,
+          pos.z,
+          vx,
+          sy + 1.4,
+          vz,
+          baseAge + Math.random() * 0.45,
+          scale,
+          gravity,
+          2.0,
+          colorHex,
+          true,
+          1.28
+        );
+      };
+
+      if (pattern === 'bunny') {
+        // 兔兔型煙花: cute round bunny head + two tall ears with pink inner ears + eyes, nose & rosy cheeks!
+        this.spawnFlash(pos, 0.9, 9.5, 0xff99c8);
+
+        // Chubby round bunny head
+        const headCount = 34;
+        for (let i = 0; i < headCount; i++) {
+          const th = (i / headCount) * Math.PI * 2;
+          const hx = Math.cos(th) * 5.4;
+          const hy = -2.5 + Math.sin(th) * 4.5;
+          const col = i % 3 === 0 ? 0xffd6e8 : 0xffffff;
+          spawnShapeSpark(hx, hy, col, 2.3);
+        }
+
+        // Two tall bunny ears (left & right, slightly tilted outward)
+        for (const side of [-1, 1] as const) {
+          const earCx = side * 3.0;
+          const earCy = 5.4;
+          const tilt = -side * 0.22;
+          const cosT = Math.cos(tilt);
+          const sinT = Math.sin(tilt);
+          const earCount = 20;
+          for (let i = 0; i < earCount; i++) {
+            const th = (i / earCount) * Math.PI * 2;
+            const ex = Math.cos(th) * 1.55;
+            const ey = Math.sin(th) * 4.5;
+            const rx = earCx + ex * cosT - ey * sinT;
+            const ry = earCy + ex * sinT + ey * cosT;
+            spawnShapeSpark(rx, ry, i % 3 === 0 ? 0xffc8dd : 0xffffff, 2.2);
+          }
+          // Bright sakura-pink inner ear line
+          for (let i = 0; i < 6; i++) {
+            const ey = -2.0 + (i / 5) * 4.4;
+            const rx = earCx - ey * sinT;
+            const ry = earCy + ey * cosT;
+            spawnShapeSpark(rx, ry, 0xff5c97, 2.05);
+          }
+        }
+
+        // Sparkling eyes, cute pink nose, and rosy cheeks
+        spawnShapeSpark(-2.0, -1.5, 0xffe066, 2.65);
+        spawnShapeSpark(2.0, -1.5, 0xffe066, 2.65);
+        spawnShapeSpark(0, -2.9, 0xff4d8d, 2.35);
+        spawnShapeSpark(-3.3, -3.1, 0xff7aa8, 2.15);
+        spawnShapeSpark(3.3, -3.1, 0xff7aa8, 2.15);
+      } else if (pattern === 'money') {
+        // 錢符號煙花 ($): bold luminous golden S-curve + tall vertical bar + emerald-gold glints!
+        this.spawnFlash(pos, 0.9, 9.5, 0xffd166);
+
+        // Top loop of the "S": from upper-right (0.12π) counter-clockwise to center (1.5π)
+        const sHalfCount = 24;
+        for (let i = 0; i <= sHalfCount; i++) {
+          const ang = 0.12 * Math.PI + (i / sHalfCount) * (1.38 * Math.PI);
+          const sx = Math.cos(ang) * 4.2;
+          const sy = 3.25 + Math.sin(ang) * 3.25;
+          const col = i % 3 === 0 ? 0xfff8cc : i % 2 === 0 ? 0xffd166 : 0xffb703;
+          spawnShapeSpark(sx, sy, col, 2.4);
+        }
+
+        // Bottom loop of the "S": from center (0.5π) clockwise to lower-left (-0.88π)
+        for (let i = 1; i <= sHalfCount; i++) {
+          const ang = 0.5 * Math.PI - (i / sHalfCount) * (1.38 * Math.PI);
+          const sx = Math.cos(ang) * 4.2;
+          const sy = -3.25 + Math.sin(ang) * 3.25;
+          const col = i % 3 === 0 ? 0xfff8cc : i % 2 === 0 ? 0xffd166 : 0xffb703;
+          spawnShapeSpark(sx, sy, col, 2.4);
+        }
+
+        // Tall vertical bar piercing cleanly above and below the "S"
+        const barCount = 22;
+        for (let i = 0; i < barCount; i++) {
+          const by = -8.8 + (i / (barCount - 1)) * 17.6;
+          const col = i % 2 === 0 ? 0xfffbe0 : 0xffe066;
+          spawnShapeSpark(0, by, col, 2.35);
+        }
+
+        // Festive emerald & gold shimmer sparks around the "$"
+        for (let i = 0; i < 10; i++) {
+          const ang = (i / 10) * Math.PI * 2 + 0.3;
+          const r = 7.4 + (i % 2) * 1.4;
+          spawnShapeSpark(
+            Math.cos(ang) * r,
+            Math.sin(ang) * r,
+            i % 2 === 0 ? 0x52e596 : 0xffe66d,
+            1.75,
+            -0.75,
+            2.3
+          );
+        }
+      } else {
+        // Zzz 煙花: sleepy cascading "Z z z" floating gently in starry lavender & sky-cyan!
+        this.spawnFlash(pos, 0.9, 9.5, 0x818cf8);
+
+        const drawZ = (
+          cx: number,
+          cy: number,
+          halfW: number,
+          halfH: number,
+          barSteps: number,
+          diagSteps: number,
+          sparkScale: number,
+          c1: number,
+          c2: number
+        ) => {
+          // Top horizontal bar
+          for (let i = 0; i < barSteps; i++) {
+            const u = barSteps > 1 ? i / (barSteps - 1) : 0.5;
+            const x = cx - halfW + u * (halfW * 2);
+            spawnShapeSpark(x, cy + halfH, i % 2 === 0 ? c1 : c2, sparkScale, -0.35, 3.0);
+          }
+          // Diagonal from top-right to bottom-left
+          for (let i = 1; i < diagSteps; i++) {
+            const u = i / diagSteps;
+            const x = cx + halfW - u * (halfW * 2);
+            const y = cy + halfH - u * (halfH * 2);
+            spawnShapeSpark(x, y, i % 2 === 0 ? 0xffffff : c1, sparkScale, -0.35, 3.0);
+          }
+          // Bottom horizontal bar
+          for (let i = 0; i < barSteps; i++) {
+            const u = barSteps > 1 ? i / (barSteps - 1) : 0.5;
+            const x = cx - halfW + u * (halfW * 2);
+            spawnShapeSpark(x, cy - halfH, i % 2 === 0 ? c2 : c1, sparkScale, -0.35, 3.0);
+          }
+        };
+
+        // Large "Z" (bottom-left), medium "z" (center), small "z" (upper-right)
+        drawZ(-5.6, -2.2, 2.55, 3.15, 8, 9, 2.4, 0x7dd3fc, 0xe0f2fe);
+        drawZ(0.6, 1.2, 2.05, 2.45, 7, 8, 2.2, 0xa5b4fc, 0xffffff);
+        drawZ(5.8, 4.4, 1.55, 1.85, 6, 7, 2.0, 0xc77dff, 0xe0f2fe);
+
+        // Dreamy twinkling starlight dots around the Zzz
+        const starOffsets: Array<[number, number]> = [
+          [-9.0, 1.8],
+          [-2.8, 4.8],
+          [3.2, -2.6],
+          [8.6, 6.4],
+          [7.8, 1.2],
+          [-7.6, -6.2],
+        ];
+        for (let i = 0; i < starOffsets.length; i++) {
+          const [sx, sy] = starOffsets[i];
+          spawnShapeSpark(sx, sy, i % 2 === 0 ? 0xfff5b8 : 0x90e0ef, 1.6, -0.3, 2.6);
+        }
       }
     } else if (pattern === 'heart') {
       // Romantic 3D Heart firework oriented toward the player's balloon!
@@ -1078,7 +1499,11 @@ export class BalloonFireworkEvent {
         chosen.isLaunchingFireworks = true;
 
         this.launcher = chosen;
+        this.lastLauncherId = chosen.doll.config.id;
+        this.lastLauncherFallbackName = chosen.doll.config.name;
         this.walkTimer = 0;
+        this.walkBestDist = Infinity;
+        this.walkNoProgressTimer = 0;
         this.prepAnnounced = false;
         this.standTarget.set(LAUNCH_SPOT_X, getTerrainHeight(LAUNCH_SPOT_X, LAUNCH_SPOT_Z), LAUNCH_SPOT_Z);
 
@@ -1086,7 +1511,7 @@ export class BalloonFireworkEvent {
           chosen.doll.root.position.x - LAUNCH_SPOT_X,
           chosen.doll.root.position.z - LAUNCH_SPOT_Z
         );
-        if (dToSpot <= 5.0) {
+        if (dToSpot <= 5.0 && !this.isSpotCrowdedByOtherRabbit(chosen)) {
           this.beginPreparingPhase(ctx, elapsed);
         } else {
           this.phase = 'walking';
@@ -1096,8 +1521,14 @@ export class BalloonFireworkEvent {
 
     // Advance active firework event state machine
     if (this.phase === 'walking') {
-      if (!this.launcher || this.launcher === ctx.activeActor || this.launcher.knockedDownTimer > 0) {
-        this.cancel();
+      if (
+        !this.launcher ||
+        this.launcher === ctx.activeActor ||
+        this.launcher.knockedDownTimer > 0 ||
+        !this.launcher.doll.root.visible
+      ) {
+        // Accident or interruption while carrying the crate -> immediately toss it to the town center!
+        this.startThrowToCenter(true, ctx, elapsed);
       } else {
         this.walkTimer += dt;
         if (!this.prepAnnounced && this.walkTimer >= 0.45) {
@@ -1108,74 +1539,225 @@ export class BalloonFireworkEvent {
           this.launcher.doll.root.position.x - this.standTarget.x,
           this.launcher.doll.root.position.z - this.standTarget.z
         );
-        const dToCenter = Math.hypot(
-          this.launcher.doll.root.position.x - TOWN_CENTER_X,
-          this.launcher.doll.root.position.z - TOWN_CENTER_Z
-        );
-        // Set up the firework crate once reaching the plaza spot (or promptly once inside town center!)
-        if (dToSpot <= 1.2 || (this.walkTimer >= 3.2 && dToCenter <= 15.0) || this.walkTimer >= 6.0) {
+        if (dToSpot < this.walkBestDist - 0.35) {
+          this.walkBestDist = dToSpot;
+          this.walkNoProgressTimer = 0;
+        } else {
+          this.walkNoProgressTimer += dt;
+        }
+
+        const spotCrowded = this.isSpotCrowdedByOtherRabbit(this.launcher);
+        if (dToSpot <= 1.35 && !spotCrowded) {
+          // Reached the intended town-center plaza spot cleanly!
           this.beginPreparingPhase(ctx, elapsed);
+        } else if (
+          this.launcher.navStuckTimer >= 0.95 ||
+          this.walkNoProgressTimer >= 1.45 ||
+          (dToSpot <= 3.0 && this.walkTimer >= 1.0 && spotCrowded) ||
+          this.walkTimer >= 5.5
+        ) {
+          // Blocked by obstacle/rabbit, spot crowded, or couldn't reach in time -> throw crate to center!
+          this.startThrowToCenter(false, ctx, elapsed);
+        }
+      }
+    } else if (this.phase === 'throwing') {
+      // If the throwing rabbit is knocked down or taken over mid-throw, detach it while crate keeps flying!
+      if (
+        this.launcher &&
+        (this.launcher === ctx.activeActor ||
+          this.launcher.knockedDownTimer > 0 ||
+          !this.launcher.doll.root.visible)
+      ) {
+        this.launcher.isLaunchingFireworks = false;
+        this.launcher = null;
+        this.throwElapsed = Math.max(this.throwElapsed, this.throwWindup);
+      }
+
+      this.throwElapsed += dt;
+      if (this.throwElapsed < this.throwWindup) {
+        // Brief wind-up holding the sizzling crate up before releasing it toward the plaza
+        const wu = THREE.MathUtils.clamp(this.throwElapsed / Math.max(this.throwWindup, 0.01), 0, 1);
+        if (this.launcher) {
+          const p = this.launcher.doll.root.position;
+          const yaw = this.launcher.doll.root.rotation.y;
+          this.throwStartPos.set(
+            p.x + Math.sin(yaw) * 0.46,
+            p.y + 0.56 + wu * 0.42,
+            p.z + Math.cos(yaw) * 0.46
+          );
+          this.crateGroup.position.copy(this.throwStartPos);
+          this.crateWorldPos.copy(this.throwStartPos);
+          this.crateGroup.rotation.set(-wu * 0.35, yaw, 0);
+        }
+      } else {
+        // Parabolic arc flight straight into the town center plaza!
+        const flightT = (this.throwElapsed - this.throwWindup) / Math.max(this.throwFlightDuration, 0.1);
+        const u = THREE.MathUtils.clamp(flightT, 0, 1);
+        const startY = this.throwStartPos.y;
+        const endY = this.throwEndPos.y;
+        const apexControlY = 2 * this.throwApexY - 0.5 * (startY + endY);
+        const inv = 1 - u;
+
+        const cx = THREE.MathUtils.lerp(this.throwStartPos.x, this.throwEndPos.x, u);
+        const cz = THREE.MathUtils.lerp(this.throwStartPos.z, this.throwEndPos.z, u);
+        const cy = inv * inv * startY + 2 * inv * u * apexControlY + u * u * endY;
+
+        this.crateGroup.position.set(cx, cy, cz);
+        this.crateWorldPos.set(cx, cy, cz);
+        this.crateGroup.rotation.set(u * Math.PI * 2, this.prepYaw, Math.sin(u * Math.PI) * 0.22);
+
+        const spScale = 0.9 + Math.sin(elapsed * 38.0) * 0.35;
+        this.fuseSparkMesh.visible = true;
+        this.fuseSparkMesh.scale.setScalar(spScale);
+
+        // Sizzling golden spark trail behind the airborne firework crate
+        this.throwSparkTimer -= dt;
+        if (this.throwSparkTimer <= 0) {
+          this.throwSparkTimer = 0.045;
+          for (let k = 0; k < 2; k++) {
+            this.spawnSpark(
+              cx + (Math.random() - 0.5) * 0.18,
+              cy + 0.24,
+              cz + (Math.random() - 0.5) * 0.18,
+              (Math.random() - 0.5) * 1.8,
+              0.8 + Math.random() * 1.6,
+              (Math.random() - 0.5) * 1.8,
+              0.32 + Math.random() * 0.16,
+              0.36,
+              -4.8,
+              1.35,
+              k === 0 ? 0xffe066 : 0xff7b1c
+            );
+          }
+        }
+
+        if (flightT >= 1.0) {
+          // Landed upright right in the town center -> burst a puff of sparks and start firing!
+          this.crateWorldPos.copy(this.throwEndPos);
+          this.crateGroup.position.copy(this.throwEndPos);
+          this.crateGroup.rotation.set(0, this.prepYaw, 0);
+          for (let k = 0; k < 10; k++) {
+            const ang = (k / 10) * Math.PI * 2;
+            const sp = 1.6 + Math.random() * 1.4;
+            this.spawnSpark(
+              this.throwEndPos.x,
+              this.throwEndPos.y + 0.32,
+              this.throwEndPos.z,
+              Math.cos(ang) * sp,
+              2.2 + Math.random() * 1.8,
+              Math.sin(ang) * sp,
+              0.4 + Math.random() * 0.2,
+              0.42,
+              -5.5,
+              1.4,
+              k % 2 === 0 ? 0xffe066 : 0xff9f1c
+            );
+          }
+          this.beginLaunchingPhase(ctx, elapsed);
         }
       }
     } else if (this.phase === 'preparing') {
-      if (!this.launcher || this.launcher === ctx.activeActor || this.launcher.knockedDownTimer > 0) {
-        this.cancel();
-      } else {
+      if (
+        this.launcher &&
+        (this.launcher === ctx.activeActor ||
+          this.launcher.knockedDownTimer > 0 ||
+          !this.launcher.doll.root.visible)
+      ) {
+        this.launcher.isLaunchingFireworks = false;
+        this.launcher = null;
+        this.lighterGroup.visible = false;
+        const distToCenter = Math.hypot(
+          this.crateWorldPos.x - LAUNCH_SPOT_X,
+          this.crateWorldPos.z - LAUNCH_SPOT_Z
+        );
+        if (distToCenter > 2.5) {
+          this.startThrowToCenter(true, ctx, elapsed);
+        }
+      }
+      if (this.phase === 'preparing') {
         this.phaseTimer -= dt;
+        // If launcher was detached while the crate is already at the plaza, keep the fuse visibly sizzling!
+        if (!this.launcher) {
+          const prepElapsed = PREP_DURATION - this.phaseTimer;
+          this.crateGroup.position.copy(this.crateWorldPos);
+          this.crateGroup.rotation.set(0, this.prepYaw, 0);
+          const burn = THREE.MathUtils.clamp(prepElapsed / PREP_DURATION, 0, 1);
+          this.fusePivot.visible = true;
+          this.fusePivot.scale.z = Math.max(0.05, 1 - burn);
+          this.fuseSparkMesh.visible = true;
+          this.fuseSparkMesh.position.set(0.06, 0.22, -0.2 - 0.34 * (1 - burn));
+          this.fuseSparkMesh.scale.setScalar(0.85 + Math.sin(elapsed * 38.0) * 0.35);
+        }
         if (this.phaseTimer <= 0) {
           this.beginLaunchingPhase(ctx, elapsed);
         }
       }
     } else if (this.phase === 'launching') {
-      if (!this.launcher || this.launcher === ctx.activeActor || this.launcher.knockedDownTimer > 0) {
-        this.cancel();
-      } else {
-        this.phaseTimer -= dt;
-        this.nextRocketTimer -= dt;
-        this.lineTimer -= dt;
-        this.spectatorLineTimer -= dt;
+      if (
+        this.launcher &&
+        (this.launcher === ctx.activeActor ||
+          this.launcher.knockedDownTimer > 0 ||
+          !this.launcher.doll.root.visible)
+      ) {
+        // Crate is already firing in the plaza — detach the interrupted rabbit, keep the show going!
+        this.launcher.isLaunchingFireworks = false;
+        this.launcher = null;
+      }
+      this.phaseTimer -= dt;
+      this.nextRocketTimer -= dt;
+      this.lineTimer -= dt;
+      this.spectatorLineTimer -= dt;
 
-        if (this.nextRocketTimer <= 0 && this.phaseTimer > 0.35) {
-          this.spawnRocket(ctx.playLaunchSfx);
-          // Continuous rapid-fire cadence throughout the 5–10s show!
-          this.nextRocketTimer = 0.42 + Math.random() * 0.42;
-        }
+      if (this.nextRocketTimer <= 0 && this.phaseTimer > 0.35) {
+        this.spawnRocket(ctx.playLaunchSfx);
+        // Continuous rapid-fire cadence throughout the 5–10s show!
+        this.nextRocketTimer = 0.42 + Math.random() * 0.42;
+      }
 
-        if (this.lineTimer <= 0 && this.phaseTimer > 1.2) {
-          const tr = t().balloon;
-          const lines =
-            this.launcher === this.sleepy ? tr.fireworkSleepyLines : tr.fireworkHelperLines;
-          this.launcher.dialogueCloud.showTemporaryLine(pickLine(lines), 3.0);
-          this.lineTimer = 3.0 + Math.random() * 1.4;
-        }
+      if (this.lineTimer <= 0 && this.phaseTimer > 1.2 && this.launcher) {
+        const tr = t().balloon;
+        const lines =
+          this.launcher === this.sleepy ? tr.fireworkSleepyLines : tr.fireworkHelperLines;
+        this.launcher.dialogueCloud.showTemporaryLine(pickLine(lines), 3.0);
+        this.lineTimer = 3.0 + Math.random() * 1.4;
+      }
 
-        if (this.spectatorLineTimer <= 0 && this.phaseTimer > 1.0) {
-          this.announceLauncherToSpectators(this.launcher, ctx.activeActor, 1);
-          this.spectatorLineTimer = 4.2;
-        }
+      if (this.spectatorLineTimer <= 0 && this.phaseTimer > 1.0) {
+        this.announceLauncherToSpectators(this.launcher, ctx.activeActor, 1);
+        this.spectatorLineTimer = 4.2;
+      }
 
-        if (this.phaseTimer <= 0) {
-          // Grand Night Finale: launch the final "I ❤️ U" firework!
-          this.spawnRocket(ctx.playLaunchSfx, 'iLoveU');
-          this.phase = 'celebrating';
-          this.phaseTimer = 4.6;
-        }
+      if (this.phaseTimer <= 0) {
+        // Grand Night Finale: launch the final "I ❤️ U" firework!
+        this.spawnRocket(ctx.playLaunchSfx, 'iLoveU');
+        this.phase = 'celebrating';
+        this.phaseTimer = 7.6;
       }
     } else if (this.phase === 'celebrating') {
-      if (!this.launcher || this.launcher === ctx.activeActor || this.launcher.knockedDownTimer > 0) {
-        this.cancel();
-      } else {
-        this.phaseTimer -= dt;
-        if (this.phaseTimer <= 0) {
+      if (
+        this.launcher &&
+        (this.launcher === ctx.activeActor ||
+          this.launcher.knockedDownTimer > 0 ||
+          !this.launcher.doll.root.visible)
+      ) {
+        this.launcher.isLaunchingFireworks = false;
+        this.launcher = null;
+      }
+      this.phaseTimer -= dt;
+      if (this.phaseTimer <= 0) {
+        if (this.launcher) {
           this.launcher.isLaunchingFireworks = false;
           this.launcher = null;
-          this.phase = 'idle';
-          this.crateGroup.visible = false;
-          this.lighterGroup.visible = false;
-          this.fuseSparkMesh.visible = false;
-          this.cooldown = 18.0;
-          this.justFinished = true;
         }
+        this.lastLauncherId = null;
+        this.lastLauncherFallbackName = '';
+        this.phase = 'idle';
+        this.crateGroup.visible = false;
+        this.crateGroup.rotation.set(0, 0, 0);
+        this.lighterGroup.visible = false;
+        this.fuseSparkMesh.visible = false;
+        this.cooldown = 18.0;
+        this.justFinished = true;
       }
     }
 
@@ -1231,6 +1813,40 @@ export class BalloonFireworkEvent {
         isGrounded: true,
         justLanded: false,
         fireworkAction: 'carry',
+        expression: 'happy',
+      });
+    } else if (this.phase === 'throwing') {
+      const toCx = this.throwEndPos.x - actor.doll.root.position.x;
+      const toCz = this.throwEndPos.z - actor.doll.root.position.z;
+      if (Math.hypot(toCx, toCz) > 0.1) {
+        const targetYaw = Math.atan2(toCx, toCz);
+        let diff = targetYaw - actor.doll.root.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        actor.doll.root.rotation.y += diff * Math.min(1, dt * 10.0);
+      }
+
+      const pos = actor.doll.root.position;
+      const baseY = Math.max(
+        getTerrainHeight(pos.x, pos.z),
+        getLondonEyeFloorHeight(pos.x, pos.z),
+        getBalloonFieldFloorHeight(pos.x, pos.z)
+      );
+      const inWindup = this.throwElapsed < this.throwWindup;
+      const hop = inWindup ? 0 : Math.max(0, Math.sin((this.throwElapsed - this.throwWindup) * 7.5)) * 0.16;
+      pos.y = baseY + hop;
+      actor.verticalVelocity = 0;
+      actor.isGrounded = hop < 0.04;
+
+      actor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 0,
+        maxSpeed: 5.0,
+        verticalVelocity: 0,
+        isGrounded: actor.isGrounded,
+        justLanded: false,
+        fireworkAction: inWindup ? 'carry' : 'throw',
         expression: 'happy',
       });
     } else if (this.phase === 'preparing') {
@@ -1447,8 +2063,18 @@ export class BalloonFireworkEvent {
       s.pos.addScaledVector(s.vel, dt);
 
       const tNorm = s.age / s.maxAge;
-      const fade = tNorm < 0.12 ? tNorm / 0.12 : 1.0 - (tNorm - 0.12) / 0.88;
-      const twinkle = 0.78 + Math.sin(elapsed * 26 + s.twinklePhase) * 0.22;
+      const fade = s.holdPlateau
+        ? tNorm < 0.08
+          ? tNorm / 0.08
+          : tNorm < 0.72
+            ? 1.0
+            : 1.0 - (tNorm - 0.72) / 0.28
+        : tNorm < 0.12
+          ? tNorm / 0.12
+          : 1.0 - (tNorm - 0.12) / 0.88;
+      const twinkle = s.holdPlateau
+        ? 0.9 + Math.sin(elapsed * 22 + s.twinklePhase) * 0.14
+        : 0.78 + Math.sin(elapsed * 26 + s.twinklePhase) * 0.22;
       const sc = Math.max(0.01, s.baseScale * fade * twinkle);
 
       this.tmpScale.setScalar(sc);

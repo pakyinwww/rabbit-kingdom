@@ -763,4 +763,173 @@ export class SoundEffectsSystem {
       // ignore audio node errors
     }
   }
+
+  /** Procedural champagne cork pop ("THWOP-POP!") followed by an effervescent fizzy spray. */
+  public playChampagnePop(volumeScale = 1.0): void {
+    if (!this.isEnabledFn() || !this.unlocked || document.hidden) return;
+    const vol = Math.max(0, Math.min(1, 0.52 * volumeScale * this.getVolumeFn()));
+    if (vol < 0.015) return;
+    const fw = this.ensureFireworkCtx();
+    if (!fw) return;
+
+    const { ctx, noiseBuf } = fw;
+    const now = ctx.currentTime;
+
+    try {
+      // 1. Hollow cork "THWOP!" resonant pitch-up pop
+      const corkOsc = ctx.createOscillator();
+      corkOsc.type = 'sine';
+      corkOsc.frequency.setValueAtTime(165, now);
+      corkOsc.frequency.exponentialRampToValueAtTime(540, now + 0.048);
+      corkOsc.frequency.exponentialRampToValueAtTime(240, now + 0.095);
+
+      const corkGain = ctx.createGain();
+      corkGain.gain.setValueAtTime(0.001, now);
+      corkGain.gain.linearRampToValueAtTime(vol * 1.15, now + 0.008);
+      corkGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+      corkOsc.connect(corkGain);
+      corkGain.connect(ctx.destination);
+      corkOsc.start(now);
+      corkOsc.stop(now + 0.12);
+
+      // 2. Crisp air-pressure snap transient
+      const snap = ctx.createBufferSource();
+      snap.buffer = noiseBuf;
+      const snapBp = ctx.createBiquadFilter();
+      snapBp.type = 'bandpass';
+      snapBp.frequency.setValueAtTime(1400, now);
+      snapBp.Q.value = 1.2;
+
+      const snapGain = ctx.createGain();
+      snapGain.gain.setValueAtTime(vol * 0.9, now);
+      snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+
+      snap.connect(snapBp);
+      snapBp.connect(snapGain);
+      snapGain.connect(ctx.destination);
+      snap.start(now);
+      snap.stop(now + 0.065);
+
+      // 3. Effervescent champagne foam spray hiss
+      const fizz = ctx.createBufferSource();
+      fizz.buffer = noiseBuf;
+      const fizzHp = ctx.createBiquadFilter();
+      fizzHp.type = 'bandpass';
+      fizzHp.frequency.setValueAtTime(4200, now + 0.04);
+      fizzHp.frequency.exponentialRampToValueAtTime(2800, now + 0.85);
+      fizzHp.Q.value = 0.85;
+
+      const fizzGain = ctx.createGain();
+      fizzGain.gain.setValueAtTime(0.001, now + 0.03);
+      fizzGain.gain.linearRampToValueAtTime(vol * 0.42, now + 0.08);
+      fizzGain.gain.exponentialRampToValueAtTime(0.001, now + 0.88);
+
+      fizz.connect(fizzHp);
+      fizzHp.connect(fizzGain);
+      fizzGain.connect(ctx.destination);
+      fizz.start(now + 0.03);
+      fizz.stop(now + 0.92);
+    } catch {
+      // ignore audio node errors
+    }
+  }
+
+  /** Procedural sparkling champagne pouring into a crystal flute (rising pitch + fizz). */
+  public playChampagnePour(volumeScale = 1.0): void {
+    if (!this.isEnabledFn() || !this.unlocked || document.hidden) return;
+    const vol = Math.max(0, Math.min(1, 0.34 * volumeScale * this.getVolumeFn()));
+    if (vol < 0.015) return;
+    const fw = this.ensureFireworkCtx();
+    if (!fw) return;
+
+    const { ctx, noiseBuf } = fw;
+    const now = ctx.currentTime;
+    const dur = 1.25;
+
+    try {
+      // Smooth liquid stream whose resonance rises as the flute fills up!
+      const stream = ctx.createBufferSource();
+      stream.buffer = noiseBuf;
+      stream.loop = true;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(950, now);
+      bp.frequency.exponentialRampToValueAtTime(2450, now + dur);
+      bp.Q.value = 2.6;
+
+      const sGain = ctx.createGain();
+      sGain.gain.setValueAtTime(0.001, now);
+      sGain.gain.linearRampToValueAtTime(vol * 0.65, now + 0.14);
+      sGain.gain.setValueAtTime(vol * 0.62, now + dur - 0.25);
+      sGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      stream.connect(bp);
+      bp.connect(sGain);
+      sGain.connect(ctx.destination);
+      stream.start(now);
+      stream.stop(now + dur + 0.05);
+
+      // Gentle sparkling high-frequency fizz layer
+      const fizz = ctx.createBufferSource();
+      fizz.buffer = noiseBuf;
+      fizz.loop = true;
+
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(4800, now);
+
+      const fGain = ctx.createGain();
+      fGain.gain.setValueAtTime(0.001, now);
+      fGain.gain.linearRampToValueAtTime(vol * 0.22, now + 0.18);
+      fGain.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.18);
+
+      fizz.connect(hp);
+      hp.connect(fGain);
+      fGain.connect(ctx.destination);
+      fizz.start(now);
+      fizz.stop(now + dur + 0.22);
+    } catch {
+      // ignore audio node errors
+    }
+  }
+
+  /** Procedural crystal champagne glass clink ("TING~!") for toasting! */
+  public playGlassClink(volumeScale = 1.0): void {
+    if (!this.isEnabledFn() || !this.unlocked || document.hidden) return;
+    const vol = Math.max(0, Math.min(1, 0.36 * volumeScale * this.getVolumeFn()));
+    if (vol < 0.015) return;
+    const fw = this.ensureFireworkCtx();
+    if (!fw) return;
+
+    const { ctx } = fw;
+    const now = ctx.currentTime;
+
+    try {
+      // Three crystalline harmonic partials with gentle shimmer decay
+      const partials: Array<[number, number, number]> = [
+        [2240, 0.65, 0.72],
+        [2985, 0.42, 0.56],
+        [4480, 0.22, 0.36],
+      ];
+      for (const [freq, amp, decay] of partials) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq + (Math.random() - 0.5) * 18, now);
+
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(vol * amp, now + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.001, now + decay);
+
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + decay + 0.04);
+      }
+    } catch {
+      // ignore audio node errors
+    }
+  }
 }

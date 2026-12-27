@@ -65,7 +65,10 @@ import { BbqFoodReplaceRoutine } from './entities/BbqFoodReplaceRoutine';
 import { ChristmasStallEvent } from './entities/ChristmasStallEvent';
 import { RedCarpetCatwalkEvent } from './entities/RedCarpetCatwalkEvent';
 import { FounderPatrolEvent } from './entities/FounderPatrolEvent';
-import { BalloonCoupleManager } from './entities/BalloonCoupleManager';
+import {
+  BalloonCoupleManager,
+  type BalloonCoupleEventMode,
+} from './entities/BalloonCoupleManager';
 import { BalloonFireworkEvent } from './entities/BalloonFireworkEvent';
 import { FounderIndoorManager, type FounderIndoorSpot } from './entities/FounderIndoorManager';
 import { BathroomShowerManager, type BathroomActivity } from './entities/BathroomShowerManager';
@@ -199,6 +202,10 @@ function init(): void {
   // --- Warm Sunlit Storybook Lighting ---
   const hemiLight = new THREE.HemisphereLight('#fffaf2', '#97c785', 1.15);
   scene.add(hemiLight);
+
+  // On-camera speedlight flash used during Polaroid photo capture so the saved photo itself is flash-lit!
+  const photoCaptureFlashLight = new THREE.PointLight('#fffdf4', 0, 26, 1.1);
+  scene.add(photoCaptureFlashLight);
 
   const sunLight = new THREE.DirectionalLight('#fff2d9', 1.95);
   sunLight.position.set(22, 30, 18);
@@ -384,6 +391,12 @@ function init(): void {
   const balloonFireworkCenterTmp = new THREE.Vector3();
   let balloonCinemaCamEnabled = false;
   let balloonCinemaEndedAfterPhoto = false;
+  let balloonCinemaEnterBlend = 0;
+  let balloonCinemaExitBlend = 0;
+  let wasBalloonCinemaActive = false;
+  const balloonCinemaFerrisTracked = new Set<RabbitActor>();
+  let balloonCinemaFerrisTarget: RabbitActor | null = null;
+  let balloonCinemaFerrisHoldTimer = 0;
   let balloonCinemaHiddenActor: RabbitActor | null = null;
   let balloonPrepMovieModeActive = false;
   let balloonCinemaLookDownBlend = 0;
@@ -510,27 +523,96 @@ function init(): void {
     | 'aiming'
     | 'snapping'
     | 'viewing'
-    | 'thanks';
+    | 'thanks'
+    | 'champagneShake'
+    | 'champagnePop'
+    | 'champagnePourLeung'
+    | 'champagnePourWang'
+    | 'champagnePourSelf'
+    | 'champagneToast';
   const balloonCouplePhoto = {
     stage: 'idle' as BalloonCouplePhotoStage,
     timer: 0,
+    stageDuration: 1,
     actor: null as RabbitActor | null,
     balloonIndex: -1,
     shotsTaken: 0,
     playerCloudTimer: 0,
     pendingCapture: false,
+    polaroidDelayTimeout: null as number | null,
+    toastClinked: false,
+  };
+  // Golden 3D sparkle starburst at the center of the three champagne flutes when they clink ("乾杯!")
+  const toastSparkGroup = new THREE.Group();
+  toastSparkGroup.visible = false;
+  scene.add(toastSparkGroup);
+  const toastSparkParticles: Array<{
+    mesh: THREE.Mesh;
+    mat: THREE.MeshBasicMaterial;
+    vel: THREE.Vector3;
+    life: number;
+    maxLife: number;
+  }> = [];
+  {
+    const sparkGeo = new THREE.OctahedronGeometry(0.052, 0);
+    const sparkPalette = [0xfff8cc, 0xffe066, 0xffc83d, 0xffffff];
+    for (let i = 0; i < 16; i++) {
+      const sMat = new THREE.MeshBasicMaterial({
+        color: sparkPalette[i % sparkPalette.length],
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const sMesh = new THREE.Mesh(sparkGeo, sMat);
+      sMesh.scale.setScalar(0.001);
+      toastSparkGroup.add(sMesh);
+      toastSparkParticles.push({
+        mesh: sMesh,
+        mat: sMat,
+        vel: new THREE.Vector3(),
+        life: 0,
+        maxLife: 0.7,
+      });
+    }
+  }
+  const triggerToastSparkBurst = (cx: number, cy: number, cz: number) => {
+    toastSparkGroup.position.set(cx, cy, cz);
+    toastSparkGroup.visible = true;
+    for (let i = 0; i < toastSparkParticles.length; i++) {
+      const p = toastSparkParticles[i];
+      const ang = (i / toastSparkParticles.length) * Math.PI * 2 + Math.random() * 0.35;
+      const elev = (Math.random() - 0.25) * 1.1;
+      const spd = 0.75 + Math.random() * 0.95;
+      p.mesh.position.set(0, 0, 0);
+      p.vel.set(Math.cos(ang) * spd, elev + 0.55, Math.sin(ang) * spd);
+      p.life = 0.001;
+      p.maxLife = 0.65 + Math.random() * 0.35;
+      p.mat.opacity = 1;
+    }
   };
   const cancelBalloonCouplePhoto = () => {
+    if (balloonCouplePhoto.polaroidDelayTimeout !== null) {
+      window.clearTimeout(balloonCouplePhoto.polaroidDelayTimeout);
+      balloonCouplePhoto.polaroidDelayTimeout = null;
+    }
     if (balloonCouplePhoto.actor) {
       balloonCouplePhoto.actor.doll.setCameraVisible(false);
+      balloonCouplePhoto.actor.doll.setChampagneBottleVisible(false);
+      balloonCouplePhoto.actor.doll.setChampagneFluteVisible(false);
       balloonCouplePhoto.actor = null;
     }
+    balloonCouple.leung.setChampagneFluteVisible(false);
+    balloonCouple.wang.setChampagneFluteVisible(false);
+    toastSparkGroup.visible = false;
     balloonCouplePhoto.stage = 'idle';
     balloonCouplePhoto.timer = 0;
+    balloonCouplePhoto.stageDuration = 1;
     balloonCouplePhoto.balloonIndex = -1;
     balloonCouplePhoto.shotsTaken = 0;
     balloonCouplePhoto.playerCloudTimer = 0;
     balloonCouplePhoto.pendingCapture = false;
+    balloonCouplePhoto.toastClinked = false;
   };
   const founderIndoor = new FounderIndoorManager(interior, rabbits);
   const bathroomShower = new BathroomShowerManager(interior, rabbits);
@@ -1009,6 +1091,8 @@ function init(): void {
   const ferrisToggleBtn = document.getElementById('ferris-toggle-btn') as HTMLButtonElement;
   const ferrisProposeBtn = document.getElementById('ferris-propose-btn') as HTMLButtonElement;
   const ferrisSpeedBtn = document.getElementById('ferris-speed-btn') as HTMLButtonElement;
+  const ferrisBoardOneBtn = document.getElementById('ferris-board-one-btn') as HTMLButtonElement;
+  const ferrisBoardPairBtn = document.getElementById('ferris-board-pair-btn') as HTMLButtonElement;
   const ferrisBoardAllBtn = document.getElementById('ferris-board-all-btn') as HTMLButtonElement;
   const ferrisUnloadBtn = document.getElementById('ferris-unload-btn') as HTMLButtonElement;
   const ferrisStatusEl = document.getElementById('ferris-status') as HTMLElement;
@@ -1140,6 +1224,7 @@ function init(): void {
   let nearTalkRabbit: RabbitActor | null = null;
   let nearTalkFounder = false;
   let nearTalkLeung = false;
+  let nearTalkLeungDialogue = false;
   let playerChatKickTimer = 0;
 
   // --- Wedding Group Photo Mode (與結B婚B合照) ---
@@ -1477,20 +1562,94 @@ function init(): void {
     updatePhotoHudText();
   }
 
-  function snapWeddingPhoto(): void {
-    if (!isWeddingPhotoActive || isPolaroidOpen()) return;
-    weddingCamera.triggerFlash();
-    sfxSystem.playCameraShutter(1.0);
-    sfxSystem.playApplause(0.75);
-
-    // Screen flash effect
+  function triggerScreenCameraFlash(holdMs = 160): void {
+    cameraFlashEl.classList.remove('active');
+    void cameraFlashEl.offsetWidth;
     cameraFlashEl.classList.add('active');
     if (flashClearTimeout !== null) {
       window.clearTimeout(flashClearTimeout);
     }
     flashClearTimeout = window.setTimeout(() => {
       cameraFlashEl.classList.remove('active');
-    }, 80);
+      flashClearTimeout = null;
+    }, holdMs);
+  }
+
+  /**
+   * Renders a single flash-lit camera frame (with an on-camera 3D speedlight right at the lens
+   * plus a crisp photographic flash bloom on the output image) so the Polaroid photo itself
+   * visibly has camera flash lighting!
+   */
+  function captureFlashPhotoDataUrl(flashIntensity = 6): string {
+    photoCaptureFlashLight.position.set(
+      camera.position.x,
+      camera.position.y + 0.22,
+      camera.position.z
+    );
+    photoCaptureFlashLight.intensity = flashIntensity;
+    const prevExposure = renderer.toneMappingExposure;
+    renderer.toneMappingExposure = prevExposure * 1.03;
+    try {
+      renderer.render(scene, camera);
+      const w = canvas.width;
+      const h = canvas.height;
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = w;
+      outCanvas.height = h;
+      const ctx = outCanvas.getContext('2d');
+      if (!ctx) {
+        return canvas.toDataURL('image/png');
+      }
+      ctx.drawImage(canvas, 0, 0);
+
+      // Soft camera flash highlight bloom (subtle warm-white fill from the lens + gentle edge falloff)
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const flashGlow = ctx.createRadialGradient(
+        w * 0.5,
+        h * 0.42,
+        w * 0.04,
+        w * 0.5,
+        h * 0.44,
+        Math.max(w, h) * 0.62
+      );
+      flashGlow.addColorStop(0, 'rgba(255, 253, 242, 0.09)');
+      flashGlow.addColorStop(0.45, 'rgba(255, 249, 230, 0.04)');
+      flashGlow.addColorStop(1, 'rgba(255, 245, 220, 0)');
+      ctx.fillStyle = flashGlow;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle corner speedlight glint flare
+      const glint = ctx.createRadialGradient(
+        w * 0.78,
+        h * 0.16,
+        0,
+        w * 0.78,
+        h * 0.16,
+        Math.max(w, h) * 0.26
+      );
+      glint.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+      glint.addColorStop(0.35, 'rgba(255, 250, 232, 0.04)');
+      glint.addColorStop(1, 'rgba(255, 250, 232, 0)');
+      ctx.fillStyle = glint;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+
+      return outCanvas.toDataURL('image/png');
+    } finally {
+      photoCaptureFlashLight.intensity = 0;
+      renderer.toneMappingExposure = prevExposure;
+    }
+  }
+
+  function snapWeddingPhoto(): void {
+    if (!isWeddingPhotoActive || isPolaroidOpen()) return;
+    weddingCamera.triggerFlash();
+    sfxSystem.playCameraShutter(1.0);
+    sfxSystem.playApplause(0.75);
+
+    // Bright screen flash effect
+    triggerScreenCameraFlash(150);
 
     // Celebratory little hops for photo participants
     photoParticipants.forEach((r, idx) => {
@@ -1509,11 +1668,10 @@ function init(): void {
     // Hide the 3D tripod camera only for the captured photo frame, keeping it visible in the live world
     const prevCameraVisible = weddingCamera.root.visible;
     weddingCamera.root.visible = false;
-    renderer.render(scene, camera);
     try {
       const trPhoto = t().photo;
       openPolaroidModal(
-        canvas.toDataURL('image/png'),
+        captureFlashPhotoDataUrl(7),
         trPhoto.polaroidCaption,
         trPhoto.closeBtn,
         'rabbit-kingdom-wedding-photo.png'
@@ -1777,13 +1935,34 @@ function init(): void {
         }
       }
     },
+    onFounderLeungReact: (reaction) => {
+      const player = rabbits[activeIndex];
+      balloonCouple.reactToLeungPlayerChat(reaction, player.doll.root.position);
+    },
+    onFounderLeungLineShown: (text) => {
+      dialogueLog.addEntry({
+        rabbitId: 'founderLeung',
+        fallbackName: t().founderLeung.name,
+        furColor: '#f5f1ec',
+        shirtColor: '#c8a97e',
+        text,
+        kind: 'dialogue',
+      });
+    },
+    onFounderLeungClose: (farewellCloud) => {
+      balloonCouple.setLeungTalkingToPlayer(false);
+      playerController.clearQueuedActions();
+      if (farewellCloud && balloonCouple.leung.root.visible) {
+        balloonCouple.leung.dialogueCloud.showTemporaryLine(farewellCloud, 4.2);
+      }
+    },
   });
 
   function updateTalkHudText(): void {
     const tr = t();
     if (nearTalkLeung) {
       talkComplimentBtn.textContent =
-        !nearTalkFounder && !nearTalkRabbit
+        !nearTalkFounder && !nearTalkRabbit && !nearTalkLeungDialogue
           ? tr.founderLeung.complimentBtnWithKey
           : tr.founderLeung.complimentBtn;
       talkComplimentBtn.classList.remove('hidden');
@@ -1814,6 +1993,23 @@ function init(): void {
       return;
     }
     talkBotherBtn.classList.add('hidden');
+    if (nearTalkLeung && nearTalkLeungDialogue) {
+      const leungName = tr.founderLeung.name;
+      talkActionBtn.textContent = `${tr.talk.promptPrefix}${leungName}${tr.talk.promptSuffix}`;
+      talkActionBtn.classList.remove('hidden');
+      if (nearTalkRabbit) {
+        const localizedName =
+          tr.rabbitNames[nearTalkRabbit.doll.config.id] ?? nearTalkRabbit.doll.config.name;
+        talkGiftBtn.textContent = `${tr.talk.giftPrefix}${localizedName}${tr.talk.giftSuffix}`;
+        talkGiftBtn.classList.remove('hidden');
+        talkSwitchBtn.textContent = `${tr.talk.switchPrefix}${localizedName}${tr.talk.switchSuffix}`;
+        talkSwitchBtn.classList.remove('hidden');
+      } else {
+        talkGiftBtn.classList.add('hidden');
+        talkSwitchBtn.classList.add('hidden');
+      }
+      return;
+    }
     if (!nearTalkRabbit) {
       talkActionBtn.classList.add('hidden');
       talkGiftBtn.classList.add('hidden');
@@ -1952,6 +2148,15 @@ function init(): void {
     dialogueBox.startFounderChat(player, activeTimeOfDay === 'night');
   }
 
+  function startTalkingToFounderLeung(): void {
+    if (isIndoors || !canPlayerStartTalk() || !balloonCouple.isLeungWaitingAtBalloonField()) return;
+    const player = rabbits[activeIndex];
+    player.velocity.set(0, 0, 0);
+    playerController.clearQueuedActions();
+    balloonCouple.setLeungTalkingToPlayer(true, player.doll.root.position);
+    dialogueBox.startFounderLeungChat(player, activeTimeOfDay === 'night');
+  }
+
   function complimentNearestLeung(): void {
     if (isIndoors || !nearTalkLeung || !canPlayerStartTalk()) return;
     const leungPos = balloonCouple.getLeungGroundPosition();
@@ -1983,6 +2188,10 @@ function init(): void {
     }
     if (nearTalkFounder && founderPatrolEvent.isActive()) {
       startTalkingToFounder();
+      return;
+    }
+    if (nearTalkLeung && nearTalkLeungDialogue && balloonCouple.isLeungWaitingAtBalloonField()) {
+      startTalkingToFounderLeung();
       return;
     }
     if (!nearTalkRabbit && nearTalkLeung) {
@@ -3252,7 +3461,7 @@ function init(): void {
       lobbyNpcSitting = false;
       lobbyNpcIndex = -1;
     }
-    if (dialogueBox.isTalkingToFounder()) {
+    if (dialogueBox.isTalkingToFounder() || dialogueBox.isTalkingToFounderLeung()) {
       dialogueBox.close();
     }
     chiefLecture.onExitOffice();
@@ -3260,6 +3469,7 @@ function init(): void {
     founderIndoor.onExitCottage();
     nearTalkFounder = false;
     nearTalkLeung = false;
+    nearTalkLeungDialogue = false;
     indoorOccupancy.onPlayerExitRoom(exitedRoom);
     seatedChatter.resetAll();
     if (interiorLazy.isBuilt()) {
@@ -5210,10 +5420,13 @@ function init(): void {
     lineCooldown: number;
     invitedByPlayer: boolean;
     rideTimer: number;
+    pairId?: number | null;
+    minPodSpacing?: number;
   }
 
   const ferrisRiders = new Map<RabbitActor, FerrisRiderState>();
   const ferrisQueue: RabbitActor[] = [];
+  let nextFerrisPairId = 1;
   const ferrisTmpPos = new THREE.Vector3();
   const ferrisCapPos = new THREE.Vector3();
   let nearFerrisWheel = false;
@@ -5740,6 +5953,13 @@ function init(): void {
     }
     const totalOtherRabbits = Math.max(0, rabbits.length - 1);
     const allOthersAboard = aboardNpcCount >= totalOtherRabbits && queuedCount === 0;
+    const allOthersCalled = aboardNpcCount + queuedCount >= totalOtherRabbits;
+
+    ferrisBoardOneBtn.textContent = tr.boardOneBtn;
+    ferrisBoardOneBtn.disabled = allOthersCalled || totalOtherRabbits === 0;
+
+    ferrisBoardPairBtn.textContent = tr.boardPairBtn;
+    ferrisBoardPairBtn.disabled = allOthersCalled || totalOtherRabbits === 0;
 
     if (allOthersAboard && totalOtherRabbits > 0) {
       ferrisBoardAllBtn.textContent = `${tr.allAboardBtn} (${aboardNpcCount}/${totalOtherRabbits})`;
@@ -5926,12 +6146,10 @@ function init(): void {
     updateFerrisHudText();
   }
 
-  function callAllRabbitsToFerrisWheel(): void {
-    if (!isPlayerOnFerrisWheel() && !nearFerrisWheel) return;
+  function getEligibleFerrisNpcCandidates(): RabbitActor[] {
     const activeActor = rabbits[activeIndex];
     const boardingSpot = village.londonEye.boardingSpot;
-
-    const candidates = rabbits
+    return rabbits
       .filter(
         (r) =>
           r !== activeActor &&
@@ -5944,6 +6162,149 @@ function init(): void {
           a.doll.root.position.distanceToSquared(boardingSpot) -
           b.doll.root.position.distanceToSquared(boardingSpot)
       );
+  }
+
+  function enqueueNpcForFerrisWheel(
+    actor: RabbitActor,
+    pairId: number | null,
+    invitedByPlayer = true,
+    rideTimer = 999,
+    minPodSpacing = 0
+  ): void {
+    detachNpcFromHotAirBalloon(actor, false);
+    if (balloonFireworks.isActiveFor(actor)) {
+      balloonFireworks.cancel(actor);
+    }
+    indoorOccupancy.abortDoorWalk(actor, 16);
+    cancelRabbitHomeRoutine(actor);
+    detachNpcForPhoto(actor);
+    cancelNpcBbq(actor);
+    cancelNpcPark(actor);
+    cancelNpcPlazaBench(actor);
+    cancelNpcPond(actor);
+    cancelNpcMulledWine(actor);
+    cancelNpcClothingStall(actor);
+    if (actor.interactionMode !== 'none' || actor.inRingMatch) {
+      clearInteraction(actor, false);
+    }
+    actor.inRingMatch = false;
+    actor.ringState = 'none';
+    actor.chapelDutyActive = false;
+    actor.knockedDownTimer = 0;
+    actor.kungfuPose = 'none';
+    actor.kungfuTimer = 0;
+    actor.laiseeTimer = 0;
+    actor.laiseeTargetPos = null;
+    actor.flyTimer = 0;
+    actor.pauseTimer = 0;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.isOnFerrisWheel = true;
+
+    ferrisQueue.push(actor);
+    ferrisRiders.set(actor, {
+      phase: 'queued',
+      capsuleIndex: -1,
+      seatIndex: 0,
+      hopProgress: 0,
+      hopStartPos: actor.doll.root.position.clone(),
+      lineCooldown: 5 + Math.random() * 7,
+      invitedByPlayer,
+      rideTimer,
+      pairId,
+      minPodSpacing,
+    });
+  }
+
+  const NIGHT_FERRIS_QUEUE_IDS = ['bean', 'velvet', 'maple'] as const;
+  let prevIsNightForFerris = false;
+  let lastSpacedFerrisCapsuleIndex = -1;
+
+  function queueNightFerrisRabbits(): void {
+    const activeActor = rabbits[activeIndex];
+    lastSpacedFerrisCapsuleIndex = -1;
+    let queuedAny = false;
+    for (const id of NIGHT_FERRIS_QUEUE_IDS) {
+      const actor = rabbits.find((r) => r.doll.config.id === id);
+      if (!actor || actor === activeActor) continue;
+      if (ferrisRiders.has(actor)) continue;
+      if (balloonRiders.get(actor)?.phase === 'riding') continue;
+      if (
+        actor.indoorRoom !== null ||
+        actor.isNpcDriving ||
+        actor.isNpcBiking ||
+        actor.isOnBus ||
+        actor.isOnBoatTrip ||
+        actor.isRepairingLamp ||
+        actor.isReplacingBbqFood ||
+        actor.isInStallEvent ||
+        actor.isInCatwalkEvent ||
+        actor.isInFounderPatrolEvent ||
+        actor.isInDojoRaidEvent ||
+        actor.talkingToPlayer ||
+        actor.giftingWithPlayer ||
+        actor.vehicleTransition
+      ) {
+        continue;
+      }
+      if (village.londonEye.getSpeedMode() === 'paused') {
+        village.londonEye.setSpeedMode('normal');
+      }
+      // minPodSpacing = 3 -> skip 2 pods between each rabbit (e.g. pod 0, pod 15, pod 12)
+      enqueueNpcForFerrisWheel(actor, null, false, 120 + Math.random() * 25, 3);
+      actor.dialogueCloud.showTemporaryLine(pickFerrisLine(t().ferris.selfRideLines), 3.4);
+      queuedAny = true;
+    }
+    if (queuedAny) {
+      updateFerrisHudText();
+    }
+  }
+
+  function callOneRabbitToFerrisWheel(): void {
+    if (!isPlayerOnFerrisWheel() && !nearFerrisWheel) return;
+    const target = getEligibleFerrisNpcCandidates()[0];
+    if (!target) {
+      updateFerrisHudText();
+      return;
+    }
+
+    if (village.londonEye.getSpeedMode() === 'paused') {
+      village.londonEye.setSpeedMode('normal');
+    }
+
+    const tr = t().ferris;
+    enqueueNpcForFerrisWheel(target, null);
+    target.dialogueCloud.showTemporaryLine(pickFerrisLine(tr.callLines), 3.2);
+    updateFerrisHudText();
+  }
+
+  function callPairRabbitsToFerrisWheel(): void {
+    if (!isPlayerOnFerrisWheel() && !nearFerrisWheel) return;
+    const pair = getEligibleFerrisNpcCandidates().slice(0, 2);
+    if (pair.length === 0) {
+      updateFerrisHudText();
+      return;
+    }
+
+    if (village.londonEye.getSpeedMode() === 'paused') {
+      village.londonEye.setSpeedMode('normal');
+    }
+
+    const pairId = pair.length === 2 ? nextFerrisPairId++ : null;
+    const tr = t().ferris;
+    const lines = pair.length === 2 ? tr.pairCallLines : tr.callLines;
+    pair.forEach((actor) => {
+      enqueueNpcForFerrisWheel(actor, pairId);
+      actor.dialogueCloud.showTemporaryLine(pickFerrisLine(lines), 3.2);
+    });
+
+    updateFerrisHudText();
+  }
+
+  function callAllRabbitsToFerrisWheel(): void {
+    if (!isPlayerOnFerrisWheel() && !nearFerrisWheel) return;
+    const candidates = getEligibleFerrisNpcCandidates();
 
     if (candidates.length === 0) {
       updateFerrisHudText();
@@ -5957,49 +6318,7 @@ function init(): void {
 
     const tr = t().ferris;
     candidates.forEach((actor, i) => {
-      detachNpcFromHotAirBalloon(actor, false);
-      if (balloonFireworks.isActiveFor(actor)) {
-        balloonFireworks.cancel(actor);
-      }
-      indoorOccupancy.abortDoorWalk(actor, 16);
-      cancelRabbitHomeRoutine(actor);
-      detachNpcForPhoto(actor);
-      cancelNpcBbq(actor);
-      cancelNpcPark(actor);
-      cancelNpcPlazaBench(actor);
-      cancelNpcPond(actor);
-      cancelNpcMulledWine(actor);
-      cancelNpcClothingStall(actor);
-      if (actor.interactionMode !== 'none' || actor.inRingMatch) {
-        clearInteraction(actor, false);
-      }
-      actor.inRingMatch = false;
-      actor.ringState = 'none';
-      actor.chapelDutyActive = false;
-      actor.knockedDownTimer = 0;
-      actor.kungfuPose = 'none';
-      actor.kungfuTimer = 0;
-      actor.laiseeTimer = 0;
-      actor.laiseeTargetPos = null;
-      actor.flyTimer = 0;
-      actor.pauseTimer = 0;
-      actor.velocity.set(0, 0, 0);
-      actor.verticalVelocity = 0;
-      actor.isGrounded = true;
-      actor.isOnFerrisWheel = true;
-
-      ferrisQueue.push(actor);
-      ferrisRiders.set(actor, {
-        phase: 'queued',
-        capsuleIndex: -1,
-        seatIndex: 0,
-        hopProgress: 0,
-        hopStartPos: actor.doll.root.position.clone(),
-        lineCooldown: 5 + Math.random() * 7,
-        invitedByPlayer: true,
-        rideTimer: 999,
-      });
-
+      enqueueNpcForFerrisWheel(actor, null);
       if (i < 4) {
         actor.dialogueCloud.showTemporaryLine(pickFerrisLine(tr.callLines), 3.2);
       }
@@ -6522,7 +6841,7 @@ function init(): void {
       }
     }
 
-    // Sequential one-by-one boarding: only the rabbit at queue index 0 boards when an open capsule arrives at 6 o'clock!
+    // Sequential boarding: solo rabbits board one-by-one, while paired rabbits hop into the same capsule together!
     let someoneBoarding = false;
     for (const st of ferrisRiders.values()) {
       if (st.phase === 'boarding') {
@@ -6539,34 +6858,139 @@ function init(): void {
         front.doll.root.position.z - gateSpot.z
       );
       if (frontState && distToGate < 1.25) {
-        // Prefer completely empty capsule at the boarding gate so rabbits spread across all 18 capsules!
-        let capIdx = village.londonEye.findBoardingCapsule((idx) => countCapsuleRiders(idx) === 0, 0.24);
-        if (capIdx < 0) {
-          capIdx = village.londonEye.findBoardingCapsule((idx) => findFreeSeatInCapsule(idx) >= 0, 0.24);
-        }
-        if (capIdx >= 0) {
-          const seatIdx = findFreeSeatInCapsule(capIdx);
-          if (seatIdx !== -1) {
-            ferrisQueue.shift();
-            frontState.phase = 'boarding';
-            frontState.capsuleIndex = capIdx;
-            frontState.seatIndex = seatIdx;
-            frontState.hopProgress = 0;
-            frontState.hopStartPos.copy(front.doll.root.position);
-            front.dialogueCloud.showTemporaryLine(pickFerrisLine(t().ferris.boardLines), 2.8);
-            updateFerrisHudText();
+        const partner = ferrisQueue.length >= 2 ? ferrisQueue[1] : undefined;
+        const partnerState = partner ? ferrisRiders.get(partner) : undefined;
+        const isPairedFront =
+          frontState.pairId != null &&
+          partner !== undefined &&
+          partnerState !== undefined &&
+          partnerState.pairId === frontState.pairId;
+
+        if (isPairedFront) {
+          const partnerSpot = queueSpots[1] ?? gateSpot;
+          const distPartnerToSpot = Math.hypot(
+            partner.doll.root.position.x - partnerSpot.x,
+            partner.doll.root.position.z - partnerSpot.z
+          );
+          if (distPartnerToSpot < 1.5) {
+            const emptyCapIdx = village.londonEye.findBoardingCapsule(
+              (idx) => countCapsuleRiders(idx) === 0,
+              0.24
+            );
+            if (emptyCapIdx >= 0) {
+              ferrisQueue.splice(0, 2);
+              frontState.phase = 'boarding';
+              frontState.capsuleIndex = emptyCapIdx;
+              frontState.seatIndex = 0;
+              frontState.hopProgress = 0;
+              frontState.hopStartPos.copy(front.doll.root.position);
+              frontState.pairId = null;
+
+              partnerState.phase = 'boarding';
+              partnerState.capsuleIndex = emptyCapIdx;
+              partnerState.seatIndex = 1;
+              partnerState.hopProgress = 0;
+              partnerState.hopStartPos.copy(partner.doll.root.position);
+              partnerState.pairId = null;
+
+              front.dialogueCloud.showTemporaryLine(pickFerrisLine(t().ferris.boardLines), 2.8);
+              updateFerrisHudText();
+            } else {
+              // If every capsule already has at least 1 rider, fall back to boarding individually so the queue never stalls
+              const hasAnyEmptyCapsule = village.londonEye.capsules.some(
+                (c) => countCapsuleRiders(c.index) === 0
+              );
+              if (!hasAnyEmptyCapsule) {
+                const capIdx = village.londonEye.findBoardingCapsule(
+                  (idx) => findFreeSeatInCapsule(idx) >= 0,
+                  0.24
+                );
+                if (capIdx >= 0) {
+                  const seatIdx = findFreeSeatInCapsule(capIdx);
+                  if (seatIdx !== -1) {
+                    ferrisQueue.shift();
+                    frontState.phase = 'boarding';
+                    frontState.capsuleIndex = capIdx;
+                    frontState.seatIndex = seatIdx;
+                    frontState.hopProgress = 0;
+                    frontState.hopStartPos.copy(front.doll.root.position);
+                    frontState.pairId = null;
+                    front.dialogueCloud.showTemporaryLine(pickFerrisLine(t().ferris.boardLines), 2.8);
+                    updateFerrisHudText();
+                  }
+                }
+              }
+            }
+          }
+        } else {
+          const minSpacing = frontState.minPodSpacing ?? 0;
+          const totalCaps = village.londonEye.capsules.length;
+          const matchesPodSpacing = (idx: number): boolean => {
+            if (minSpacing <= 0 || lastSpacedFerrisCapsuleIndex < 0) return true;
+            const rawDiff = Math.abs(idx - lastSpacedFerrisCapsuleIndex) % totalCaps;
+            const circularDiff = Math.min(rawDiff, totalCaps - rawDiff);
+            return circularDiff >= minSpacing;
+          };
+          const hasSpacedEmptyCapsule =
+            minSpacing > 0 &&
+            village.londonEye.capsules.some(
+              (c) => countCapsuleRiders(c.index) === 0 && matchesPodSpacing(c.index)
+            );
+
+          // Prefer completely empty capsule at the boarding gate so rabbits spread across all 18 capsules!
+          let capIdx = hasSpacedEmptyCapsule
+            ? village.londonEye.findBoardingCapsule(
+                (idx) => countCapsuleRiders(idx) === 0 && matchesPodSpacing(idx),
+                0.24
+              )
+            : village.londonEye.findBoardingCapsule((idx) => countCapsuleRiders(idx) === 0, 0.24);
+          if (capIdx < 0 && !hasSpacedEmptyCapsule) {
+            capIdx = village.londonEye.findBoardingCapsule((idx) => findFreeSeatInCapsule(idx) >= 0, 0.24);
+          }
+          if (capIdx >= 0) {
+            const seatIdx = findFreeSeatInCapsule(capIdx);
+            if (seatIdx !== -1) {
+              ferrisQueue.shift();
+              frontState.phase = 'boarding';
+              frontState.capsuleIndex = capIdx;
+              frontState.seatIndex = seatIdx;
+              frontState.hopProgress = 0;
+              frontState.hopStartPos.copy(front.doll.root.position);
+              frontState.pairId = null;
+              if (minSpacing > 0) {
+                lastSpacedFerrisCapsuleIndex = capIdx;
+              }
+              front.dialogueCloud.showTemporaryLine(pickFerrisLine(t().ferris.boardLines), 2.8);
+              updateFerrisHudText();
+            }
           }
         }
       }
     }
   }
 
-  const BALLOON_FERRIS_WAVE_DIST = 17.5;
+  const BALLOON_FERRIS_WAVE_DIST = 68.0;
+  /** Minimum Ferris wheel capsule height (~2/5 of the ~38.4m wheel height) before rabbits or L auto-view greet passing balloons. */
+  const FERRIS_WAVE_MIN_HEIGHT = 15.4;
   const balloonWaveCooldowns = new WeakMap<RabbitActor, number>();
+  const coupleBalloonWaveCooldowns = new WeakMap<RabbitActor, number>();
   const nearFerrisBalloonIndices = new Set<number>();
   const balloonWaveTargetPos = new Map<number, THREE.Vector3>();
+  const balloonWaveTargetDistSq = new Map<number, number>();
+  const occupiedFerrisCapsuleSet = new Set<number>();
+  const occupiedFerrisCapsules: number[] = [];
   const waveBalloonTmpPos = new THREE.Vector3();
 
+  const FERRIS_WAVE_COUPLE_LINES_ZH = [
+    '王柏然！梁敏嬋！我哋喺摩天輪呀～👋🎡✨',
+    '喂～王柏然夫婦你好呀！揮手揮手！👋🎈',
+    '嘩！係王柏然同梁敏嬋喺熱氣球呀！哈囉～👋💖',
+  ];
+  const FERRIS_WAVE_COUPLE_LINES_EN = [
+    'Pak Yin! Man Sim! We are on the Ferris wheel~ 👋🎡✨',
+    'Hey Pak Yin & Man Sim! Waving to you two! 👋🎈',
+    'Whoa, it is Pak Yin & Man Sim in the balloon! Hiii~ 👋💖',
+  ];
   const FERRIS_WAVE_LINES_ZH = [
     '喂～熱氣球上面嘅朋友你好呀！👋🎈',
     '好近呀！哈囉～揮手揮手！👋✨',
@@ -6591,8 +7015,34 @@ function init(): void {
   function syncFerrisRidersToCapsules(dt: number, elapsed: number): void {
     nearFerrisBalloonIndices.clear();
     balloonWaveTargetPos.clear();
-    if (ferrisRiders.size === 0) return;
+    balloonWaveTargetDistSq.clear();
+    occupiedFerrisCapsuleSet.clear();
+    occupiedFerrisCapsules.length = 0;
+    const nightSpotAmount = skyAtmosphere.state.lampFactor;
+    for (let i = 0; i < rabbits.length; i++) {
+      const r = rabbits[i];
+      const rSt = ferrisRiders.get(r);
+      const onPod = rSt !== undefined && (rSt.phase === 'riding' || rSt.phase === 'boarding');
+      const bSt = balloonRiders.get(r);
+      const onBalloon = bSt !== undefined && (bSt.phase === 'riding' || bSt.phase === 'boarding');
+      const spotLevel = onPod ? nightSpotAmount : onBalloon ? nightSpotAmount * 0.58 : 0;
+      r.doll.setFerrisSpotlight(spotLevel);
+    }
+    if (ferrisRiders.size === 0) {
+      village.londonEye.setOccupiedCapsules(occupiedFerrisCapsules);
+      return;
+    }
     village.londonEye.updateMatrixWorld();
+
+    for (const st of ferrisRiders.values()) {
+      if ((st.phase === 'riding' || st.phase === 'boarding') && st.capsuleIndex >= 0) {
+        if (!occupiedFerrisCapsuleSet.has(st.capsuleIndex)) {
+          occupiedFerrisCapsuleSet.add(st.capsuleIndex);
+          occupiedFerrisCapsules.push(st.capsuleIndex);
+        }
+      }
+    }
+    village.londonEye.setOccupiedCapsules(occupiedFerrisCapsules);
     const tr = t().ferris;
     const angularSpeed = village.londonEye.getAngularSpeed();
     const isTurboSpinning = angularSpeed > 1.35;
@@ -6665,23 +7115,48 @@ function init(): void {
           else if (ferrisProposal.phase === 'forgot') proposalExpr = 'sleepy';
         }
 
-        // Check if an airborne hot air balloon is gliding right beside this Ferris wheel capsule!
+        // Check if an airborne hot air balloon is gliding right beside this Ferris wheel capsule
+        // (only once the rabbit's pod has risen above 2/5 of the Ferris wheel's height)!
+        // Priority #1: if 王柏然 is riding a balloon within Ferris wheel sightline, always wave toward him
+        // even if another hot air balloon is closer.
         let wavingAtBalloon = false;
+        let wavingAtCoupleBalloon = false;
         let waveFaceYaw: number | null = null;
-        if (!isTurboSpinning && !isBigBProposing && !isRomanticMoment) {
-          let closestBalloonDistSq = BALLOON_FERRIS_WAVE_DIST * BALLOON_FERRIS_WAVE_DIST;
+        const coupleBalloonIdx = balloonCouple.getRidingBalloonIndex();
+        const isWangInBalloon =
+          coupleBalloonIdx >= 0 &&
+          balloonCouple.getPhase() === 'riding' &&
+          balloonCouple.wang.root.visible;
+        const podHeight = village.londonEye.getCapsuleHeight(st.capsuleIndex);
+        if (
+          !isTurboSpinning &&
+          !isBigBProposing &&
+          !isRomanticMoment &&
+          podHeight >= FERRIS_WAVE_MIN_HEIGHT
+        ) {
+          const maxWaveDistSq = BALLOON_FERRIS_WAVE_DIST * BALLOON_FERRIS_WAVE_DIST;
+          let closestBalloonDistSq = Infinity;
           const balloons = village.balloonField.balloons;
           for (let bIdx = 0; bIdx < balloons.length; bIdx++) {
             const b = balloons[bIdx];
             if (b.getAltitude() <= 4.0) continue;
             b.getWorldPosition(waveBalloonTmpPos);
             const dSq = ferrisTmpPos.distanceToSquared(waveBalloonTmpPos);
-            if (dSq <= BALLOON_FERRIS_WAVE_DIST * BALLOON_FERRIS_WAVE_DIST) {
+            if (dSq <= maxWaveDistSq) {
               nearFerrisBalloonIndices.add(bIdx);
-              if (!balloonWaveTargetPos.has(bIdx)) {
+              const prevBest = balloonWaveTargetDistSq.get(bIdx) ?? Infinity;
+              if (dSq < prevBest) {
+                balloonWaveTargetDistSq.set(bIdx, dSq);
                 balloonWaveTargetPos.set(bIdx, ferrisTmpPos.clone());
               }
-              if (dSq < closestBalloonDistSq) {
+              if (isWangInBalloon && bIdx === coupleBalloonIdx) {
+                wavingAtCoupleBalloon = true;
+                wavingAtBalloon = true;
+                waveFaceYaw = Math.atan2(
+                  waveBalloonTmpPos.x - ferrisTmpPos.x,
+                  waveBalloonTmpPos.z - ferrisTmpPos.z
+                );
+              } else if (!wavingAtCoupleBalloon && dSq < closestBalloonDistSq) {
                 closestBalloonDistSq = dSq;
                 wavingAtBalloon = true;
                 waveFaceYaw = Math.atan2(
@@ -6719,14 +7194,30 @@ function init(): void {
         });
 
         if (wavingAtBalloon) {
-          const nextWaveAt = balloonWaveCooldowns.get(actor) ?? 0;
-          if (elapsed >= nextWaveAt && !actor.dialogueCloud.isVisiblyShowing()) {
-            const lines = getLocale() === 'en' ? FERRIS_WAVE_LINES_EN : FERRIS_WAVE_LINES_ZH;
-            actor.dialogueCloud.showTemporaryLine(
-              lines[Math.floor(Math.random() * lines.length)],
-              3.2
-            );
-            balloonWaveCooldowns.set(actor, elapsed + 14 + Math.random() * 6);
+          if (wavingAtCoupleBalloon) {
+            const nextCoupleWaveAt = coupleBalloonWaveCooldowns.get(actor) ?? 0;
+            const rabbitDisplayName =
+              t().rabbitNames[actor.doll.config.id] ?? actor.doll.config.name;
+            if (elapsed >= nextCoupleWaveAt) {
+              const coupleLines =
+                getLocale() === 'en' ? FERRIS_WAVE_COUPLE_LINES_EN : FERRIS_WAVE_COUPLE_LINES_ZH;
+              actor.dialogueCloud.showTemporaryLine(
+                coupleLines[Math.floor(Math.random() * coupleLines.length)],
+                3.8
+              );
+              coupleBalloonWaveCooldowns.set(actor, elapsed + 16 + Math.random() * 6);
+            }
+            balloonCouple.greetFerrisRabbit(rabbitDisplayName, false, ferrisTmpPos);
+          } else {
+            const nextWaveAt = balloonWaveCooldowns.get(actor) ?? 0;
+            if (elapsed >= nextWaveAt && !actor.dialogueCloud.isVisiblyShowing()) {
+              const lines = getLocale() === 'en' ? FERRIS_WAVE_LINES_EN : FERRIS_WAVE_LINES_ZH;
+              actor.dialogueCloud.showTemporaryLine(
+                lines[Math.floor(Math.random() * lines.length)],
+                3.2
+              );
+              balloonWaveCooldowns.set(actor, elapsed + 14 + Math.random() * 6);
+            }
           }
         }
 
@@ -6847,6 +7338,8 @@ function init(): void {
   ferrisToggleBtn.addEventListener('click', toggleFerrisWheel);
   ferrisProposeBtn.addEventListener('click', startFerrisProposal);
   ferrisSpeedBtn.addEventListener('click', cycleFerrisSpeed);
+  ferrisBoardOneBtn.addEventListener('click', callOneRabbitToFerrisWheel);
+  ferrisBoardPairBtn.addEventListener('click', callPairRabbitsToFerrisWheel);
   ferrisBoardAllBtn.addEventListener('click', callAllRabbitsToFerrisWheel);
   ferrisUnloadBtn.addEventListener('click', unloadAllFerrisRabbits);
 
@@ -6866,6 +7359,7 @@ function init(): void {
     boardStartPos?: THREE.Vector3;
     boardStartYaw?: number;
     disembarkTargetPos?: THREE.Vector3;
+    disembarkFaceYaw?: number;
     boardHopSfxPlayed?: boolean;
   }
 
@@ -6874,9 +7368,13 @@ function init(): void {
   const balloonSeatWorldQuat = new THREE.Quaternion();
   const balloonSeatEuler = new THREE.Euler(0, 0, 0, 'YXZ');
   const balloonAudioTmpPos = new THREE.Vector3();
+  const champagnePourTargetTmp = new THREE.Vector3();
+  const champagnePourStepOffset = new THREE.Vector3();
   let nearBalloonField = false;
   let balloonHudRefreshTimer = 0;
   let balloonAutoRiderCooldown = 14 + Math.random() * 10;
+  let balloonCoupleDisembarkCamTimer = 0;
+  let balloonCoupleDisembarkFaceYaw = 0;
 
   function pickBalloonLine(lines: string[]): string {
     return lines[Math.floor(Math.random() * lines.length)] ?? '';
@@ -7097,6 +7595,7 @@ function init(): void {
     if (seatIdx < 0) return;
 
     cancelRabbitSnackEat(actor);
+    inventory.unequipSlot(actor.doll.config.id, 'hand');
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
     actor.isGrounded = true;
@@ -7119,7 +7618,11 @@ function init(): void {
     updateBalloonHudText();
   }
 
-  function exitHotAirBalloonAsPlayer(): void {
+  function exitHotAirBalloonAsPlayer(customLanding?: {
+    pos: THREE.Vector3;
+    faceYaw: number;
+    frameCouple?: boolean;
+  }): void {
     const actor = rabbits[activeIndex];
     const st = balloonRiders.get(actor);
     if (!st || (st.phase !== 'riding' && st.phase !== 'boarding')) return;
@@ -7132,7 +7635,8 @@ function init(): void {
       st.boardProgress = 0;
       st.boardStartPos = actor.doll.root.position.clone();
       st.boardStartYaw = actor.doll.root.rotation.y;
-      st.disembarkTargetPos = b.exitSpot.clone();
+      st.disembarkTargetPos = customLanding ? customLanding.pos.clone() : b.exitSpot.clone();
+      st.disembarkFaceYaw = customLanding?.faceYaw;
       st.boardHopSfxPlayed = false;
       actor.velocity.set(0, 0, 0);
       actor.knockVelocity.set(0, 0, 0);
@@ -7140,6 +7644,11 @@ function init(): void {
       actor.isGrounded = true;
       if (balloonCinemaCamEnabled) {
         balloonCinemaCamEnabled = false;
+      }
+      if (customLanding?.frameCouple) {
+        balloonCoupleDisembarkFaceYaw = customLanding.faceYaw;
+        balloonCoupleDisembarkCamTimer = 4.6;
+        followCamera.clearFreeLook();
       }
       syncBalloonOccupancies();
       actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.exitLines), 2.8);
@@ -7467,6 +7976,7 @@ function init(): void {
             justLanded: false,
           });
         } else if (b.isBoardable()) {
+          inventory.unequipSlot(actor.doll.config.id, 'hand');
           st.phase = 'boarding';
           st.boardProgress = 0;
           st.boardStartPos = pos.clone();
@@ -7529,6 +8039,7 @@ function init(): void {
       couplePhase === 'riding' ||
       couplePhase === 'boardingBalloon' ||
       couplePhase === 'disembarkingBalloon';
+    balloonCouple.setBasketWarmGlow(coupleRiding ? skyAtmosphere.state.lampFactor : 0);
     if (balloonRiders.size === 0 && !coupleRiding) return;
     village.balloonField.updateMatrixWorld();
     if (coupleRiding) {
@@ -7563,6 +8074,7 @@ function init(): void {
         st.boardProgress = nextP;
 
         const toEndYaw = Math.atan2(endPos.x - startPos.x, endPos.z - startPos.z);
+        const finalYaw = st.disembarkFaceYaw ?? toEndYaw;
         let diffYaw = toEndYaw - startYaw;
         while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
         while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
@@ -7622,10 +8134,13 @@ function init(): void {
         } else {
           const u = (nextP - 0.8) / 0.2;
           const bounceY = Math.sin(u * Math.PI) * 0.22;
+          let landDiff = finalYaw - toEndYaw;
+          while (landDiff > Math.PI) landDiff -= Math.PI * 2;
+          while (landDiff < -Math.PI) landDiff += Math.PI * 2;
           actor.doll.root.position.set(endPos.x, endPos.y + bounceY, endPos.z);
           actor.doll.root.rotation.set(
             Math.sin(u * Math.PI) * 0.1,
-            toEndYaw,
+            toEndYaw + landDiff * u,
             Math.sin(u * Math.PI * 2) * 0.08
           );
           actor.doll.updateAnimation({
@@ -7649,7 +8164,7 @@ function init(): void {
           balloonRiders.delete(actor);
           actor.isOnHotAirBalloon = false;
           actor.doll.root.position.copy(endPos);
-          actor.doll.root.rotation.set(0, toEndYaw, 0);
+          actor.doll.root.rotation.set(0, finalYaw, 0);
           actor.velocity.set(0, 0, 0);
           actor.verticalVelocity = 0;
           actor.isGrounded = true;
@@ -7787,23 +8302,126 @@ function init(): void {
         (balloonCouplePhoto.stage === 'accepting' ||
           balloonCouplePhoto.stage === 'aiming' ||
           balloonCouplePhoto.stage === 'snapping');
+      const playerChampagneMode:
+        | 'none'
+        | 'shake'
+        | 'pop'
+        | 'pour'
+        | 'pourSelf'
+        | 'toast'
+        | 'sip' = !isTakingCouplePhoto
+        ? 'none'
+        : balloonCouplePhoto.stage === 'champagneShake'
+          ? 'shake'
+          : balloonCouplePhoto.stage === 'champagnePop'
+            ? 'pop'
+            : balloonCouplePhoto.stage === 'champagnePourLeung' ||
+                balloonCouplePhoto.stage === 'champagnePourWang'
+              ? 'pour'
+              : balloonCouplePhoto.stage === 'champagnePourSelf'
+                ? 'pourSelf'
+                : balloonCouplePhoto.stage === 'champagneToast'
+                  ? balloonCouplePhoto.timer > 1.45
+                    ? 'toast'
+                    : 'sip'
+                  : 'none';
 
       let faceYaw = waveTarget
         ? Math.atan2(waveTarget.x - balloonSeatWorldPos.x, waveTarget.z - balloonSeatWorldPos.z)
         : balloonSeatEuler.y;
+      let pourTargetForAnim: THREE.Vector3 | undefined;
+      let desiredStepX = 0;
+      let desiredStepZ = 0;
+
       if (isTakingCouplePhoto) {
-        const midX =
+        const coupleMidX =
           (balloonCouple.leung.root.position.x + balloonCouple.wang.root.position.x) * 0.5;
-        const midZ =
+        const coupleMidZ =
           (balloonCouple.leung.root.position.z + balloonCouple.wang.root.position.z) * 0.5;
-        const dx = midX - balloonSeatWorldPos.x;
-        const dz = midZ - balloonSeatWorldPos.z;
-        if (Math.hypot(dx, dz) > 0.05) {
-          faceYaw = Math.atan2(dx, dz);
+
+        if (
+          balloonCouplePhoto.stage === 'champagneShake' ||
+          balloonCouplePhoto.stage === 'champagnePop'
+        ) {
+          // Face outward over the hot air balloon basket rim toward the open night sky!
+          const outDx = balloonSeatWorldPos.x - coupleMidX;
+          const outDz = balloonSeatWorldPos.z - coupleMidZ;
+          if (Math.hypot(outDx, outDz) > 0.05) {
+            faceYaw = Math.atan2(outDx, outDz);
+          }
+        } else if (
+          balloonCouplePhoto.stage === 'champagnePourLeung' ||
+          balloonCouplePhoto.stage === 'champagnePourWang'
+        ) {
+          const targetDoll =
+            balloonCouplePhoto.stage === 'champagnePourLeung'
+              ? balloonCouple.leung
+              : balloonCouple.wang;
+          const hasFluteRim = targetDoll.getChampagneFluteRimWorldPosition(champagnePourTargetTmp);
+          const aimX = hasFluteRim ? champagnePourTargetTmp.x : targetDoll.root.position.x;
+          const aimZ = hasFluteRim ? champagnePourTargetTmp.z : targetDoll.root.position.z;
+          if (hasFluteRim) {
+            pourTargetForAnim = champagnePourTargetTmp;
+          }
+          const toRimX = aimX - balloonSeatWorldPos.x;
+          const toRimZ = aimZ - balloonSeatWorldPos.z;
+          const rimDist = Math.hypot(toRimX, toRimZ);
+          if (rimDist > 0.05) {
+            // Step slightly closer inside the basket so the bottle muzzle hovers right above the flute!
+            const idealDist = 0.62 * actor.doll.root.scale.x;
+            const stepDist = THREE.MathUtils.clamp(rimDist - idealDist, 0, 0.85);
+            desiredStepX = (toRimX / rimDist) * stepDist;
+            desiredStepZ = (toRimZ / rimDist) * stepDist;
+          }
+        } else {
+          const dx = coupleMidX - balloonSeatWorldPos.x;
+          const dz = coupleMidZ - balloonSeatWorldPos.z;
+          if (Math.hypot(dx, dz) > 0.05) {
+            faceYaw = Math.atan2(dx, dz);
+          }
         }
       }
 
-      actor.doll.root.position.copy(balloonSeatWorldPos);
+      if (isTakingCouplePhoto) {
+        const stepK = 1 - Math.exp(-8 * dt);
+        champagnePourStepOffset.x = THREE.MathUtils.lerp(
+          champagnePourStepOffset.x,
+          desiredStepX,
+          stepK
+        );
+        champagnePourStepOffset.z = THREE.MathUtils.lerp(
+          champagnePourStepOffset.z,
+          desiredStepZ,
+          stepK
+        );
+        actor.doll.root.position.set(
+          balloonSeatWorldPos.x + champagnePourStepOffset.x,
+          balloonSeatWorldPos.y,
+          balloonSeatWorldPos.z + champagnePourStepOffset.z
+        );
+        if (
+          balloonCouplePhoto.stage === 'champagnePourLeung' ||
+          balloonCouplePhoto.stage === 'champagnePourWang'
+        ) {
+          const targetDoll =
+            balloonCouplePhoto.stage === 'champagnePourLeung'
+              ? balloonCouple.leung
+              : balloonCouple.wang;
+          const aimX = pourTargetForAnim ? pourTargetForAnim.x : targetDoll.root.position.x;
+          const aimZ = pourTargetForAnim ? pourTargetForAnim.z : targetDoll.root.position.z;
+          const dx = aimX - actor.doll.root.position.x;
+          const dz = aimZ - actor.doll.root.position.z;
+          const horizDist = Math.hypot(dx, dz);
+          if (horizDist > 0.05) {
+            // Compensate for right-paw lateral offset so the bottle muzzle aligns directly over the flute rim
+            const lateralComp = Math.atan2(0.18 * actor.doll.root.scale.x, Math.max(0.4, horizDist));
+            faceYaw = Math.atan2(dx, dz) - lateralComp;
+          }
+        }
+      } else {
+        actor.doll.root.position.copy(balloonSeatWorldPos);
+      }
+
       actor.doll.root.rotation.set(0, faceYaw, 0);
       actor.velocity.set(0, 0, 0);
       actor.verticalVelocity = 0;
@@ -7818,6 +8436,8 @@ function init(): void {
         justLanded: false,
         waving: !isTakingCouplePhoto && wavingAtFerris,
         takingPhoto: holdingCoupleCamera,
+        champagneMode: playerChampagneMode,
+        champagnePourTarget: pourTargetForAnim,
         expression: isTakingCouplePhoto || wavingAtFerris ? 'happy' : undefined,
       });
 
@@ -11630,6 +12250,14 @@ function init(): void {
       } else if (isPlayerOnHotAirBalloon() || nearBalloonField) {
         callRabbitsToBalloons();
       }
+    } else if (e.code === 'KeyN' && !e.repeat) {
+      if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
+        callOneRabbitToFerrisWheel();
+      }
+    } else if (e.code === 'KeyJ' && !e.repeat) {
+      if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
+        callPairRabbitsToFerrisWheel();
+      }
     } else if (e.code === 'KeyR' && !e.repeat) {
       if (playerBusRole !== 'none' || nearBus) {
         handleBusPassengerBtn();
@@ -11835,6 +12463,10 @@ function init(): void {
       boatPrompt.classList.add('hidden');
     }
     const isNight = activeTimeOfDay === 'night';
+    if (isNight && !prevIsNightForFerris) {
+      queueNightFerrisRabbits();
+    }
+    prevIsNightForFerris = isNight;
     const desiredBgmTrack: BgmTrackId =
       ferrisProposal.phase !== 'idle'
         ? 'proposal'
@@ -13036,10 +13668,16 @@ function init(): void {
           !isSittingOnSofa &&
           !isUsingMacbook &&
           founderIndoor.isPlayerNearFounder(p);
-        if (isNearIndoorFounder !== nearTalkFounder || nearTalkRabbit !== null || nearTalkLeung) {
+        if (
+          isNearIndoorFounder !== nearTalkFounder ||
+          nearTalkRabbit !== null ||
+          nearTalkLeung ||
+          nearTalkLeungDialogue
+        ) {
           nearTalkFounder = isNearIndoorFounder;
           nearTalkRabbit = null;
           nearTalkLeung = false;
+          nearTalkLeungDialogue = false;
           updateTalkHudText();
         }
         talkPromptEl.classList.toggle('hidden', !nearTalkFounder || isIndoorTalking);
@@ -13747,9 +14385,11 @@ function init(): void {
     } else if (isTalking || isGifting) {
       const talkingNpc = isGifting ? giftPicker.getTarget() : dialogueBox.getNpc();
       const talkPos =
-        !isGifting && dialogueBox.isTalkingToFounder()
-          ? founderPatrolEvent.getFounderPosition()
-          : talkingNpc?.doll.root.position ?? null;
+        !isGifting && dialogueBox.isTalkingToFounderLeung()
+          ? balloonCouple.getLeungGroundPosition()
+          : !isGifting && dialogueBox.isTalkingToFounder()
+            ? founderPatrolEvent.getFounderPosition()
+            : talkingNpc?.doll.root.position ?? null;
       activeActor.velocity.set(0, 0, 0);
       if (talkPos) {
         const dx = talkPos.x - activeActor.doll.root.position.x;
@@ -14854,9 +15494,13 @@ function init(): void {
     photoPromptEl.classList.toggle('hidden', isTalking || isGifting || !(isWeddingPhotoActive || nearWeddingPhoto));
 
     // Nearby rabbit & founder conversation / switch prompt (shown when on foot)
+    if (dialogueBox.isTalkingToFounderLeung() && !balloonCouple.isLeungWaitingAtBalloonField()) {
+      dialogueBox.close(true);
+    }
     let closestTalkTarget: RabbitActor | null = null;
     let isNearFounder = false;
     let isNearLeung = false;
+    let canChatLeung = false;
     if (canPlayerStartTalk()) {
       const founderPos = founderPatrolEvent.getFounderPosition();
       if (founderPos && founderPos.distanceTo(activePos) < 4.0) {
@@ -14867,6 +15511,7 @@ function init(): void {
         const leungDist = leungPos.distanceTo(activePos);
         if (leungDist < (nearTalkLeung ? 5.0 : 4.2)) {
           isNearLeung = true;
+          canChatLeung = balloonCouple.isLeungWaitingAtBalloonField();
         }
       }
       let bestDist = 3.85;
@@ -14895,11 +15540,13 @@ function init(): void {
     if (
       closestTalkTarget !== nearTalkRabbit ||
       isNearFounder !== nearTalkFounder ||
-      isNearLeung !== nearTalkLeung
+      isNearLeung !== nearTalkLeung ||
+      canChatLeung !== nearTalkLeungDialogue
     ) {
       nearTalkRabbit = closestTalkTarget;
       nearTalkFounder = isNearFounder;
       nearTalkLeung = isNearLeung;
+      nearTalkLeungDialogue = canChatLeung;
       updateTalkHudText();
     }
     talkPromptEl.classList.toggle(
@@ -15347,6 +15994,25 @@ function init(): void {
     founderPatrolEvent.resolvePlayerCollision(activePos, 0.45);
     const fireworksVisibleNow = balloonFireworks.isFireworksVisible();
     const isMorningNow = activeTimeOfDay === 'morning';
+    const coupleEventModeNow: BalloonCoupleEventMode =
+      balloonCouplePhoto.stage === 'accepting' ||
+      balloonCouplePhoto.stage === 'aiming' ||
+      balloonCouplePhoto.stage === 'snapping' ||
+      balloonCouplePhoto.stage === 'viewing' ||
+      balloonCouplePhoto.stage === 'thanks'
+        ? 'photo'
+        : balloonCouplePhoto.stage === 'champagneShake' ||
+            balloonCouplePhoto.stage === 'champagnePop'
+          ? 'champagneWatch'
+          : balloonCouplePhoto.stage === 'champagnePourLeung' ||
+              balloonCouplePhoto.stage === 'champagnePourWang' ||
+              balloonCouplePhoto.stage === 'champagnePourSelf'
+            ? 'champagneReceive'
+            : balloonCouplePhoto.stage === 'champagneToast'
+              ? balloonCouplePhoto.timer > 1.45
+                ? 'champagneToast'
+                : 'champagneSip'
+              : 'none';
     balloonCouple.update(
       dt,
       elapsed,
@@ -15357,8 +16023,12 @@ function init(): void {
       fireworksVisibleNow,
       fireworksVisibleNow ? balloonFireworks.getFireworkCenter(balloonFireworkCenterTmp) : undefined,
       isMorningNow,
-      playerAuroraBedIndex
+      playerAuroraBedIndex,
+      coupleEventModeNow
     );
+    if (balloonFireworks.consumeILoveUBurst()) {
+      balloonCouple.reactToILoveUFirework();
+    }
     balloonCouple.resolvePlayerCollision(activePos, 0.45);
 
     // When 梁敏嬋 is shopping for clothes (morning solo or night with 王柏然), invite & prompt advisor bunnies to compliment her!
@@ -15540,6 +16210,39 @@ function init(): void {
     boatReturn.updateSchedule(dt, isActorFreeForLampRepair);
     bbqReplace.updateSchedule(dt, isActorFreeForBbqReplace);
 
+    // If the player rode the same hot air balloon with 王柏然 & 梁敏嬋, auto-disembark when they do
+    // onto a clear viewing spot facing them so you watch 梁敏嬋 kiss 王柏然 and stroll out hand-in-hand!
+    {
+      const pSt = balloonRiders.get(activeActor);
+      if (
+        pSt &&
+        pSt.phase === 'riding' &&
+        balloonCouple.getPhase() === 'disembarkingBalloon' &&
+        balloonCouple.getRidingBalloonIndex() === pSt.balloonIndex
+      ) {
+        const b = village.balloonField.balloons[pSt.balloonIndex];
+        if (b) {
+          const radX = b.exitSpot.x - b.padWorldPos.x;
+          const radZ = b.exitSpot.z - b.padWorldPos.z;
+          const radLen = Math.hypot(radX, radZ) || 1;
+          const outX = radX / radLen;
+          const outZ = radZ / radLen;
+          const tanX = -outZ;
+          const tanZ = outX;
+          const vx = b.exitSpot.x + outX * 2.75 + tanX * 1.15;
+          const vz = b.exitSpot.z + outZ * 2.75 + tanZ * 1.15;
+          const vy = Math.max(getTerrainHeight(vx, vz), getBalloonFieldFloorHeight(vx, vz));
+          const viewPos = new THREE.Vector3(vx, vy, vz);
+          const faceCoupleYaw = Math.atan2(b.exitSpot.x - vx, b.exitSpot.z - vz);
+          exitHotAirBalloonAsPlayer({
+            pos: viewPos,
+            faceYaw: faceCoupleYaw,
+            frameCouple: true,
+          });
+        }
+      }
+    }
+
     // Town-center fireworks celebration while the player rides a hot air balloon over the plaza!
     const playerBalloonSt = balloonRiders.get(activeActor);
     const playerRidingBalloon =
@@ -15578,7 +16281,10 @@ function init(): void {
     {
       const fwPhaseNow = balloonFireworks.getPhase();
       village.setFireworkSkyClear(
-        fwPhaseNow === 'preparing' || fwPhaseNow === 'launching' || fwPhaseNow === 'celebrating'
+        fwPhaseNow === 'throwing' ||
+          fwPhaseNow === 'preparing' ||
+          fwPhaseNow === 'launching' ||
+          fwPhaseNow === 'celebrating'
       );
       const fwPhaseChanged = fwPhaseNow !== lastBalloonFwPhaseForCaption;
       if (fwPhaseNow === 'launching' && lastBalloonFwPhaseForCaption !== 'launching') {
@@ -15596,7 +16302,7 @@ function init(): void {
         playerRidingBalloon &&
         balloonCinemaCamEnabled &&
         launcherName !== null &&
-        (fwPhaseNow === 'walking' || fwPhaseNow === 'preparing');
+        (fwPhaseNow === 'walking' || fwPhaseNow === 'throwing' || fwPhaseNow === 'preparing');
       setBalloonPrepMovieMode(inPrepCinema);
 
       const showPrepCaption =
@@ -15604,6 +16310,7 @@ function init(): void {
         playerRidingBalloon &&
         launcherName !== null &&
         (fwPhaseNow === 'walking' ||
+          fwPhaseNow === 'throwing' ||
           fwPhaseNow === 'preparing' ||
           (fwPhaseNow === 'launching' && balloonCinemaLaunchCaptionTimer > 0));
 
@@ -15618,6 +16325,13 @@ function init(): void {
           captionText = isEn
             ? `Huh? ${launcherName} is hurrying to the town center plaza... Turns out Pak Yin asked ${launcherName} for a secret favor much earlier! 🤔✨`
             : `咦？${launcherName} 匆匆忙忙跑去市中心廣場……原來係王柏然很早就秘密拜託咗佢幫手！🤔✨`;
+        } else if (fwPhaseNow === 'throwing') {
+          balloonCaptionTagEl.textContent = isEn
+            ? '🎇 Narrator · Emergency Firework Toss!'
+            : '🎇 旁白 · 空中拋煙花盒！';
+          captionText = isEn
+            ? `Whoa! ${launcherName} couldn’t make it to the spot in time and tossed the firework box straight into the town center plaza to fire! 🎇🙌`
+            : `哎呀！${launcherName} 途中遇阻無法到達預定位置，即刻將煙花盒高高拋向市中心廣場準備噴射！🎇🙌`;
         } else if (fwPhaseNow === 'preparing') {
           balloonCaptionTagEl.textContent = isEn
             ? '🌬️ Narrator · Secret Preparation'
@@ -15728,10 +16442,15 @@ function init(): void {
           balloonCouplePhoto.timer = 0.25;
           balloonCouplePhoto.shotsTaken = 1;
           balloonCouplePhoto.pendingCapture = true;
-        } else if (balloonCouplePhoto.stage === 'viewing' && !isPolaroidOpen()) {
-          // Once the user closes the Polaroid print, return to third-person for the couple's thanks!
+        } else if (
+          balloonCouplePhoto.stage === 'viewing' &&
+          balloonCouplePhoto.polaroidDelayTimeout === null &&
+          !isPolaroidOpen()
+        ) {
+          // Once the user closes the Polaroid print, return to third-person for the couple's thanks & chat!
           balloonCouplePhoto.stage = 'thanks';
-          balloonCouplePhoto.timer = 2.8;
+          balloonCouplePhoto.timer = 3.6;
+          balloonCouplePhoto.stageDuration = 3.6;
           activeActor.doll.setCameraVisible(false);
           balloonCouple.leung.dialogueCloud.showTemporaryLine(
             isEn
@@ -15747,11 +16466,171 @@ function init(): void {
           );
           balloonCouplePhoto.playerCloudTimer = 3.6;
         } else if (balloonCouplePhoto.stage === 'thanks' && balloonCouplePhoto.timer <= 0) {
-          cancelBalloonCouplePhoto();
-          balloonCinemaEndedAfterPhoto = true;
-          balloonCinemaCamEnabled = false;
-          updateBalloonHudText();
+          // After chatting for a bit, the player pulls out a champagne bottle and shakes it!
+          balloonCouplePhoto.stage = 'champagneShake';
+          balloonCouplePhoto.timer = 2.8;
+          balloonCouplePhoto.stageDuration = 2.8;
+          activeActor.doll.setChampagneBottleVisible(true);
+          activeActor.dialogueCloud.showTemporaryLine(
+            isEn
+              ? 'Such a romantic night deserves champagne! Let me give it a good shake~ 🍾✨'
+              : '既然今晚咁浪漫，不如開支香檳慶祝下啦！搖一搖先～🍾✨',
+            3.0
+          );
+          balloonCouplePhoto.playerCloudTimer = 3.0;
+        } else if (balloonCouplePhoto.stage === 'champagneShake' && balloonCouplePhoto.timer <= 0) {
+          // POP! Launch the cork + golden foam spray into the night sky!
+          balloonCouplePhoto.stage = 'champagnePop';
+          balloonCouplePhoto.timer = 2.1;
+          balloonCouplePhoto.stageDuration = 2.1;
+          activeActor.doll.triggerChampagnePop();
+          sfxSystem.playChampagnePop(0.95);
+          activeActor.dialogueCloud.showTemporaryLine(
+            isEn ? 'POP!! Cheers to tonight!! 🍾💥✨' : '砰——！開到啦！！🍾💥✨',
+            2.4
+          );
+          balloonCouplePhoto.playerCloudTimer = 2.4;
+          balloonCouple.leung.dialogueCloud.showTemporaryLine(
+            isEn
+              ? 'Whoa!! Champagne up in the hot air balloon! 🥂✨'
+              : '嘩！好正呀！喺熱氣球開香檳呀～🥂✨',
+            2.5
+          );
+        } else if (balloonCouplePhoto.stage === 'champagnePop' && balloonCouplePhoto.timer <= 0) {
+          // Pour champagne for 梁敏嬋 first (both couple flutes appear empty, hers fills up!)
+          balloonCouplePhoto.stage = 'champagnePourLeung';
+          balloonCouplePhoto.timer = 2.1;
+          balloonCouplePhoto.stageDuration = 2.1;
+          balloonCouple.leung.setChampagneFluteVisible(true, 0);
+          balloonCouple.wang.setChampagneFluteVisible(true, 0);
+          sfxSystem.playChampagnePour(0.88);
+          activeActor.dialogueCloud.showTemporaryLine(
+            isEn ? 'Ladies first—pouring yours first! 🥂' : '女士優先～幫你斟滿一杯先！🥂',
+            2.2
+          );
+          balloonCouplePhoto.playerCloudTimer = 2.2;
+        } else if (balloonCouplePhoto.stage === 'champagnePourLeung') {
+          const fill = THREE.MathUtils.clamp(
+            1 - balloonCouplePhoto.timer / balloonCouplePhoto.stageDuration,
+            0,
+            1
+          );
+          balloonCouple.leung.setChampagneFluteFill(fill);
+          if (balloonCouplePhoto.timer <= 0) {
+            balloonCouple.leung.setChampagneFluteFill(1);
+            // Pour champagne for 王柏然 next!
+            balloonCouplePhoto.stage = 'champagnePourWang';
+            balloonCouplePhoto.timer = 2.1;
+            balloonCouplePhoto.stageDuration = 2.1;
+            sfxSystem.playChampagnePour(0.88);
+            balloonCouple.wang.dialogueCloud.showTemporaryLine(
+              isEn
+                ? 'Thanks a ton! Feeling super classy up here~ 🥂😄'
+                : '多謝晒！今晚真係夠晒派頭～🥂😄',
+              2.4
+            );
+          }
+        } else if (balloonCouplePhoto.stage === 'champagnePourWang') {
+          const fill = THREE.MathUtils.clamp(
+            1 - balloonCouplePhoto.timer / balloonCouplePhoto.stageDuration,
+            0,
+            1
+          );
+          balloonCouple.wang.setChampagneFluteFill(fill);
+          if (balloonCouplePhoto.timer <= 0) {
+            balloonCouple.wang.setChampagneFluteFill(1);
+            // Pour a full flute for the player character themselves!
+            balloonCouplePhoto.stage = 'champagnePourSelf';
+            balloonCouplePhoto.timer = 2.0;
+            balloonCouplePhoto.stageDuration = 2.0;
+            activeActor.doll.setChampagneFluteVisible(true, 0);
+            sfxSystem.playChampagnePour(0.85);
+            activeActor.dialogueCloud.showTemporaryLine(
+              isEn ? 'And one full glass for myself~ 🥂✨' : '再幫自己斟滿一杯～🥂✨',
+              2.1
+            );
+            balloonCouplePhoto.playerCloudTimer = 2.1;
+          }
+        } else if (balloonCouplePhoto.stage === 'champagnePourSelf') {
+          const fill = THREE.MathUtils.clamp(
+            1 - balloonCouplePhoto.timer / balloonCouplePhoto.stageDuration,
+            0,
+            1
+          );
+          activeActor.doll.setChampagneFluteFill(fill);
+          if (balloonCouplePhoto.timer <= 0) {
+            activeActor.doll.setChampagneFluteFill(1);
+            activeActor.doll.setChampagneBottleVisible(false);
+            // All three raise glasses and toast ("三人乾杯")!
+            balloonCouplePhoto.stage = 'champagneToast';
+            balloonCouplePhoto.timer = 3.9;
+            balloonCouplePhoto.stageDuration = 3.9;
+            balloonCouplePhoto.toastClinked = false;
+          }
+        } else if (balloonCouplePhoto.stage === 'champagneToast') {
+          const elapsedInToast = balloonCouplePhoto.stageDuration - balloonCouplePhoto.timer;
+          if (!balloonCouplePhoto.toastClinked && elapsedInToast >= 0.55) {
+            balloonCouplePhoto.toastClinked = true;
+            sfxSystem.playGlassClink(1.0);
+            const pPos = activeActor.doll.root.position;
+            const lPos = balloonCouple.leung.root.position;
+            const wPos = balloonCouple.wang.root.position;
+            triggerToastSparkBurst(
+              (pPos.x + lPos.x + wPos.x) / 3,
+              (pPos.y + lPos.y + wPos.y) / 3 + 1.18,
+              (pPos.z + lPos.z + wPos.z) / 3
+            );
+            activeActor.dialogueCloud.showTemporaryLine(
+              isEn
+                ? 'Cheers!! Wishing you two endless happiness! 🥂✨'
+                : '乾杯！！祝你哋永遠幸福快樂！🥂✨',
+              3.4
+            );
+            balloonCouplePhoto.playerCloudTimer = 3.4;
+            balloonCouple.leung.dialogueCloud.showTemporaryLine(
+              isEn
+                ? 'Cheers~ Thank you for celebrating with us! 🥂💕'
+                : '乾杯～多謝你同我哋一齊慶祝！🥂💕',
+              3.4
+            );
+            balloonCouple.wang.dialogueCloud.showTemporaryLine(
+              isEn ? 'Cheers!! Bottoms up!! 🥂🎉' : '乾杯！！飲勝！！🥂🎉',
+              3.4
+            );
+          }
+          if (balloonCouplePhoto.timer <= 0) {
+            cancelBalloonCouplePhoto();
+            balloonCinemaEndedAfterPhoto = true;
+            balloonCinemaCamEnabled = false;
+            updateBalloonHudText();
+          }
         }
+      }
+    }
+
+    // Update golden toast clink sparkle particles
+    if (toastSparkGroup.visible) {
+      let anySparkAlive = false;
+      for (const p of toastSparkParticles) {
+        if (p.life <= 0) continue;
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          p.life = 0;
+          p.mat.opacity = 0;
+          p.mesh.scale.setScalar(0.001);
+          continue;
+        }
+        anySparkAlive = true;
+        p.vel.y -= 1.8 * dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.mesh.rotation.y += dt * 7;
+        p.mesh.rotation.x += dt * 5;
+        const f = p.life / p.maxLife;
+        p.mat.opacity = 1 - f;
+        p.mesh.scale.setScalar(0.55 + Math.sin(f * Math.PI) * 1.15);
+      }
+      if (!anySparkAlive) {
+        toastSparkGroup.visible = false;
       }
     }
 
@@ -16175,10 +17054,34 @@ function init(): void {
       dizzyVignetteEl.style.opacity = '0';
     }
 
+    // Smoothly frame 王柏然 & 梁敏嬋 right after auto-disembarking the balloon with them
+    if (balloonCoupleDisembarkCamTimer > 0) {
+      if (
+        followCamera.isDragging() ||
+        (!isPlayerOnHotAirBalloon() && activeActor.velocity.lengthSq() > 0.04)
+      ) {
+        balloonCoupleDisembarkCamTimer = 0;
+      } else {
+        balloonCoupleDisembarkCamTimer = Math.max(0, balloonCoupleDisembarkCamTimer - dt);
+        const camAlpha = 1 - Math.exp(-3.4 * dt);
+        // Wide side-angle over-the-shoulder yaw (~49°) so the player's body stays clear and
+        // 王柏然 & 梁敏嬋's disembark kiss is framed cleanly in profile
+        const targetCamYaw = balloonCoupleDisembarkFaceYaw + Math.PI + 0.85;
+        const yawDiff = Math.atan2(
+          Math.sin(targetCamYaw - followCamera.yaw),
+          Math.cos(targetCamYaw - followCamera.yaw)
+        );
+        followCamera.yaw += yawDiff * camAlpha;
+        followCamera.pitch += (0.24 - followCamera.pitch) * camAlpha;
+        followCamera.distance += (6.6 - followCamera.distance) * camAlpha;
+      }
+    }
+
     // Keep camera stable (no high-speed yaw spinning!) while riding or knocked down from the spinner
     if (
       isLockBackMode &&
       !isWeddingPhotoActive &&
+      balloonCoupleDisembarkCamTimer <= 0 &&
       playerSpinnerSeatIndex === -1 &&
       !isPlayerOnFerrisWheel() &&
       playerSpinnerKnockedTimer <= 0
@@ -16304,9 +17207,10 @@ function init(): void {
 
       let targetFovScale = 0.96;
       let camSmooth = 3.2;
+      let lookSmooth: number | null = null;
 
       if (
-        (fwPhase === 'walking' || fwPhase === 'preparing') &&
+        (fwPhase === 'walking' || fwPhase === 'throwing' || fwPhase === 'preparing') &&
         balloonFireworks.getLauncherWorldPosition(balloonCinemaLauncherTmp)
       ) {
         // Movie-mode cutaway onto the rabbit carrying & setting up the red firework crate!
@@ -16390,7 +17294,8 @@ function init(): void {
         targetFovScale = 1.0;
         camSmooth = 7.8;
       } else if (balloonCouplePhoto.stage !== 'idle') {
-        // THIRD-PERSON wide basket shot showing the full player rabbit with camera + 王柏然 & 梁敏嬋 posing!
+        // THIRD-PERSON wide/medium basket shot framing the player rabbit + 王柏然 & 梁敏嬋
+        // across photo taking and the champagne shake, pop, pour, and three-way toast!
         const pPos = activeActor.doll.root.position;
         const midX = (coupleMidX + pPos.x) * 0.5;
         const midY = (coupleMidY + pPos.y) * 0.5;
@@ -16403,10 +17308,73 @@ function init(): void {
         const sideX = -dz;
         const sideZ = dx;
 
-        balloonCinemaCamPos.set(midX + sideX * 6.3, midY + 2.35, midZ + sideZ * 6.3);
-        balloonCinemaLookAt.set(midX, midY + 1.25, midZ);
-        targetFovScale = 1.02;
-        camSmooth = balloonCouplePhoto.stage === 'asking' ? 1.25 : 2.6;
+        const stg = balloonCouplePhoto.stage;
+        if (stg === 'champagneShake' || stg === 'champagnePop') {
+          // Closer 3/4 celebratory angle emphasizing the bottle shaking, flying cork & golden foam spray!
+          const dist = stg === 'champagnePop' ? 5.65 : 5.15;
+          const height = stg === 'champagnePop' ? 2.15 : 1.95;
+          const lookY = stg === 'champagnePop' ? 1.52 : 1.24;
+          balloonCinemaCamPos.set(
+            midX + sideX * dist - dx * 0.95,
+            midY + height,
+            midZ + sideZ * dist - dz * 0.95
+          );
+          balloonCinemaLookAt.set(
+            THREE.MathUtils.lerp(pPos.x, coupleMidX, 0.36),
+            midY + lookY,
+            THREE.MathUtils.lerp(pPos.z, coupleMidZ, 0.36)
+          );
+          targetFovScale = stg === 'champagnePop' ? 0.96 : 0.92;
+          camSmooth = 3.4;
+        } else if (
+          stg === 'champagnePourLeung' ||
+          stg === 'champagnePourWang' ||
+          stg === 'champagnePourSelf'
+        ) {
+          // Warm medium shot clearly showing the golden stream pouring into each crystal flute!
+          const focusPos =
+            stg === 'champagnePourLeung'
+              ? leungPos
+              : stg === 'champagnePourWang'
+                ? wangPos
+                : pPos;
+          const sideSign = stg === 'champagnePourWang' ? -1 : 1;
+          balloonCinemaCamPos.set(
+            midX + sideX * sideSign * 4.95,
+            midY + 2.02,
+            midZ + sideZ * sideSign * 4.95
+          );
+          balloonCinemaLookAt.set(
+            THREE.MathUtils.lerp(midX, focusPos.x, 0.4),
+            midY + 1.18,
+            THREE.MathUtils.lerp(midZ, focusPos.z, 0.4)
+          );
+          targetFovScale = 0.92;
+          camSmooth = 3.0;
+        } else if (stg === 'champagneToast') {
+          // Gentle romantic cinematic orbit framing all three clinking glasses ("三人乾杯")!
+          const toastFrac = THREE.MathUtils.clamp(
+            1 - balloonCouplePhoto.timer / balloonCouplePhoto.stageDuration,
+            0,
+            1
+          );
+          const sweepAng = (toastFrac - 0.5) * 0.85;
+          const baseAng = Math.atan2(sideZ, sideX) + sweepAng;
+          const radius = 5.35;
+          balloonCinemaCamPos.set(
+            midX + Math.cos(baseAng) * radius,
+            midY + 2.08 + Math.sin(toastFrac * Math.PI) * 0.22,
+            midZ + Math.sin(baseAng) * radius
+          );
+          balloonCinemaLookAt.set(midX, midY + 1.24, midZ);
+          targetFovScale = 0.96;
+          camSmooth = 2.8;
+        } else {
+          balloonCinemaCamPos.set(midX + sideX * 6.3, midY + 2.35, midZ + sideZ * 6.3);
+          balloonCinemaLookAt.set(midX, midY + 1.25, midZ);
+          targetFovScale = 1.02;
+          camSmooth = stg === 'asking' ? 1.25 : 2.6;
+        }
       } else {
         // Default scenic lock: centered symmetrically right between 梁敏嬋 & 王柏然!
         // Compute exact outward normal perpendicular to the line connecting them so both frame the view evenly.
@@ -16439,48 +17407,148 @@ function init(): void {
           ridingBalloon !== undefined &&
           ridingBalloon.getAltitude() > 8.0 &&
           (balloonCinemaBasketTmp.x < 4.0 || balloonCinemaBasketTmp.z < 46.0);
-        const targetLookDown = passedFerris ? 1 : 0;
-        balloonCinemaLookDownBlend +=
-          (targetLookDown - balloonCinemaLookDownBlend) * (1 - Math.exp(-1.4 * dt));
 
-        const backDist = THREE.MathUtils.lerp(0.52, 0.28, balloonCinemaLookDownBlend);
-        const camHeight = THREE.MathUtils.lerp(1.9, 2.08, balloonCinemaLookDownBlend);
-        const lookDist = THREE.MathUtils.lerp(12.0, 17.5, balloonCinemaLookDownBlend);
-        const lookY = THREE.MathUtils.lerp(
-          coupleMidY + 1.45,
-          Math.max(0.8, coupleMidY - 8.5),
-          balloonCinemaLookDownBlend
-        );
+        if (
+          !ridingBalloon ||
+          ridingBalloon.getPhase() === 'docked' ||
+          ridingBalloon.getAltitude() < 2.0
+        ) {
+          balloonCinemaFerrisTracked.clear();
+          balloonCinemaFerrisTarget = null;
+          balloonCinemaFerrisHoldTimer = 0;
+        }
 
-        balloonCinemaCamPos.set(
-          coupleMidX - outX * backDist,
-          coupleMidY + camHeight,
-          coupleMidZ - outZ * backDist
-        );
-        balloonCinemaLookAt.set(
-          coupleMidX + outX * lookDist,
-          lookY,
-          coupleMidZ + outZ * lookDist
-        );
-        targetFovScale = THREE.MathUtils.lerp(0.94, 0.98, balloonCinemaLookDownBlend);
-        camSmooth = 3.2;
+        const inFerrisShowcaseZone =
+          balloonCinemaCamEnabled &&
+          ridingBalloon !== undefined &&
+          ridingBalloon.getAltitude() >= 16.5 &&
+          !passedFerris;
+
+        if (inFerrisShowcaseZone) {
+          if (balloonCinemaFerrisTarget) {
+            const tSt = ferrisRiders.get(balloonCinemaFerrisTarget);
+            if (
+              !tSt ||
+              tSt.phase !== 'riding' ||
+              village.londonEye.getCapsuleHeight(tSt.capsuleIndex) < FERRIS_WAVE_MIN_HEIGHT ||
+              balloonCinemaFerrisHoldTimer <= 0
+            ) {
+              balloonCinemaFerrisTarget = null;
+            } else {
+              balloonCinemaFerrisHoldTimer -= dt;
+            }
+          }
+          if (!balloonCinemaFerrisTarget && balloonCinemaFerrisTracked.size < 3) {
+            let bestCandidate: RabbitActor | null = null;
+            let bestDistSq = BALLOON_FERRIS_WAVE_DIST * BALLOON_FERRIS_WAVE_DIST;
+            for (const [r, rSt] of ferrisRiders.entries()) {
+              if (rSt.phase !== 'riding') continue;
+              if (balloonCinemaFerrisTracked.has(r)) continue;
+              if (village.londonEye.getCapsuleHeight(rSt.capsuleIndex) < FERRIS_WAVE_MIN_HEIGHT) continue;
+              const dSq = r.doll.root.position.distanceToSquared(balloonCinemaBasketTmp);
+              if (dSq < bestDistSq) {
+                bestDistSq = dSq;
+                bestCandidate = r;
+              }
+            }
+            if (bestCandidate) {
+              balloonCinemaFerrisTarget = bestCandidate;
+              balloonCinemaFerrisTracked.add(bestCandidate);
+              balloonCinemaFerrisHoldTimer = 3.8;
+              const rabbitDisplayName =
+                t().rabbitNames[bestCandidate.doll.config.id] ?? bestCandidate.doll.config.name;
+              balloonCouple.greetFerrisRabbit(rabbitDisplayName, true, bestCandidate.doll.root.position);
+              const coupleLines =
+                getLocale() === 'en' ? FERRIS_WAVE_COUPLE_LINES_EN : FERRIS_WAVE_COUPLE_LINES_ZH;
+              bestCandidate.dialogueCloud.showTemporaryLine(
+                coupleLines[Math.floor(Math.random() * coupleLines.length)],
+                3.8
+              );
+              coupleBalloonWaveCooldowns.set(bestCandidate, elapsed + 16 + Math.random() * 6);
+            }
+          }
+        } else {
+          balloonCinemaFerrisTarget = null;
+        }
+
+        if (balloonCinemaFerrisTarget) {
+          const targetPos = balloonCinemaFerrisTarget.doll.root.position;
+          let toPodX = targetPos.x - balloonCinemaBasketTmp.x;
+          let toPodZ = targetPos.z - balloonCinemaBasketTmp.z;
+          const toPodLen = Math.hypot(toPodX, toPodZ) || 1;
+          toPodX /= toPodLen;
+          toPodZ /= toPodLen;
+
+          // Lean head & camera sightline cleanly OUTSIDE the 3.1m wicker basket rim toward the Ferris pod
+          // so looking level or downward to greet rabbits is never obstructed by the basket edge!
+          const lookingDown = targetPos.y < balloonCinemaBasketTmp.y + 2.2;
+          const leanOutDist = lookingDown ? 2.15 : 1.95;
+          balloonCinemaCamPos.set(
+            balloonCinemaBasketTmp.x + toPodX * leanOutDist,
+            balloonCinemaBasketTmp.y + 1.85,
+            balloonCinemaBasketTmp.z + toPodZ * leanOutDist
+          );
+          balloonCinemaLookAt.set(targetPos.x, targetPos.y + 0.62, targetPos.z);
+          targetFovScale = 0.56;
+          camSmooth = 2.6;
+          lookSmooth = 1.65;
+        } else {
+          const targetLookDown = passedFerris ? 1 : 0;
+          balloonCinemaLookDownBlend +=
+            (targetLookDown - balloonCinemaLookDownBlend) * (1 - Math.exp(-1.4 * dt));
+
+          const backDist = THREE.MathUtils.lerp(0.52, 0.28, balloonCinemaLookDownBlend);
+          const camHeight = THREE.MathUtils.lerp(1.9, 2.08, balloonCinemaLookDownBlend);
+          const lookDist = THREE.MathUtils.lerp(12.0, 17.5, balloonCinemaLookDownBlend);
+          const lookY = THREE.MathUtils.lerp(
+            coupleMidY + 1.45,
+            Math.max(0.8, coupleMidY - 8.5),
+            balloonCinemaLookDownBlend
+          );
+
+          balloonCinemaCamPos.set(
+            coupleMidX - outX * backDist,
+            coupleMidY + camHeight,
+            coupleMidZ - outZ * backDist
+          );
+          balloonCinemaLookAt.set(
+            coupleMidX + outX * lookDist,
+            lookY,
+            coupleMidZ + outZ * lookDist
+          );
+          targetFovScale = THREE.MathUtils.lerp(0.94, 0.98, balloonCinemaLookDownBlend);
+          camSmooth = 3.2;
+        }
       }
+
+      if (!wasBalloonCinemaActive) {
+        wasBalloonCinemaActive = true;
+        balloonCinemaEnterBlend = 1.0;
+        balloonCinemaExitBlend = 0;
+      }
+      if (balloonCinemaEnterBlend > 0) {
+        balloonCinemaEnterBlend = Math.max(0, balloonCinemaEnterBlend - dt / 1.5);
+      }
+      const enterEase = 1 - balloonCinemaEnterBlend * balloonCinemaEnterBlend;
 
       // Eliminate velocity lag while riding the moving/rising balloon so the camera stays dead-center
       // between 梁敏嬋 & 王柏然 and never drops below the basket floor during takeoff!
       const isGroundCutaway =
-        (fwPhase === 'walking' || fwPhase === 'preparing') &&
+        (fwPhase === 'walking' || fwPhase === 'throwing' || fwPhase === 'preparing') &&
         balloonFireworks.getLauncherWorldPosition(balloonCinemaLauncherTmp);
       const isSlowPhotoPullback =
         balloonCouplePhoto.stage === 'asking' ||
         balloonCouplePhoto.stage === 'accepting' ||
         balloonCouplePhoto.stage === 'thanks';
+      if (balloonCinemaEnterBlend > 0) {
+        camSmooth = THREE.MathUtils.lerp(1.65, camSmooth, enterEase);
+      }
       if (!isGroundCutaway) {
         if (!isSlowPhotoPullback) {
           const distToDesired = camera.position.distanceTo(balloonCinemaCamPos);
           if (distToDesired < 2.4) {
             const lockT = THREE.MathUtils.clamp(1 - distToDesired / 2.4, 0, 1);
-            camSmooth = THREE.MathUtils.lerp(camSmooth, 52.0, lockT * lockT);
+            camSmooth = THREE.MathUtils.lerp(camSmooth, 52.0, lockT * lockT * enterEase * enterEase);
           }
         }
         if (balloonCouplePhoto.stage === 'idle') {
@@ -16494,58 +17562,109 @@ function init(): void {
         }
       }
 
+      const isFirstPersonCouplePhoto =
+        balloonCouplePhoto.stage === 'aiming' ||
+        balloonCouplePhoto.stage === 'snapping' ||
+        balloonCouplePhoto.stage === 'viewing';
+
       const targetFov = getResponsiveFov() * targetFovScale;
-      if (Math.abs(camera.fov - targetFov) > 0.05) {
-        const fovSmooth = balloonCouplePhoto.stage === 'asking' ? 1.6 : 4.0;
-        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-fovSmooth * dt));
-        camera.updateProjectionMatrix();
+      if (isFirstPersonCouplePhoto) {
+        if (Math.abs(camera.fov - targetFov) > 0.01) {
+          camera.fov = targetFov;
+          camera.updateProjectionMatrix();
+        }
+        // Lock 1:1 to the exact camera viewfinder pose (zero balloon-motion lag) so the live
+        // first-person view during aiming & viewing matches the captured Polaroid photo identically!
+        followCamera.snapCinematic(balloonCinemaCamPos, balloonCinemaLookAt);
+      } else {
+        if (Math.abs(camera.fov - targetFov) > 0.05) {
+          const fovSmooth =
+            balloonCouplePhoto.stage === 'asking'
+              ? 1.6
+              : balloonCinemaFerrisTarget !== null
+                ? 1.75
+                : balloonCinemaEnterBlend > 0
+                  ? 2.0
+                  : 3.2;
+          camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-fovSmooth * dt));
+          camera.updateProjectionMatrix();
+        }
+        followCamera.updateCinematic(
+          balloonCinemaCamPos,
+          balloonCinemaLookAt,
+          dt,
+          camSmooth,
+          lookSmooth ?? (balloonCinemaEnterBlend > 0 ? THREE.MathUtils.lerp(1.65, 3.2, enterEase) : 3.2)
+        );
       }
-      followCamera.updateCinematic(balloonCinemaCamPos, balloonCinemaLookAt, dt, camSmooth);
 
       // Ka-cha! Snap the live first-person frame of 王柏然 & 梁敏嬋 straight into a Polaroid photo print!
       if (balloonCouplePhoto.pendingCapture) {
         balloonCouplePhoto.pendingCapture = false;
         balloonCouplePhoto.stage = 'viewing';
-        camera.position.copy(balloonCinemaCamPos);
-        camera.lookAt(balloonCinemaLookAt);
+        followCamera.snapCinematic(balloonCinemaCamPos, balloonCinemaLookAt);
         activeActor.doll.triggerCameraFlash();
         sfxSystem.playCameraShutter(1.0);
-        cameraFlashEl.classList.add('active');
-        if (flashClearTimeout !== null) {
-          window.clearTimeout(flashClearTimeout);
-        }
-        flashClearTimeout = window.setTimeout(() => {
-          cameraFlashEl.classList.remove('active');
-          flashClearTimeout = null;
-        }, 140);
+        triggerScreenCameraFlash(180);
 
         // Hide speech clouds briefly for a crisp, clean Polaroid portrait
         balloonCouple.leung.dialogueCloud.hideImmediately(1.2);
         balloonCouple.wang.dialogueCloud.hideImmediately(1.2);
         activeActor.dialogueCloud.hideImmediately(1.2);
-        renderer.render(scene, camera);
         try {
+          const capturedDataUrl = captureFlashPhotoDataUrl(4.5);
           const isEn = getLocale() === 'en';
-          openPolaroidModal(
-            canvas.toDataURL('image/png'),
-            isEn
-              ? 'Pak Yin ❤️ Man Sim · Starry Balloon Photo 🎈📸'
-              : '王柏然 ❤️ 梁敏嬋 · 熱氣球星空合照 🎈📸',
-            isEn ? 'Done ✨' : '收起相片 ✨',
-            'rabbit-kingdom-balloon-photo.png'
-          );
+          const caption = isEn
+            ? 'Pak Yin ❤️ Man Sim · Starry Balloon Photo 🎈📸'
+            : '王柏然 ❤️ 梁敏嬋 · 熱氣球星空合照 🎈📸';
+          const closeLabel = isEn ? 'Done ✨' : '收起相片 ✨';
+          if (balloonCouplePhoto.polaroidDelayTimeout !== null) {
+            window.clearTimeout(balloonCouplePhoto.polaroidDelayTimeout);
+          }
+          // Let the bright flash burst register cleanly before the Polaroid prints in!
+          balloonCouplePhoto.polaroidDelayTimeout = window.setTimeout(() => {
+            balloonCouplePhoto.polaroidDelayTimeout = null;
+            if (balloonCouplePhoto.stage === 'viewing') {
+              openPolaroidModal(
+                capturedDataUrl,
+                caption,
+                closeLabel,
+                'rabbit-kingdom-balloon-photo.png'
+              );
+            }
+          }, 190);
         } catch {
           // Ignore canvas export errors if any
         }
       }
     } else {
+      if (wasBalloonCinemaActive) {
+        wasBalloonCinemaActive = false;
+        balloonCinemaExitBlend = 1.0;
+        balloonCinemaEnterBlend = 0;
+        balloonCinemaFerrisTarget = null;
+      }
+      if (!playerRidingBalloon) {
+        balloonCinemaFerrisTracked.clear();
+        balloonCinemaFerrisTarget = null;
+        balloonCinemaFerrisHoldTimer = 0;
+      }
+      if (balloonCinemaExitBlend > 0) {
+        balloonCinemaExitBlend = Math.max(0, balloonCinemaExitBlend - dt / 1.6);
+      }
+      const exitSmoothScale =
+        balloonCinemaExitBlend > 0
+          ? THREE.MathUtils.lerp(1.0, 0.18, balloonCinemaExitBlend * balloonCinemaExitBlend)
+          : 1.0;
+
       syncBalloonCinemaActorVisibility(false, activeActor);
       const baseFov = getResponsiveFov();
       if (Math.abs(camera.fov - baseFov) > 0.05) {
-        camera.fov = THREE.MathUtils.lerp(camera.fov, baseFov, 1 - Math.exp(-5.0 * dt));
+        const fovReturnSmooth = balloonCinemaExitBlend > 0 ? 2.0 : 5.0;
+        camera.fov = THREE.MathUtils.lerp(camera.fov, baseFov, 1 - Math.exp(-fovReturnSmooth * dt));
         camera.updateProjectionMatrix();
       }
-      followCamera.update(cameraTargetPos, dt);
+      followCamera.update(cameraTargetPos, dt, false, exitSmoothScale);
     }
     syncBalloonCinema2dClouds(balloonCinema2dCloudsActive, balloonCinemaLeungOnLeft);
 
@@ -16574,6 +17693,25 @@ function init(): void {
         if (inFogRange) {
           actor.doll.setLodState(dSq <= detailSq, dSq <= shadowSq);
         }
+      }
+      // Distance shadow LOD for Lamborghini and Founder Couple
+      {
+        const lPos = lambo.root.position;
+        const ldx = lPos.x - camera.position.x;
+        const ldz = lPos.z - camera.position.z;
+        lambo.setShadowsEnabled(ldx * ldx + ldz * ldz <= shadowSq);
+      }
+      {
+        const leungPos = balloonCouple.leung.root.position;
+        const dx = leungPos.x - camera.position.x;
+        const dz = leungPos.z - camera.position.z;
+        balloonCouple.leung.setShadowsEnabled(dx * dx + dz * dz <= shadowSq);
+      }
+      {
+        const wangPos = balloonCouple.wang.root.position;
+        const dx = wangPos.x - camera.position.x;
+        const dz = wangPos.z - camera.position.z;
+        balloonCouple.wang.setShadowsEnabled(dx * dx + dz * dz <= shadowSq);
       }
     }
 

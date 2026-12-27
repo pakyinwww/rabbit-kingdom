@@ -1667,6 +1667,11 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       const eyeDz = londonEye.center.z - cameraPos.z;
       const eyeDetailDist = detailDistance * 1.35;
       londonEye.setDetailVisible(eyeDx * eyeDx + eyeDz * eyeDz <= eyeDetailDist * eyeDetailDist);
+
+      const iglooDx = auroraIgloos.center.x - cameraPos.x;
+      const iglooDz = auroraIgloos.center.z - cameraPos.z;
+      const iglooCullDist = cullDistance + 14;
+      auroraIgloos.setLod(iglooDx * iglooDx + iglooDz * iglooDz <= iglooCullDist * iglooCullDist);
     },
     update(dt: number, elapsed: number, focusPos?: THREE.Vector3) {
       park.update(dt, elapsed);
