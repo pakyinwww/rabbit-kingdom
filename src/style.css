@@ -1804,6 +1804,41 @@ body,
   transform: rotate(-1deg);
 }
 
+.polaroid-card.just-snapped {
+  animation: polaroidPrintIn 0.52s cubic-bezier(0.22, 1.18, 0.36, 1) both;
+}
+
+.polaroid-card.just-snapped .polaroid-frame img {
+  animation: polaroidDevelop 0.85s ease-out both;
+}
+
+@keyframes polaroidPrintIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(1.14) rotate(2.5deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(4px) scale(0.98) rotate(-1.6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(-1deg);
+  }
+}
+
+@keyframes polaroidDevelop {
+  0% {
+    filter: brightness(2.4) contrast(0.65) saturate(0.2);
+  }
+  45% {
+    filter: brightness(1.35) contrast(0.92) saturate(0.7);
+  }
+  100% {
+    filter: brightness(1) contrast(1) saturate(1);
+  }
+}
+
 .polaroid-frame {
   width: 100%;
   border-radius: 8px;
@@ -4820,4 +4855,79 @@ body,
     width: 88px;
     padding: 7px 5px 6px;
   }
+}
+
+.balloon-cinema-letterbox {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 42;
+}
+
+.balloon-cinema-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: min(10vh, 76px);
+  background: #08070e;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.balloon-cinema-bar-top {
+  top: 0;
+  transform: translateY(-100%);
+}
+
+.balloon-cinema-bar-bottom {
+  bottom: 0;
+  transform: translateY(100%);
+}
+
+.balloon-cinema-letterbox.active .balloon-cinema-bar-top,
+.balloon-cinema-letterbox.active .balloon-cinema-bar-bottom {
+  transform: translateY(0);
+}
+
+.balloon-cinema-caption {
+  position: fixed;
+  left: 50%;
+  bottom: calc(min(10vh, 76px) + 18px);
+  transform: translateX(-50%);
+  z-index: 46;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 11px 20px 12px;
+  border-radius: 18px;
+  background: rgba(20, 18, 36, 0.84);
+  border: 1.5px solid rgba(255, 224, 152, 0.62);
+  box-shadow: 0 12px 32px rgba(8, 8, 22, 0.5);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  text-align: center;
+  color: #fffaf0;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+.balloon-cinema-caption.hidden {
+  display: none;
+}
+
+.balloon-caption-tag {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffd97d;
+}
+
+.balloon-caption-text {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #fffaf2;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }

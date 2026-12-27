@@ -9,6 +9,7 @@ export type FounderLeungPose =
   | 'walk'
   | 'waitLookUp'
   | 'scold'
+  | 'boardHop'
   | 'rideHappy'
   | 'rideScold'
   | 'lieAurora'
@@ -19,6 +20,8 @@ export interface FounderLeungUpdateOptions {
   elapsed: number;
   pose: FounderLeungPose;
   moveSpeed?: number;
+  /** Normalized progress (0..1) for the cute 'boardHop' balloon boarding animation. */
+  actionProgress?: number;
 }
 
 interface ScoldSparkParticle {
@@ -916,7 +919,7 @@ export class FounderLeungDoll {
   }
 
   public update(opts: FounderLeungUpdateOptions): void {
-    const { dt, elapsed, pose, moveSpeed = 0 } = opts;
+    const { dt, elapsed, pose, moveSpeed = 0, actionProgress = 0 } = opts;
 
     // Pulse sparkling pink 3D heart-eyes & floating mini-hearts when in discount frenzy!
     if (this.heartEyesActive) {
@@ -1009,8 +1012,58 @@ export class FounderLeungDoll {
     let rightArmZ = -0.14;
     let leftLegX = 0;
     let rightLegX = 0;
+    let leftLegZ = 0;
+    let rightLegZ = 0;
 
-    if (pose === 'walk') {
+    if (pose === 'boardHop') {
+      // Adorable excited bunny-like hop over the wicker basket rim into the hot air balloon!
+      const p = THREE.MathUtils.clamp(actionProgress, 0, 1);
+      if (p < 0.2) {
+        const u = p / 0.2;
+        const dip = Math.sin(u * Math.PI);
+        bodyY = 1.0 - dip * 0.14;
+        bodyRotX = dip * 0.2;
+        bodyRotZ = Math.sin(u * Math.PI * 2) * 0.1;
+        headRotZ = Math.sin(u * Math.PI * 2) * 0.12;
+        leftArmX = -0.35 + dip * 0.6;
+        rightArmX = -0.35 + dip * 0.6;
+        leftArmZ = 0.28 + dip * 0.22;
+        rightArmZ = -0.28 - dip * 0.22;
+        leftLegX = -dip * 0.3;
+        rightLegX = -dip * 0.3;
+      } else if (p < 0.8) {
+        const u = (p - 0.2) / 0.6;
+        const arc = Math.sin(u * Math.PI);
+        const flutter = Math.sin(u * Math.PI * 3.5);
+        bodyY = 1.0 + arc * 0.08;
+        bodyRotX = 0.16 * arc;
+        bodyRotZ = Math.sin(u * Math.PI * 2) * 0.14;
+        headRotX = -0.15 * arc;
+        headRotZ = Math.sin(u * Math.PI * 2) * 0.15;
+        // Both arms lifted joyfully like a happy fairytale leap!
+        leftArmX = -2.42 * arc - 0.4 * (1 - arc);
+        rightArmX = -2.42 * arc - 0.4 * (1 - arc);
+        leftArmZ = 0.42 + arc * 0.28 + flutter * 0.1;
+        rightArmZ = -0.42 - arc * 0.28 - flutter * 0.1;
+        // Cute tucked legs fluttering happily mid-air!
+        leftLegX = -0.58 * arc + flutter * 0.22;
+        rightLegX = -0.58 * arc - flutter * 0.22;
+        leftLegZ = 0.14 * arc;
+        rightLegZ = -0.14 * arc;
+      } else {
+        const u = (p - 0.8) / 0.2;
+        const bounce = Math.sin(u * Math.PI);
+        bodyY = 1.0 - bounce * 0.11;
+        bodyRotX = bounce * 0.08;
+        headRotZ = Math.sin(u * Math.PI * 2) * 0.12;
+        leftArmX = -0.65 * (1 - u) - 0.35 * u;
+        rightArmX = -2.25;
+        leftArmZ = 0.28;
+        rightArmZ = -0.28 + Math.sin(elapsed * 12) * 0.22;
+        leftLegX = -0.2 * bounce;
+        rightLegX = -0.2 * bounce;
+      }
+    } else if (pose === 'walk') {
       const rate = Math.max(5.2, moveSpeed * 3.15);
       this.walkPhase += dt * rate;
       const swing = Math.sin(this.walkPhase);
@@ -1092,7 +1145,7 @@ export class FounderLeungDoll {
       headRotX = -0.08 + Math.sin(elapsed * 0.7) * 0.05;
     }
 
-    const k = 1 - Math.exp(-13 * dt);
+    const k = pose === 'boardHop' ? 1 - Math.exp(-22 * dt) : 1 - Math.exp(-13 * dt);
     this.bodyGroup.position.y = THREE.MathUtils.lerp(this.bodyGroup.position.y, bodyY, k);
     this.bodyGroup.rotation.x = THREE.MathUtils.lerp(this.bodyGroup.rotation.x, bodyRotX, k);
     this.bodyGroup.rotation.y = THREE.MathUtils.lerp(this.bodyGroup.rotation.y, bodyRotY, k);
@@ -1106,5 +1159,7 @@ export class FounderLeungDoll {
     this.rightArmPivot.rotation.z = THREE.MathUtils.lerp(this.rightArmPivot.rotation.z, rightArmZ, k);
     this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, leftLegX, k);
     this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, rightLegX, k);
+    this.leftLegPivot.rotation.z = THREE.MathUtils.lerp(this.leftLegPivot.rotation.z, leftLegZ, k);
+    this.rightLegPivot.rotation.z = THREE.MathUtils.lerp(this.rightLegPivot.rotation.z, rightLegZ, k);
   }
 }

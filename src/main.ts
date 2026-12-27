@@ -27,6 +27,7 @@ import {
 import { WEST_COTTAGE_BED_STYLE } from './textures/bedBlanketTextures';
 import type { KungFuPose } from './entities/RabbitDoll';
 import { getLondonEyeFloorHeight } from './world/LondonEyeWheel';
+import { getBalloonFieldFloorHeight } from './world/HotAirBalloonField';
 import {
   applyHomeActivityAnimation,
   bindRabbitHomes,
@@ -99,6 +100,7 @@ import {
   type EquipmentSlot,
 } from './data/items';
 import { CozyCar } from './entities/CozyCar';
+import { CozyLamborghini } from './entities/CozyLamborghini';
 import { LakeBoats } from './entities/LakeBoats';
 import { CozyBike } from './entities/CozyBike';
 import { CozyBus } from './entities/CozyBus';
@@ -303,6 +305,12 @@ function init(): void {
     village.parkingSpots.car.yaw
   );
   scene.add(car.root);
+  const lambo = new CozyLamborghini(
+    village.parkingSpots.lambo.x,
+    village.parkingSpots.lambo.z,
+    village.parkingSpots.lambo.yaw
+  );
+  scene.add(lambo.root);
   const bike = new CozyBike(
     village.parkingSpots.bike.x,
     village.parkingSpots.bike.z,
@@ -374,6 +382,74 @@ function init(): void {
   const balloonFireworks = new BalloonFireworkEvent(scene, rabbits, village.colliders);
   const balloonFireworkPosTmp = new THREE.Vector3();
   const balloonFireworkCenterTmp = new THREE.Vector3();
+  let balloonCinemaCamEnabled = false;
+  let balloonCinemaEndedAfterPhoto = false;
+  let balloonCinemaHiddenActor: RabbitActor | null = null;
+  let balloonPrepMovieModeActive = false;
+  let balloonCinemaLookDownBlend = 0;
+  let fireworkShowStartedForCouple = false;
+  let balloonCinemaLaunchCaptionTimer = 0;
+  let lastBalloonFwPhaseForCaption: string = 'idle';
+  const balloonCinemaCamPos = new THREE.Vector3();
+  const balloonCinemaLookAt = new THREE.Vector3();
+  const balloonCinemaLauncherTmp = new THREE.Vector3();
+  const balloonCinemaFwTmp = new THREE.Vector3();
+  const balloonCinemaBasketTmp = new THREE.Vector3();
+  const setBalloonPrepMovieMode = (active: boolean): void => {
+    if (balloonPrepMovieModeActive === active) return;
+    balloonPrepMovieModeActive = active;
+    balloonCinemaLetterboxEl.classList.toggle('active', active);
+    balloonCinemaLetterboxEl.setAttribute('aria-hidden', active ? 'false' : 'true');
+    if (active) {
+      appEl.classList.add('cinematic-mode');
+    } else if (!dojoRaidEvent.isActive() && !isProposalCinematicActive()) {
+      appEl.classList.remove('cinematic-mode');
+    }
+  };
+  const syncBalloonCinemaActorVisibility = (
+    shouldHide: boolean,
+    actor: RabbitActor
+  ): void => {
+    if (shouldHide) {
+      if (balloonCinemaHiddenActor && balloonCinemaHiddenActor !== actor) {
+        balloonCinemaHiddenActor.doll.root.visible = true;
+      }
+      actor.doll.root.visible = false;
+      balloonCinemaHiddenActor = actor;
+    } else if (balloonCinemaHiddenActor) {
+      balloonCinemaHiddenActor.doll.root.visible = true;
+      balloonCinemaHiddenActor = null;
+    }
+  };
+  type BalloonCouplePhotoStage =
+    | 'idle'
+    | 'asking'
+    | 'accepting'
+    | 'aiming'
+    | 'snapping'
+    | 'viewing'
+    | 'thanks';
+  const balloonCouplePhoto = {
+    stage: 'idle' as BalloonCouplePhotoStage,
+    timer: 0,
+    actor: null as RabbitActor | null,
+    balloonIndex: -1,
+    shotsTaken: 0,
+    playerCloudTimer: 0,
+    pendingCapture: false,
+  };
+  const cancelBalloonCouplePhoto = () => {
+    if (balloonCouplePhoto.actor) {
+      balloonCouplePhoto.actor.doll.setCameraVisible(false);
+      balloonCouplePhoto.actor = null;
+    }
+    balloonCouplePhoto.stage = 'idle';
+    balloonCouplePhoto.timer = 0;
+    balloonCouplePhoto.balloonIndex = -1;
+    balloonCouplePhoto.shotsTaken = 0;
+    balloonCouplePhoto.playerCloudTimer = 0;
+    balloonCouplePhoto.pendingCapture = false;
+  };
   const founderIndoor = new FounderIndoorManager(interior, rabbits);
   const bathroomShower = new BathroomShowerManager(interior, rabbits);
   const chiefLecture = new ChiefLectureEvent(rabbits, village.cottageDoors, village.colliders, 0);
@@ -855,9 +931,14 @@ function init(): void {
   const ferrisUnloadBtn = document.getElementById('ferris-unload-btn') as HTMLButtonElement;
   const ferrisStatusEl = document.getElementById('ferris-status') as HTMLElement;
   const balloonPromptEl = document.getElementById('balloon-prompt') as HTMLElement;
+  const balloonCinemaLetterboxEl = document.getElementById('balloon-cinema-letterbox') as HTMLElement;
+  const balloonCinemaCaptionEl = document.getElementById('balloon-cinema-caption') as HTMLElement;
+  const balloonCaptionTagEl = document.getElementById('balloon-caption-tag') as HTMLElement;
+  const balloonCaptionTextEl = document.getElementById('balloon-caption-text') as HTMLElement;
   const balloonToggleBtn = document.getElementById('balloon-toggle-btn') as HTMLButtonElement;
   const balloonFlightBtn = document.getElementById('balloon-flight-btn') as HTMLButtonElement;
   const balloonBoardAllBtn = document.getElementById('balloon-board-all-btn') as HTMLButtonElement;
+  const balloonCinemaBtn = document.getElementById('balloon-cinema-btn') as HTMLButtonElement;
   const balloonUnloadBtn = document.getElementById('balloon-unload-btn') as HTMLButtonElement;
   const balloonStatusEl = document.getElementById('balloon-status') as HTMLElement;
   const dojoRaidPromptEl = document.getElementById('dojo-raid-prompt') as HTMLElement;
@@ -890,10 +971,12 @@ function init(): void {
   const cinemaDialogueHintEl = document.getElementById('cinema-dialogue-hint') as HTMLElement;
   const cinemaSkipBtn = document.getElementById('cinema-skip-btn') as HTMLButtonElement;
   const polaroidModalEl = document.getElementById('polaroid-modal') as HTMLElement;
+  const polaroidCardEl = polaroidModalEl.querySelector('.polaroid-card') as HTMLElement | null;
   const polaroidImgEl = document.getElementById('polaroid-img') as HTMLImageElement;
   const polaroidCaptionEl = document.getElementById('polaroid-caption') as HTMLElement;
   const polaroidDownloadBtn = document.getElementById('polaroid-download-btn') as HTMLButtonElement;
   const polaroidCloseBtn = document.getElementById('polaroid-close-btn') as HTMLButtonElement;
+  let lastPhotoDownloadName = 'rabbit-kingdom-wedding-photo.png';
   const hudTopEl = document.querySelector('.hud-top') as HTMLElement | null;
   const hudControlsEl = document.getElementById('hud-controls') as HTMLElement | null;
   const promptStackEl = document.getElementById('prompt-stack') as HTMLElement | null;
@@ -987,8 +1070,30 @@ function init(): void {
     return !settingsModalEl.classList.contains('hidden');
   }
 
+  function openPolaroidModal(
+    dataUrl: string,
+    caption: string,
+    closeLabel: string,
+    downloadName: string
+  ): void {
+    lastPhotoDataUrl = dataUrl;
+    lastPhotoDownloadName = downloadName;
+    polaroidImgEl.src = dataUrl;
+    polaroidCaptionEl.textContent = caption;
+    polaroidCloseBtn.textContent = closeLabel;
+    if (polaroidCardEl) {
+      polaroidCardEl.classList.remove('just-snapped');
+      void polaroidCardEl.offsetWidth;
+      polaroidCardEl.classList.add('just-snapped');
+    }
+    polaroidModalEl.classList.remove('hidden');
+  }
+
   function closePolaroidModal(): void {
     polaroidModalEl.classList.add('hidden');
+    if (polaroidCardEl) {
+      polaroidCardEl.classList.remove('just-snapped');
+    }
   }
 
   function computePhotoSlotPosition(slotKind: 'bride' | 'groom' | number): THREE.Vector3 {
@@ -1314,9 +1419,13 @@ function init(): void {
     weddingCamera.root.visible = false;
     renderer.render(scene, camera);
     try {
-      lastPhotoDataUrl = canvas.toDataURL('image/png');
-      polaroidImgEl.src = lastPhotoDataUrl;
-      polaroidModalEl.classList.remove('hidden');
+      const trPhoto = t().photo;
+      openPolaroidModal(
+        canvas.toDataURL('image/png'),
+        trPhoto.polaroidCaption,
+        trPhoto.closeBtn,
+        'rabbit-kingdom-wedding-photo.png'
+      );
     } catch {
       // Ignore canvas export errors if any
     } finally {
@@ -1345,7 +1454,7 @@ function init(): void {
     if (!lastPhotoDataUrl) return;
     const a = document.createElement('a');
     a.href = lastPhotoDataUrl;
-    a.download = 'rabbit-kingdom-wedding-photo.png';
+    a.download = lastPhotoDownloadName;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -2682,6 +2791,7 @@ function init(): void {
     // Hide exterior world, vehicles, and other bunnies; show cozy interior!
     village.root.visible = false;
     car.root.visible = false;
+    lambo.root.visible = false;
     bike.root.visible = false;
     bus.root.visible = false;
     rabbits.forEach((r, idx) => {
@@ -3097,6 +3207,7 @@ function init(): void {
     lobby256InteriorLazy.setVisibleIfBuilt(false);
     village.root.visible = true;
     car.root.visible = true;
+    lambo.root.visible = true;
     bike.root.visible = true;
     bus.root.visible = true;
     rabbits.forEach((r, idx) => {
@@ -3555,6 +3666,9 @@ function init(): void {
 
   let isDriving = false;
   let nearCar = false;
+  let drivenCarKind: 'car' | 'lambo' | null = null;
+  let nearCarKind: 'car' | 'lambo' | null = null;
+  const getDrivenCar = () => (drivenCarKind === 'lambo' ? lambo : car);
   let honkBannerTimer = 0;
 
   function buildRingRoadWaypoints(
@@ -3725,6 +3839,43 @@ function init(): void {
     );
   }
 
+  /**
+   * Eligibility for launching balloon fireworks:
+   * - Never picks 結B (`groom`), 婚B (`bride`), 聖誕兔 (`noel`), or Say my name (`chloe`).
+   * - Otherwise allows outdoor rabbits even if they are currently doing another routine (BBQ, bench,
+   *   park, pond, lamp repair, walking to a door, etc.) — they drop what they're doing to launch!
+   */
+  function canStartBalloonFireworks(actor: RabbitActor): boolean {
+    if (rabbits[activeIndex] === actor) return false;
+    const id = actor.doll.config.id;
+    if (id === 'groom' || id === 'bride' || id === 'noel' || id === 'chloe') return false;
+    if (chiefLecture.isActiveFor(actor)) return false;
+    if (balloonRiders.has(actor)) return false;
+    return (
+      !actor.staysAtHome &&
+      actor.homeRoutine === 'out' &&
+      actor.indoorRoom === null &&
+      !actor.photoPoseActive &&
+      !actor.talkingToPlayer &&
+      !actor.giftingWithPlayer &&
+      !actor.isNpcDriving &&
+      !actor.isNpcBiking &&
+      !actor.isOnBus &&
+      !actor.isOnOutdoorRide &&
+      !actor.isOnHotAirBalloon &&
+      !actor.isOnFerrisWheel &&
+      !actor.isOnBoatTrip &&
+      !actor.isLaunchingFireworks &&
+      !actor.isInStallEvent &&
+      !actor.isInCatwalkEvent &&
+      !actor.isInFounderPatrolEvent &&
+      !actor.clothingStallServingPlayer &&
+      !actor.clothingStallServingLeung &&
+      actor.vehicleTransition === null &&
+      actor.knockedDownTimer <= 0
+    );
+  }
+
   function isHeartieFreeForValet(): boolean {
     if (!heartieActor) return false;
     if (rabbits[activeIndex] === heartieActor) return false;
@@ -3795,6 +3946,7 @@ function init(): void {
   type ValetPhase = 'route' | 'lineup' | 'reverse';
   const valetPhaseByVehicle: Record<VehicleKind, ValetPhase> = {
     car: 'route',
+    lambo: 'route',
     bike: 'route',
     bus: 'route',
   };
@@ -3957,12 +4109,14 @@ function init(): void {
 
   function getVehicleRoot(kind: VehicleKind): THREE.Group {
     if (kind === 'car') return car.root;
+    if (kind === 'lambo') return lambo.root;
     if (kind === 'bike') return bike.root;
     return bus.root;
   }
 
   function getSeatObject(kind: VehicleKind, role: 'driver' | 'passenger', seatIndex: number): THREE.Group {
     if (kind === 'car') return car.driverSeat;
+    if (kind === 'lambo') return lambo.driverSeat;
     if (kind === 'bike') return bike.riderSeat;
     if (role === 'driver') return bus.driverSeat;
     return bus.passengerSeats[Math.max(0, Math.min(bus.passengerSeats.length - 1, seatIndex))];
@@ -4021,9 +4175,9 @@ function init(): void {
       sideSign = -1;
       baseDist = 2.25;
       localZ = -0.15;
-    } else if (kind === 'car') {
+    } else if (kind === 'car' || kind === 'lambo') {
       sideSign = -1;
-      baseDist = 2.85;
+      baseDist = kind === 'lambo' ? 2.95 : 2.85;
       localZ = -0.1;
     } else {
       baseDist = 3.35;
@@ -4059,7 +4213,9 @@ function init(): void {
 
   function isSeatReservedOrTaken(kind: VehicleKind, role: 'driver' | 'passenger', seatIndex: number, ignoreActor?: RabbitActor): boolean {
     if (kind === 'car') {
-      if (isDriving || npcDriver) return true;
+      if ((isDriving && drivenCarKind === 'car') || npcDriver) return true;
+    } else if (kind === 'lambo') {
+      if (isDriving && drivenCarKind === 'lambo') return true;
     } else if (kind === 'bike') {
       if (isBiking || npcBiker) return true;
     } else if (kind === 'bus') {
@@ -4127,6 +4283,9 @@ function init(): void {
       actor.doll.root.position.z - sidePos.z
     );
     const shouldWalk = !skipWalkTo && distToSide > 2.2;
+    if (vehicle === 'lambo') {
+      lambo.fitDriverSeat(actor.doll.config.scale ?? 1);
+    }
     getSeatWorldPositionForActor(vehicle, seatRole, seatIndex, actor, _tmpWorldPos);
     const vRoot = getVehicleRoot(vehicle);
 
@@ -4137,13 +4296,13 @@ function init(): void {
       seatRole,
       seatIndex,
       progress: 0,
-      duration: vehicle === 'bike' ? 0.42 : vehicle === 'car' ? 0.45 : 0.5,
+      duration: vehicle === 'bike' ? 0.42 : vehicle === 'car' || vehicle === 'lambo' ? 0.45 : 0.5,
       startPos: actor.doll.root.position.clone(),
       startYaw: actor.doll.root.rotation.y,
       endPos: _tmpWorldPos.clone(),
       endYaw: vRoot.rotation.y,
       walkAwayTarget: new THREE.Vector3(),
-      hopHeight: vehicle === 'bike' ? 0.65 : vehicle === 'car' ? 0.85 : 1.05,
+      hopHeight: vehicle === 'bike' ? 0.65 : vehicle === 'car' || vehicle === 'lambo' ? 0.85 : 1.05,
       isPlayer,
       timer: shouldWalk ? (isHeartieToBus ? 18.0 : 12.0) : 1.0,
     };
@@ -4157,6 +4316,9 @@ function init(): void {
     if (!tr) return;
     actor.vehicleTransition = null;
 
+    if (tr.vehicle === 'lambo') {
+      lambo.fitDriverSeat(actor.doll.config.scale ?? 1);
+    }
     const seatObj = getSeatObject(tr.vehicle, tr.seatRole, tr.seatIndex);
     seatObj.add(actor.doll.root);
     actor.doll.root.position.set(0, getSeatLocalOffsetY(actor), 0);
@@ -4167,8 +4329,9 @@ function init(): void {
 
     if (tr.isPlayer) {
       actor.doll.setSelected(false);
-      if (tr.vehicle === 'car') {
+      if (tr.vehicle === 'car' || tr.vehicle === 'lambo') {
         isDriving = true;
+        drivenCarKind = tr.vehicle;
         updateCarHudText();
       } else if (tr.vehicle === 'bike') {
         isBiking = true;
@@ -4278,6 +4441,9 @@ function init(): void {
     scene.add(actor.doll.root);
     actor.doll.root.position.copy(_tmpWorldPos);
     actor.doll.root.rotation.set(0, startYaw, 0);
+    if (vehicle === 'lambo') {
+      lambo.resetDriverSeat();
+    }
 
     const { landPos, walkAwayPos, faceYaw } = getSafeDismountPositions(
       vehicle,
@@ -4504,28 +4670,37 @@ function init(): void {
 
   function exitCar(instant = false): void {
     const driver = rabbits[activeIndex];
-    if (driver.vehicleTransition?.vehicle === 'car' && driver.vehicleTransition.phase === 'boarding') {
+    if (
+      (driver.vehicleTransition?.vehicle === 'car' || driver.vehicleTransition?.vehicle === 'lambo') &&
+      driver.vehicleTransition.phase === 'boarding'
+    ) {
+      if (driver.vehicleTransition.vehicle === 'lambo') {
+        lambo.resetDriverSeat();
+      }
       driver.vehicleTransition = null;
       driver.doll.setSelected(true);
       updateCarHudText();
       return;
     }
     if (!isDriving) return;
+    const exitKind = drivenCarKind ?? 'car';
     isDriving = false;
+    drivenCarKind = null;
     honkBannerTimer = 0;
-    startDismount(driver, 'car', 'driver', -1, true, instant);
+    startDismount(driver, exitKind, 'driver', -1, true, instant);
     updateCarHudText();
   }
 
   function enterCar(): void {
     const driver = rabbits[activeIndex];
     if (isDriving || !nearCar || driver.vehicleTransition) return;
-    if (npcDriver) {
+    const targetKind = nearCarKind ?? 'car';
+    if (targetKind === 'car' && npcDriver) {
       ejectNpcDriver();
     }
     stopRoasting();
     stopFishing();
-    startBoarding(driver, 'car', 'driver', -1, true, true);
+    startBoarding(driver, targetKind, 'driver', -1, true, true);
     updateCarHudText();
   }
 
@@ -4539,13 +4714,20 @@ function init(): void {
 
   function updateCarHudText(): void {
     const tr = t();
-    carToggleBtn.textContent = isDriving ? tr.car.exitPrompt : tr.car.enterPrompt;
+    const isLambo = (isDriving ? drivenCarKind : nearCarKind) === 'lambo';
+    carToggleBtn.textContent = isDriving
+      ? isLambo
+        ? tr.car.lamboExitPrompt
+        : tr.car.exitPrompt
+      : isLambo
+        ? tr.car.lamboEnterPrompt
+        : tr.car.enterPrompt;
     if (!isDriving) {
       carStatusEl.textContent = '';
     } else if (honkBannerTimer > 0) {
-      carStatusEl.textContent = tr.car.honkText;
+      carStatusEl.textContent = isLambo ? tr.car.lamboHonkText : tr.car.honkText;
     } else {
-      carStatusEl.textContent = tr.car.drivingHint;
+      carStatusEl.textContent = isLambo ? tr.car.lamboDrivingHint : tr.car.drivingHint;
     }
   }
 
@@ -5662,6 +5844,7 @@ function init(): void {
         (r) =>
           r !== activeActor &&
           !ferrisRiders.has(r) &&
+          balloonRiders.get(r)?.phase !== 'riding' &&
           !(ferrisProposal.phase !== 'idle' && r === ferrisProposal.chunchun)
       )
       .sort(
@@ -5682,9 +5865,16 @@ function init(): void {
 
     const tr = t().ferris;
     candidates.forEach((actor, i) => {
+      detachNpcFromHotAirBalloon(actor, false);
+      if (balloonFireworks.isActiveFor(actor)) {
+        balloonFireworks.cancel(actor);
+      }
+      indoorOccupancy.abortDoorWalk(actor, 16);
+      cancelRabbitHomeRoutine(actor);
       detachNpcForPhoto(actor);
       cancelNpcBbq(actor);
       cancelNpcPark(actor);
+      cancelNpcPlazaBench(actor);
       cancelNpcPond(actor);
       cancelNpcMulledWine(actor);
       cancelNpcClothingStall(actor);
@@ -5786,6 +5976,17 @@ function init(): void {
   }
 
   function updateFerrisWheelQueueAndBoarding(dt: number, elapsed: number): void {
+    // Self-heal any rabbit left with isOnFerrisWheel=true but no active ferrisRiders entry
+    for (const r of rabbits) {
+      if (
+        r.isOnFerrisWheel &&
+        !ferrisRiders.has(r) &&
+        !(ferrisProposal.phase !== 'idle' && r === ferrisProposal.chunchun)
+      ) {
+        r.isOnFerrisWheel = false;
+      }
+    }
+
     // Clean any stale entries from ferrisQueue
     for (let i = ferrisQueue.length - 1; i >= 0; i--) {
       const st = ferrisRiders.get(ferrisQueue[i]);
@@ -6092,10 +6293,12 @@ function init(): void {
           (r) =>
             r !== activeActor &&
             !ferrisRiders.has(r) &&
-            !r.isOnBoatTrip &&
+            !balloonRiders.has(r) &&
+            !r.isOnOutdoorRide &&
             !r.staysAtHome &&
             r.indoorRoom === null &&
             !r.isWalkingToIndoorDoor &&
+            r.homeRoutine === 'out' &&
             !r.chapelDutyActive &&
             !r.talkingToPlayer &&
             !r.giftingWithPlayer &&
@@ -6106,9 +6309,11 @@ function init(): void {
             !r.isOnBus &&
             !r.isRepairingLamp &&
             !r.isReplacingBbqFood &&
+            !r.isLaunchingFireworks &&
             !r.isInStallEvent &&
             !r.isInCatwalkEvent &&
             !r.isInFounderPatrolEvent &&
+            !r.isInDojoRaidEvent &&
             !r.clothingStallServingPlayer &&
             !r.vehicleTransition &&
             !r.inRingMatch &&
@@ -6116,6 +6321,8 @@ function init(): void {
             r.parkState === 'none' &&
             r.pondState === 'none' &&
             r.mulledWineState === 'none' &&
+            r.clothingStallState === 'none' &&
+            r.plazaBenchState === 'none' &&
             r.interactionMode === 'none' &&
             r.knockedDownTimer <= 0
         );
@@ -6167,9 +6374,15 @@ function init(): void {
         pos.x += nx * step;
         pos.z += nz * step;
 
-        // Smoothly follow ramp/deck elevation when near the boarding deck, terrain height elsewhere
+        // Smoothly follow ramp/deck elevation when near the boarding deck, or floor/terrain height elsewhere
         const nearDeck = dist < 3.5 && qIdx < 6;
-        const targetY = nearDeck ? spot.y : getTerrainHeight(pos.x, pos.z);
+        const targetY = nearDeck
+          ? spot.y
+          : Math.max(
+              getTerrainHeight(pos.x, pos.z),
+              getLondonEyeFloorHeight(pos.x, pos.z),
+              getBalloonFieldFloorHeight(pos.x, pos.z)
+            );
         pos.y += (targetY - pos.y) * (1 - Math.exp(-12 * dt));
 
         const targetYaw = Math.atan2(nx, nz);
@@ -6549,10 +6762,18 @@ function init(): void {
   interface BalloonRiderState {
     balloonIndex: number;
     seatIndex: number;
-    phase: 'walking' | 'riding';
+    phase: 'walking' | 'boarding' | 'riding';
     rideTimer: number;
     chatterTimer: number;
     isAuto: boolean;
+    hasLiftedOff?: boolean;
+    forceExit?: boolean;
+    walkElapsed?: number;
+    stuckTimer?: number;
+    boardProgress?: number;
+    boardStartPos?: THREE.Vector3;
+    boardStartYaw?: number;
+    boardHopSfxPlayed?: boolean;
   }
 
   const balloonRiders = new Map<RabbitActor, BalloonRiderState>();
@@ -6570,7 +6791,7 @@ function init(): void {
 
   function isPlayerOnHotAirBalloon(): boolean {
     const st = balloonRiders.get(rabbits[activeIndex]);
-    return st !== undefined && st.phase === 'riding';
+    return st !== undefined && (st.phase === 'riding' || st.phase === 'boarding');
   }
 
   function findFreeSeatInBalloon(balloonIndex: number): number {
@@ -6603,7 +6824,7 @@ function init(): void {
       let count = 0;
       let hasPlayer = false;
       for (const [actor, st] of balloonRiders.entries()) {
-        if (st.balloonIndex === i && st.phase === 'riding') {
+        if (st.balloonIndex === i && (st.phase === 'riding' || st.phase === 'boarding')) {
           count++;
           if (actor === activeActor) hasPlayer = true;
         }
@@ -6618,6 +6839,8 @@ function init(): void {
     const hadState = balloonRiders.delete(actor);
     if (hadState || actor.isOnHotAirBalloon) {
       actor.isOnHotAirBalloon = false;
+      actor.doll.root.rotation.x = 0;
+      actor.doll.root.rotation.z = 0;
       if (placeOnExit && st) {
         const b = village.balloonField.balloons[st.balloonIndex];
         if (b) {
@@ -6636,7 +6859,9 @@ function init(): void {
     const tr = t().balloon;
     const activeActor = rabbits[activeIndex];
     const playerState = balloonRiders.get(activeActor);
-    const playerRiding = playerState !== undefined && playerState.phase === 'riding';
+    const playerRiding =
+      playerState !== undefined &&
+      (playerState.phase === 'riding' || playerState.phase === 'boarding');
 
     const nearestBoardable = village.balloonField.findNearestBoardableBalloon(
       activeActor.doll.root.position,
@@ -6686,6 +6911,30 @@ function init(): void {
     const anyAirborne = village.balloonField.balloons.some((b) => b.getAltitude() > 0.5);
     balloonUnloadBtn.textContent = tr.recallAllBtn;
     balloonUnloadBtn.classList.toggle('hidden', !(npcCount > 0 || anyAirborne));
+
+    const ridingWithCoupleNow =
+      playerRiding &&
+      playerState !== undefined &&
+      balloonCouple.getRidingBalloonIndex() >= 0 &&
+      balloonCouple.getRidingBalloonIndex() === playerState.balloonIndex;
+    if (!ridingWithCoupleNow) {
+      if (balloonCinemaCamEnabled) {
+        balloonCinemaCamEnabled = false;
+      }
+      balloonCinemaEndedAfterPhoto = false;
+    }
+    const canUseBalloonCinema = ridingWithCoupleNow && !balloonCinemaEndedAfterPhoto;
+    balloonCinemaBtn.classList.toggle('hidden', !canUseBalloonCinema);
+    if (canUseBalloonCinema) {
+      const isEn = getLocale() === 'en';
+      balloonCinemaBtn.textContent = balloonCinemaCamEnabled
+        ? isEn
+          ? 'Auto Cam: ON (L) 🎬'
+          : '自動鏡頭：開 (L) 🎬'
+        : isEn
+          ? 'Auto Cam: OFF (L) 🎬'
+          : '自動鏡頭：關 (L) 🎬';
+    }
 
     if (playerRiding && activeBalloon) {
       const h = Math.round(activeBalloon.getAltitude());
@@ -6748,10 +6997,14 @@ function init(): void {
     balloonRiders.set(actor, {
       balloonIndex: bIdx,
       seatIndex: seatIdx,
-      phase: 'riding',
+      phase: 'boarding',
       rideTimer: 0,
       chatterTimer: 7 + Math.random() * 5,
       isAuto: false,
+      boardProgress: 0,
+      boardStartPos: actor.doll.root.position.clone(),
+      boardStartYaw: actor.doll.root.rotation.y,
+      boardHopSfxPlayed: false,
     });
     syncBalloonOccupancies();
     actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.boardLines), 3.0);
@@ -6761,7 +7014,7 @@ function init(): void {
   function exitHotAirBalloonAsPlayer(): void {
     const actor = rabbits[activeIndex];
     const st = balloonRiders.get(actor);
-    if (!st || st.phase !== 'riding') return;
+    if (!st || (st.phase !== 'riding' && st.phase !== 'boarding')) return;
     const b = village.balloonField.balloons[st.balloonIndex];
     const alt = b ? b.getAltitude() : 0;
 
@@ -6832,12 +7085,19 @@ function init(): void {
         (r) =>
           r !== activeActor &&
           !balloonRiders.has(r) &&
+          !ferrisRiders.has(r) &&
           !r.isOnOutdoorRide &&
+          !r.staysAtHome &&
           !r.isOnBus &&
           !r.isNpcDriving &&
           !r.isNpcBiking &&
           r.indoorRoom === null &&
           !r.inRingMatch &&
+          !r.isInStallEvent &&
+          !r.isInCatwalkEvent &&
+          !r.isInFounderPatrolEvent &&
+          !r.isInDojoRaidEvent &&
+          r.vehicleTransition === null &&
           r.knockedDownTimer <= 0
       )
       .sort(
@@ -6847,11 +7107,16 @@ function init(): void {
       )
       .slice(0, freeSlots);
 
-    // Prioritize the player's current balloon first so invited bunnies ride together in the same basket!
+    // Prioritize the player's current balloon, then already-boardable balloons, then airborne ones
     const playerSt = balloonRiders.get(activeActor);
     const balloonOrder: number[] = [];
     if (playerSt && playerSt.phase === 'riding') {
       balloonOrder.push(playerSt.balloonIndex);
+    }
+    for (let bi = 0; bi < village.balloonField.balloons.length; bi++) {
+      if (!balloonOrder.includes(bi) && village.balloonField.balloons[bi].isBoardable()) {
+        balloonOrder.push(bi);
+      }
     }
     for (let bi = 0; bi < village.balloonField.balloons.length; bi++) {
       if (!balloonOrder.includes(bi)) balloonOrder.push(bi);
@@ -6870,9 +7135,24 @@ function init(): void {
       }
       if (assignedBalloon < 0 || assignedSeat < 0) break;
 
+      if (balloonFireworks.isActiveFor(actor)) {
+        balloonFireworks.cancel(actor);
+      }
+      if (boatReturn.isActiveFor(actor)) {
+        boatReturn.cancel(actor);
+      }
+      if (lampRepair.isActiveFor(actor)) {
+        lampRepair.cancel(actor);
+      }
+      if (bbqReplace.isActiveFor(actor)) {
+        bbqReplace.cancel(actor);
+      }
+      indoorOccupancy.abortDoorWalk(actor, 16);
+      cancelRabbitHomeRoutine(actor);
       detachNpcForPhoto(actor);
       cancelNpcBbq(actor);
       cancelNpcPark(actor);
+      cancelNpcPlazaBench(actor);
       cancelNpcPond(actor);
       cancelNpcMulledWine(actor);
       cancelNpcClothingStall(actor);
@@ -6911,6 +7191,7 @@ function init(): void {
         detachNpcFromHotAirBalloon(actor, false);
       } else {
         st.rideTimer = 0;
+        st.forceExit = true;
       }
     }
     updateBalloonHudText();
@@ -6919,7 +7200,14 @@ function init(): void {
   function updateHotAirBalloonRiders(dt: number, elapsed: number): void {
     const activeActor = rabbits[activeIndex];
 
-    // Occasional autonomous NPC visitor taking a scenic balloon ride (max 2 auto riders)
+    // Self-heal any rabbit left with isOnHotAirBalloon=true but no active balloonRiders entry
+    for (const r of rabbits) {
+      if (r.isOnHotAirBalloon && !balloonRiders.has(r)) {
+        r.isOnHotAirBalloon = false;
+      }
+    }
+
+    // Occasional autonomous NPC visitor taking a scenic balloon ride (max 4 auto riders)
     balloonAutoRiderCooldown -= dt;
     if (balloonAutoRiderCooldown <= 0) {
       balloonAutoRiderCooldown = 18 + Math.random() * 14;
@@ -6938,17 +7226,45 @@ function init(): void {
             (r) =>
               r !== activeActor &&
               !balloonRiders.has(r) &&
+              !ferrisRiders.has(r) &&
               !r.isOnOutdoorRide &&
+              !r.staysAtHome &&
+              r.indoorRoom === null &&
+              !r.isWalkingToIndoorDoor &&
+              r.homeRoutine === 'out' &&
+              !r.chapelDutyActive &&
+              !r.talkingToPlayer &&
+              !r.giftingWithPlayer &&
+              r.giftReactionTimer <= 0 &&
+              !r.photoPoseActive &&
               !r.isOnBus &&
               !r.isNpcDriving &&
               !r.isNpcBiking &&
-              r.indoorRoom === null &&
+              !r.isRepairingLamp &&
+              !r.isReplacingBbqFood &&
+              !r.isLaunchingFireworks &&
+              !r.isInStallEvent &&
+              !r.isInCatwalkEvent &&
+              !r.isInFounderPatrolEvent &&
+              !r.isInDojoRaidEvent &&
+              !r.clothingStallServingPlayer &&
+              !r.vehicleTransition &&
               !r.inRingMatch &&
+              r.bbqState === 'none' &&
+              r.parkState === 'none' &&
+              r.pondState === 'none' &&
+              r.mulledWineState === 'none' &&
+              r.clothingStallState === 'none' &&
+              r.plazaBenchState === 'none' &&
               r.interactionMode === 'none' &&
               r.knockedDownTimer <= 0 &&
               r.doll.root.position.distanceToSquared(village.balloonField.center) < 52 * 52
           );
           if (candidate && seatIdx >= 0) {
+            candidate.pauseTimer = 0;
+            candidate.flyTimer = 0;
+            candidate.velocity.set(0, 0, 0);
+            candidate.verticalVelocity = 0;
             candidate.isOnHotAirBalloon = true;
             balloonRiders.set(candidate, {
               balloonIndex: boardableIdx,
@@ -6957,6 +7273,8 @@ function init(): void {
               rideTimer: 22 + Math.random() * 12,
               chatterTimer: 7 + Math.random() * 6,
               isAuto: true,
+              walkElapsed: 0,
+              stuckTimer: 0,
             });
           }
         }
@@ -6972,12 +7290,10 @@ function init(): void {
       }
 
       if (st.phase === 'walking') {
-        const dist = Math.hypot(
-          actor.doll.root.position.x - b.boardingSpot.x,
-          actor.doll.root.position.z - b.boardingSpot.z
-        );
-        if (dist > 1.05) {
-          stepRabbitTowardTarget(
+        const pos = actor.doll.root.position;
+        const dist = Math.hypot(pos.x - b.boardingSpot.x, pos.z - b.boardingSpot.z);
+        if (dist > 0.75) {
+          const walkSpeed = stepRabbitTowardTarget(
             actor,
             b.boardingSpot.x,
             b.boardingSpot.z,
@@ -6986,17 +7302,53 @@ function init(): void {
             7.0,
             village.colliders
           );
+          const floorY = Math.max(
+            getTerrainHeight(pos.x, pos.z),
+            getLondonEyeFloorHeight(pos.x, pos.z),
+            getBalloonFieldFloorHeight(pos.x, pos.z)
+          );
+          pos.y += (floorY - pos.y) * (1 - Math.exp(-14 * dt));
+          actor.verticalVelocity = 0;
+          actor.isGrounded = true;
+
+          st.walkElapsed = (st.walkElapsed ?? 0) + dt;
+          if (walkSpeed < 0.35) {
+            st.stuckTimer = (st.stuckTimer ?? 0) + dt;
+          } else {
+            st.stuckTimer = Math.max(0, (st.stuckTimer ?? 0) - dt * 1.5);
+          }
+
+          if ((st.stuckTimer ?? 0) > 4.5 || (st.walkElapsed ?? 0) > 30) {
+            if (st.isAuto) {
+              detachNpcFromHotAirBalloon(actor, false);
+              actor.pauseTimer = 0.8 + Math.random() * 1.2;
+              continue;
+            } else {
+              const spotY = Math.max(
+                getTerrainHeight(b.boardingSpot.x, b.boardingSpot.z),
+                getBalloonFieldFloorHeight(b.boardingSpot.x, b.boardingSpot.z)
+              );
+              pos.set(b.boardingSpot.x, spotY, b.boardingSpot.z);
+              st.stuckTimer = 0;
+              st.walkElapsed = 0;
+            }
+          }
+
           actor.doll.updateAnimation({
             dt,
             elapsed,
-            speed: Math.hypot(actor.velocity.x, actor.velocity.z),
+            speed: walkSpeed,
             maxSpeed: 5.0,
             verticalVelocity: 0,
             isGrounded: true,
             justLanded: false,
           });
         } else if (b.isBoardable()) {
-          st.phase = 'riding';
+          st.phase = 'boarding';
+          st.boardProgress = 0;
+          st.boardStartPos = pos.clone();
+          st.boardStartYaw = actor.doll.root.rotation.y;
+          st.boardHopSfxPlayed = false;
           actor.velocity.set(0, 0, 0);
           actor.verticalVelocity = 0;
           actor.isGrounded = true;
@@ -7005,6 +7357,12 @@ function init(): void {
           updateBalloonHudText();
         } else {
           // Wait politely on the pad while the balloon descends
+          const floorY = Math.max(
+            getTerrainHeight(pos.x, pos.z),
+            getLondonEyeFloorHeight(pos.x, pos.z),
+            getBalloonFieldFloorHeight(pos.x, pos.z)
+          );
+          pos.y += (floorY - pos.y) * (1 - Math.exp(-14 * dt));
           actor.doll.updateAnimation({
             dt,
             elapsed,
@@ -7015,13 +7373,12 @@ function init(): void {
             justLanded: false,
           });
         }
-      } else {
-        // Riding inside the basket
-        st.rideTimer -= dt;
-        if (st.rideTimer <= 0 && b.getPhase() === 'cruising') {
-          b.requestDescend();
+      } else if (st.phase === 'riding') {
+        // Riding inside the basket — enjoy the full Ring Road loop and disembark once back at the field!
+        if (b.getAltitude() > 5.0 || b.getPhase() === 'cruising') {
+          st.hasLiftedOff = true;
         }
-        if (st.rideTimer <= 0 && b.isBoardable() && b.getPhase() === 'docked') {
+        if ((st.hasLiftedOff || st.forceExit) && b.isBoardable() && b.getPhase() === 'docked') {
           detachNpcFromHotAirBalloon(actor, true);
           actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.exitLines), 2.6);
           updateBalloonHudText();
@@ -7031,16 +7388,24 @@ function init(): void {
   }
 
   function syncBalloonRidersToBaskets(dt: number, elapsed: number): void {
-    const coupleRiding = balloonCouple.getPhase() === 'riding';
+    const couplePhase = balloonCouple.getPhase();
+    const coupleRiding = couplePhase === 'riding' || couplePhase === 'boardingBalloon';
     if (balloonRiders.size === 0 && !coupleRiding) return;
     village.balloonField.updateMatrixWorld();
     if (coupleRiding) {
-      balloonCouple.syncToBalloonBasket();
+      const couplePhotoTarget =
+        balloonCouplePhoto.stage !== 'idle' &&
+        balloonCouplePhoto.actor &&
+        balloonCouple.getRidingBalloonIndex() === balloonCouplePhoto.balloonIndex
+          ? balloonCouplePhoto.actor.doll.root.position
+          : undefined;
+      balloonCouple.syncToBalloonBasket(couplePhotoTarget);
     }
     if (balloonRiders.size === 0) return;
 
+    const activeActor = rabbits[activeIndex];
     for (const [actor, st] of balloonRiders.entries()) {
-      if (st.phase !== 'riding') continue;
+      if (st.phase === 'walking') continue;
       const b = village.balloonField.balloons[st.balloonIndex];
       if (!b) continue;
       const seat = b.seats[st.seatIndex];
@@ -7048,13 +7413,149 @@ function init(): void {
       seat.getWorldQuaternion(balloonSeatWorldQuat);
       balloonSeatEuler.setFromQuaternion(balloonSeatWorldQuat, 'YXZ');
 
+      if (st.phase === 'boarding') {
+        // Cute 3-beat bunny hop-in over the wicker basket rim:
+        // 1) Excited crouch + ear/body wiggle anticipation
+        // 2) High bouncy parabolic arc clearing the 1.2m basket rim with joyful 360° twirl & paw-wave
+        // 3) Cushiony plop landing + happy mini-bounce inside the basket!
+        const startPos = st.boardStartPos ?? actor.doll.root.position;
+        const startYaw = st.boardStartYaw ?? actor.doll.root.rotation.y;
+        const horizDist = Math.hypot(
+          balloonSeatWorldPos.x - startPos.x,
+          balloonSeatWorldPos.z - startPos.z
+        );
+        const hopDuration = horizDist > 2.8 ? 1.04 : 0.92;
+        const nextP = Math.min(1, (st.boardProgress ?? 0) + dt / hopDuration);
+        st.boardProgress = nextP;
+
+        const toSeatYaw = Math.atan2(
+          balloonSeatWorldPos.x - startPos.x,
+          balloonSeatWorldPos.z - startPos.z
+        );
+        let diffYaw = toSeatYaw - startYaw;
+        while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
+        while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
+
+        if (nextP < 0.22) {
+          const u = nextP / 0.22;
+          const dip = Math.sin(u * Math.PI);
+          actor.doll.root.position.set(startPos.x, startPos.y - dip * 0.07, startPos.z);
+          actor.doll.root.rotation.set(
+            dip * 0.22,
+            startYaw + diffYaw * u,
+            Math.sin(u * Math.PI * 2) * 0.14
+          );
+          actor.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: -dip * 1.4,
+            isGrounded: true,
+            justLanded: false,
+            waving: false,
+            expression: 'happy',
+          });
+        } else if (nextP < 0.8) {
+          if (!st.boardHopSfxPlayed) {
+            st.boardHopSfxPlayed = true;
+            if (actor === activeActor) {
+              sfxSystem.playHop();
+            }
+          }
+          const u = (nextP - 0.22) / 0.58;
+          const s = u * u * (3 - 2 * u);
+          const x = THREE.MathUtils.lerp(startPos.x, balloonSeatWorldPos.x, s);
+          const z = THREE.MathUtils.lerp(startPos.z, balloonSeatWorldPos.z, s);
+          const baseY = THREE.MathUtils.lerp(startPos.y, balloonSeatWorldPos.y, s);
+          const arcPeak = THREE.MathUtils.clamp(1.35 + horizDist * 0.16, 1.65, 2.35);
+          const arcY = Math.sin(u * Math.PI) * arcPeak;
+          actor.doll.root.position.set(x, baseY + arcY, z);
+
+          // Joyful 360° mid-air twirl blending cleanly into the basket's outward facing yaw!
+          const spinYaw = toSeatYaw + u * Math.PI * 2;
+          const rotX = Math.sin(u * Math.PI) * 0.26;
+          const rotZ = Math.sin(u * Math.PI * 2) * 0.18;
+          actor.doll.root.rotation.set(rotX, spinYaw, rotZ);
+
+          actor.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 2.2,
+            maxSpeed: 4.5,
+            verticalVelocity: (0.5 - u) * 7.8,
+            isGrounded: false,
+            justLanded: false,
+            waving: true,
+            expression: 'happy',
+          });
+        } else {
+          const u = (nextP - 0.8) / 0.2;
+          const bounceY = Math.sin(u * Math.PI) * 0.22;
+          actor.doll.root.position.set(
+            balloonSeatWorldPos.x,
+            balloonSeatWorldPos.y + bounceY,
+            balloonSeatWorldPos.z
+          );
+          actor.doll.root.rotation.set(
+            Math.sin(u * Math.PI) * 0.1,
+            balloonSeatEuler.y,
+            Math.sin(u * Math.PI * 2) * 0.09
+          );
+          actor.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: (0.5 - u) * 2.2,
+            isGrounded: true,
+            justLanded: u < 0.28,
+            waving: true,
+            expression: 'happy',
+          });
+        }
+
+        actor.velocity.set(0, 0, 0);
+        actor.verticalVelocity = 0;
+        actor.isGrounded = nextP < 0.22 || nextP >= 0.8;
+
+        if (nextP >= 1) {
+          st.phase = 'riding';
+          actor.doll.root.position.copy(balloonSeatWorldPos);
+          actor.doll.root.rotation.set(0, balloonSeatEuler.y, 0);
+          actor.isGrounded = true;
+        }
+        continue;
+      }
+
       const waveTarget = nearFerrisBalloonIndices.has(st.balloonIndex)
         ? balloonWaveTargetPos.get(st.balloonIndex)
         : undefined;
       const wavingAtFerris = waveTarget !== undefined;
-      const faceYaw = waveTarget
+      const isTakingCouplePhoto =
+        balloonCouplePhoto.stage !== 'idle' &&
+        balloonCouplePhoto.actor === actor &&
+        st.balloonIndex === balloonCouplePhoto.balloonIndex;
+      const holdingCoupleCamera =
+        isTakingCouplePhoto &&
+        (balloonCouplePhoto.stage === 'accepting' ||
+          balloonCouplePhoto.stage === 'aiming' ||
+          balloonCouplePhoto.stage === 'snapping');
+
+      let faceYaw = waveTarget
         ? Math.atan2(waveTarget.x - balloonSeatWorldPos.x, waveTarget.z - balloonSeatWorldPos.z)
         : balloonSeatEuler.y;
+      if (isTakingCouplePhoto) {
+        const midX =
+          (balloonCouple.leung.root.position.x + balloonCouple.wang.root.position.x) * 0.5;
+        const midZ =
+          (balloonCouple.leung.root.position.z + balloonCouple.wang.root.position.z) * 0.5;
+        const dx = midX - balloonSeatWorldPos.x;
+        const dz = midZ - balloonSeatWorldPos.z;
+        if (Math.hypot(dx, dz) > 0.05) {
+          faceYaw = Math.atan2(dx, dz);
+        }
+      }
 
       actor.doll.root.position.copy(balloonSeatWorldPos);
       actor.doll.root.rotation.set(0, faceYaw, 0);
@@ -7069,8 +7570,9 @@ function init(): void {
         verticalVelocity: 0,
         isGrounded: true,
         justLanded: false,
-        waving: wavingAtFerris,
-        expression: wavingAtFerris ? 'happy' : undefined,
+        waving: !isTakingCouplePhoto && wavingAtFerris,
+        takingPhoto: holdingCoupleCamera,
+        expression: isTakingCouplePhoto || wavingAtFerris ? 'happy' : undefined,
       });
 
       if (wavingAtFerris) {
@@ -7097,8 +7599,24 @@ function init(): void {
   }
 
   balloonToggleBtn.addEventListener('click', toggleHotAirBalloon);
+  function toggleBalloonCinemaCam(): void {
+    const activeActor = rabbits[activeIndex];
+    const st = balloonRiders.get(activeActor);
+    const coupleIdx = balloonCouple.getRidingBalloonIndex();
+    const ridingWithCouple =
+      st !== undefined && st.phase === 'riding' && coupleIdx >= 0 && coupleIdx === st.balloonIndex;
+    if (!ridingWithCouple || balloonCinemaEndedAfterPhoto) {
+      balloonCinemaCamEnabled = false;
+      updateBalloonHudText();
+      return;
+    }
+    balloonCinemaCamEnabled = !balloonCinemaCamEnabled;
+    updateBalloonHudText();
+  }
+
   balloonFlightBtn.addEventListener('click', toggleBalloonFlight);
   balloonBoardAllBtn.addEventListener('click', callRabbitsToBalloons);
+  balloonCinemaBtn.addEventListener('click', toggleBalloonCinemaCam);
   balloonUnloadBtn.addEventListener('click', recallAndUnloadBalloons);
 
   function getAvailableBbqFoods(rabbitId: string): BbqFoodId[] {
@@ -9408,10 +9926,18 @@ function init(): void {
     if (targetFerris && targetFerris.phase === 'queued') {
       detachNpcFromFerrisWheel(targetActor, false);
     }
+    const targetBalloon = balloonRiders.get(targetActor);
+    if (targetBalloon && targetBalloon.phase === 'walking') {
+      detachNpcFromHotAirBalloon(targetActor, false);
+    }
+    if (balloonFireworks.isActiveFor(targetActor)) {
+      balloonFireworks.cancel(targetActor);
+    }
     if (npcDriver && npcDriver === targetActor) {
       npcDriver = null;
       targetActor.isNpcDriving = false;
       isDriving = true;
+      drivenCarKind = 'car';
       activeIndex = index;
       rabbits.forEach((actor) => actor.doll.setSelected(false));
       pillButtons.forEach((btn, idx) => btn.classList.toggle('active', idx === activeIndex));
@@ -9578,7 +10104,7 @@ function init(): void {
   playerController.setLockBackMode(isLockBackMode);
 
   function getActiveFacingYaw(): number {
-    if (isDriving) return car.root.rotation.y;
+    if (isDriving) return getDrivenCar().root.rotation.y;
     if (isBiking) return bike.root.rotation.y;
     if (playerBusRole === 'driver') return bus.root.rotation.y;
     if (playerSwingSeatIndex >= 0) return village.swingSet.seats[playerSwingSeatIndex].yaw;
@@ -10877,6 +11403,10 @@ function init(): void {
     } else if (e.code === 'Space' && !e.repeat && playerSeesawSeatIndex >= 0) {
       e.preventDefault();
       pumpSeesaw();
+    } else if (e.code === 'KeyL' && !e.repeat) {
+      if (isPlayerOnHotAirBalloon()) {
+        toggleBalloonCinemaCam();
+      }
     } else if (e.code === 'KeyM' && !e.repeat) {
       if (
         !isPlayerOnFerrisWheel() &&
@@ -12357,6 +12887,9 @@ function init(): void {
     checkVehicleLampHits(car.root.position, car.root.rotation.y, car.speed, 1.35, () => {
       car.speed *= 0.72;
     });
+    checkVehicleLampHits(lambo.root.position, lambo.root.rotation.y, lambo.speed, 1.45, () => {
+      lambo.speed *= 0.72;
+    });
     checkVehicleLampHits(bus.root.position, bus.root.rotation.y, bus.speed, 1.75, () => {
       bus.speed *= 0.86;
     });
@@ -12401,12 +12934,15 @@ function init(): void {
     checkVehicleStallHit(car.root.position, car.root.rotation.y, car.speed, 1.35, () => {
       car.speed *= 0.55;
     });
+    checkVehicleStallHit(lambo.root.position, lambo.root.rotation.y, lambo.speed, 1.45, () => {
+      lambo.speed *= 0.55;
+    });
     checkVehicleStallHit(bus.root.position, bus.root.rotation.y, bus.speed, 1.75, () => {
       bus.speed *= 0.72;
     });
 
-    // Autonomous NPC car driving when player isn't driving
-    if (!isDriving) {
+    // Autonomous NPC car driving when player isn't driving the Toyota Aygo
+    if (!(isDriving && drivenCarKind === 'car')) {
       if (npcDriver) {
         npcDriveTimer -= dt;
         npcHonkTimer -= dt;
@@ -12537,6 +13073,20 @@ function init(): void {
         isLockBackMode
       );
     }
+
+    // Drivable Open-Top Lamborghini Roadster (adaptive seat for 巨B, 吊頸兔 & all bunnies!)
+    lambo.update(
+      dt,
+      isDriving && drivenCarKind === 'lambo',
+      village.colliders,
+      () => {
+        honkBannerTimer = 1.4;
+        updateCarHudText();
+        vehicleAudioSystem.playCarHorn(1.0, true);
+      },
+      vehicleTouchInput,
+      isLockBackMode
+    );
 
     if (honkBannerTimer > 0) {
       honkBannerTimer = Math.max(0, honkBannerTimer - dt);
@@ -12820,14 +13370,15 @@ function init(): void {
       );
     }
 
+    const audioCar = isDriving && drivenCarKind === 'lambo' ? lambo : car;
     vehicleAudioSystem.update(dt, {
       isIndoors,
       listenerX: activeActor.doll.root.position.x,
       listenerZ: activeActor.doll.root.position.z,
       car: {
-        x: car.root.position.x,
-        z: car.root.position.z,
-        speed: car.speed,
+        x: audioCar.root.position.x,
+        z: audioCar.root.position.z,
+        speed: audioCar.speed,
         active: isDriving || npcDriver !== null,
         isPlayer: isDriving,
       },
@@ -13168,13 +13719,14 @@ function init(): void {
     ) {
       // Riding smoothly inside a London Eye glass capsule, hot air balloon basket, or participating in a story cutscene
     } else if (isDriving) {
+      const drivenVehicle = getDrivenCar();
       activeActor.doll.updateAnimation({
         dt,
         elapsed,
-        speed: Math.abs(car.speed),
-        maxSpeed: 13.5,
-        verticalVelocity: car.verticalVelocity,
-        isGrounded: car.isGrounded,
+        speed: Math.abs(drivenVehicle.speed),
+        maxSpeed: drivenCarKind === 'lambo' ? 16.5 : 13.5,
+        verticalVelocity: drivenVehicle.verticalVelocity,
+        isGrounded: drivenVehicle.isGrounded,
         justLanded: false,
         driving: true,
       });
@@ -13377,7 +13929,7 @@ function init(): void {
     const activePos = onBusAsPlayer
       ? bus.root.position
       : isDriving
-        ? car.root.position
+        ? getDrivenCar().root.position
         : isBiking
           ? bike.root.position
           : activeActor.doll.root.position;
@@ -13446,12 +13998,16 @@ function init(): void {
       distToBus < 4.5;
     busPromptEl.classList.toggle('hidden', isWeddingPhotoActive || isTalking || !(onBusAsPlayer || nearBus));
 
-    // Car proximity prompt
+    // Car & Open-Top Lamborghini proximity prompt
     const distToCar = Math.hypot(
       activePos.x - car.root.position.x,
       activePos.z - car.root.position.z
     );
-    nearCar =
+    const distToLambo = Math.hypot(
+      activePos.x - lambo.root.position.x,
+      activePos.z - lambo.root.position.z
+    );
+    const canEnterCarBase =
       !isWeddingPhotoActive &&
       !isTalking &&
       !isDriving &&
@@ -13459,8 +14015,18 @@ function init(): void {
       !onBusAsPlayer &&
       !onPlaygroundRide &&
       !playerBusyTransition &&
-      !nearBus &&
-      distToCar < 3.8;
+      !nearBus;
+    const prevNearCarKind = nearCarKind;
+    if (canEnterCarBase && (distToCar < 3.8 || distToLambo < 4.0)) {
+      nearCar = true;
+      nearCarKind = distToLambo < distToCar && distToLambo < 4.0 ? 'lambo' : distToCar < 3.8 ? 'car' : 'lambo';
+    } else {
+      nearCar = false;
+      nearCarKind = null;
+    }
+    if (nearCarKind !== prevNearCarKind) {
+      updateCarHudText();
+    }
     carPromptEl.classList.toggle('hidden', isWeddingPhotoActive || isTalking || !(isDriving || nearCar));
 
     // Bike proximity prompt
@@ -14440,6 +15006,8 @@ function init(): void {
           playerBbqCloudTimer <= 0 &&
           playerBenchCloudTimer <= 0 &&
           playerFounderGreetCloudTimer <= 0 &&
+          !balloonFireworks.isShowingPlayerCloud() &&
+          balloonCouplePhoto.playerCloudTimer <= 0 &&
           !seatedChatter.isPlayerSpeaking(actor)) ||
         actor.talkingToPlayer ||
         isPolaroidOpen();
@@ -14749,11 +15317,183 @@ function init(): void {
         isWeddingPhotoActive ||
         dojoRaidEvent.isActive() ||
         isProposalCinematicActive(),
-      canStartForActor: isActorFreeForBalloonFireworks,
-      onCancelOtherRoutines: cancelRoutines,
+      canStartForActor: canStartBalloonFireworks,
+      onCancelOtherRoutines: (actor) => {
+        cancelRoutines(actor);
+        indoorOccupancy.abortDoorWalk(actor, 16);
+      },
       playLaunchSfx: (vol) => sfxSystem.playFireworkLaunch(vol),
       playBurstSfx: (vol) => sfxSystem.playFireworkBurst(vol),
     });
+
+    // Show storybook description box while the firework rabbit is preparing (and briefly as fireworks start!),
+    // and blow clouds out of the Ring Road as fireworks are about to begin!
+    {
+      const fwPhaseNow = balloonFireworks.getPhase();
+      village.setFireworkSkyClear(
+        fwPhaseNow === 'preparing' || fwPhaseNow === 'launching' || fwPhaseNow === 'celebrating'
+      );
+      if (fwPhaseNow === 'launching' && lastBalloonFwPhaseForCaption !== 'launching') {
+        balloonCinemaLaunchCaptionTimer = 4.2;
+      } else if (fwPhaseNow === 'idle') {
+        balloonCinemaLaunchCaptionTimer = 0;
+      } else if (balloonCinemaLaunchCaptionTimer > 0) {
+        balloonCinemaLaunchCaptionTimer = Math.max(0, balloonCinemaLaunchCaptionTimer - dt);
+      }
+      lastBalloonFwPhaseForCaption = fwPhaseNow;
+
+      const launcherName = balloonFireworks.getLauncherDisplayName();
+      const inPrepCinema =
+        !isIndoors &&
+        playerRidingBalloon &&
+        balloonCinemaCamEnabled &&
+        launcherName !== null &&
+        (fwPhaseNow === 'walking' || fwPhaseNow === 'preparing');
+      setBalloonPrepMovieMode(inPrepCinema);
+
+      const showPrepCaption =
+        !isIndoors &&
+        playerRidingBalloon &&
+        launcherName !== null &&
+        (fwPhaseNow === 'walking' ||
+          fwPhaseNow === 'preparing' ||
+          (fwPhaseNow === 'launching' && balloonCinemaLaunchCaptionTimer > 0));
+
+      balloonCinemaCaptionEl.classList.toggle('hidden', !showPrepCaption);
+      if (showPrepCaption && launcherName) {
+        const isEn = getLocale() === 'en';
+        if (fwPhaseNow === 'walking') {
+          balloonCaptionTagEl.textContent = isEn
+            ? '🎆 Town Center Plaza'
+            : '🎆 市中心廣場';
+          balloonCaptionTextEl.textContent = isEn
+            ? `Huh? ${launcherName} is rushing to the town center plaza... What is ${launcherName} doing? 🤔✨`
+            : `咦？${launcherName} 匆匆忙忙跑去市中心廣場……${launcherName}在做什麼呢？🤔✨`;
+        } else if (fwPhaseNow === 'preparing') {
+          balloonCaptionTagEl.textContent = isEn
+            ? '🌬️ Night Breeze Over the Plaza'
+            : '🌬️ 夜空微風拂過';
+          balloonCaptionTextEl.textContent = isEn
+            ? `A breeze sweeps across the sky, blowing the clouds out of the Ring Road... ${launcherName} is setting up fireworks! 🌬️☁️🎆`
+            : `上空飄起一陣風，把環形馬路內的雲都吹離了……${launcherName} 正在市中心預備煙花！🌬️☁️🎆`;
+        } else {
+          balloonCaptionTagEl.textContent = isEn
+            ? '🎆 Surprise Firework Show!'
+            : '🎆 市中心驚喜煙花騷！';
+          balloonCaptionTextEl.textContent = isEn
+            ? `BOOM!! ${launcherName} is launching a surprise firework show for your hot air balloon! 🎆🎇`
+            : `砰！！原來係 ${launcherName} 喺市中心為熱氣球送上驚喜煙花騷！🎆🎇`;
+        }
+      }
+    }
+
+    // Post-firework balloon couple photo: if the player is riding with 梁敏嬋 & 王柏然, she asks you to take their photo!
+    if (balloonCouplePhoto.playerCloudTimer > 0) {
+      balloonCouplePhoto.playerCloudTimer = Math.max(0, balloonCouplePhoto.playerCloudTimer - dt);
+    }
+    const coupleBalloonIdx = balloonCouple.getRidingBalloonIndex();
+    const playerWithCoupleOnBalloon =
+      playerRidingBalloon &&
+      playerBalloonSt !== undefined &&
+      coupleBalloonIdx >= 0 &&
+      coupleBalloonIdx === playerBalloonSt.balloonIndex;
+
+    const fwPhaseForPhoto = balloonFireworks.getPhase();
+    if (!playerWithCoupleOnBalloon) {
+      fireworkShowStartedForCouple = false;
+    } else if (fwPhaseForPhoto === 'launching' || fwPhaseForPhoto === 'celebrating') {
+      fireworkShowStartedForCouple = true;
+    }
+
+    const fireworksJustEnded =
+      balloonFireworks.consumeJustFinished() ||
+      (fireworkShowStartedForCouple &&
+        fwPhaseForPhoto === 'idle' &&
+        !balloonFireworks.isFireworksVisible());
+
+    if (
+      fireworksJustEnded &&
+      playerWithCoupleOnBalloon &&
+      playerBalloonSt &&
+      balloonCouplePhoto.stage === 'idle'
+    ) {
+      fireworkShowStartedForCouple = false;
+      balloonCouplePhoto.stage = 'asking';
+      balloonCouplePhoto.timer = 2.6;
+      balloonCouplePhoto.actor = activeActor;
+      balloonCouplePhoto.balloonIndex = playerBalloonSt.balloonIndex;
+      balloonCouplePhoto.shotsTaken = 0;
+      const askLine =
+        getLocale() === 'en'
+          ? 'Excuse me~ The fireworks were so lovely! Could you take a photo for us? 📸💕'
+          : '唔好意思呀，頭先啲煙花真係好靚，可否替我們影相呀？📸💕';
+      balloonCouple.leung.dialogueCloud.showTemporaryLine(askLine, 3.4);
+    }
+
+    if (balloonCouplePhoto.stage !== 'idle') {
+      if (
+        !playerWithCoupleOnBalloon ||
+        balloonCouplePhoto.actor !== activeActor ||
+        !playerBalloonSt ||
+        playerBalloonSt.balloonIndex !== balloonCouplePhoto.balloonIndex
+      ) {
+        cancelBalloonCouplePhoto();
+      } else {
+        balloonCouplePhoto.timer -= dt;
+        const isEn = getLocale() === 'en';
+        if (balloonCouplePhoto.stage === 'asking' && balloonCouplePhoto.timer <= 0) {
+          balloonCouplePhoto.stage = 'accepting';
+          balloonCouplePhoto.timer = 1.9;
+          activeActor.doll.setCameraVisible(true);
+          activeActor.dialogueCloud.showTemporaryLine(
+            isEn
+              ? 'Of course! Say cheese—one, two, three! 📸✨'
+              : '好呀！冇問題！一、二、三——笑一個！📸✨',
+            3.0
+          );
+          balloonCouplePhoto.playerCloudTimer = 3.0;
+        } else if (balloonCouplePhoto.stage === 'accepting' && balloonCouplePhoto.timer <= 0) {
+          // Switch from third-person to the player character's first-person view facing the couple!
+          balloonCouplePhoto.stage = 'aiming';
+          balloonCouplePhoto.timer = 1.55;
+          balloonCouple.wang.dialogueCloud.showTemporaryLine(
+            isEn
+              ? 'Cheese~ You look gorgeous tonight, Man Sim! 🥰📸'
+              : '茄子～梁敏嬋你今晚笑得好靚！🥰📸',
+            2.2
+          );
+        } else if (balloonCouplePhoto.stage === 'aiming' && balloonCouplePhoto.timer <= 0) {
+          // Ka-cha! Capture the live first-person frame into a Polaroid photo print!
+          balloonCouplePhoto.stage = 'snapping';
+          balloonCouplePhoto.timer = 0.25;
+          balloonCouplePhoto.shotsTaken = 1;
+          balloonCouplePhoto.pendingCapture = true;
+        } else if (balloonCouplePhoto.stage === 'viewing' && !isPolaroidOpen()) {
+          // Once the user closes the Polaroid print, return to third-person for the couple's thanks!
+          balloonCouplePhoto.stage = 'thanks';
+          balloonCouplePhoto.timer = 2.8;
+          activeActor.doll.setCameraVisible(false);
+          balloonCouple.leung.dialogueCloud.showTemporaryLine(
+            isEn
+              ? 'Thank you so much for taking such lovely photos for us! 💖🎈'
+              : '多謝你幫我哋影得咁靚！今晚真係最難忘嘅回憶～ 💖🎈',
+            3.8
+          );
+          activeActor.dialogueCloud.showTemporaryLine(
+            isEn
+              ? 'You’re very welcome! You two look wonderful together~ ✨😊'
+              : '唔使客氣！你哋好登對呀～ ✨😊',
+            3.4
+          );
+          balloonCouplePhoto.playerCloudTimer = 3.6;
+        } else if (balloonCouplePhoto.stage === 'thanks' && balloonCouplePhoto.timer <= 0) {
+          cancelBalloonCouplePhoto();
+          balloonCinemaEndedAfterPhoto = true;
+          balloonCinemaCamEnabled = false;
+          updateBalloonHudText();
+        }
+      }
+    }
 
     // Soft plushie-to-plushie collision so bunnies don't clip through each other
     resolveRabbitCollisions(
@@ -14800,7 +15540,20 @@ function init(): void {
           car.speed *= 0.2;
         },
         launch: (vx: number, vy: number, vz: number) => car.launch(vx, vy, vz),
-        rider: isDriving ? activeActor : npcDriver,
+        rider: isDriving && drivenCarKind === 'car' ? activeActor : npcDriver,
+      },
+      {
+        kind: 'lambo' as const,
+        tier: 2,
+        radius: 1.48,
+        pos: lambo.root.position,
+        yaw: lambo.root.rotation.y,
+        speed: lambo.speed,
+        stop: () => {
+          lambo.speed *= 0.2;
+        },
+        launch: (vx: number, vy: number, vz: number) => lambo.launch(vx, vy, vz),
+        rider: isDriving && drivenCarKind === 'lambo' ? activeActor : null,
       },
       {
         kind: 'bike' as const,
@@ -15264,7 +16017,251 @@ function init(): void {
         );
         followCamera.updateCinematic(auroraCinemaCamPos, auroraCinemaLookAt, dt, 2.6);
       }
+    } else if (
+      (balloonCinemaCamEnabled || balloonCouplePhoto.stage !== 'idle') &&
+      playerRidingBalloon &&
+      playerBalloonSt !== undefined &&
+      balloonCouple.getRidingBalloonIndex() === playerBalloonSt.balloonIndex
+    ) {
+      // Hide the player's character during auto-cam and during first-person photo aiming/snapping,
+      // while showing the full player rabbit in third-person during asking/accepting/thanks!
+      const hideActorForBalloonCam =
+        balloonCouplePhoto.stage === 'idle' ||
+        balloonCouplePhoto.stage === 'aiming' ||
+        balloonCouplePhoto.stage === 'snapping' ||
+        balloonCouplePhoto.stage === 'viewing';
+      syncBalloonCinemaActorVisibility(hideActorForBalloonCam, activeActor);
+
+      const ridingBalloon = village.balloonField.balloons[playerBalloonSt.balloonIndex];
+      const fwPhase = balloonFireworks.getPhase();
+      const leungPos = balloonCouple.leung.root.position;
+      const wangPos = balloonCouple.wang.root.position;
+      const coupleMidX = (leungPos.x + wangPos.x) * 0.5;
+      const coupleMidY = (leungPos.y + wangPos.y) * 0.5;
+      const coupleMidZ = (leungPos.z + wangPos.z) * 0.5;
+
+      let targetFovScale = 0.96;
+      let camSmooth = 3.2;
+
+      if (
+        (fwPhase === 'walking' || fwPhase === 'preparing') &&
+        balloonFireworks.getLauncherWorldPosition(balloonCinemaLauncherTmp)
+      ) {
+        // Movie-mode cutaway onto the rabbit carrying & setting up the red firework crate!
+        let toBx = coupleMidX - balloonCinemaLauncherTmp.x;
+        let toBz = coupleMidZ - balloonCinemaLauncherTmp.z;
+        const toBLen = Math.hypot(toBx, toBz) || 1;
+        toBx /= toBLen;
+        toBz /= toBLen;
+        const sideX = -toBz;
+        const sideZ = toBx;
+
+        const cutawayDist = fwPhase === 'preparing' ? 4.35 : 5.8;
+        const cutawayHeight = fwPhase === 'preparing' ? 1.85 : 2.3;
+        const cutawayLookY = fwPhase === 'preparing' ? 0.78 : 1.3;
+        balloonCinemaCamPos.set(
+          balloonCinemaLauncherTmp.x + toBx * cutawayDist + sideX * 1.35,
+          balloonCinemaLauncherTmp.y + cutawayHeight,
+          balloonCinemaLauncherTmp.z + toBz * cutawayDist + sideZ * 1.35
+        );
+        const minCamY = getTerrainHeight(balloonCinemaCamPos.x, balloonCinemaCamPos.z) + 0.9;
+        if (balloonCinemaCamPos.y < minCamY) {
+          balloonCinemaCamPos.y = minCamY;
+        }
+        balloonCinemaLookAt.set(
+          balloonCinemaLauncherTmp.x,
+          balloonCinemaLauncherTmp.y + cutawayLookY,
+          balloonCinemaLauncherTmp.z
+        );
+        targetFovScale = fwPhase === 'preparing' ? 0.84 : 0.88;
+        camSmooth = 5.4;
+      } else if (
+        fwPhase === 'launching' ||
+        fwPhase === 'celebrating' ||
+        (balloonFireworks.isFireworksVisible() && balloonCouplePhoto.stage === 'idle')
+      ) {
+        // Right in the center between 梁敏嬋 & 王柏然 framing the giant fireworks over town center!
+        balloonFireworks.getFireworkCenter(balloonCinemaFwTmp);
+        let toFwX = balloonCinemaFwTmp.x - coupleMidX;
+        let toFwZ = balloonCinemaFwTmp.z - coupleMidZ;
+        const toFwLen = Math.hypot(toFwX, toFwZ) || 1;
+        toFwX /= toFwLen;
+        toFwZ /= toFwLen;
+
+        balloonCinemaCamPos.set(
+          coupleMidX - toFwX * 0.55,
+          coupleMidY + 1.92,
+          coupleMidZ - toFwZ * 0.55
+        );
+        balloonCinemaLookAt.set(
+          balloonCinemaFwTmp.x,
+          balloonCinemaFwTmp.y + 2.5,
+          balloonCinemaFwTmp.z
+        );
+        targetFovScale = 1.06;
+        camSmooth = 2.8;
+      } else if (
+        balloonCouplePhoto.stage === 'aiming' ||
+        balloonCouplePhoto.stage === 'snapping' ||
+        balloonCouplePhoto.stage === 'viewing'
+      ) {
+        // Character's FIRST-PERSON view through the camera lens facing 王柏然 & 梁敏嬋!
+        const pPos = activeActor.doll.root.position;
+        let fromCoupleX = pPos.x - coupleMidX;
+        let fromCoupleZ = pPos.z - coupleMidZ;
+        const rawDist = Math.hypot(fromCoupleX, fromCoupleZ);
+        if (rawDist > 0.05) {
+          fromCoupleX /= rawDist;
+          fromCoupleZ /= rawDist;
+        } else {
+          fromCoupleX = 0;
+          fromCoupleZ = 1;
+        }
+        // Keep enough focal distance (>= 2.15m) so both 王柏然 & 梁敏嬋 fit comfortably side-by-side in frame
+        const lensDist = Math.max(rawDist, 2.15);
+        balloonCinemaCamPos.set(
+          coupleMidX + fromCoupleX * lensDist,
+          coupleMidY + 1.28,
+          coupleMidZ + fromCoupleZ * lensDist
+        );
+        balloonCinemaLookAt.set(coupleMidX, coupleMidY + 1.12, coupleMidZ);
+        targetFovScale = 1.0;
+        camSmooth = 7.8;
+      } else if (balloonCouplePhoto.stage !== 'idle') {
+        // THIRD-PERSON wide basket shot showing the full player rabbit with camera + 王柏然 & 梁敏嬋 posing!
+        const pPos = activeActor.doll.root.position;
+        const midX = (coupleMidX + pPos.x) * 0.5;
+        const midY = (coupleMidY + pPos.y) * 0.5;
+        const midZ = (coupleMidZ + pPos.z) * 0.5;
+        let dx = coupleMidX - pPos.x;
+        let dz = coupleMidZ - pPos.z;
+        const dLen = Math.hypot(dx, dz) || 1;
+        dx /= dLen;
+        dz /= dLen;
+        const sideX = -dz;
+        const sideZ = dx;
+
+        balloonCinemaCamPos.set(midX + sideX * 6.3, midY + 2.35, midZ + sideZ * 6.3);
+        balloonCinemaLookAt.set(midX, midY + 1.25, midZ);
+        targetFovScale = 1.02;
+        camSmooth = 3.4;
+      } else {
+        // Default scenic lock: centered symmetrically right between 梁敏嬋 & 王柏然!
+        // Compute exact outward normal perpendicular to the line connecting them so both frame the view evenly.
+        if (ridingBalloon) {
+          ridingBalloon.getWorldPosition(balloonCinemaBasketTmp);
+        } else {
+          balloonCinemaBasketTmp.set(coupleMidX, coupleMidY, coupleMidZ);
+        }
+        const radialX = coupleMidX - balloonCinemaBasketTmp.x;
+        const radialZ = coupleMidZ - balloonCinemaBasketTmp.z;
+        const sepX = wangPos.x - leungPos.x;
+        const sepZ = wangPos.z - leungPos.z;
+        const sepLen = Math.hypot(sepX, sepZ);
+        let outX: number;
+        let outZ: number;
+        if (sepLen > 0.05) {
+          outX = -sepZ / sepLen;
+          outZ = sepX / sepLen;
+          if (outX * radialX + outZ * radialZ < 0) {
+            outX = -outX;
+            outZ = -outZ;
+          }
+        } else {
+          const rLen = Math.hypot(radialX, radialZ) || 1;
+          outX = radialX / rLen;
+          outZ = radialZ / rLen;
+        }
+
+        const passedFerris =
+          ridingBalloon !== undefined &&
+          ridingBalloon.getAltitude() > 8.0 &&
+          (balloonCinemaBasketTmp.x < 4.0 || balloonCinemaBasketTmp.z < 46.0);
+        const targetLookDown = passedFerris ? 1 : 0;
+        balloonCinemaLookDownBlend +=
+          (targetLookDown - balloonCinemaLookDownBlend) * (1 - Math.exp(-1.4 * dt));
+
+        const backDist = THREE.MathUtils.lerp(0.52, 0.28, balloonCinemaLookDownBlend);
+        const camHeight = THREE.MathUtils.lerp(1.9, 2.08, balloonCinemaLookDownBlend);
+        const lookDist = THREE.MathUtils.lerp(12.0, 17.5, balloonCinemaLookDownBlend);
+        const lookY = THREE.MathUtils.lerp(
+          coupleMidY + 1.45,
+          Math.max(0.8, coupleMidY - 8.5),
+          balloonCinemaLookDownBlend
+        );
+
+        balloonCinemaCamPos.set(
+          coupleMidX - outX * backDist,
+          coupleMidY + camHeight,
+          coupleMidZ - outZ * backDist
+        );
+        balloonCinemaLookAt.set(
+          coupleMidX + outX * lookDist,
+          lookY,
+          coupleMidZ + outZ * lookDist
+        );
+        targetFovScale = THREE.MathUtils.lerp(0.94, 0.98, balloonCinemaLookDownBlend);
+        camSmooth = 3.2;
+      }
+
+      // Eliminate velocity lag while riding the moving/rising balloon so the camera stays dead-center
+      // between 梁敏嬋 & 王柏然 and never drops below the basket floor during takeoff!
+      const isGroundCutaway =
+        (fwPhase === 'walking' || fwPhase === 'preparing') &&
+        balloonFireworks.getLauncherWorldPosition(balloonCinemaLauncherTmp);
+      if (!isGroundCutaway) {
+        const distToDesired = camera.position.distanceTo(balloonCinemaCamPos);
+        if (distToDesired < 2.4) {
+          const lockT = THREE.MathUtils.clamp(1 - distToDesired / 2.4, 0, 1);
+          camSmooth = THREE.MathUtils.lerp(camSmooth, 52.0, lockT * lockT);
+        }
+      }
+
+      const targetFov = getResponsiveFov() * targetFovScale;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-4.0 * dt));
+        camera.updateProjectionMatrix();
+      }
+      followCamera.updateCinematic(balloonCinemaCamPos, balloonCinemaLookAt, dt, camSmooth);
+
+      // Ka-cha! Snap the live first-person frame of 王柏然 & 梁敏嬋 straight into a Polaroid photo print!
+      if (balloonCouplePhoto.pendingCapture) {
+        balloonCouplePhoto.pendingCapture = false;
+        balloonCouplePhoto.stage = 'viewing';
+        camera.position.copy(balloonCinemaCamPos);
+        camera.lookAt(balloonCinemaLookAt);
+        activeActor.doll.triggerCameraFlash();
+        sfxSystem.playCameraShutter(1.0);
+        cameraFlashEl.classList.add('active');
+        if (flashClearTimeout !== null) {
+          window.clearTimeout(flashClearTimeout);
+        }
+        flashClearTimeout = window.setTimeout(() => {
+          cameraFlashEl.classList.remove('active');
+          flashClearTimeout = null;
+        }, 140);
+
+        // Hide speech clouds briefly for a crisp, clean Polaroid portrait
+        balloonCouple.leung.dialogueCloud.hideImmediately(1.2);
+        balloonCouple.wang.dialogueCloud.hideImmediately(1.2);
+        activeActor.dialogueCloud.hideImmediately(1.2);
+        renderer.render(scene, camera);
+        try {
+          const isEn = getLocale() === 'en';
+          openPolaroidModal(
+            canvas.toDataURL('image/png'),
+            isEn
+              ? 'Pak Yin ❤️ Man Sim · Starry Balloon Photo 🎈📸'
+              : '王柏然 ❤️ 梁敏嬋 · 熱氣球星空合照 🎈📸',
+            isEn ? 'Done ✨' : '收起相片 ✨',
+            'rabbit-kingdom-balloon-photo.png'
+          );
+        } catch {
+          // Ignore canvas export errors if any
+        }
+      }
     } else {
+      syncBalloonCinemaActorVisibility(false, activeActor);
       const baseFov = getResponsiveFov();
       if (Math.abs(camera.fov - baseFov) > 0.05) {
         camera.fov = THREE.MathUtils.lerp(camera.fov, baseFov, 1 - Math.exp(-5.0 * dt));

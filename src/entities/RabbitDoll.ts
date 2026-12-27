@@ -190,6 +190,8 @@ export interface RabbitAnimationInput {
   screaming?: boolean;
   /** True when cheerfully waving hello (e.g. between Ferris wheel capsules & passing hot air balloons!). */
   waving?: boolean;
+  /** Firework launching choreography: carrying crate, setting it down, lighting fuse, covering ears! */
+  fireworkAction?: 'none' | 'carry' | 'place' | 'lightFuse' | 'coverEars';
 }
 
 /**
@@ -4854,6 +4856,7 @@ export class RabbitDoll {
       bathing = false,
       screaming = false,
       waving = false,
+      fireworkAction = 'none',
     } = input;
     const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 3.5);
     const sprintBoost = THREE.MathUtils.clamp((moveFactor - 1.15) / 1.5, 0, 1);
@@ -4960,6 +4963,7 @@ export class RabbitDoll {
       eating ||
       bathing ||
       screaming ||
+      fireworkAction !== 'none' ||
       (this.eatingSnackGroup !== null && this.eatingSnackGroup.visible);
 
     this.laiseeMesh.visible = laisee || (!busyWithOtherProp && this.equippedHandId === 'hand_laisee');
@@ -5494,6 +5498,44 @@ export class RabbitDoll {
       bodyPitch = 0.36 + Math.abs(flail) * 0.1;
       bodyRoll = flail * 0.28;
       headPitch = -0.18;
+    } else if (fireworkAction === 'place') {
+      // Bending/crouching down low with both paws gently setting the firework crate onto the ground
+      const settle = Math.sin(elapsed * 6.0) * 0.04;
+      leftArmX = -1.55 + settle;
+      rightArmX = -1.55 + settle;
+      leftArmZ = 0.22;
+      rightArmZ = -0.22;
+      bodyPitch = 0.56;
+      headPitch = 0.28;
+    } else if (fireworkAction === 'lightFuse') {
+      // Crouched beside the firework crate, flicking right paw to light the fuse while left paw shields!
+      const flick = Math.sin(elapsed * 16.0);
+      rightArmX = -1.46 + flick * 0.14;
+      rightArmZ = -0.18 + Math.cos(elapsed * 12.0) * 0.06;
+      leftArmX = -1.16;
+      leftArmZ = 0.34;
+      bodyPitch = 0.48 + Math.abs(flick) * 0.03;
+      headPitch = 0.25;
+      headYaw = -0.12;
+      headRoll = 0.06;
+    } else if (fireworkAction === 'coverEars') {
+      // Covering both ears while hopping/backing away excitedly as the fuse sizzles!
+      const jitter = Math.sin(elapsed * 18.0) * 0.06;
+      leftArmX = -2.35 + jitter;
+      rightArmX = -2.35 - jitter;
+      leftArmZ = 0.44;
+      rightArmZ = -0.44;
+      bodyPitch = -0.12;
+      bodyRoll = jitter * 0.6;
+      headPitch = -0.18;
+    } else if (fireworkAction === 'carry') {
+      // Carrying the heavy red firework crate in front with both paws
+      const bob = isMoving ? Math.sin(this.walkPhase * 2) * 0.06 : Math.sin(elapsed * 3.0) * 0.025;
+      leftArmX = -1.3 + bob;
+      rightArmX = -1.3 + bob;
+      leftArmZ = 0.26;
+      rightArmZ = -0.26;
+      bodyPitch = isMoving ? 0.16 : 0.08;
     } else if (tidying) {
       // Frantic crouched scooping/picking-up pose
       const scoop = Math.sin(elapsed * 14.0);
@@ -5744,7 +5786,16 @@ export class RabbitDoll {
       }
     }
 
-    const sneakCrouch = (isSneakingWithFlashlight && isDefaultPose) || sneaking ? -0.075 : tidying ? -0.11 : 0;
+    const sneakCrouch =
+      fireworkAction === 'place'
+        ? -0.14
+        : fireworkAction === 'lightFuse'
+          ? -0.13
+          : (isSneakingWithFlashlight && isDefaultPose) || sneaking
+            ? -0.075
+            : tidying
+              ? -0.11
+              : 0;
     const targetBodyY =
       0.66 +
       sneakCrouch +

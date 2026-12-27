@@ -412,23 +412,28 @@ export const BALLOON_FIELD_CENTER = {
 };
 
 /**
- * Cozy small backyard parking lot behind Giant B's Timber Cabin (巨B屋背後小停車場),
- * connected to the outer Ring Road by a narrow asphalt driveway (小馬路).
+ * Cozy roadside parking pad directly beside Giant B's Timber Cabin (巨B屋側小停車場),
+ * opening straight onto the outer Ring Road with no extra driveway needed.
  */
-export const GIANT_B_DRIVEWAY_THETA = 0.92;
+export const GIANT_B_PARKING_THETA = 0.895;
 
-export const GIANT_B_PARKING_LOT = {
-  x: 48.0,
-  z: 39.2,
-  halfWidth: 4.1,
-  halfDepth: 3.4,
-  rotY: -Math.atan2(39.2 - 34.12, 48.0 - 29.8),
-};
+export const GIANT_B_PARKING_LOT = (() => {
+  const halfWidth = 3.55;
+  const halfDepth = 3.1;
+  const pt = sampleRingRoadPoint(GIANT_B_PARKING_THETA, RING_ROAD.width * 0.5 + halfWidth);
+  return {
+    x: pt.x,
+    z: pt.z,
+    halfWidth,
+    halfDepth,
+    rotY: -Math.atan2(pt.nz, pt.nx),
+  };
+})();
 
 const GIANT_B_PARK_COS = Math.cos(GIANT_B_PARKING_LOT.rotY);
 const GIANT_B_PARK_SIN = Math.sin(GIANT_B_PARKING_LOT.rotY);
 
-/** Converts world (x, z) into Giant B's backyard parking lot local (lx, lz) coordinates. */
+/** Converts world (x, z) into Giant B's roadside parking lot local (lx, lz) coordinates. */
 export function worldToGiantBParkingLocalXZ(x: number, z: number): { lx: number; lz: number } {
   const dx = x - GIANT_B_PARKING_LOT.x;
   const dz = z - GIANT_B_PARKING_LOT.z;
@@ -438,38 +443,12 @@ export function worldToGiantBParkingLocalXZ(x: number, z: number): { lx: number;
   };
 }
 
-/** Converts Giant B's backyard parking lot local (lx, lz) into world (x, z) coordinates. */
+/** Converts Giant B's roadside parking lot local (lx, lz) into world (x, z) coordinates. */
 export function giantBParkingLocalToWorldXZ(lx: number, lz: number): { x: number; z: number } {
   return {
     x: GIANT_B_PARKING_LOT.x + lx * GIANT_B_PARK_COS + lz * GIANT_B_PARK_SIN,
     z: GIANT_B_PARKING_LOT.z - lx * GIANT_B_PARK_SIN + lz * GIANT_B_PARK_COS,
   };
-}
-
-export const GIANT_B_DRIVEWAY = (() => {
-  const roadEdge = sampleRingRoadPoint(GIANT_B_DRIVEWAY_THETA, RING_ROAD.width * 0.5);
-  const roadMerge = sampleRingRoadPoint(GIANT_B_DRIVEWAY_THETA, RING_ROAD.width * 0.5 - 0.55);
-  const lotEntry = giantBParkingLocalToWorldXZ(-GIANT_B_PARKING_LOT.halfWidth + 0.1, 0);
-  return {
-    roadEdgeX: roadEdge.x,
-    roadEdgeZ: roadEdge.z,
-    startX: roadMerge.x,
-    startZ: roadMerge.z,
-    endX: lotEntry.x,
-    endZ: lotEntry.z,
-    width: 3.3,
-  };
-})();
-
-/** Euclidean distance from (x, z) to the Giant B backyard driveway centerline. */
-export function getGiantBDrivewayDistance(x: number, z: number): number {
-  const vx = GIANT_B_DRIVEWAY.endX - GIANT_B_DRIVEWAY.startX;
-  const vz = GIANT_B_DRIVEWAY.endZ - GIANT_B_DRIVEWAY.startZ;
-  const wx = x - GIANT_B_DRIVEWAY.startX;
-  const wz = z - GIANT_B_DRIVEWAY.startZ;
-  const lenSq = vx * vx + vz * vz;
-  const t = lenSq > 0 ? THREE.MathUtils.clamp((wx * vx + wz * vz) / lenSq, 0, 1) : 0;
-  return Math.hypot(wx - t * vx, wz - t * vz);
 }
 
 const BALLOON_FIELD_COS = Math.cos(BALLOON_FIELD_CENTER.rotY);
@@ -607,16 +586,11 @@ export function getRawTerrainHeight(x: number, z: number): number {
   const scenicEastPathFlat =
     scenicEastPathDist < 7.5 ? 1 - THREE.MathUtils.smoothstep(scenicEastPathDist, 1.8, 6.8) : 0;
 
-  // Smoothly level Giant B's backyard small parking lot and its connecting driveway to the Ring Road
+  // Smoothly level Giant B's roadside small parking pad beside his cabin
   const gbLocal = worldToGiantBParkingLocalXZ(x, z);
   const gbDx = Math.max(0, Math.abs(gbLocal.lx) - (GIANT_B_PARKING_LOT.halfWidth + 1.2));
   const gbDz = Math.max(0, Math.abs(gbLocal.lz) - (GIANT_B_PARKING_LOT.halfDepth + 1.2));
   const gbParkFlat = 1 - THREE.MathUtils.smoothstep(Math.hypot(gbDx, gbDz), 0.5, 5.5);
-  const gbDriveDist = getGiantBDrivewayDistance(x, z);
-  const gbDriveFlat =
-    gbDriveDist < 7.5
-      ? 1 - THREE.MathUtils.smoothstep(gbDriveDist, GIANT_B_DRIVEWAY.width * 0.65, GIANT_B_DRIVEWAY.width * 0.65 + 4.8)
-      : 0;
 
   const flatBlend = Math.max(
     roadFlat,
@@ -629,8 +603,7 @@ export function getRawTerrainHeight(x: number, z: number): number {
     auroraFlat,
     waterFlat,
     scenicEastPathFlat,
-    gbParkFlat,
-    gbDriveFlat
+    gbParkFlat
   );
   h *= 1 - flatBlend;
 
@@ -710,9 +683,10 @@ export const SCENIC_EAST_PATH_BRANCHES: ReadonlyArray<ReadonlyArray<readonly [nu
   ],
   [
     [55.2, 55.2],
-    [47.5, 50.8],
-    [39.6, 46.2],
-    [32.4, 41.8],
+    [48.6, 54.0],
+    [41.8, 51.4],
+    [35.2, 46.6],
+    [29.8, 41.6],
     [25.6, 37.5],
   ],
 ];

@@ -211,6 +211,7 @@
           <button type="button" class="ferris-btn primary" id="balloon-toggle-btn">按 E 搭熱氣球 🎈</button>
           <button type="button" class="ferris-btn secondary" id="balloon-flight-btn">按 R 點火升空 🔥</button>
           <button type="button" class="ferris-btn secondary" id="balloon-board-all-btn">叫兔仔一齊升空 (G)</button>
+          <button type="button" class="ferris-btn secondary hidden" id="balloon-cinema-btn">自動鏡頭：關 (L) 🎬</button>
           <button type="button" class="ferris-btn secondary hidden" id="balloon-unload-btn">召回全部氣球</button>
           <span class="ferris-status" id="balloon-status"></span>
         </div>
@@ -243,6 +244,16 @@
 
       <div class="camera-flash" id="camera-flash" aria-hidden="true"></div>
       <div class="dizzy-vignette" id="dizzy-vignette" aria-hidden="true"></div>
+
+      <div class="balloon-cinema-letterbox" id="balloon-cinema-letterbox" aria-hidden="true">
+        <div class="balloon-cinema-bar balloon-cinema-bar-top"></div>
+        <div class="balloon-cinema-bar balloon-cinema-bar-bottom"></div>
+      </div>
+
+      <div class="balloon-cinema-caption hidden" id="balloon-cinema-caption" aria-live="polite">
+        <span class="balloon-caption-tag" id="balloon-caption-tag">🎆 市中心廣場</span>
+        <p class="balloon-caption-text" id="balloon-caption-text"></p>
+      </div>
 
       <div class="proposal-cinematic" id="proposal-cinematic" aria-hidden="true">
         <div class="cinema-vignette"></div>

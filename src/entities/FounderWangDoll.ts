@@ -6,6 +6,8 @@ import { DialogueCloud } from './DialogueCloud';
 export type FounderWangPose =
   | 'idle'
   | 'walk'
+  | 'fenceVault'
+  | 'boardHop'
   | 'surrounded'
   | 'kicked'
   | 'wave'
@@ -29,6 +31,8 @@ export interface FounderWangUpdateOptions {
   tumblePitch?: number;
   /** Optional rowing stroke pull (-1..1) for the 'boatRow' pose. */
   rowingPull?: number;
+  /** Normalized progress (0..1) for 'fenceVault' (東莞仔跨欄) or 'boardHop' animations. */
+  actionProgress?: number;
 }
 
 interface KickStarParticle {
@@ -1033,7 +1037,15 @@ export class FounderWangDoll {
   }
 
   public update(opts: FounderWangUpdateOptions): void {
-    const { dt, elapsed, pose, moveSpeed = 0, tumblePitch, rowingPull = 0 } = opts;
+    const {
+      dt,
+      elapsed,
+      pose,
+      moveSpeed = 0,
+      tumblePitch,
+      rowingPull = 0,
+      actionProgress = 0,
+    } = opts;
     this.animTime += dt;
 
     if (this.flinchTimer > 0) {
@@ -1111,8 +1123,116 @@ export class FounderWangDoll {
     let rightArmZ = -0.16;
     let leftLegX = 0;
     let rightLegX = 0;
+    let leftLegZ = 0;
+    let rightLegZ = 0;
 
-    if (pose === 'walk' || pose === 'leave' || pose === 'treadmillWalk' || pose === 'treadmillSprint') {
+    if (pose === 'fenceVault') {
+      // Iconic "黑社會" 東莞仔跨欄 (Dongguan-zai one-handed horizontal side-vault over the railing!):
+      // 0.00-0.16: brisk plant & launch with right hand reaching onto the top rail
+      // 0.16-0.76: slick sideways horizontal vault over the rail with both legs kicked out & left arm sweeping up
+      // 0.76-1.00: crisp athletic landing & cool stride-out
+      const p = THREE.MathUtils.clamp(actionProgress, 0, 1);
+      if (p < 0.16) {
+        const u = p / 0.16;
+        bodyY = 1.02 - Math.sin(u * Math.PI) * 0.12;
+        bodyRotX = 0.28 * u;
+        bodyRotZ = 0.22 * u;
+        bodyRotY = 0.18 * u;
+        headRotX = -0.14 * u;
+        headRotZ = -0.12 * u;
+        rightArmX = -1.38 * u;
+        rightArmZ = -0.35 * u - 0.16 * (1 - u);
+        leftArmX = 0.35 * u;
+        leftArmZ = 0.16 + 0.35 * u;
+        leftLegX = -0.45 * u;
+        rightLegX = 0.42 * u;
+      } else if (p < 0.78) {
+        const u = (p - 0.16) / 0.62;
+        const peak = Math.sin(u * Math.PI);
+        const scissor = Math.sin(u * Math.PI * 1.4 - 0.3);
+        bodyY = 1.06 + peak * 0.08;
+        // Dramatic ~68° sideways horizontal swing over the fence!
+        bodyRotZ = 0.22 + peak * 1.02;
+        bodyRotY = 0.18 + peak * 0.36;
+        bodyRotX = 0.22 * (1 - peak) - 0.08 * peak;
+        // Head stays level & coolly focused ahead with his yellow sunglasses!
+        headRotZ = -bodyRotZ * 0.52;
+        headRotY = -0.24 * peak;
+        headRotX = -0.06;
+        // Right hand planted firmly downward on the top fence rail as pivot!
+        rightArmX = -0.42 + (1 - peak) * -0.5;
+        rightArmZ = -0.45 - peak * 0.92;
+        // Left arm sweeps up/back stylishly for counterbalance!
+        leftArmX = -1.65 * peak - 0.25 * (1 - peak);
+        leftArmZ = 0.5 + peak * 0.58;
+        // Both legs kick cleanly sideways over the top rail in a classic speed-vault scissor!
+        leftLegX = -0.52 * peak + scissor * 0.22;
+        rightLegX = -0.18 * peak - scissor * 0.26;
+        leftLegZ = -0.32 * peak;
+        rightLegZ = -0.14 * peak;
+      } else {
+        const u = (p - 0.78) / 0.22;
+        const absorb = Math.sin(u * Math.PI);
+        bodyY = 1.02 - absorb * 0.14;
+        bodyRotZ = 0.22 * (1 - u);
+        bodyRotY = 0.18 * (1 - u);
+        bodyRotX = 0.18 * absorb;
+        headRotZ = -0.1 * (1 - u);
+        rightArmX = -0.55 * (1 - u) + 0.15 * absorb;
+        rightArmZ = -0.42 * (1 - u) - 0.16 * u;
+        leftArmX = -0.35 * (1 - u) - 0.2 * absorb;
+        leftArmZ = 0.45 * (1 - u) + 0.16 * u;
+        leftLegX = -0.36 * absorb;
+        rightLegX = 0.28 * absorb;
+      }
+    } else if (pose === 'boardHop') {
+      // Cute enthusiastic bouncy hop over the wicker basket rim into the hot air balloon!
+      const p = THREE.MathUtils.clamp(actionProgress, 0, 1);
+      if (p < 0.2) {
+        const u = p / 0.2;
+        const dip = Math.sin(u * Math.PI);
+        bodyY = 1.02 - dip * 0.16;
+        bodyRotX = dip * 0.24;
+        bodyRotZ = Math.sin(u * Math.PI * 2) * 0.08;
+        leftArmX = dip * 0.45;
+        rightArmX = dip * 0.45;
+        leftArmZ = 0.24 + dip * 0.18;
+        rightArmZ = -0.24 - dip * 0.18;
+        leftLegX = -dip * 0.35;
+        rightLegX = -dip * 0.35;
+      } else if (p < 0.8) {
+        const u = (p - 0.2) / 0.6;
+        const arc = Math.sin(u * Math.PI);
+        const kick = Math.sin(u * Math.PI * 3);
+        bodyY = 1.02 + arc * 0.08;
+        bodyRotX = 0.18 * arc;
+        bodyRotZ = Math.sin(u * Math.PI * 2) * 0.12;
+        headRotX = -0.14 * arc;
+        headRotZ = Math.sin(u * Math.PI * 2) * 0.12;
+        // Both arms flung up cheerfully like jumping into a cozy basket!
+        leftArmX = -2.35 * arc - 0.35 * (1 - arc);
+        rightArmX = -2.35 * arc - 0.35 * (1 - arc);
+        leftArmZ = 0.48 + arc * 0.22;
+        rightArmZ = -0.48 - arc * 0.22;
+        // Cute tucked & kicking feet mid-air!
+        leftLegX = -0.62 * arc + kick * 0.24;
+        rightLegX = -0.62 * arc - kick * 0.24;
+        leftLegZ = 0.12 * arc;
+        rightLegZ = -0.12 * arc;
+      } else {
+        const u = (p - 0.8) / 0.2;
+        const bounce = Math.sin(u * Math.PI);
+        bodyY = 1.02 - bounce * 0.12;
+        bodyRotX = bounce * 0.1;
+        headRotZ = Math.sin(u * Math.PI * 2) * 0.08;
+        leftArmX = -0.65 * (1 - u);
+        rightArmX = -2.15 * (1 - u) - 0.2 * u;
+        leftArmZ = 0.32;
+        rightArmZ = -0.32 + Math.sin(elapsed * 12) * 0.16 * (1 - u);
+        leftLegX = -0.22 * bounce;
+        rightLegX = -0.22 * bounce;
+      }
+    } else if (pose === 'walk' || pose === 'leave' || pose === 'treadmillWalk' || pose === 'treadmillSprint') {
       const isTurbo = pose === 'treadmillSprint';
       const rate = isTurbo
         ? 22.0
@@ -1319,7 +1439,7 @@ export class FounderWangDoll {
       );
     }
 
-    const k = 1 - Math.exp(-13 * dt);
+    const k = pose === 'fenceVault' || pose === 'boardHop' ? 1 - Math.exp(-22 * dt) : 1 - Math.exp(-13 * dt);
     this.bodyGroup.position.y = THREE.MathUtils.lerp(this.bodyGroup.position.y, bodyY, k);
     this.bodyGroup.rotation.x = THREE.MathUtils.lerp(this.bodyGroup.rotation.x, bodyRotX, k);
     this.bodyGroup.rotation.y = THREE.MathUtils.lerp(this.bodyGroup.rotation.y, bodyRotY, k);
@@ -1333,5 +1453,7 @@ export class FounderWangDoll {
     this.rightArmPivot.rotation.z = THREE.MathUtils.lerp(this.rightArmPivot.rotation.z, rightArmZ, k);
     this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, leftLegX, k);
     this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, rightLegX, k);
+    this.leftLegPivot.rotation.z = THREE.MathUtils.lerp(this.leftLegPivot.rotation.z, leftLegZ, k);
+    this.rightLegPivot.rotation.z = THREE.MathUtils.lerp(this.rightLegPivot.rotation.z, rightLegZ, k);
   }
 }

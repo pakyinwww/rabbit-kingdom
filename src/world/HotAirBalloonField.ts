@@ -6,6 +6,7 @@ import {
   balloonFieldLocalToWorldXZ,
   getTerrainHeight,
   LONDON_EYE_CENTER,
+  sampleRingRoadPoint,
 } from './terrain';
 import type { CircleCollider } from './CottageVillage';
 
@@ -29,6 +30,7 @@ export interface HotAirBalloon {
   requestDescend: () => void;
   toggleFlight: () => BalloonFlightPhase;
   setOccupancy: (riderCount: number, hasPlayer: boolean) => void;
+  setCenterFocusSideYaw: (localSideYaw: number | null) => void;
 }
 
 export interface HotAirBalloonFieldController {
@@ -51,6 +53,8 @@ const PAD_TOP_Y = 0.22;
 const FIELD_ROT_Y = BALLOON_FIELD_CENTER.rotY;
 const FIELD_COS = Math.cos(FIELD_ROT_Y);
 const FIELD_SIN = Math.sin(FIELD_ROT_Y);
+/** Outer exclusion radius matching the 3.39m circular stone launch pad ring. */
+export const BALLOON_PAD_EXCLUSION_RADIUS = 3.45;
 
 interface PadLayout {
   lx: number;
@@ -58,8 +62,7 @@ interface PadLayout {
   cruiseAlt: number;
   initialAlt: number;
   initialPhase: BalloonFlightPhase;
-  initialWorldX?: number;
-  initialWorldZ?: number;
+  initialRouteFraction?: number;
   phaseOffset: number;
   nameZh: string;
   nameEn: string;
@@ -82,10 +85,9 @@ const PAD_LAYOUTS: readonly PadLayout[] = [
     lx: 5.8,
     lz: -4.8,
     cruiseAlt: 23.0,
-    initialAlt: 22.0,
+    initialAlt: 23.0,
     initialPhase: 'cruising',
-    initialWorldX: -8,
-    initialWorldZ: -6,
+    initialRouteFraction: 0.48,
     phaseOffset: 1.7,
     nameZh: '晴空薄荷號',
     nameEn: 'Sky Meadow',
@@ -106,10 +108,9 @@ const PAD_LAYOUTS: readonly PadLayout[] = [
     lx: 5.6,
     lz: 5.0,
     cruiseAlt: 21.0,
-    initialAlt: 15.0,
-    initialPhase: 'ascending',
-    initialWorldX: 16,
-    initialWorldZ: -26,
+    initialAlt: 21.0,
+    initialPhase: 'cruising',
+    initialRouteFraction: 0.14,
     phaseOffset: 4.6,
     nameZh: '蜜桃蜂蜜號',
     nameEn: 'Honey Berry',
@@ -117,14 +118,202 @@ const PAD_LAYOUTS: readonly PadLayout[] = [
   },
 ];
 
+/** World-space circular exclusion zones for the 4 launch pads so NPCs walk outside each circle. */
+export const BALLOON_PAD_EXCLUSION_CIRCLES: readonly CircleCollider[] = PAD_LAYOUTS.map((p) => {
+  const wp = balloonFieldLocalToWorldXZ(p.lx, p.lz);
+  return { x: wp.x, z: wp.z, radius: BALLOON_PAD_EXCLUSION_RADIUS, height: 2.5 };
+});
+
+/** Pushes an NPC position outside all 4 circular balloon launch pads. */
+export function resolveBalloonPadExclusion(pos: THREE.Vector3, agentRadius = 0.45): boolean {
+  let pushed = false;
+  for (let i = 0; i < BALLOON_PAD_EXCLUSION_CIRCLES.length; i++) {
+    const pad = BALLOON_PAD_EXCLUSION_CIRCLES[i];
+    const minDist = pad.radius + agentRadius;
+    const dx = pos.x - pad.x;
+    const dz = pos.z - pad.z;
+    const distSq = dx * dx + dz * dz;
+    if (distSq < minDist * minDist) {
+      if (distSq > 1e-6) {
+        const dist = Math.sqrt(distSq);
+        pos.x = pad.x + (dx / dist) * minDist;
+        pos.z = pad.z + (dz / dist) * minDist;
+      } else {
+        const toCx = BALLOON_FIELD_CENTER.x - pad.x;
+        const toCz = BALLOON_FIELD_CENTER.z - pad.z;
+        const toCLen = Math.hypot(toCx, toCz) || 1;
+        pos.x = pad.x + (toCx / toCLen) * minDist;
+        pos.z = pad.z + (toCz / toCLen) * minDist;
+      }
+      pushed = true;
+    }
+  }
+  return pushed;
+}
+
+/**
+ * Computes a smooth tangent detour waypoint around any circular balloon launch pad
+ * intersecting the straight path from (fromX, fromZ) to (toX, toZ).
+ */
+export function steerAroundBalloonPads(
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+  agentRadius = 0.45
+): { x: number; z: number } {
+  const segDx = toX - fromX;
+  const segDz = toZ - fromZ;
+  const segLenSq = segDx * segDx + segDz * segDz;
+  if (segLenSq < 0.04) {
+    return { x: toX, z: toZ };
+  }
+  const segLen = Math.sqrt(segLenSq);
+  const dirX = segDx / segLen;
+  const dirZ = segDz / segLen;
+  const steerRadius = BALLOON_PAD_EXCLUSION_RADIUS + agentRadius + 0.25;
+
+  let bestT = Infinity;
+  let hitPad: CircleCollider | null = null;
+  for (let i = 0; i < BALLOON_PAD_EXCLUSION_CIRCLES.length; i++) {
+    const pad = BALLOON_PAD_EXCLUSION_CIRCLES[i];
+    const t = THREE.MathUtils.clamp(
+      ((pad.x - fromX) * segDx + (pad.z - fromZ) * segDz) / segLenSq,
+      0,
+      1
+    );
+    if (t <= 0.001) continue;
+    const qx = fromX + segDx * t;
+    const qz = fromZ + segDz * t;
+    const distSq = (qx - pad.x) * (qx - pad.x) + (qz - pad.z) * (qz - pad.z);
+    if (distSq < steerRadius * steerRadius && t < bestT) {
+      bestT = t;
+      hitPad = pad;
+    }
+  }
+
+  if (!hitPad) {
+    return { x: toX, z: toZ };
+  }
+
+  const perpX = -dirZ;
+  const perpZ = dirX;
+  const clearance = steerRadius + 0.35;
+  const lx = hitPad.x + perpX * clearance;
+  const lz = hitPad.z + perpZ * clearance;
+  const rx = hitPad.x - perpX * clearance;
+  const rz = hitPad.z - perpZ * clearance;
+
+  const scoreCandidate = (wx: number, wz: number): number => {
+    let cost = Math.hypot(wx - fromX, wz - fromZ) + Math.hypot(toX - wx, toZ - wz);
+    cost += Math.hypot(wx - BALLOON_FIELD_CENTER.x, wz - BALLOON_FIELD_CENTER.z) * 0.12;
+    const fdx = wx - BALLOON_FIELD_CENTER.x;
+    const fdz = wz - BALLOON_FIELD_CENTER.z;
+    const localX = fdx * FIELD_COS - fdz * FIELD_SIN;
+    const localZ = fdx * FIELD_SIN + fdz * FIELD_COS;
+    if (Math.abs(localX) > 11.2 || Math.abs(localZ) > 9.2) {
+      cost += 12.0;
+    }
+    return cost;
+  };
+
+  return scoreCandidate(lx, lz) <= scoreCandidate(rx, rz)
+    ? { x: lx, z: lz }
+    : { x: rx, z: rz };
+}
+
 // Ferris wheel spinning plane segment (lies along X at z = LONDON_EYE_CENTER.z - 0.7)
 const WHEEL_PLANE_Z = LONDON_EYE_CENTER.z - 0.7;
 const WHEEL_SEG_MIN_X = LONDON_EYE_CENTER.x - 18.8;
 const WHEEL_SEG_MAX_X = LONDON_EYE_CENTER.x + 18.8;
 /** Minimum horizontal clearance from the wheel plane segment so balloon envelopes NEVER clip capsules! */
 const WHEEL_HARD_CLEARANCE = 7.8;
-/** Soft steering envelope where balloons smoothly curve around the North or South side of the Ferris wheel. */
-const WHEEL_SOFT_CLEARANCE = 14.5;
+/** Soft steering envelope where descending/deviating balloons smoothly curve around the Ferris wheel. */
+const WHEEL_SOFT_CLEARANCE = 10.0;
+
+/** Desired minimum arc-length gap between consecutive balloons along the scenic route. */
+const ROUTE_MIN_GAP = 44.0;
+/** Distance at which a trailing balloon begins smoothly easing speed to keep generous spacing. */
+const ROUTE_SOFT_GAP = 76.0;
+/** Minimum distance a leading balloon must advance before a simultaneously-launched balloon accelerates out. */
+const TAKEOFF_CLEAR_GAP = 32.0;
+/** Horizontal separation distance between airborne balloons so envelopes never crowd. */
+const BALLOON_MIN_XZ_SEP = 18.0;
+
+/**
+ * Fixed scenic flight route for all hot air balloons:
+ * 1. Depart the Hot Air Balloon Field (SE) heading West behind the Ferris Wheel (South side, z ≈ 63)
+ * 2. Emerge cleanly from the West side of the Ferris Wheel (between the wheel and Building 256)
+ * 3. Merge onto Rabbit Kingdom's Ring Road and circle clockwise (SW -> W -> N -> E -> SE)
+ * 4. Peel off SE from the Ring Road and return to the Hot Air Balloon Field to land!
+ */
+const SCENIC_ROUTE_CURVE: THREE.CatmullRomCurve3 = (() => {
+  const pts: THREE.Vector3[] = [
+    new THREE.Vector3(BALLOON_FIELD_CENTER.x, 0, BALLOON_FIELD_CENTER.z),
+    new THREE.Vector3(52.0, 0, 64.0),
+    new THREE.Vector3(36.0, 0, 63.2),
+    new THREE.Vector3(LONDON_EYE_CENTER.x, 0, 62.8),
+    new THREE.Vector3(4.0, 0, 62.0),
+    new THREE.Vector3(-6.5, 0, 58.0),
+    new THREE.Vector3(-8.5, 0, 50.5),
+  ];
+
+  // Circle clockwise along Rabbit Kingdom's outer Ring Road (SW -> W -> N -> E -> SE)
+  const startTheta = 1.78;
+  const endTheta = Math.PI * 2 + 0.62;
+  const ringSteps = 14;
+  for (let s = 0; s <= ringSteps; s++) {
+    const theta = THREE.MathUtils.lerp(startTheta, endTheta, s / ringSteps);
+    const rp = sampleRingRoadPoint(theta);
+    pts.push(new THREE.Vector3(rp.x, 0, rp.z));
+  }
+
+  // Peel off SE from the Ring Road back to the Hot Air Balloon Field
+  pts.push(
+    new THREE.Vector3(46.5, 0, 36.0),
+    new THREE.Vector3(55.5, 0, 51.5),
+    new THREE.Vector3(BALLOON_FIELD_CENTER.x, 0, BALLOON_FIELD_CENTER.z)
+  );
+
+  return new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+})();
+
+const SCENIC_ROUTE_LENGTH = SCENIC_ROUTE_CURVE.getLength();
+const SCENIC_ROUTE_SAMPLE_COUNT = 120;
+const SCENIC_ROUTE_SAMPLES: readonly { x: number; z: number; dist: number }[] = (() => {
+  const out: Array<{ x: number; z: number; dist: number }> = [];
+  const tmp = new THREE.Vector3();
+  for (let i = 0; i <= SCENIC_ROUTE_SAMPLE_COUNT; i++) {
+    const u = i / SCENIC_ROUTE_SAMPLE_COUNT;
+    SCENIC_ROUTE_CURVE.getPointAt(u, tmp);
+    out.push({ x: tmp.x, z: tmp.z, dist: u * SCENIC_ROUTE_LENGTH });
+  }
+  return out;
+})();
+
+const tmpRoutePt = new THREE.Vector3();
+
+function sampleScenicRouteXZ(dist: number): { x: number; z: number } {
+  const u = THREE.MathUtils.clamp(dist / SCENIC_ROUTE_LENGTH, 0, 1);
+  SCENIC_ROUTE_CURVE.getPointAt(u, tmpRoutePt);
+  return { x: tmpRoutePt.x, z: tmpRoutePt.z };
+}
+
+function findClosestRouteDist(wx: number, wz: number): number {
+  let bestDist = 0;
+  let bestDSq = Infinity;
+  for (let i = 0; i < SCENIC_ROUTE_SAMPLES.length; i++) {
+    const s = SCENIC_ROUTE_SAMPLES[i];
+    const dx = wx - s.x;
+    const dz = wz - s.z;
+    const dSq = dx * dx + dz * dz;
+    if (dSq < bestDSq) {
+      bestDSq = dSq;
+      bestDist = s.dist;
+    }
+  }
+  return bestDist;
+}
 
 function getFerrisWheelSegmentVector(wx: number, wz: number): {
   clampedX: number;
@@ -136,31 +325,6 @@ function getFerrisWheelSegmentVector(wx: number, wz: number): {
   const dx = wx - clampedX;
   const dz = wz - WHEEL_PLANE_Z;
   return { clampedX, dx, dz, dist: Math.hypot(dx, dz) };
-}
-
-/**
- * Picks a random scenic waypoint anywhere over Rabbit Kingdom (plaza, cottages, park, pond, ring road,
- * or a close scenic fly-by along the side of the Ferris wheel) while staying cleanly outside the wheel plane.
- */
-function pickRandomCityWaypoint(prevWorldX: number, prevWorldZ: number): { x: number; z: number } {
-  // ~24% chance: pick a scenic fly-by waypoint right beside the North or South side of the Ferris wheel!
-  if (Math.random() < 0.24) {
-    const side = Math.random() < 0.65 ? -1 : 1; // Prefer North side facing the village plaza
-    const x = LONDON_EYE_CENTER.x + (Math.random() * 2 - 1) * 16;
-    const z = WHEEL_PLANE_Z + side * (WHEEL_HARD_CLEARANCE + 1.6 + Math.random() * 2.2);
-    if (Math.hypot(x - prevWorldX, z - prevWorldZ) >= 16) {
-      return { x, z };
-    }
-  }
-  for (let attempt = 0; attempt < 24; attempt++) {
-    const x = (Math.random() * 2 - 1) * 46;
-    const z = -54 + Math.random() * 100; // [-54, +46] covers North Park through South Ring Road
-    if (Math.hypot(x, z) > 64) continue;
-    if (getFerrisWheelSegmentVector(x, z).dist < WHEEL_HARD_CLEARANCE + 2.2) continue;
-    if (Math.hypot(x - prevWorldX, z - prevWorldZ) < 26) continue;
-    return { x, z };
-  }
-  return { x: (Math.random() * 2 - 1) * 28, z: -18 + (Math.random() * 2 - 1) * 24 };
 }
 
 /**
@@ -669,35 +833,53 @@ export function buildHotAirBalloonField(
     innerFlame: THREE.Mesh;
     outerFlameMat: THREE.MeshStandardMaterial;
     innerFlameMat: THREE.MeshStandardMaterial;
+    nightLight: THREE.PointLight;
+    nightGlowMesh: THREE.Mesh;
     altitude: number;
     offsetX: number;
     offsetZ: number;
     velX: number;
     velZ: number;
-    targetWorldX: number;
-    targetWorldZ: number;
+    routeDist: number;
+    launchOrder: number;
+    yieldFactor: number;
     cruiseSpeed: number;
     phase: BalloonFlightPhase;
     stateTimer: number;
     burnerLevel: number;
+    yaw: number;
+    centerFocusSideYaw: number | null;
     riderCount: number;
     hasPlayer: boolean;
     controller: HotAirBalloon;
   }
 
   const runtimes: BalloonRuntime[] = [];
+  let nextLaunchOrder = 0;
+
+  const beginAscend = (rt: BalloonRuntime): void => {
+    const curX = cx + rt.padOffX + rt.offsetX;
+    const curZ = cz + rt.padOffZ + rt.offsetZ;
+    const nearPad = Math.hypot(rt.offsetX, rt.offsetZ) < 16.0;
+    const closest = nearPad ? 0 : findClosestRouteDist(curX, curZ);
+    rt.routeDist = closest > SCENIC_ROUTE_LENGTH - 28.0 ? 0 : closest;
+    rt.launchOrder = ++nextLaunchOrder;
+    rt.phase = 'ascending';
+    rt.stateTimer = 0;
+  };
 
   for (let i = 0; i < PAD_LAYOUTS.length; i++) {
     const layout = PAD_LAYOUTS[i];
     const padOffX = layout.lx * FIELD_COS + layout.lz * FIELD_SIN;
     const padOffZ = -layout.lx * FIELD_SIN + layout.lz * FIELD_COS;
-    const initOffsetX =
-      layout.initialWorldX !== undefined ? layout.initialWorldX - (cx + padOffX) : 0;
-    const initOffsetZ =
-      layout.initialWorldZ !== undefined ? layout.initialWorldZ - (cz + padOffZ) : 0;
-    const initWorldX = cx + padOffX + initOffsetX;
-    const initWorldZ = cz + padOffZ + initOffsetZ;
-    const firstWp = pickRandomCityWaypoint(initWorldX, initWorldZ);
+    const initRouteDist =
+      layout.initialRouteFraction !== undefined
+        ? layout.initialRouteFraction * SCENIC_ROUTE_LENGTH
+        : 0;
+    const initRoutePos =
+      layout.initialRouteFraction !== undefined ? sampleScenicRouteXZ(initRouteDist) : null;
+    const initOffsetX = initRoutePos ? initRoutePos.x - (cx + padOffX) : 0;
+    const initOffsetZ = initRoutePos ? initRoutePos.z - (cz + padOffZ) : 0;
 
     const balloonGroup = new THREE.Group();
     balloonGroup.userData.dynamicMatrix = true;
@@ -739,6 +921,25 @@ export function buildHotAirBalloonField(
     innerFlame.position.set(0, 3.95, 0);
     balloonGroup.add(outerFlame, innerFlame);
 
+    // Bright warm night lantern glow & PointLight illuminating the basket and envelope at night
+    const nightGlowMat = new THREE.MeshBasicMaterial({
+      color: '#ffd98e',
+      transparent: true,
+      opacity: 0.48,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const nightGlowMesh = new THREE.Mesh(new THREE.SphereGeometry(0.58, 10, 8), nightGlowMat);
+    nightGlowMesh.position.set(0, 3.55, 0);
+    nightGlowMesh.visible = false;
+    balloonGroup.add(nightGlowMesh);
+
+    const nightLight = new THREE.PointLight('#ffd28a', 0, 22, 1.3);
+    nightLight.position.set(0, 3.35, 0);
+    nightLight.visible = false;
+    balloonGroup.add(nightLight);
+
     // 5 spacious viewing spots inside the 3.1m wicker basket (4 corners + center, zero clipping even for Giant B!)
     const seatSpecs: Array<[number, number, number]> = [
       [-0.78, -0.78, Math.PI + 0.35],
@@ -756,10 +957,20 @@ export function buildHotAirBalloonField(
     });
 
     const padWorldPos = new THREE.Vector3(cx + padOffX, cy + PAD_TOP_Y, cz + padOffZ);
-    const boardWorld = balloonFieldLocalToWorldXZ(layout.lx - 2.05, layout.lz - 1.25);
-    const boardingSpot = new THREE.Vector3(boardWorld.x, cy + PAD_TOP_Y, boardWorld.z);
-    const exitWorld = balloonFieldLocalToWorldXZ(layout.lx - 2.35, layout.lz - 1.55);
-    const exitSpot = new THREE.Vector3(exitWorld.x, cy + PAD_TOP_Y, exitWorld.z);
+    const toCenterLen = Math.hypot(layout.lx, layout.lz) || 1;
+    const inX = -layout.lx / toCenterLen;
+    const inZ = -layout.lz / toCenterLen;
+    // Place boarding & exit spots cleanly OUTSIDE each 3.4m circular launch pad ring on the apron
+    const boardWorld = balloonFieldLocalToWorldXZ(
+      layout.lx + inX * 4.15,
+      layout.lz + inZ * 4.15
+    );
+    const boardingSpot = new THREE.Vector3(boardWorld.x, cy + APRON_TOP_Y, boardWorld.z);
+    const exitWorld = balloonFieldLocalToWorldXZ(
+      layout.lx + inX * 4.35,
+      layout.lz + inZ * 4.35
+    );
+    const exitSpot = new THREE.Vector3(exitWorld.x, cy + APRON_TOP_Y, exitWorld.z);
 
     const rt: BalloonRuntime = {
       layout,
@@ -771,17 +982,22 @@ export function buildHotAirBalloonField(
       innerFlame,
       outerFlameMat,
       innerFlameMat,
+      nightLight,
+      nightGlowMesh,
       altitude: layout.initialAlt,
       offsetX: initOffsetX,
       offsetZ: initOffsetZ,
       velX: 0,
       velZ: 0,
-      targetWorldX: firstWp.x,
-      targetWorldZ: firstWp.z,
-      cruiseSpeed: 4.1 + (i % 3) * 0.45,
+      routeDist: initRouteDist,
+      launchOrder: layout.initialPhase === 'docked' ? 0 : ++nextLaunchOrder,
+      yieldFactor: 1.0,
+      cruiseSpeed: 5.1 + (i % 3) * 0.2,
       phase: layout.initialPhase,
-      stateTimer: layout.initialPhase === 'docked' ? 14 + i * 5 : 38 + i * 7,
+      stateTimer: layout.initialPhase === 'docked' ? 14 + i * 7 : 0,
       burnerLevel: layout.initialPhase === 'ascending' ? 1 : 0.2,
+      yaw: 0,
+      centerFocusSideYaw: null,
       riderCount: 0,
       hasPlayer: false,
       controller: null as unknown as HotAirBalloon,
@@ -808,16 +1024,7 @@ export function buildHotAirBalloonField(
       isBoardable: () => rt.altitude <= 1.35 && Math.hypot(rt.offsetX, rt.offsetZ) <= 1.5,
       requestAscend: () => {
         if (rt.phase === 'docked' || rt.phase === 'descending') {
-          const curX = cx + padOffX + rt.offsetX;
-          const curZ = cz + padOffZ + rt.offsetZ;
-          const wp =
-            rt.hasPlayer && Math.hypot(curX, curZ) > 22
-              ? { x: (Math.random() * 2 - 1) * 4.5, z: (Math.random() * 2 - 1) * 4.5 }
-              : pickRandomCityWaypoint(curX, curZ);
-          rt.targetWorldX = wp.x;
-          rt.targetWorldZ = wp.z;
-          rt.phase = 'ascending';
-          rt.stateTimer = 42;
+          beginAscend(rt);
         }
       },
       requestDescend: () => {
@@ -828,16 +1035,7 @@ export function buildHotAirBalloonField(
       },
       toggleFlight: () => {
         if (rt.phase === 'docked' || rt.phase === 'descending') {
-          const curX = cx + padOffX + rt.offsetX;
-          const curZ = cz + padOffZ + rt.offsetZ;
-          const wp =
-            rt.hasPlayer && Math.hypot(curX, curZ) > 22
-              ? { x: (Math.random() * 2 - 1) * 4.5, z: (Math.random() * 2 - 1) * 4.5 }
-              : pickRandomCityWaypoint(curX, curZ);
-          rt.targetWorldX = wp.x;
-          rt.targetWorldZ = wp.z;
-          rt.phase = 'ascending';
-          rt.stateTimer = 44;
+          beginAscend(rt);
         } else {
           rt.phase = 'descending';
           rt.stateTimer = 24;
@@ -852,6 +1050,9 @@ export function buildHotAirBalloonField(
         if (!hadRiders && riderCount > 0 && !hasPlayer && rt.phase === 'docked') {
           rt.stateTimer = Math.min(rt.stateTimer, 3.2);
         }
+      },
+      setCenterFocusSideYaw: (localSideYaw: number | null) => {
+        rt.centerFocusSideYaw = localSideYaw;
       },
     };
     rt.controller = controller;
@@ -898,8 +1099,7 @@ export function buildHotAirBalloonField(
     launchAllWithRiders: () => {
       for (const rt of runtimes) {
         if (rt.riderCount > 0 && (rt.phase === 'docked' || rt.phase === 'descending')) {
-          rt.phase = 'ascending';
-          rt.stateTimer = 26;
+          beginAscend(rt);
         }
       }
     },
@@ -957,23 +1157,114 @@ export function buildHotAirBalloonField(
             ax += tx1 * sign * tangPush;
             az += tz1 * sign * tangPush;
           }
-          // Gentle separation between airborne balloons so grand envelopes never clip
+          // Gentle separation between airborne balloons so grand envelopes never crowd or clip
           for (let j = 0; j < runtimes.length; j++) {
             if (j === i) continue;
             const other = runtimes[j];
-            if (other.altitude < 5.0 || Math.abs(rt.altitude - other.altitude) > 11.0) continue;
+            if (other.altitude < 5.0 || Math.abs(rt.altitude - other.altitude) > 12.0) continue;
             const ox = cx + other.padOffX + other.offsetX;
             const oz = cz + other.padOffZ + other.offsetZ;
             const bdx = wx - ox;
             const bdz = wz - oz;
             const bDist = Math.hypot(bdx, bdz);
-            if (bDist < 12.5 && bDist > 0.01) {
-              const push = ((12.5 - bDist) / 12.5) * 5.2;
+            if (bDist < BALLOON_MIN_XZ_SEP && bDist > 0.01) {
+              const push = ((BALLOON_MIN_XZ_SEP - bDist) / BALLOON_MIN_XZ_SEP) * 5.8;
               ax += (bdx / bDist) * push;
               az += (bdz / bDist) * push;
             }
           }
           return { ax, az };
+        };
+
+        /**
+         * Keeps generous spacing between balloons along the scenic route AND handles
+         * simultaneous takeoffs: if multiple balloons ascend together, trailing ones slow down
+         * and wait politely until the leading balloon has cleared the launch corridor.
+         */
+        const computeTrafficThrottle = (): {
+          ascentThrottle: number;
+          routeThrottle: number;
+        } => {
+          let ascentThrottle = 1.0;
+          let routeThrottle = 1.0;
+
+          for (let j = 0; j < runtimes.length; j++) {
+            if (j === i) continue;
+            const other = runtimes[j];
+            if (other.phase === 'docked') continue;
+
+            const ox = cx + other.padOffX + other.offsetX;
+            const oz = cz + other.padOffZ + other.offsetZ;
+            const xzDist = Math.hypot(wx - ox, wz - oz);
+
+            if (other.phase === 'ascending' || other.phase === 'cruising') {
+              const deltaDist = other.routeDist - rt.routeDist;
+              let otherIsAhead = false;
+              let gap = deltaDist;
+
+              if (rt.routeDist < 14.0 && other.routeDist < 14.0) {
+                // Both balloons are in the launch corridor — yield to the one with priority
+                if (other.phase === 'cruising' && rt.phase === 'ascending') {
+                  otherIsAhead = true;
+                  gap = Math.max(0, deltaDist);
+                } else if (deltaDist > 1.5) {
+                  otherIsAhead = true;
+                  gap = deltaDist;
+                } else if (Math.abs(deltaDist) <= 1.5) {
+                  const hasPriority =
+                    other.launchOrder < rt.launchOrder ||
+                    (other.launchOrder === rt.launchOrder &&
+                      (other.altitude > rt.altitude + 0.4 ||
+                        (Math.abs(other.altitude - rt.altitude) <= 0.4 && j < i)));
+                  if (hasPriority) {
+                    otherIsAhead = true;
+                    gap = 0;
+                  }
+                }
+              } else if (deltaDist > 0) {
+                otherIsAhead = true;
+                gap = deltaDist;
+              }
+
+              if (otherIsAhead && gap < ROUTE_SOFT_GAP) {
+                const routeBlend = THREE.MathUtils.smoothstep(gap, ROUTE_MIN_GAP, ROUTE_SOFT_GAP);
+                routeThrottle = Math.min(routeThrottle, 0.06 + 0.94 * routeBlend);
+
+                if (rt.phase === 'ascending' && gap < ROUTE_MIN_GAP) {
+                  // Slow down ascent and wait for the front balloon to pull ahead
+                  const clearBlend = THREE.MathUtils.smoothstep(gap, 14.0, TAKEOFF_CLEAR_GAP);
+                  ascentThrottle = Math.min(ascentThrottle, 0.2 + 0.8 * clearBlend);
+                  if (gap < TAKEOFF_CLEAR_GAP) {
+                    routeThrottle = Math.min(routeThrottle, clearBlend * 0.25);
+                  }
+                }
+              }
+            } else if (
+              rt.phase === 'ascending' &&
+              other.phase === 'descending' &&
+              other.altitude > 4.0 &&
+              xzDist < 16.0
+            ) {
+              // Give a descending balloon space while it lands on its pad
+              ascentThrottle = Math.min(ascentThrottle, 0.35);
+            }
+
+            // Extra direct proximity guard if another airborne balloon is directly in front of us
+            if (rt.altitude > 5.0 && other.altitude > 5.0 && xzDist < 28.0 && xzDist > 0.01) {
+              const vLen = Math.hypot(rt.velX, rt.velZ);
+              if (vLen > 0.4) {
+                const toOtherX = (ox - wx) / xzDist;
+                const toOtherZ = (oz - wz) / xzDist;
+                const forwardDot = (rt.velX / vLen) * toOtherX + (rt.velZ / vLen) * toOtherZ;
+                if (forwardDot > 0.25) {
+                  const proxBlend = THREE.MathUtils.smoothstep(xzDist, 16.0, 28.0);
+                  routeThrottle = Math.min(routeThrottle, 0.06 + 0.94 * proxBlend);
+                }
+              }
+            }
+          }
+
+          return { ascentThrottle, routeThrottle };
         };
 
         // Hard safety clamp: mathematically guarantees no balloon EVER clips through the Ferris wheel!
@@ -1004,6 +1295,8 @@ export function buildHotAirBalloonField(
           rt.offsetZ *= Math.exp(-5.0 * dt);
           rt.velX = 0;
           rt.velZ = 0;
+          rt.routeDist = 0;
+          rt.yieldFactor = 1.0;
           targetBurner = lf > 0.1 ? 0.24 : 0.08;
           // Auto-cycle scenic balloons when player isn't sitting inside waiting to launch
           if (!rt.hasPlayer) {
@@ -1011,32 +1304,44 @@ export function buildHotAirBalloonField(
             if (rt.stateTimer <= 0) {
               // Keep at least 1 balloon docked on the ground if no riders are aboard, so players can board anytime!
               const dockedCount = runtimes.filter((r) => r.phase === 'docked').length;
-              if (rt.riderCount > 0 || dockedCount > 1) {
-                const wp = pickRandomCityWaypoint(wx, wz);
-                rt.targetWorldX = wp.x;
-                rt.targetWorldZ = wp.z;
-                rt.phase = 'ascending';
-                rt.stateTimer = 40 + (i % 2) * 10;
+              const launchCorridorBusy = runtimes.some(
+                (r) =>
+                  r !== rt &&
+                  (r.phase === 'ascending' ||
+                    (r.phase === 'cruising' && r.routeDist < ROUTE_MIN_GAP))
+              );
+              if (rt.riderCount > 0 || (dockedCount > 1 && !launchCorridorBusy)) {
+                beginAscend(rt);
               } else {
-                rt.stateTimer = 8;
+                rt.stateTimer = 5;
               }
             }
           }
         } else if (rt.phase === 'ascending') {
-          const ascendSpeed = 2.9;
-          rt.altitude += ascendSpeed * dt;
-          targetBurner = 1.0;
+          const { ascentThrottle, routeThrottle } = computeTrafficThrottle();
+          rt.yieldFactor += (routeThrottle - rt.yieldFactor) * (1 - Math.exp(-3.5 * dt));
 
-          // Once safely above rooftops & field fence, begin gently drifting toward the city!
+          // Hold gently at lower altitude if yielding to a front balloon that just took off
+          const waitingForFront = ascentThrottle < 0.5 && rt.altitude >= 11.5;
+          const ascendSpeed = waitingForFront ? 0.18 : 2.9 * ascentThrottle;
+          rt.altitude = Math.min(layout.cruiseAlt, rt.altitude + ascendSpeed * dt);
+          targetBurner = waitingForFront ? 0.42 : 0.45 + 0.55 * ascentThrottle;
+
+          // Once safely above rooftops & field fence, begin gliding along the scenic route behind the Ferris wheel!
           if (rt.altitude > 9.0) {
-            const dx = rt.targetWorldX - wx;
-            const dz = rt.targetWorldZ - wz;
-            const dist = Math.hypot(dx, dz) || 1;
-            const { ax, az } = computeAvoidance(rt.targetWorldX, rt.targetWorldZ);
             const ramp = THREE.MathUtils.clamp((rt.altitude - 9.0) / 7.0, 0, 1);
-            const desVx = (dx / dist) * rt.cruiseSpeed * ramp + ax;
-            const desVz = (dz / dist) * rt.cruiseSpeed * ramp + az;
-            const steer = 1 - Math.exp(-1.4 * dt);
+            const effSpeed = rt.cruiseSpeed * ramp * rt.yieldFactor;
+            rt.routeDist = Math.min(SCENIC_ROUTE_LENGTH, rt.routeDist + effSpeed * dt);
+            const lookTarget = sampleScenicRouteXZ(
+              Math.min(SCENIC_ROUTE_LENGTH, rt.routeDist + 10.0)
+            );
+            const dx = lookTarget.x - wx;
+            const dz = lookTarget.z - wz;
+            const dist = Math.hypot(dx, dz) || 1;
+            const { ax, az } = computeAvoidance(lookTarget.x, lookTarget.z);
+            const desVx = (dx / dist) * effSpeed + ax;
+            const desVz = (dz / dist) * effSpeed + az;
+            const steer = 1 - Math.exp(-1.8 * dt);
             rt.velX += (desVx - rt.velX) * steer;
             rt.velZ += (desVz - rt.velZ) * steer;
             rt.offsetX += rt.velX * dt;
@@ -1044,50 +1349,54 @@ export function buildHotAirBalloonField(
             enforceFerrisWheelClearance();
           }
 
-          if (rt.altitude >= layout.cruiseAlt) {
+          if (rt.altitude >= layout.cruiseAlt - 0.05 && ascentThrottle > 0.6) {
             rt.altitude = layout.cruiseAlt;
             rt.phase = 'cruising';
-            rt.stateTimer = rt.hasPlayer ? 999 : 42 + (i % 3) * 10;
+            rt.stateTimer = 0;
           }
         } else if (rt.phase === 'cruising') {
-          // Drift freely over the entire village from random waypoint to waypoint!
-          let dx = rt.targetWorldX - wx;
-          let dz = rt.targetWorldZ - wz;
-          let dist = Math.hypot(dx, dz);
-          if (dist < 7.5) {
-            const wp = pickRandomCityWaypoint(wx, wz);
-            rt.targetWorldX = wp.x;
-            rt.targetWorldZ = wp.z;
-            dx = rt.targetWorldX - wx;
-            dz = rt.targetWorldZ - wz;
-            dist = Math.hypot(dx, dz) || 1;
+          // Follow the scenic route: behind Ferris wheel -> emerge from West side -> Ring Road -> back to Field!
+          const { routeThrottle } = computeTrafficThrottle();
+          rt.yieldFactor += (routeThrottle - rt.yieldFactor) * (1 - Math.exp(-3.2 * dt));
+
+          const effSpeed = rt.cruiseSpeed * rt.yieldFactor;
+          rt.routeDist += effSpeed * dt;
+
+          // Check if we completed the full Ring Road loop back to the Hot Air Balloon Field
+          if (rt.routeDist >= SCENIC_ROUTE_LENGTH - 2.0) {
+            rt.phase = 'descending';
+            rt.stateTimer = 24;
           }
-          const { ax, az } = computeAvoidance(rt.targetWorldX, rt.targetWorldZ);
-          const windX = Math.sin(elapsed * 0.29 + ph * 1.7) * 0.95;
-          const windZ = Math.cos(elapsed * 0.24 + ph * 2.1) * 0.95;
-          const desVx = (dx / dist) * rt.cruiseSpeed + windX + ax;
-          const desVz = (dz / dist) * rt.cruiseSpeed + windZ + az;
-          const steer = 1 - Math.exp(-1.1 * dt);
+
+          const lookTarget = sampleScenicRouteXZ(
+            Math.min(SCENIC_ROUTE_LENGTH, rt.routeDist + 12.0)
+          );
+          const dx = lookTarget.x - wx;
+          const dz = lookTarget.z - wz;
+          const dist = Math.hypot(dx, dz) || 1;
+          const { ax, az } = computeAvoidance(lookTarget.x, lookTarget.z);
+          const windScale = 0.35 * rt.yieldFactor;
+          const windX = Math.sin(elapsed * 0.29 + ph * 1.7) * windScale;
+          const windZ = Math.cos(elapsed * 0.24 + ph * 2.1) * windScale;
+          // Blend speed smoothly toward the look-ahead point so balloons hug the Ring Road cleanly
+          const catchUp = THREE.MathUtils.clamp(dist / 12.0, 0.35, 1.15);
+          const moveSpeed = effSpeed * catchUp;
+          const desVx = (dx / dist) * moveSpeed + windX + ax;
+          const desVz = (dz / dist) * moveSpeed + windZ + az;
+          const steer = 1 - Math.exp(-1.9 * dt);
           rt.velX += (desVx - rt.velX) * steer;
           rt.velZ += (desVz - rt.velZ) * steer;
           rt.offsetX += rt.velX * dt;
           rt.offsetZ += rt.velZ * dt;
           enforceFerrisWheelClearance();
 
-          // Gentle scenic altitude wave while touring across the city
-          const targetAlt = layout.cruiseAlt + Math.sin(elapsed * 0.32 + ph * 1.4) * 1.65;
+          // Gentle scenic altitude wave while touring around Rabbit Kingdom
+          const targetAlt = layout.cruiseAlt + Math.sin(elapsed * 0.32 + ph * 1.4) * 1.45;
           rt.altitude += (targetAlt - rt.altitude) * (1 - Math.exp(-1.2 * dt));
 
           // Periodic warm burner puffs while cruising
           const puffWave = Math.sin(elapsed * 0.9 + ph * 2.1);
           targetBurner = puffWave > 0.55 ? 0.85 : 0.25;
-          if (!rt.hasPlayer) {
-            rt.stateTimer -= dt;
-            if (rt.stateTimer <= 0) {
-              rt.phase = 'descending';
-              rt.stateTimer = 24;
-            }
-          }
         } else {
           // descending: smoothly fly home to the launch pad at safe rooftop clearance, then land!
           const distToPad = Math.hypot(rt.offsetX, rt.offsetZ);
@@ -1156,8 +1465,19 @@ export function buildHotAirBalloonField(
           rt.innerFlameMat.emissiveIntensity = 1.2 + flameStrength * 1.6;
         }
 
-        // Warm night lantern effect on the balloon envelope (0 PointLights!)
-        rt.envelopeMat.emissiveIntensity = 0.03 + lf * (0.28 + flameStrength * 0.34) + flameStrength * 0.08;
+        // Bright warm night lantern effect on the balloon envelope & basket light
+        rt.envelopeMat.emissiveIntensity =
+          0.03 + lf * (0.68 + flameStrength * 0.52) + flameStrength * 0.1;
+        const nightOn = lf > 0.04;
+        rt.nightLight.visible = nightOn;
+        rt.nightGlowMesh.visible = nightOn;
+        if (nightOn) {
+          rt.nightLight.intensity = lf * (4.4 + flameStrength * 2.4);
+          const glowScale = 0.85 + lf * (0.55 + flameStrength * 0.48);
+          rt.nightGlowMesh.scale.setScalar(glowScale);
+        } else {
+          rt.nightLight.intensity = 0;
+        }
 
         // Apply world-wandering offset + gentle wind sway + subtle velocity banking
         const altRatio = THREE.MathUtils.clamp(rt.altitude / Math.max(1, layout.cruiseAlt), 0, 1);
@@ -1166,12 +1486,36 @@ export function buildHotAirBalloonField(
             ? Math.sin(elapsed * 0.95 + ph) * 0.28 * altRatio
             : Math.sin(elapsed * 1.6 + ph) * 0.025;
 
+        const curWx = cx + rt.padOffX + rt.offsetX;
+        const curWz = cz + rt.padOffZ + rt.offsetZ;
+        const swayYaw = Math.sin(elapsed * 0.14 + ph) * 0.55 * altRatio;
+        if (rt.centerFocusSideYaw !== null) {
+          // When 王柏然 & 梁敏嬋 are aboard, slowly rotate the balloon as it rises so the side
+          // they face turns smoothly toward the center of Rabbit Kingdom (0, 0).
+          if (rt.altitude > 0.2 && Math.hypot(curWx, curWz) > 0.5) {
+            const yawToCenter = Math.atan2(-curWx, -curWz);
+            const targetYaw = yawToCenter - rt.centerFocusSideYaw;
+            let diff = targetYaw - rt.yaw;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            const liftRamp = THREE.MathUtils.smoothstep(rt.altitude, 0.2, 3.5);
+            const maxRate = 0.65 * liftRamp;
+            const step = THREE.MathUtils.clamp(diff * 1.4, -maxRate, maxRate) * dt;
+            rt.yaw += Math.abs(step) > Math.abs(diff) ? diff : step;
+          }
+        } else {
+          let diff = swayYaw - rt.yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          rt.yaw += diff * (1 - Math.exp(-2.2 * dt));
+        }
+
         rt.group.position.set(
           rt.padOffX + rt.offsetX,
           PAD_TOP_Y + rt.altitude + bobY,
           rt.padOffZ + rt.offsetZ
         );
-        rt.group.rotation.y = Math.sin(elapsed * 0.14 + ph) * 0.55 * altRatio;
+        rt.group.rotation.y = rt.yaw;
         rt.group.rotation.x =
           (Math.sin(elapsed * 0.72 + ph) * 0.028 + THREE.MathUtils.clamp(rt.velZ * 0.008, -0.05, 0.05)) *
           altRatio;

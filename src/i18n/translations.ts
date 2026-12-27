@@ -283,6 +283,7 @@ export interface Translations {
     callLines: string[];
     fireworkSleepyLines: string[];
     fireworkHelperLines: string[];
+    fireworkPrepLines: string[];
     fireworkRiderLines: string[];
     fireworkSpectatorLines: string[];
   };
@@ -440,6 +441,10 @@ export interface Translations {
     exitPrompt: string;
     drivingHint: string;
     honkText: string;
+    lamboEnterPrompt: string;
+    lamboExitPrompt: string;
+    lamboDrivingHint: string;
+    lamboHonkText: string;
     npcDriveLines: string[];
     recklessDriveLines: string[];
     valetReturnLines: string[];
@@ -720,7 +725,9 @@ export interface Translations {
     morningShopFinishLines: string[];
     nightIglooPairs: Array<{ leung: string; wang: string }>;
     nightBoatPairs: Array<{ leung: string; wang: string }>;
+    dayBoatPairs: Array<{ leung: string; wang: string }>;
     nightShopPairs: Array<{ leung: string; wang: string }>;
+    dayShopPairs: Array<{ leung: string; wang: string }>;
     disembarkScoldLines: string[];
     wangFarewellLines: string[];
   };
@@ -1310,6 +1317,12 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '砰！一齊慶祝熱氣球飛過市中心！🎆',
         '超靚煙花送上高空！慢慢欣賞呀！✨🎈',
       ],
+      fireworkPrepLines: [
+        '咦？{name}在做什麼呢？🤔',
+        '{name}喺市中心做緊咩呢？👀',
+        '喂，你睇下{name}在做什麼呢？🤔✨',
+        '{name}搬個紅箱去中心點做緊咩呀？👀',
+      ],
       fireworkRiderLines: [
         '哇！！下面市中心係{name}幫我哋放煙花呀！🎆✨',
         '係{name}喺下面放緊煙花！喺熱氣球上面近距離睇超夢幻！🎇🎈',
@@ -1653,6 +1666,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       exitPrompt: '按 E 落車',
       drivingHint: 'WASD 駕駛 · Shift 加速 · Space 響咹跳 📣',
       honkText: '咇咇！兔兔車嚟啦！📣',
+      lamboEnterPrompt: '按 E 駕開蓬林寶 🏎️',
+      lamboExitPrompt: '按 E 落林寶 🏎️',
+      lamboDrivingHint: 'WASD 駕駛 · Shift 渦輪加速 · Space 響咹跳 🏎️',
+      lamboHonkText: '轟轟！開蓬林寶超跑出動！🏎️✨',
       npcDriveLines: [
         '咇咇！我揸車兜風啦！🚗',
         '讓路讓路！兔兔老司機！',
@@ -2269,6 +2286,20 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           wang: '睇到睇到！前面有隻發光小燈籠同你喺度，點會睇唔到呀～😎✨',
         },
       ],
+      dayBoatPairs: [
+        {
+          leung: '朝早喺大湖划船晒住太陽好舒服呀～王柏然你划穩啲喎！🚣‍♀️☀️',
+          wang: '放心交俾我！朝早空氣咁清新，我慢慢划帶你遊勻成個大湖～✨🚣‍♂️',
+        },
+        {
+          leung: '喂王柏然唔好猛咁轉圈呀！隻船搖下搖下我會暈㗎！💢🚣‍♀️',
+          wang: '哎呀唔係轉圈，我係想你三百六十度欣賞湖面波光粼粼啫！😅☀️',
+        },
+        {
+          leung: '湖水閃閃發光真係好靚呀～一早起身同你划船心情超好！🌊💕',
+          wang: '老婆鍾意就得啦！我雙手精力滿滿，想划幾多個圈都奉陪！💪🚣‍♂️',
+        },
+      ],
       nightShopPairs: [
         {
           leung: '王柏然你睇我著呢套靚唔靚呀？夜晚行兔兔服飾店都咁好買！👗✨',
@@ -2285,6 +2316,20 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           leung: '王柏然你個銀包仲頂唔頂得住呀？我仲想再試多兩套喎～🤭👗',
           wang: '頂得住頂得住！就算要食多幾日自己煮嘅黑暗料理都照買俾你！😂💖',
+        },
+      ],
+      dayShopPairs: [
+        {
+          leung: '王柏然你睇我朝早揀呢套靚唔靚呀？陽光照落去好有氣質喎！👗☀️',
+          wang: '超靚！！呢件買！嗰件都買！今日全部我埋單！🛍️💖',
+        },
+        {
+          leung: '哼～你唔好淨係企喺度講好靚，認真幫我揀下邊隻色襯啲啦！🪞💕',
+          wang: '我好認真㗎！你著呢套襯到發光，兔仔顧問都點頭讚好！🥰👗',
+        },
+        {
+          leung: '一早嚟兔兔服飾店行街真係好開心，不如兩套一齊帶返屋企？🛍️✨',
+          wang: '無問題！我幫你拎晒啲袋，老婆買得開心最緊要！💪💳',
         },
       ],
       disembarkScoldLines: [
@@ -4073,6 +4118,12 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Boom! Celebrating your flight over the plaza! 🎆',
         'Sending sparkling fireworks right up to your basket! ✨🎈',
       ],
+      fireworkPrepLines: [
+        'Huh? What is {name} doing over there? 🤔',
+        'Wait—what is {name} up to in the plaza? 👀',
+        'Hey, look! What is {name} doing? 🤔✨',
+        'What is {name} setting up with that red box? 👀',
+      ],
       fireworkRiderLines: [
         'Whoa!! It’s {name} setting off fireworks right below us! 🎆✨',
         '{name} is launching fireworks down there—watching from a balloon is magical! 🎇🎈',
@@ -4416,6 +4467,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       exitPrompt: 'Press E to Exit',
       drivingHint: 'WASD Drive · Shift Boost · Space Honk-Hop 📣',
       honkText: 'BEEP BEEP! Bunny coming through! 📣',
+      lamboEnterPrompt: 'Press E to Drive Open-Top Lambo 🏎️',
+      lamboExitPrompt: 'Press E to Exit Lambo 🏎️',
+      lamboDrivingHint: 'WASD Drive · Shift Turbo · Space Honk-Hop 🏎️',
+      lamboHonkText: 'VROOM! Open-Top Lamborghini coming through! 🏎️✨',
       npcDriveLines: [
         'Beep beep! Going for a cruise! 🚗',
         'Make way! Bunny driver here!',
@@ -5025,6 +5080,20 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           wang: 'Totally! With our bow lantern and you glowing right in front, crystal clear~ 😎✨',
         },
       ],
+      dayBoatPairs: [
+        {
+          leung: 'Morning rowing on the Big Lake in the warm sunshine is so lovely~ Row steady, Pak Yin! 🚣‍♀️☀️',
+          wang: 'Leave it to me! Crisp morning breeze—I will row you all around the lake~ ✨🚣‍♂️',
+        },
+        {
+          leung: 'Hey Pak Yin, stop rowing in circles! You are making the boat wobble! 💢🚣‍♀️',
+          wang: 'Not circles—I am giving you a 360-degree view of the sparkling water! 😅☀️',
+        },
+        {
+          leung: 'The sunlight shimmering on the lake is gorgeous~ Best way to start the morning! 🌊💕',
+          wang: 'Anything for you! Full morning energy—as many laps as you want! 💪🚣‍♂️',
+        },
+      ],
       nightShopPairs: [
         {
           leung: 'Pak Yin, how does this outfit look on me? Night boutique shopping is the best! 👗✨',
@@ -5041,6 +5110,20 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           leung: 'Is your wallet holding up, Pak Yin? I still want to try on two more outfits~ 🤭👗',
           wang: 'Holding strong! Worth every coin to see you this happy! 😂💖',
+        },
+      ],
+      dayShopPairs: [
+        {
+          leung: 'Pak Yin, how does this outfit look in the morning sunshine? So classy! 👗☀️',
+          wang: 'Gorgeous!! Get this one AND that one—today is all on me! 🛍️💖',
+        },
+        {
+          leung: 'Hmph~ Do not just say everything looks good—help me pick which color suits me best! 🪞💕',
+          wang: 'I am serious! That shade makes you glow—even the bunny advisors agree! 🥰👗',
+        },
+        {
+          leung: 'Morning boutique shopping is the best—should we take both outfits home? 🛍️✨',
+          wang: 'Say less! I will carry every single shopping bag for you! 💪💳',
         },
       ],
       disembarkScoldLines: [

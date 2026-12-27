@@ -10,7 +10,11 @@ import { BOUTIQUE_OUTFIT_IDS, getItemName } from '../data/items';
 import { getLocale, t, type BbqFoodId } from '../i18n/translations';
 import { getTerrainHeight, POND_CENTER } from '../world/terrain';
 import { getLondonEyeFloorHeight } from '../world/LondonEyeWheel';
-import { getBalloonFieldFloorHeight } from '../world/HotAirBalloonField';
+import {
+  BALLOON_PAD_EXCLUSION_CIRCLES,
+  getBalloonFieldFloorHeight,
+  resolveBalloonPadExclusion,
+} from '../world/HotAirBalloonField';
 import {
   getRabbitHomeOwnerProfile,
   RABBIT_HOME_SPEC_BY_ID,
@@ -345,7 +349,7 @@ export const RABBIT_FAMILY_CONFIGS: RabbitDollConfig[] = [
   },
 ];
 
-export type VehicleKind = 'car' | 'bike' | 'bus';
+export type VehicleKind = 'car' | 'lambo' | 'bike' | 'bus';
 export type VehicleTransitionPhase =
   | 'walkingTo'
   | 'boarding'
@@ -2980,6 +2984,30 @@ function measureObstacleClearance(
         return Math.max(0, sampleDist - stepSize);
       }
     }
+    for (let i = 0; i < BALLOON_PAD_EXCLUSION_CIRCLES.length; i++) {
+      const col = BALLOON_PAD_EXCLUSION_CIRCLES[i];
+      if (col.height !== undefined && y > getTerrainHeight(col.x, col.z) + col.height) {
+        continue;
+      }
+      const minDist = col.radius + agentRadius + 0.08;
+      const dx = px - col.x;
+      const dz = pz - col.z;
+      const distSq = dx * dx + dz * dz;
+      if (distSq < minDist * minDist) {
+        const startDx = x - col.x;
+        const startDz = z - col.z;
+        const startDistSq = startDx * startDx + startDz * startDz;
+        if (
+          sampleDist <= 0.5 &&
+          startDistSq < (minDist + 0.12) * (minDist + 0.12) &&
+          startDx * dirX + startDz * dirZ >= -0.05 &&
+          distSq >= startDistSq - 0.01
+        ) {
+          continue;
+        }
+        return Math.max(0, sampleDist - stepSize);
+      }
+    }
     if (sampleDist >= maxLookahead) break;
   }
   return maxLookahead;
@@ -3085,6 +3113,9 @@ export function stepRabbitTowardTarget(
   pos.x += moveX * step;
   pos.z += moveZ * step;
   resolveCircleCollisions(pos, actorRadius, colliders);
+  if (actor.flyTimer <= 0) {
+    resolveBalloonPadExclusion(pos, actorRadius);
+  }
 
   const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
   if (step > 1e-4 && moved < step * 0.25) {
@@ -4521,6 +4552,7 @@ export function updateAutonomousRabbit(
       );
       // Never pick a wander destination inside the Christmas stall or any building!
       resolveCircleCollisions(actor.wanderTarget, 0.75, colliders);
+      resolveBalloonPadExclusion(actor.wanderTarget, 0.75);
     }
   } else {
     const dx = actor.wanderTarget.x - pos.x;
@@ -4559,9 +4591,12 @@ export function updateAutonomousRabbit(
     actor.plazaBenchState === 'sitting' || actor.plazaBenchState === 'sleeping';
   const onBbqStool = actor.bbqState === 'roasting' || actor.bbqState === 'eating';
 
-  // Keep outside obstacles
+  // Keep outside obstacles (and outside hot air balloon launch pad circles!)
   if (!onPlazaBench && !onBbqStool) {
     resolveCircleCollisions(pos, 0.45, colliders);
+    if (actor.flyTimer <= 0) {
+      resolveBalloonPadExclusion(pos, 0.45);
+    }
   }
 
   // Vertical hop, occasional NPC helicopter-ear flight, & terrain grounding

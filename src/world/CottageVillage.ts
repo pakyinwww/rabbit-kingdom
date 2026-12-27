@@ -4,7 +4,6 @@ import {
   BALLOON_FIELD_CENTER,
   worldToBalloonFieldLocalXZ,
   BUILDING_256_CENTER,
-  getGiantBDrivewayDistance,
   getPathFactor,
   getRawTerrainHeight,
   getRingRoadBridgeParam,
@@ -12,7 +11,6 @@ import {
   getRiverOrLakeSignedDistance,
   getTerrainHeight,
   getWaterBankFactor,
-  GIANT_B_DRIVEWAY,
   GIANT_B_PARKING_LOT,
   giantBParkingLocalToWorldXZ,
   LONDON_EYE_CENTER,
@@ -26,7 +24,6 @@ import {
   WORLD_RADIUS,
   worldToGiantBParkingLocalXZ,
 } from './terrain';
-import { buildParkedLamborghini } from './ParkedLamborghini';
 import { buildRiverAndLake } from './RiverAndLake';
 import { buildAuroraIgloos, type AuroraIglooBedData } from './AuroraIgloos';
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
@@ -132,6 +129,7 @@ export interface VillageParkingSpots {
   bus: ParkingSpot;
   car: ParkingSpot;
   bike: ParkingSpot;
+  lambo: ParkingSpot;
 }
 
 export interface CircleCollider {
@@ -189,6 +187,15 @@ interface CloudActor {
   group: THREE.Group;
   speed: number;
   baseY: number;
+  baseZ: number;
+  offsetY: number;
+  pushVx: number;
+  pushVy: number;
+  pushVz: number;
+  spinVelY: number;
+  spinVelZ: number;
+  squashPhase: number;
+  blownIntensity: number;
 }
 
 interface FlameActor {
@@ -540,6 +547,7 @@ export interface VillageWorld {
   parkingSpots: VillageParkingSpots;
   londonEye: LondonEyeController;
   balloonField: HotAirBalloonFieldController;
+  setFireworkSkyClear: (active: boolean) => void;
   breakLampPost: (id: number, hitDirX: number, hitDirZ: number, impactSpeed?: number) => boolean;
   startRepairLampPost: (id: number) => boolean;
   setLampRepairProgress: (id: number, progress: number) => void;
@@ -1289,8 +1297,9 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   );
   // 12d. Scenic SE Footpath connecting Big Lake Pier, Aurora Igloos exit, Balloon Field exit & Ring Road
   buildScenicEastPath(root);
-  const parkingSpots = buildParkingLot(root, colliders, lampGlowMats);
-  buildGiantBBackyardParkingLot(root, colliders, lampGlowMats);
+  const baseParkingSpots = buildParkingLot(root, colliders, lampGlowMats);
+  const lamboSpot = buildGiantBSideParkingLot(root, colliders, lampGlowMats);
+  const parkingSpots: VillageParkingSpots = { ...baseParkingSpots, lambo: lamboSpot };
   buildApartment256(root, colliders, cottageDoors);
   const londonEye = buildLondonEyeWheel(root, colliders);
   const balloonField = buildHotAirBalloonField(root, colliders);
@@ -1455,6 +1464,8 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   let lastCloudEmissiveIntensity = -1;
   const lastCloudColor = new THREE.Color(-1, -1, -1);
   const lastCloudEmissive = new THREE.Color(-1, -1, -1);
+  const balloonCloudTmpPos = new THREE.Vector3();
+  let fireworkSkyClear = false;
 
   return {
     root,
@@ -1485,6 +1496,9 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     parkingSpots,
     londonEye,
     balloonField,
+    setFireworkSkyClear(active: boolean) {
+      fireworkSkyClear = active;
+    },
     breakLampPost(id: number, hitDirX: number, hitDirZ: number, impactSpeed = 6): boolean {
       const rec = lampPosts[id];
       if (!rec || rec.state !== 'intact') return false;
@@ -2192,12 +2206,91 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
         homeRec.update(dt, elapsed, baseWinGlow);
       }
 
-      // Drifting clouds
+      // Drifting clouds — hot air balloons comedically blow & spin nearby clouds aside,
+      // and a gentle night breeze clears all clouds inside the Ring Road when fireworks are about to start!
+      const cloudBlowRadius = 15.5;
       for (const cloud of clouds) {
-        cloud.group.position.x += cloud.speed * dt;
-        cloud.group.position.y = cloud.baseY + Math.sin(elapsed * 0.35 + cloud.baseY) * 0.35;
+        if (fireworkSkyClear) {
+          const rx = cloud.group.position.x;
+          const rz = cloud.group.position.z + 11.0; // RING_ROAD.centerZ = -11
+          const normSq = (rx / 58.0) * (rx / 58.0) + (rz / 66.0) * (rz / 66.0);
+          if (normSq < 1.0) {
+            const len = Math.hypot(rx, rz);
+            const wx = len > 0.5 ? rx / len : 1;
+            const wz = len > 0.5 ? rz / len : 0;
+            const breeze = (24.0 + 18.0 * (1 - Math.sqrt(normSq))) * dt;
+            cloud.pushVx += wx * breeze;
+            cloud.pushVz += wz * breeze;
+            cloud.spinVelY += (wx >= 0 ? 1 : -1) * 2.4 * dt;
+            cloud.blownIntensity = Math.min(1.0, Math.max(cloud.blownIntensity, 0.45));
+          }
+        }
+
+        for (const b of balloonField.balloons) {
+          if (b.getAltitude() <= 4.0) continue;
+          b.getWorldPosition(balloonCloudTmpPos);
+          const dx = cloud.group.position.x - balloonCloudTmpPos.x;
+          const dz = cloud.group.position.z - balloonCloudTmpPos.z;
+          const dy = cloud.group.position.y - (balloonCloudTmpPos.y + 7.5);
+          const hDist = Math.hypot(dx, dz);
+          if (hDist < cloudBlowRadius && Math.abs(dy) < 13.5) {
+            const nx = hDist > 0.1 ? dx / hDist : 0;
+            const nz = hDist > 0.1 ? dz / hDist : 1;
+            const strength = 1 - hDist / cloudBlowRadius;
+            const gust = (28.0 + 38.0 * strength) * dt;
+            cloud.pushVx += nx * gust;
+            cloud.pushVz += nz * gust;
+            cloud.pushVy += (3.5 + 5.5 * strength) * dt;
+            const spinDir = nx * 0.7 - nz * 0.7 >= 0 ? 1 : -1;
+            cloud.spinVelY += spinDir * (5.5 + 8.0 * strength) * dt;
+            cloud.spinVelZ += -spinDir * (3.0 + 4.5 * strength) * dt;
+            cloud.blownIntensity = Math.min(
+              1.0,
+              Math.max(cloud.blownIntensity, 0.58 + 0.42 * strength)
+            );
+          }
+        }
+
+        cloud.group.position.x += (cloud.speed + cloud.pushVx) * dt;
+        cloud.group.position.z += cloud.pushVz * dt;
+        cloud.offsetY += cloud.pushVy * dt;
+
+        const velDrag = Math.exp(-1.55 * dt);
+        cloud.pushVx *= velDrag;
+        cloud.pushVy *= velDrag;
+        cloud.pushVz *= velDrag;
+
+        const spinDrag = Math.exp(-2.1 * dt);
+        cloud.spinVelY *= spinDrag;
+        cloud.spinVelZ *= spinDrag;
+
+        cloud.group.rotation.y += cloud.spinVelY * dt;
+        cloud.group.rotation.z += cloud.spinVelZ * dt;
+        cloud.group.rotation.z *= Math.exp(-2.4 * dt);
+
+        cloud.offsetY *= Math.exp(-0.9 * dt);
+        cloud.group.position.y =
+          cloud.baseY + cloud.offsetY + Math.sin(elapsed * 0.35 + cloud.baseY) * 0.35;
+        if (Math.hypot(cloud.pushVx, cloud.pushVz) < 0.8) {
+          cloud.group.position.z +=
+            (cloud.baseZ - cloud.group.position.z) * (1 - Math.exp(-0.35 * dt));
+        }
+
+        cloud.blownIntensity = Math.max(0, cloud.blownIntensity - dt * 0.52);
+        if (cloud.blownIntensity > 0.005) {
+          const wobble = Math.sin(elapsed * 16.0 + cloud.squashPhase) * 0.28 * cloud.blownIntensity;
+          const stretchX = 1.0 + 0.24 * cloud.blownIntensity + wobble;
+          const squashY = Math.max(0.55, 1.0 - 0.22 * cloud.blownIntensity - wobble * 0.8);
+          const stretchZ = 1.0 + 0.14 * cloud.blownIntensity - wobble * 0.5;
+          cloud.group.scale.set(stretchX, squashY, stretchZ);
+        } else {
+          cloud.group.scale.set(1, 1, 1);
+        }
+
         if (cloud.group.position.x > 75) {
           cloud.group.position.x = -75;
+        } else if (cloud.group.position.x < -80) {
+          cloud.group.position.x = 75;
         }
       }
 
@@ -3734,7 +3827,6 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
       Math.abs(gbTree.lz) < GIANT_B_PARKING_LOT.halfDepth + 3.2
     )
       continue;
-    if (getGiantBDrivewayDistance(x, z) < GIANT_B_DRIVEWAY.width * 0.5 + 2.6) continue;
     if (RABBIT_HOME_SPECS.some((h) => Math.hypot(x - h.x, z - h.z) < 7.8)) continue;
 
     const y = getTerrainHeight(x, z) - 0.1;
@@ -3865,7 +3957,6 @@ function buildMeadowFlora(
       Math.abs(gbFlower.lz) < GIANT_B_PARKING_LOT.halfDepth + 2.4
     )
       continue;
-    if (getGiantBDrivewayDistance(cx, cz) < GIANT_B_DRIVEWAY.width * 0.5 + 1.8) continue;
     let blocked = false;
     for (const col of colliders) {
       if (Math.hypot(cx - col.x, cz - col.z) < col.radius + 0.6) {
@@ -3945,9 +4036,23 @@ function buildClouds(
       group.add(puff);
     }
     const baseY = 20 + rand() * 11;
-    group.position.set((rand() - 0.5) * 140, baseY, (rand() - 0.5) * 120);
+    const baseZ = (rand() - 0.5) * 120;
+    group.position.set((rand() - 0.5) * 140, baseY, baseZ);
     parent.add(group);
-    clouds.push({ group, speed: 0.55 + rand() * 0.65, baseY });
+    clouds.push({
+      group,
+      speed: 0.55 + rand() * 0.65,
+      baseY,
+      baseZ,
+      offsetY: 0,
+      pushVx: 0,
+      pushVy: 0,
+      pushVz: 0,
+      spinVelY: 0,
+      spinVelZ: 0,
+      squashPhase: rand() * Math.PI * 2,
+      blownIntensity: 0,
+    });
   }
   return cloudMat;
 }
@@ -5871,16 +5976,19 @@ function buildRingRoad(
 
       const pMid = sampleRingRoadPoint((t0 + t1) * 0.5, (innerOffset + outerOffset) * 0.5);
 
-      // Leave a clean driveway opening where the south parking lot or Giant B's backyard driveway meets the outer road edge
+      // Leave a clean opening where the south parking lot or Giant B's roadside parking pad meets the outer road edge
       if (skipOuterEntrance && pMid.z > 35 && Math.abs(pMid.x - PARKING_LOT_CENTER.x) < 8.35) {
         continue;
       }
-      if (
-        skipOuterEntrance &&
-        Math.hypot(pMid.x - GIANT_B_DRIVEWAY.roadEdgeX, pMid.z - GIANT_B_DRIVEWAY.roadEdgeZ) <
-          GIANT_B_DRIVEWAY.width * 0.5 + 0.45
-      ) {
-        continue;
+      if (skipOuterEntrance) {
+        const gbMid = worldToGiantBParkingLocalXZ(pMid.x, pMid.z);
+        if (
+          gbMid.lx > -GIANT_B_PARKING_LOT.halfWidth - 1.2 &&
+          gbMid.lx < GIANT_B_PARKING_LOT.halfWidth &&
+          Math.abs(gbMid.lz) < GIANT_B_PARKING_LOT.halfDepth + 0.25
+        ) {
+          continue;
+        }
       }
 
       const in0 = sampleRingRoadPoint(t0, innerOffset);
@@ -5995,7 +6103,12 @@ function buildRingRoad(
       Math.abs(blLamp.lz) < BALLOON_FIELD_CENTER.halfDepth + 2.6
     )
       continue;
-    if (getGiantBDrivewayDistance(p.x, p.z) < GIANT_B_DRIVEWAY.width * 0.5 + 1.4) continue;
+    const gbLamp = worldToGiantBParkingLocalXZ(p.x, p.z);
+    if (
+      Math.abs(gbLamp.lx) < GIANT_B_PARKING_LOT.halfWidth + 1.8 &&
+      Math.abs(gbLamp.lz) < GIANT_B_PARKING_LOT.halfDepth + 1.8
+    )
+      continue;
     if (Math.hypot(p.x - 25.6, p.z - 37.5) < 2.4) continue;
 
     const y = getTerrainHeight(p.x, p.z);
@@ -6108,7 +6221,7 @@ function buildParkingLot(
   parent: THREE.Object3D,
   colliders: CircleCollider[],
   lampGlowMats: THREE.MeshStandardMaterial[]
-): VillageParkingSpots {
+): Omit<VillageParkingSpots, 'lambo'> {
   const cx = PARKING_LOT_CENTER.x;
   const cz = PARKING_LOT_CENTER.z;
   const cy = getTerrainHeight(cx, cz);
@@ -6296,20 +6409,19 @@ function buildParkingLot(
  * Builds Giant B's cozy 2-bay backyard parking lot (巨B屋背後小停車場) with a narrow asphalt driveway (小馬路)
  * connecting seamlessly to the outer Ring Road, with a metallic yellow Lamborghini parked inside!
  */
-function buildGiantBBackyardParkingLot(
+/**
+ * Builds a cozy roadside 2-bay parking pad directly beside Giant B's Timber Cabin (巨B屋側小停車場),
+ * opening straight onto the outer Ring Road with no extra driveway, and returns the VIP Lamborghini spawn spot.
+ */
+function buildGiantBSideParkingLot(
   parent: THREE.Object3D,
   colliders: CircleCollider[],
   lampGlowMats: THREE.MeshStandardMaterial[]
-): void {
+): ParkingSpot {
   const cx = GIANT_B_PARKING_LOT.x;
   const cz = GIANT_B_PARKING_LOT.z;
   const cy = getTerrainHeight(cx, cz);
 
-  const asphaltMat = new THREE.MeshStandardMaterial({
-    color: '#7a828c',
-    roughness: 0.92,
-    metalness: 0.02,
-  });
   const lotAsphaltMat = new THREE.MeshStandardMaterial({
     color: '#7f8791',
     roughness: 0.92,
@@ -6328,103 +6440,21 @@ function buildGiantBBackyardParkingLot(
   });
   lampGlowMats.push(lanternMat);
 
-  // --- 1. Narrow Asphalt Driveway (小馬路) connecting Ring Road to the Small Parking Lot ---
-  const driveGroup = new THREE.Group();
-  const dx = GIANT_B_DRIVEWAY.endX - GIANT_B_DRIVEWAY.startX;
-  const dz = GIANT_B_DRIVEWAY.endZ - GIANT_B_DRIVEWAY.startZ;
-  const driveLen = Math.hypot(dx, dz);
-  const driveDirX = dx / driveLen;
-  const driveDirZ = dz / driveLen;
-  // Right-hand unit normal in XZ
-  const driveNx = -driveDirZ;
-  const driveNz = driveDirX;
-  const halfDriveW = GIANT_B_DRIVEWAY.width * 0.5;
-
-  const buildDriveRibbon = (
-    offsetMin: number,
-    offsetMax: number,
-    yHeight: number,
-    mat: THREE.Material,
-    tStart = 0,
-    tEnd = 1
-  ): THREE.Mesh => {
-    const segs = 12;
-    const positions: number[] = [];
-    const normals: number[] = [];
-    const indices: number[] = [];
-
-    for (let i = 0; i < segs; i++) {
-      const f0 = THREE.MathUtils.lerp(tStart, tEnd, i / segs);
-      const f1 = THREE.MathUtils.lerp(tStart, tEnd, (i + 1) / segs);
-      const p0x = GIANT_B_DRIVEWAY.startX + dx * f0;
-      const p0z = GIANT_B_DRIVEWAY.startZ + dz * f0;
-      const p1x = GIANT_B_DRIVEWAY.startX + dx * f1;
-      const p1z = GIANT_B_DRIVEWAY.startZ + dz * f1;
-
-      const pts: Array<[number, number]> = [
-        [p0x + driveNx * offsetMin, p0z + driveNz * offsetMin],
-        [p0x + driveNx * offsetMax, p0z + driveNz * offsetMax],
-        [p1x + driveNx * offsetMax, p1z + driveNz * offsetMax],
-        [p1x + driveNx * offsetMin, p1z + driveNz * offsetMin],
-      ];
-      const base = positions.length / 3;
-      for (const [px, pz] of pts) {
-        positions.push(px, getRawTerrainHeight(px, pz) + yHeight, pz);
-        normals.push(0, 1, 0);
-      }
-      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-    geo.setIndex(indices);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.receiveShadow = true;
-    return mesh;
-  };
-
-  // Asphalt deck (slightly below Ring Road's 0.04 so junction merge has zero z-fighting)
-  driveGroup.add(buildDriveRibbon(-halfDriveW, halfDriveW, 0.036, asphaltMat, 0, 1));
-  // Stone curbs along both sides of the driveway (starting just outside Ring Road outer curb)
-  driveGroup.add(buildDriveRibbon(-halfDriveW - 0.22, -halfDriveW + 0.02, 0.072, curbMat, 0.05, 1));
-  driveGroup.add(buildDriveRibbon(halfDriveW - 0.02, halfDriveW + 0.22, 0.072, curbMat, 0.05, 1));
-  // Crisp white edge lines
-  driveGroup.add(buildDriveRibbon(-halfDriveW + 0.14, -halfDriveW + 0.24, 0.046, lineMat, 0.05, 0.99));
-  driveGroup.add(buildDriveRibbon(halfDriveW - 0.24, halfDriveW - 0.14, 0.046, lineMat, 0.05, 0.99));
-
-  // Warm-white dashed center line along the small driveway
-  const dashCount = 5;
-  const driveYaw = Math.atan2(driveDirX, driveDirZ);
-  for (let i = 0; i < dashCount; i++) {
-    const f = 0.16 + (i / (dashCount - 1)) * 0.7;
-    const dpx = GIANT_B_DRIVEWAY.startX + dx * f;
-    const dpz = GIANT_B_DRIVEWAY.startZ + dz * f;
-    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.014, 1.35), lineMat);
-    dash.position.set(dpx, getRawTerrainHeight(dpx, dpz) + 0.046, dpz);
-    dash.rotation.y = driveYaw;
-    dash.receiveShadow = true;
-    driveGroup.add(dash);
-  }
-
-  freezeStaticMatrices(driveGroup);
-  parent.add(driveGroup);
-
-  // --- 2. Cozy 2-Bay Small Parking Lot (小停車場) ---
+  // --- Cozy 2-Bay Roadside Parking Pad directly beside Giant B's Cabin ---
   const lot = new THREE.Group();
   lot.position.set(cx, cy, cz);
   lot.rotation.y = GIANT_B_PARKING_LOT.rotY;
 
-  const lotW = GIANT_B_PARKING_LOT.halfWidth * 2; // 8.2
-  const lotD = GIANT_B_PARKING_LOT.halfDepth * 2; // 6.8
+  const lotW = GIANT_B_PARKING_LOT.halfWidth * 2; // 7.1
+  const lotD = GIANT_B_PARKING_LOT.halfDepth * 2; // 6.2
 
-  // Main paved apron (slightly below driveway so transition has zero z-fighting)
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(lotW, 0.068, lotD), lotAsphaltMat);
-  apron.position.y = -0.002;
+  // Main paved apron (slightly overlaps road edge on -X for a seamless roadside merge with zero z-fighting)
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(lotW + 0.55, 0.064, lotD), lotAsphaltMat);
+  apron.position.set(-0.275, -0.002, 0);
   apron.receiveShadow = true;
   lot.add(apron);
 
-  // Perimeter stone curbs (back +X, north -Z, south +Z, and partial front -X flanking the driveway opening)
+  // Perimeter stone curbs (back +X, north -Z, south +Z; front -X stays completely open to the Ring Road!)
   const backCurb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, lotD + 0.24), curbMat);
   backCurb.position.set(lotW / 2 + 0.06, 0.075, 0);
   backCurb.castShadow = true;
@@ -6437,27 +6467,13 @@ function buildGiantBBackyardParkingLot(
     sideCurb.castShadow = true;
     sideCurb.receiveShadow = true;
     lot.add(sideCurb);
-
-    // Front-edge wing curb framing the driveway opening
-    const wingLen = lotD / 2 - halfDriveW;
-    if (wingLen > 0.2) {
-      const wingCurb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, wingLen + 0.14), curbMat);
-      wingCurb.position.set(
-        -lotW / 2 - 0.06,
-        0.075,
-        side * (halfDriveW + wingLen / 2 + 0.05)
-      );
-      wingCurb.castShadow = true;
-      wingCurb.receiveShadow = true;
-      lot.add(wingCurb);
-    }
   }
 
-  // Painted parking bay lines for 2 side-by-side bays (oriented along X, nose out toward -X driveway)
+  // Painted parking bay lines for 2 side-by-side bays (oriented along X, nose out straight toward Ring Road)
   const lineY = 0.036;
-  const bayWidth = 3.0;
-  const bayLength = 5.6;
-  const bayBackX = 3.55;
+  const bayWidth = 2.85;
+  const bayLength = 5.4;
+  const bayBackX = lotW / 2 - 0.45;
   const bayFrontX = bayBackX - bayLength;
   const bayCenterX = (bayFrontX + bayBackX) / 2;
 
@@ -6476,31 +6492,31 @@ function buildGiantBBackyardParkingLot(
   const bayCentersZ = [-bayWidth / 2, bayWidth / 2];
   for (let i = 0; i < 2; i++) {
     const bz = bayCentersZ[i];
-    const stopBase = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 2.0), stopYellowMat);
-    stopBase.position.set(bayBackX - 0.34, 0.1, bz);
+    const stopBase = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 1.9), stopYellowMat);
+    stopBase.position.set(bayBackX - 0.32, 0.1, bz);
     stopBase.castShadow = true;
     stopBase.receiveShadow = true;
     lot.add(stopBase);
 
-    for (const sz of [-0.6, 0, 0.6]) {
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.125, 0.22), stopDarkMat);
-      band.position.set(bayBackX - 0.34, 0.1, bz + sz);
+    for (const sz of [-0.56, 0, 0.56]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.125, 0.2), stopDarkMat);
+      band.position.set(bayBackX - 0.32, 0.1, bz + sz);
       lot.add(band);
     }
   }
 
-  // Golden Lamborghini VIP bay front accent stripe
+  // Golden Lamborghini VIP bay front accent stripe (Bay 1, closest to Giant B's cabin)
   const vipStripe = new THREE.Mesh(
-    new THREE.BoxGeometry(0.18, 0.014, 2.1),
+    new THREE.BoxGeometry(0.18, 0.014, 2.0),
     new THREE.MeshStandardMaterial({ color: '#f6c400', roughness: 0.65 })
   );
-  vipStripe.position.set(bayFrontX + 0.2, lineY, bayCentersZ[0]);
+  vipStripe.position.set(bayFrontX + 0.18, lineY, bayCentersZ[0]);
   vipStripe.receiveShadow = true;
   lot.add(vipStripe);
 
   // Warm wooden perimeter bollards with glowing lantern caps along the back (+X) edge
   const bollardX = lotW / 2 + 0.42;
-  for (const bz of [-2.85, 0, 2.85]) {
+  for (const bz of [-2.6, 0, 2.6]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.98, 10), woodMat);
     post.position.set(bollardX, 0.49, bz);
     post.castShadow = true;
@@ -6511,12 +6527,12 @@ function buildGiantBBackyardParkingLot(
     colliders.push({ x: wp.x, z: wp.z, radius: 0.3, height: 1.2 });
   }
 
-  // Cute blue-and-cream "P" parking sign with tiny bunny ears at the front-south corner
-  const signLx = -lotW / 2 - 0.38;
-  const signLz = lotD / 2 - 0.55;
+  // Cute blue-and-cream "P" parking sign with tiny bunny ears at the roadside south corner
+  const signLx = -lotW / 2 + 0.35;
+  const signLz = lotD / 2 + 0.48;
   const signGroup = new THREE.Group();
   signGroup.position.set(signLx, 0, signLz);
-  signGroup.rotation.y = -Math.PI / 4;
+  signGroup.rotation.y = -Math.PI / 2;
 
   const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 1.72, 10), woodMat);
   signPost.position.y = 0.86;
@@ -6570,21 +6586,16 @@ function buildGiantBBackyardParkingLot(
   const signWorld = giantBParkingLocalToWorldXZ(signLx, signLz);
   colliders.push({ x: signWorld.x, z: signWorld.z, radius: 0.32, height: 2.8 });
 
-  // --- 3. Parked Giallo Orion Yellow Lamborghini in Bay 1 (facing out toward the driveway!) ---
-  const lambo = buildParkedLamborghini(lampGlowMats);
-  const lamboLx = bayCenterX + 0.15;
-  const lamboLz = bayCentersZ[0];
-  lambo.position.set(lamboLx, 0.035, lamboLz);
-  lambo.rotation.y = -Math.PI / 2; // Nose points along -X straight out toward the driveway & Ring Road
-  lot.add(lambo);
-
-  // Two smooth circle colliders covering the Lamborghini's front & rear halves
-  for (const offsetX of [-1.05, 1.05]) {
-    const cw = giantBParkingLocalToWorldXZ(lamboLx + offsetX, lamboLz);
-    colliders.push({ x: cw.x, z: cw.z, radius: 1.15, height: 1.25 });
-  }
-
+  freezeStaticMatrices(lot);
   parent.add(lot);
+
+  // Return the world spawn pose for the drivable Open-Top Lamborghini in VIP Bay 1 (facing out onto the Ring Road!)
+  const lamboWorld = giantBParkingLocalToWorldXZ(bayCenterX + 0.1, bayCentersZ[0]);
+  return {
+    x: lamboWorld.x,
+    z: lamboWorld.z,
+    yaw: GIANT_B_PARKING_LOT.rotY - Math.PI / 2,
+  };
 }
 
 let cachedLampGlowTex: THREE.CanvasTexture | null = null;
