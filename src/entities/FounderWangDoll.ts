@@ -360,6 +360,7 @@ export class FounderWangDoll {
   private readonly phoneFlashMesh: THREE.Mesh;
   private readonly phoneFlashMat: THREE.MeshBasicMaterial;
   private phoneFlashTimer = 0;
+  private phoneHandSide: 'left' | 'right' = 'right';
   private readonly chefHatGroup: THREE.Group;
   private readonly ladleGroup: THREE.Group;
   private readonly chopsticksGroup: THREE.Group;
@@ -1114,6 +1115,11 @@ export class FounderWangDoll {
     }
   }
 
+  /** Selects which hand holds the 3D smartphone during 'phonePhoto' (e.g. the outer basket-side hand). */
+  public setPhoneHand(side: 'left' | 'right'): void {
+    this.phoneHandSide = side;
+  }
+
   /** Triggers a brief bright flash pulse on his 3D smartphone when snapping a photo/selfie. */
   public triggerPhoneFlash(): void {
     this.phoneFlashTimer = 0.24;
@@ -1197,9 +1203,17 @@ export class FounderWangDoll {
     this.dialogueCloud.setVerticalOffset(isLying || tumblePitch !== undefined ? -1.25 : 0);
 
     const showPhone = pose === 'bedPhone' || pose === 'phonePhoto' || pose === 'phoneSelfie';
+    const targetPhonePivot =
+      pose === 'phonePhoto' && this.phoneHandSide === 'left'
+        ? this.leftArmPivot
+        : this.rightArmPivot;
+    if (this.phoneGroup.parent !== targetPhonePivot) {
+      targetPhonePivot.add(this.phoneGroup);
+    }
     this.phoneGroup.visible = showPhone;
     if (pose === 'phonePhoto') {
-      this.phoneGroup.position.set(0.06, -0.54, 0.04);
+      const isLeftHand = this.phoneHandSide === 'left';
+      this.phoneGroup.position.set(isLeftHand ? -0.06 : 0.06, -0.54, 0.04);
       this.phoneGroup.rotation.set(Math.PI / 2, 0, 0);
     } else if (pose === 'phoneSelfie') {
       this.phoneGroup.position.set(0.05, -0.55, 0.04);
@@ -1510,19 +1524,26 @@ export class FounderWangDoll {
       rightArmX = -0.35;
       rightArmZ = -0.22;
     } else if (pose === 'phonePhoto') {
-      // Holding up his smartphone in the balloon basket trying (and fumbling!) to photograph 梁敏嬋!
+      // Holding up his smartphone with the outer (basket-rim) hand trying to photograph 梁敏嬋!
       const sway = Math.sin(elapsed * 3.8);
+      const isLeftHand = this.phoneHandSide === 'left';
       bodyY = 1.02 + Math.sin(elapsed * 2.6) * 0.018;
       bodyRotX = 0.08 + Math.sin(elapsed * 2.2) * 0.03;
-      bodyRotZ = sway * 0.06;
+      bodyRotZ = (isLeftHand ? -0.07 : 0.07) + sway * 0.05;
       headRotX = -0.04;
       headRotY = sway * 0.08;
-      headRotZ = -sway * 0.09;
-      // Right arm holds the phone up in front aiming forward; left hand steadies/taps!
-      rightArmX = -1.56 + Math.sin(elapsed * 5.2) * 0.07;
-      rightArmZ = 0.18 + sway * 0.06;
-      leftArmX = -1.32 + Math.cos(elapsed * 5.2) * 0.06;
-      leftArmZ = -0.22;
+      headRotZ = -sway * 0.08;
+      if (isLeftHand) {
+        leftArmX = -1.56 + Math.sin(elapsed * 5.2) * 0.07;
+        leftArmZ = 0.24 + sway * 0.06;
+        rightArmX = -0.32;
+        rightArmZ = -0.24;
+      } else {
+        rightArmX = -1.56 + Math.sin(elapsed * 5.2) * 0.07;
+        rightArmZ = -0.24 + sway * 0.06;
+        leftArmX = -0.32;
+        leftArmZ = 0.24;
+      }
     } else if (pose === 'phoneSelfie') {
       // Extending his right arm outward/upward for a balloon couple selfie (wobbling in the breeze!)
       const wobble = Math.sin(elapsed * 5.6);

@@ -3150,6 +3150,17 @@ export class BalloonCoupleManager {
       return;
     }
 
+    // Always keep 王柏然's phone photo hand synced to whichever arm is on the OUTSIDE of the basket rim!
+    {
+      const dx = this.wang.root.position.x - this.leung.root.position.x;
+      const dz = this.wang.root.position.z - this.leung.root.position.z;
+      if (Math.hypot(dx, dz) > 0.05 && Math.hypot(outX, outZ) > 0.05) {
+        const wangFaceLeungYaw = Math.atan2(dx, dz) + Math.PI;
+        const leftDotOut = Math.cos(wangFaceLeungYaw) * outX - Math.sin(wangFaceLeungYaw) * outZ;
+        this.wang.setPhoneHand(leftDotOut >= 0 ? 'left' : 'right');
+      }
+    }
+
     // When 王柏然 is taking a phone photo of 梁敏嬋, face each other; for selfie, lean slightly toward his outstretched phone!
     if (this.ridePhoneStage === 'photoPose') {
       const dx = this.wang.root.position.x - this.leung.root.position.x;
