@@ -6255,6 +6255,7 @@ function init(): void {
   const balloonSeatWorldPos = new THREE.Vector3();
   const balloonSeatWorldQuat = new THREE.Quaternion();
   const balloonSeatEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  const balloonAudioTmpPos = new THREE.Vector3();
   let nearBalloonField = false;
   let balloonHudRefreshTimer = 0;
   let balloonAutoRiderCooldown = 14 + Math.random() * 10;
@@ -13892,6 +13893,32 @@ function init(): void {
       playerHelicopterActive,
       playerController.isHelicopterRising()
     );
+    // Hot air balloon propane burner fire roar (full volume when riding, 3D proximity when outdoors)
+    let balloonBurnerAudible = 0;
+    if (!isIndoors) {
+      const playerBalloonSt = balloonRiders.get(activeActor);
+      if (playerBalloonSt && playerBalloonSt.phase === 'riding') {
+        const ridingBalloon = village.balloonField.balloons[playerBalloonSt.balloonIndex];
+        if (ridingBalloon) {
+          const bLvl = ridingBalloon.getBurnerLevel();
+          balloonBurnerAudible = bLvl > 0.12 ? bLvl : 0;
+        }
+      } else {
+        const lPos = activeActor.doll.root.position;
+        for (const b of village.balloonField.balloons) {
+          const bLvl = b.getBurnerLevel();
+          if (bLvl <= 0.14) continue;
+          b.getWorldPosition(balloonAudioTmpPos);
+          const d = lPos.distanceTo(balloonAudioTmpPos);
+          if (d < 34) {
+            const prox = 1 - THREE.MathUtils.smoothstep(d, 7, 34);
+            const audible = bLvl * prox * 0.72;
+            if (audible > balloonBurnerAudible) balloonBurnerAudible = audible;
+          }
+        }
+      }
+    }
+    sfxSystem.updateBalloonBurnerLoop(dt, balloonBurnerAudible);
     const cancelRoutines = (actor: RabbitActor) => {
       lampRepair.cancel(actor);
       bbqReplace.cancel(actor);

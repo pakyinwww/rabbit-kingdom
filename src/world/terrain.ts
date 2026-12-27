@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const WORLD_RADIUS = 98;
+export const WORLD_RADIUS = 104;
 export const POND_CENTER = { x: 11.2, z: 13.2 };
 export const POND_RADIUS = 3.6;
 
@@ -47,8 +47,8 @@ export const LONDON_EYE_CENTER = {
  * Scenic Hot Air Balloon Launch Field ("兔兔熱氣球場") placed diagonally behind (SE of) the Ferris Wheel.
  */
 export const BALLOON_FIELD_CENTER = {
-  x: 35.5,
-  z: 71.5,
+  x: 43.5,
+  z: 69.5,
   halfWidth: 12.6,
   halfDepth: 10.6,
 };

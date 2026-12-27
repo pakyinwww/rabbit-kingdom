@@ -16,6 +16,8 @@ export interface HotAirBalloon {
   readonly group: THREE.Group;
   readonly seats: readonly THREE.Object3D[];
   getAltitude: () => number;
+  getBurnerLevel: () => number;
+  getWorldPosition: (out: THREE.Vector3) => THREE.Vector3;
   getPhase: () => BalloonFlightPhase;
   isBoardable: () => boolean;
   requestAscend: () => void;
@@ -131,7 +133,7 @@ export function getBalloonFieldFloorHeight(x: number, z: number): number {
   const lx = x - BALLOON_FIELD_CENTER.x;
   const lz = z - BALLOON_FIELD_CENTER.z;
 
-  if (lx < -12.8 || lx > 12.8 || lz < -13.6 || lz > 11.0) {
+  if (lx < -15.6 || lx > 12.8 || lz < -11.8 || lz > 11.0) {
     return -Infinity;
   }
 
@@ -151,8 +153,8 @@ export function getBalloonFieldFloorHeight(x: number, z: number): number {
     return baseY + APRON_TOP_Y;
   }
 
-  // North-west stone walkway connecting cleanly to the south-east edge of the Ferris wheel plaza
-  if (lx >= -9.8 && lx <= -4.8 && lz >= -13.4 && lz <= -9.8) {
+  // North-west corner stone walkway connecting cleanly to the south-east edge of the Ferris wheel plaza
+  if (lx >= -15.4 && lx <= -11.2 && lz >= -11.5 && lz <= -7.1) {
     return baseY + APRON_TOP_Y;
   }
 
@@ -398,9 +400,9 @@ export function buildHotAirBalloonField(
   apronSlab.receiveShadow = true;
   root.add(apronSlab);
 
-  // Connector walkway bridging cleanly from the NW edge to the SE edge of the Ferris wheel plaza
-  const connectorWalk = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.68, 3.6), padStoneMat);
-  connectorWalk.position.set(-7.3, -0.2, -11.6);
+  // Connector walkway bridging cleanly from the NW corner to the SE corner of the Ferris wheel plaza
+  const connectorWalk = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.68, 4.4), padStoneMat);
+  connectorWalk.position.set(-13.3, -0.2, -9.3);
   connectorWalk.receiveShadow = true;
   root.add(connectorWalk);
 
@@ -451,12 +453,11 @@ export function buildHotAirBalloonField(
     }
   };
 
-  // South, East & West borders (solid); North border with wide NW Ferris connector & main Arch entrances!
+  // South & East borders (solid); North border with main Arch entrance; West border with NW Ferris connector opening!
   addFenceSpan(-11.9, 9.9, 11.9, 9.9, 8);
   addFenceSpan(11.9, -9.9, 11.9, 9.9, 6);
-  addFenceSpan(-11.9, -9.9, -11.9, 9.9, 6);
-  addFenceSpan(-11.9, -9.9, -9.8, -9.9, 1);
-  addFenceSpan(-4.8, -9.9, -2.4, -9.9, 1);
+  addFenceSpan(-11.9, -6.5, -11.9, 9.9, 5);
+  addFenceSpan(-11.9, -9.9, -2.4, -9.9, 4);
   addFenceSpan(2.4, -9.9, 11.9, -9.9, 4);
 
   const mergedFenceGeo = mergeParts(fenceParts);
@@ -558,7 +559,8 @@ export function buildHotAirBalloonField(
   basketRimZGeo.dispose();
   sandbagGeo.dispose();
 
-  // Rigging ropes + overhead burner assembly merged into 1 geometry (high clearance for Giant B's ears!)
+  // Rigging ropes + overhead burner assembly merged into 1 geometry (high clearance for Giant B's ears,
+  // with ropes anchored cleanly into the envelope throat rim & struts supporting the burner ring!)
   const rigParts: Array<{ geo: THREE.BufferGeometry; mat4: THREE.Matrix4 }> = [];
   const corners: Array<[number, number]> = [
     [-1.42, -1.42],
@@ -568,9 +570,15 @@ export function buildHotAirBalloonField(
   ];
   const ropeGeosToDispose: THREE.BufferGeometry[] = [];
   for (const [rx, rz] of corners) {
+    const sx = Math.sign(rx);
+    const sz = Math.sign(rz);
     const pBottom = new THREE.Vector3(rx, 1.16, rz);
-    const pMid = new THREE.Vector3(rx * 0.68, 3.65, rz * 0.68);
-    const pTop = new THREE.Vector3(rx * 0.87, 4.78, rz * 0.87);
+    const pMid = new THREE.Vector3(sx * 0.86, 3.65, sz * 0.86);
+    // Envelope radius at y=5.05 is ~1.09; (±0.74, ±0.74) has radial dist 1.046 -> tucked flush inside the throat!
+    const pTop = new THREE.Vector3(sx * 0.74, 5.05, sz * 0.74);
+    // Horizontal support strut from upright corner into burner ring (radius 0.58 -> ±0.41)
+    const pBurnerRim = new THREE.Vector3(sx * 0.41, 3.65, sz * 0.41);
+
     const seg1 = makeTubeTransform(pBottom, pMid);
     const g1 = new THREE.CylinderGeometry(0.044, 0.044, seg1.len, 6);
     ropeGeosToDispose.push(g1);
@@ -580,6 +588,11 @@ export function buildHotAirBalloonField(
     const g2 = new THREE.CylinderGeometry(0.038, 0.038, seg2.len, 6);
     ropeGeosToDispose.push(g2);
     rigParts.push({ geo: g2, mat4: seg2.mat4 });
+
+    const strut = makeTubeTransform(pMid, pBurnerRim);
+    const g3 = new THREE.CylinderGeometry(0.032, 0.032, strut.len, 6);
+    ropeGeosToDispose.push(g3);
+    rigParts.push({ geo: g3, mat4: strut.mat4 });
   }
   const burnerRingGeo = new THREE.TorusGeometry(0.58, 0.06, 6, 14);
   burnerRingGeo.rotateX(Math.PI / 2);
@@ -736,6 +749,13 @@ export function buildHotAirBalloonField(
       group: balloonGroup,
       seats,
       getAltitude: () => rt.altitude,
+      getBurnerLevel: () => rt.burnerLevel,
+      getWorldPosition: (out: THREE.Vector3) =>
+        out.set(
+          cx + layout.lx + rt.offsetX,
+          cy + PAD_TOP_Y + rt.altitude,
+          cz + layout.lz + rt.offsetZ
+        ),
       getPhase: () => rt.phase,
       isBoardable: () => rt.altitude <= 1.35 && Math.hypot(rt.offsetX, rt.offsetZ) <= 1.5,
       requestAscend: () => {

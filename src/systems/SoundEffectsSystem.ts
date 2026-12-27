@@ -61,6 +61,15 @@ export class SoundEffectsSystem {
   private helicopterRate = 1.04;
   private helicopterAttemptingPlay = false;
 
+  // Procedural Web Audio propane burner fire loop for Hot Air Balloons
+  private burnerCtx: AudioContext | null = null;
+  private burnerMasterGain: GainNode | null = null;
+  private burnerRoarFilter: BiquadFilterNode | null = null;
+  private burnerHissFilter: BiquadFilterNode | null = null;
+  private burnerRoarGain: GainNode | null = null;
+  private burnerHissGain: GainNode | null = null;
+  private burnerLevel = 0;
+
   constructor(isEnabledFn: () => boolean, getVolumeFn: () => number = () => 1) {
     this.isEnabledFn = isEnabledFn;
     this.getVolumeFn = getVolumeFn;
@@ -108,6 +117,7 @@ export class SoundEffectsSystem {
       if (document.hidden) {
         this.pauseShower();
         this.pauseHelicopter();
+        this.muteBalloonBurner();
       }
     });
   }
@@ -175,6 +185,148 @@ export class SoundEffectsSystem {
     this.helicopterAudio.volume = 0;
     if (!this.helicopterAudio.paused) {
       this.helicopterAudio.pause();
+    }
+  }
+
+  private initBalloonBurnerAudio(): boolean {
+    if (this.burnerCtx) return true;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return false;
+    try {
+      const ctx = new AudioCtx();
+      // 2-second seamless brown/pink-weighted noise buffer for organic roaring propane flame
+      const sampleRate = ctx.sampleRate;
+      const length = sampleRate * 2;
+      const buffer = ctx.createBuffer(1, length, sampleRate);
+      const data = buffer.getChannelData(0);
+      let b0 = 0;
+      let b1 = 0;
+      let b2 = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + white * 0.029;
+        b1 = 0.985 * b1 + white * 0.032;
+        b2 = 0.95 * b2 + white * 0.048;
+        data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.14) * 1.45));
+      }
+      // Crossfade last 64ms into start for click-free loop
+      const fadeSamples = Math.min(2048, Math.floor(length * 0.05));
+      for (let i = 0; i < fadeSamples; i++) {
+        const t = i / fadeSamples;
+        data[length - fadeSamples + i] =
+          data[length - fadeSamples + i] * (1 - t) + data[i] * t;
+      }
+
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+
+      // Low roaring propane flame body ("FWWOOOOSH")
+      const roarFilter = ctx.createBiquadFilter();
+      roarFilter.type = 'lowpass';
+      roarFilter.frequency.value = 260;
+      roarFilter.Q.value = 1.4;
+
+      const roarGain = ctx.createGain();
+      roarGain.gain.value = 0.85;
+
+      // High pressurized gas jet hiss ("SHHHH")
+      const hissFilter = ctx.createBiquadFilter();
+      hissFilter.type = 'bandpass';
+      hissFilter.frequency.value = 1750;
+      hissFilter.Q.value = 0.85;
+
+      const hissGain = ctx.createGain();
+      hissGain.gain.value = 0.24;
+
+      // Subtle live flame-flutter LFO (~16 Hz)
+      const flutterLfo = ctx.createOscillator();
+      flutterLfo.type = 'sine';
+      flutterLfo.frequency.value = 16.5;
+      const flutterDepth = ctx.createGain();
+      flutterDepth.gain.value = 0.14;
+      flutterLfo.connect(flutterDepth);
+      flutterDepth.connect(roarGain.gain);
+
+      const masterGain = ctx.createGain();
+      masterGain.gain.value = 0;
+
+      source.connect(roarFilter);
+      roarFilter.connect(roarGain);
+      roarGain.connect(masterGain);
+
+      source.connect(hissFilter);
+      hissFilter.connect(hissGain);
+      hissGain.connect(masterGain);
+
+      masterGain.connect(ctx.destination);
+      source.start();
+      flutterLfo.start();
+
+      this.burnerCtx = ctx;
+      this.burnerMasterGain = masterGain;
+      this.burnerRoarFilter = roarFilter;
+      this.burnerHissFilter = hissFilter;
+      this.burnerRoarGain = roarGain;
+      this.burnerHissGain = hissGain;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private muteBalloonBurner(): void {
+    this.burnerLevel = 0;
+    if (this.burnerMasterGain && this.burnerCtx) {
+      this.burnerMasterGain.gain.setTargetAtTime(0, this.burnerCtx.currentTime, 0.03);
+    }
+    if (this.burnerCtx && this.burnerCtx.state === 'running') {
+      this.burnerCtx.suspend().catch(() => {});
+    }
+  }
+
+  /**
+   * Smoothly drives the procedural hot air balloon propane burner fire roar.
+   * @param intensity 0..1 combined flame strength * spatial proximity
+   */
+  public updateBalloonBurnerLoop(dt: number, intensity: number): void {
+    const enabled = this.isEnabledFn() && this.unlocked && !document.hidden;
+    const clamped = enabled ? Math.max(0, Math.min(1, intensity)) : 0;
+    const smooth = Math.min(1, dt * 7.0);
+    this.burnerLevel += (clamped - this.burnerLevel) * smooth;
+
+    if (this.burnerLevel < 0.01 && clamped < 0.01) {
+      if (this.burnerCtx) {
+        this.muteBalloonBurner();
+      }
+      return;
+    }
+
+    if (!this.initBalloonBurnerAudio() || !this.burnerCtx || !this.burnerMasterGain) {
+      return;
+    }
+    if (this.burnerCtx.state === 'suspended') {
+      this.burnerCtx.resume().catch(() => {});
+    }
+
+    const now = this.burnerCtx.currentTime;
+    const lvl = this.burnerLevel;
+    const targetGain = Math.pow(lvl, 1.15) * 0.42 * this.getVolumeFn();
+    this.burnerMasterGain.gain.setTargetAtTime(targetGain, now, 0.045);
+
+    if (this.burnerRoarFilter) {
+      this.burnerRoarFilter.frequency.setTargetAtTime(175 + lvl * 390, now, 0.06);
+    }
+    if (this.burnerHissFilter) {
+      this.burnerHissFilter.frequency.setTargetAtTime(1250 + lvl * 1350, now, 0.06);
+    }
+    if (this.burnerRoarGain) {
+      this.burnerRoarGain.gain.setTargetAtTime(0.65 + lvl * 0.45, now, 0.06);
+    }
+    if (this.burnerHissGain) {
+      this.burnerHissGain.gain.setTargetAtTime(0.14 + lvl * 0.28, now, 0.06);
     }
   }
 
