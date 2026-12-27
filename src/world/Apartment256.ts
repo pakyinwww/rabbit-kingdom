@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { freezeStaticMatrices } from '../config/performance';
 import { BUILDING_256_CENTER, getTerrainHeight } from './terrain';
 import type { CircleCollider, CottageDoorSpot } from './CottageVillage';
 
@@ -683,4 +684,5 @@ export function buildApartment256(
       kind: 'lobby256',
     });
   }
+  freezeStaticMatrices(group);
 }

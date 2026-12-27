@@ -16,6 +16,61 @@ import {
   type ShirtPattern,
 } from '../textures/proceduralTextures';
 
+interface SharedRabbitGeos {
+  bareBelly: THREE.SphereGeometry;
+  bareTorso: THREE.CylinderGeometry;
+  bareShoulders: THREE.SphereGeometry;
+  skewerStick: THREE.CylinderGeometry;
+  laiseeEnv: THREE.BoxGeometry;
+  laiseeSeal: THREE.BoxGeometry;
+  tail: THREE.SphereGeometry;
+  headMain: THREE.SphereGeometry;
+  eye: THREE.SphereGeometry;
+  brow: THREE.BoxGeometry;
+  blush: THREE.SphereGeometry;
+  nose: THREE.SphereGeometry;
+  mouthDash: THREE.BoxGeometry;
+  mouthSmile: THREE.TorusGeometry;
+  mouthOpen: THREE.SphereGeometry;
+  dizzyStar: THREE.OctahedronGeometry;
+  lowerLeg: THREE.CapsuleGeometry;
+  foot: THREE.SphereGeometry;
+  footPad: THREE.SphereGeometry;
+  arm: THREE.CapsuleGeometry;
+  earOuter: THREE.CapsuleGeometry;
+  earInner: THREE.CapsuleGeometry;
+}
+
+let cachedRabbitGeos: SharedRabbitGeos | null = null;
+function getSharedRabbitGeos(): SharedRabbitGeos {
+  if (cachedRabbitGeos) return cachedRabbitGeos;
+  cachedRabbitGeos = {
+    bareBelly: new THREE.SphereGeometry(0.27, 18, 16),
+    bareTorso: new THREE.CylinderGeometry(0.202, 0.305, 0.52, 24),
+    bareShoulders: new THREE.SphereGeometry(0.222, 20, 14),
+    skewerStick: new THREE.CylinderGeometry(0.012, 0.015, 0.92, 6),
+    laiseeEnv: new THREE.BoxGeometry(0.16, 0.23, 0.025),
+    laiseeSeal: new THREE.BoxGeometry(0.068, 0.068, 0.03),
+    tail: new THREE.SphereGeometry(0.115, 16, 14),
+    headMain: new THREE.SphereGeometry(0.365, 28, 24),
+    eye: new THREE.SphereGeometry(0.029, 12, 12),
+    brow: new THREE.BoxGeometry(0.068, 0.015, 0.015),
+    blush: new THREE.SphereGeometry(0.056, 12, 10),
+    nose: new THREE.SphereGeometry(0.072, 16, 14),
+    mouthDash: new THREE.BoxGeometry(0.04, 0.012, 0.014),
+    mouthSmile: new THREE.TorusGeometry(0.032, 0.007, 8, 14, Math.PI),
+    mouthOpen: new THREE.SphereGeometry(0.022, 10, 10),
+    dizzyStar: new THREE.OctahedronGeometry(0.085, 0),
+    lowerLeg: new THREE.CapsuleGeometry(0.088, 0.46, 8, 14),
+    foot: new THREE.SphereGeometry(0.112, 16, 14),
+    footPad: new THREE.SphereGeometry(0.095, 14, 10),
+    arm: new THREE.CapsuleGeometry(0.075, 0.44, 8, 14),
+    earOuter: new THREE.CapsuleGeometry(0.105, 0.34, 10, 16),
+    earInner: new THREE.CapsuleGeometry(0.062, 0.24, 8, 12),
+  };
+  return cachedRabbitGeos;
+}
+
 export interface RabbitDollConfig {
   id: string;
   name: string;
@@ -426,21 +481,19 @@ export class RabbitDoll {
     this.bodyGroup.position.y = 0.66;
     this.visualRoot.add(this.bodyGroup);
 
+    const geos = getSharedRabbitGeos();
     // --- PERMANENT BARE PLUSH TORSO (revealed when outfit is unequipped or wearing a neck ribbon) ---
-    const bareBelly = new THREE.Mesh(new THREE.SphereGeometry(0.27, 18, 16), furMaterial);
+    const bareBelly = new THREE.Mesh(geos.bareBelly, furMaterial);
     bareBelly.position.y = 0.06;
     bareBelly.scale.set(1.04, 0.95, 0.92);
     bareBelly.castShadow = true;
     bareBelly.receiveShadow = true;
-    const bareTorso = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.202, 0.305, 0.52, 24),
-      furMaterial
-    );
+    const bareTorso = new THREE.Mesh(geos.bareTorso, furMaterial);
     bareTorso.position.y = 0.35;
     bareTorso.scale.set(1.03, 1, 0.87);
     bareTorso.castShadow = true;
     bareTorso.receiveShadow = true;
-    const bareShoulders = new THREE.Mesh(new THREE.SphereGeometry(0.222, 20, 14), furMaterial);
+    const bareShoulders = new THREE.Mesh(geos.bareShoulders, furMaterial);
     bareShoulders.position.y = 0.56;
     bareShoulders.scale.set(1.05, 0.64, 0.89);
     bareShoulders.castShadow = true;
@@ -523,11 +576,10 @@ export class RabbitDoll {
     this.skewerGroup.position.set(0.11, -0.52, 0.05);
     this.skewerGroup.rotation.x = Math.PI * 0.44;
     const stick = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.012, 0.015, 0.92, 6),
+      geos.skewerStick,
       new THREE.MeshStandardMaterial({ color: '#c49664', roughness: 0.85 })
     );
     stick.position.y = 0.42;
-    stick.castShadow = true;
     this.skewerGroup.add(stick);
     this.skewerFoodSlot = new THREE.Group();
     this.skewerFoodSlot.position.y = 0.82;
@@ -540,12 +592,11 @@ export class RabbitDoll {
     this.laiseeMesh.position.set(0.08, -0.54, 0.1);
     this.laiseeMesh.rotation.x = 0.35;
     const envelope = new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 0.23, 0.025),
+      geos.laiseeEnv,
       new THREE.MeshStandardMaterial({ color: '#d92b2b', roughness: 0.45 })
     );
-    envelope.castShadow = true;
     const goldSeal = new THREE.Mesh(
-      new THREE.BoxGeometry(0.068, 0.068, 0.03),
+      geos.laiseeSeal,
       new THREE.MeshStandardMaterial({ color: '#f5cb4c', metalness: 0.55, roughness: 0.3 })
     );
     goldSeal.rotation.z = Math.PI / 4;
@@ -561,9 +612,8 @@ export class RabbitDoll {
     }
 
     // --- FLUFFY COTTON TAIL ---
-    this.tailMesh = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 14), furMaterial);
+    this.tailMesh = new THREE.Mesh(geos.tail, furMaterial);
     this.tailMesh.position.set(0, 0.06, -0.26);
-    this.tailMesh.castShadow = true;
     this.bodyGroup.add(this.tailMesh);
 
     // --- HEAD (plush tall-oval Le Sucre head) ---
@@ -571,7 +621,7 @@ export class RabbitDoll {
     this.headGroup.position.set(0, 0.64, 0.01);
     this.bodyGroup.add(this.headGroup);
 
-    const headMain = new THREE.Mesh(new THREE.SphereGeometry(0.365, 28, 24), furMaterial);
+    const headMain = new THREE.Mesh(geos.headMain, furMaterial);
     headMain.position.y = 0.34;
     headMain.scale.set(0.95, 1.07, 0.94);
     headMain.castShadow = true;
@@ -582,7 +632,7 @@ export class RabbitDoll {
     this.headGroup.add(this.outfitHeadSlot);
 
     // --- EYES (small glossy black beads, warmly spaced & nestled into fur) ---
-    const eyeGeo = new THREE.SphereGeometry(0.029, 12, 12);
+    const eyeGeo = geos.eye;
     const leftEyeMat = config.blindLeftEye
       ? new THREE.MeshStandardMaterial({
           color: '#e8e5dc',
@@ -615,7 +665,7 @@ export class RabbitDoll {
     }
 
     // --- EXPRESSIVE EYEBROWS (shown when angry / mischievous) ---
-    const browGeo = new THREE.BoxGeometry(0.068, 0.015, 0.015);
+    const browGeo = geos.brow;
     this.leftBrow = new THREE.Mesh(browGeo, noseMaterial);
     this.leftBrow.position.set(-0.15, 0.46, 0.298);
     this.leftBrow.rotation.z = -0.34;
@@ -633,7 +683,7 @@ export class RabbitDoll {
       transparent: true,
       opacity: 0.62,
     });
-    const blushGeo = new THREE.SphereGeometry(0.056, 12, 10);
+    const blushGeo = geos.blush;
     this.leftBlush = new THREE.Mesh(blushGeo, blushMat);
     this.leftBlush.position.set(-0.205, 0.315, 0.268);
     this.leftBlush.scale.set(1.15, 0.72, 0.32);
@@ -647,11 +697,10 @@ export class RabbitDoll {
     this.headGroup.add(this.leftBlush, this.rightBlush);
 
     // --- STITCHED BROWN OVAL NOSE (directly on the head surface) ---
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.072, 16, 14), noseMaterial);
+    const nose = new THREE.Mesh(geos.nose, noseMaterial);
     nose.position.set(0, 0.295, 0.336);
     nose.scale.set(1.22, 0.84, 0.52);
     if (isSanta) nose.scale.set(1.28, 1.14, 0.82);
-    nose.castShadow = true;
     this.headGroup.add(nose);
 
     // --- MOUTH VARIANTS (more space below the nose, following the lower cheek curve) ---
@@ -665,21 +714,18 @@ export class RabbitDoll {
     }
 
     // Neutral / grumpy stitched dash
-    this.mouthDash = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.012, 0.014), noseMaterial);
+    this.mouthDash = new THREE.Mesh(geos.mouthDash, noseMaterial);
     mouthGroup.add(this.mouthDash);
 
     // Happy curved smile arc
-    this.mouthSmile = new THREE.Mesh(
-      new THREE.TorusGeometry(0.032, 0.007, 8, 14, Math.PI),
-      noseMaterial
-    );
+    this.mouthSmile = new THREE.Mesh(geos.mouthSmile, noseMaterial);
     this.mouthSmile.rotation.z = Math.PI;
     this.mouthSmile.position.y = 0.012;
     this.mouthSmile.visible = false;
     mouthGroup.add(this.mouthSmile);
 
     // Surprised / sleepy little 'o' mouth
-    this.mouthOpen = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), noseMaterial);
+    this.mouthOpen = new THREE.Mesh(geos.mouthOpen, noseMaterial);
     this.mouthOpen.scale.set(0.95, 1.15, 0.45);
     this.mouthOpen.visible = false;
     mouthGroup.add(this.mouthOpen);
@@ -693,7 +739,7 @@ export class RabbitDoll {
     this.dizzyStarsGroup = new THREE.Group();
     this.dizzyStarsGroup.position.set(0, 0.92, 0);
     this.dizzyStarsGroup.visible = false;
-    const starGeo = new THREE.OctahedronGeometry(0.085, 0);
+    const starGeo = geos.dizzyStar;
     const starColors = ['#ffe066', '#ffd1dc', '#b8f2e6'];
     for (let s = 0; s < 3; s++) {
       const ang = (s / 3) * Math.PI * 2;
@@ -1165,18 +1211,16 @@ export class RabbitDoll {
     const pivot = new THREE.Group();
     pivot.position.set(xOffset, -0.01, 0);
 
+    const geos = getSharedRabbitGeos();
     // Full plush leg extending cleanly up to the hip (visible when bare or wearing skirts/dresses)
-    const lowerLeg = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.088, 0.46, 8, 14),
-      furMat
-    );
+    const lowerLeg = new THREE.Mesh(geos.lowerLeg, furMat);
     lowerLeg.position.y = -0.33;
     lowerLeg.castShadow = true;
     lowerLeg.receiveShadow = true;
     pivot.add(lowerLeg);
 
     // Cozy rounded plush foot pointing forward
-    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.112, 16, 14), furMat);
+    const foot = new THREE.Mesh(geos.foot, furMat);
     foot.position.set(0, -0.585, 0.075);
     foot.scale.set(0.92, 0.68, 1.38);
     foot.castShadow = true;
@@ -1185,7 +1229,7 @@ export class RabbitDoll {
 
     // Optional smooth cream fabric sole pad on bottom of foot
     if (footPadMat) {
-      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 10), footPadMat);
+      const pad = new THREE.Mesh(geos.footPad, footPadMat);
       pad.position.set(0, -0.642, 0.082);
       pad.scale.set(0.84, 0.26, 1.25);
       pivot.add(pad);
@@ -1232,9 +1276,10 @@ export class RabbitDoll {
 
   private createArm(side: -1 | 1, furMat: THREE.Material): THREE.Group {
     const pivot = new THREE.Group();
+    const geos = getSharedRabbitGeos();
 
     // Long slender plush arm
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.44, 8, 14), furMat);
+    const arm = new THREE.Mesh(geos.arm, furMat);
     arm.position.set(side * 0.055, -0.3, 0);
     arm.rotation.z = side * 0.14;
     arm.castShadow = true;
@@ -1252,9 +1297,10 @@ export class RabbitDoll {
     innerEarMat: THREE.Material
   ): THREE.Group {
     const pivot = new THREE.Group();
+    const geos = getSharedRabbitGeos();
 
     // Outer plush ear
-    const outer = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.34, 10, 16), furMat);
+    const outer = new THREE.Mesh(geos.earOuter, furMat);
     outer.position.y = 0.24;
     outer.scale.set(0.95, 1.08, 0.54);
     outer.castShadow = true;
@@ -1262,7 +1308,7 @@ export class RabbitDoll {
     pivot.add(outer);
 
     // Pale pink inner ear lining
-    const inner = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.24, 8, 12), innerEarMat);
+    const inner = new THREE.Mesh(geos.earInner, innerEarMat);
     inner.position.set(0, 0.23, 0.038);
     inner.scale.set(0.92, 1.0, 0.35);
     pivot.add(inner);
@@ -6348,5 +6394,40 @@ export class RabbitDoll {
     this.mouthDash.visible = mouthMode === 'dash';
     this.mouthSmile.visible = mouthMode === 'smile';
     this.mouthOpen.visible = mouthMode === 'open';
+  }
+
+  private lodDetailVisible = true;
+  private lodShadowsEnabled = true;
+
+  /**
+   * Distance-based LOD control for faraway rabbits:
+   * - hides tiny silhouette-free details (tail, fine accessories) when distant
+   * - disables shadow casting outside the directional shadow frustum / mid-range
+   */
+  public setLodState(detailVisible: boolean, castShadows: boolean): void {
+    if (this.lodDetailVisible !== detailVisible) {
+      this.lodDetailVisible = detailVisible;
+      this.tailMesh.visible = detailVisible;
+      this.equippedBagSlot.visible = detailVisible;
+      this.equippedNeckSlot.visible = detailVisible;
+      for (let i = 0; i < this.defaultBagAccessories.length; i++) {
+        this.defaultBagAccessories[i].visible = detailVisible && !this.equippedBagId;
+      }
+    }
+    if (this.lodShadowsEnabled !== castShadows) {
+      this.lodShadowsEnabled = castShadows;
+      this.root.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        if (castShadows) {
+          if (mesh.userData._origCastShadow) {
+            mesh.castShadow = true;
+          }
+        } else if (mesh.castShadow) {
+          mesh.userData._origCastShadow = true;
+          mesh.castShadow = false;
+        }
+      });
+    }
   }
 }

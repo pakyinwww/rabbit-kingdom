@@ -1,5 +1,6 @@
 import type { Locale } from '../i18n/translations';
-import { TTS_MANIFEST } from '../data/ttsManifest';
+
+const MAX_AUDIO_CACHE = 28;
 
 const VOICE_TTS_ENABLED_STORAGE_KEY = 'rabbit-kingdom:voice-tts-enabled';
 const VOICE_TTS_VOLUME_STORAGE_KEY = 'rabbit-kingdom:voice-tts-volume';
@@ -45,10 +46,15 @@ export class VoiceTtsSystem {
   private volume: number;
   private readonly activeChannels = new Map<string, ActiveVoiceChannel>();
   private readonly audioCache = new Map<string, HTMLAudioElement>();
+  private manifest: Record<string, string> | null = null;
 
   constructor() {
     this.enabled = loadInitialVoiceTtsEnabled();
     this.volume = loadInitialVoiceTtsVolume();
+
+    void import('../data/ttsManifest').then((m) => {
+      this.manifest = m.TTS_MANIFEST;
+    });
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -137,8 +143,9 @@ export class VoiceTtsSystem {
     volume: number,
     isDialogue: boolean
   ): boolean {
+    if (!this.manifest) return false;
     const key = `${rabbitId}|${locale}|${text}`;
-    const relPath = TTS_MANIFEST[key];
+    const relPath = this.manifest[key];
     if (!relPath) return false;
 
     // Replace only this speaker's own active voice; other speakers keep playing independently.
@@ -152,7 +159,34 @@ export class VoiceTtsSystem {
       audio = new Audio(url);
       audio.preload = 'auto';
       this.audioCache.set(url, audio);
+      // Evict oldest inactive audio element when exceeding LRU cap
+      if (this.audioCache.size > MAX_AUDIO_CACHE) {
+        for (const [cachedUrl, cachedAudio] of this.audioCache.entries()) {
+          if (cachedUrl === url) continue;
+          let isActive = false;
+          for (const ch of this.activeChannels.values()) {
+            if (ch.audio === cachedAudio) {
+              isActive = true;
+              break;
+            }
+          }
+          if (!isActive) {
+            this.audioCache.delete(cachedUrl);
+            try {
+              cachedAudio.pause();
+              cachedAudio.removeAttribute('src');
+              cachedAudio.load();
+            } catch {
+              // ignore cleanup errors
+            }
+            if (this.audioCache.size <= MAX_AUDIO_CACHE) break;
+          }
+        }
+      }
     } else {
+      // Refresh LRU recency
+      this.audioCache.delete(url);
+      this.audioCache.set(url, audio);
       audio.currentTime = 0;
     }
     const scaledVolume = Math.max(0, Math.min(1, volume * this.volume));

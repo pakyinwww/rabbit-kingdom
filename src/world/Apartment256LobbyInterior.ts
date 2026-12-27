@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createFabricMaterial, IS_MOBILE } from '../config/performance';
+import { addIndoorShadowSpotLight, createFabricMaterial } from '../config/performance';
 import type { CircleCollider } from './CottageVillage';
 
 export interface Apartment256LobbyInterior {
@@ -1045,10 +1045,15 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   const ambientLight = new THREE.HemisphereLight('#fffbf2', '#d8cab4', 1.15);
   root.add(ambientLight);
 
-  const receptionLight = new THREE.PointLight('#ffe8be', 2.6, 16, 1.25);
-  receptionLight.position.set(-2.35, 3.45, -1.65);
-  receptionLight.castShadow = !IS_MOBILE;
-  root.add(receptionLight);
+  const receptionLight = addIndoorShadowSpotLight(
+    root,
+    '#ffe8be',
+    2.6,
+    16,
+    1.25,
+    [-2.35, 3.85, -1.65],
+    [-2.35, 0, -1.65]
+  );
 
   const loungeLight = new THREE.PointLight('#fff0d2', 2.2, 15, 1.3);
   loungeLight.position.set(3.4, 3.8, 0.2);

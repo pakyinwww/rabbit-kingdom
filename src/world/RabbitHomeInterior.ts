@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createFabricMaterial, IS_MOBILE } from '../config/performance';
+import { addIndoorShadowSpotLight, createFabricMaterial } from '../config/performance';
 import type { CircleCollider } from './CottageVillage';
 import {
   getHomeBedBlanketStyle,
@@ -1061,10 +1061,7 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
   const roomAmbient = new THREE.HemisphereLight('#fff8ed', '#cbb092', 0.96);
   root.add(roomAmbient);
 
-  const ceilingLight = new THREE.PointLight('#ffe8be', 2.35, 15, 1.35);
-  ceilingLight.position.set(0, 3.9, 0.15);
-  ceilingLight.castShadow = !IS_MOBILE;
-  root.add(ceilingLight);
+  addIndoorShadowSpotLight(root, '#ffe8be', 2.35, 15, 1.35, [0, 3.9, 0.15], [0, 0, 0.15]);
 
   const restSpot = new THREE.Vector3(bedX + bedW / 2 + 0.65, 0, bedZ + 0.45);
   const hobbySpot = new THREE.Vector3(hx - 0.15, 0, hz + 1.25);

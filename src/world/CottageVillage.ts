@@ -530,6 +530,7 @@ export interface VillageWorld {
     cloudEmissiveIntensity: number
   ) => void;
   setMaxLampLights: (maxLights: number) => void;
+  updateLod: (cameraPos: THREE.Vector3, detailDistance: number, cullDistance: number) => void;
   update: (dt: number, elapsed: number, focusPos?: THREE.Vector3) => void;
 }
 
@@ -1589,6 +1590,23 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
           lampPointLights[i].intensity = 0;
         }
       }
+    },
+    updateLod(cameraPos: THREE.Vector3, detailDistance: number, cullDistance: number) {
+      const detailSq = detailDistance * detailDistance;
+      const cullSq = cullDistance * cullDistance;
+      const seenHomes = new Set<RabbitHomeExteriorRecord>();
+      for (const rec of rabbitHomes.values()) {
+        if (seenHomes.has(rec)) continue;
+        seenHomes.add(rec);
+        const dx = rec.houseCenter.x - cameraPos.x;
+        const dz = rec.houseCenter.z - cameraPos.z;
+        const dSq = dx * dx + dz * dz;
+        rec.setLod(dSq <= cullSq, dSq <= detailSq);
+      }
+      const eyeDx = londonEye.center.x - cameraPos.x;
+      const eyeDz = londonEye.center.z - cameraPos.z;
+      const eyeDetailDist = detailDistance * 1.35;
+      londonEye.setDetailVisible(eyeDx * eyeDx + eyeDz * eyeDz <= eyeDetailDist * eyeDetailDist);
     },
     update(dt: number, elapsed: number, focusPos?: THREE.Vector3) {
       park.update(dt, elapsed);

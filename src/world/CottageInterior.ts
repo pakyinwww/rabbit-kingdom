@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
-import { createFabricMaterial, IS_MOBILE } from '../config/performance';
+import { addIndoorShadowSpotLight, createFabricMaterial, IS_MOBILE } from '../config/performance';
 import type { CircleCollider, CottageInteriorStyle } from './CottageVillage';
 import { getBedDuvetTexture, WEST_COTTAGE_BED_STYLE } from '../textures/bedBlanketTextures';
 
@@ -1650,10 +1650,7 @@ function buildLivingRoomFurniture(
   colliders.push({ x: -3.35, z: -3.45, radius: 0.5, height: 0.8 });
 
   // Warm cozy living room ceiling light + subtle TV screen glow light
-  const ceilingLight = new THREE.PointLight('#fff0d4', 2.2, 16, 1.3);
-  ceilingLight.position.set(0, 3.9, -0.3);
-  ceilingLight.castShadow = !IS_MOBILE;
-  group.add(ceilingLight);
+  addIndoorShadowSpotLight(group, '#fff0d4', 2.2, 16, 1.3, [0, 3.9, -0.3], [0, 0, -0.3]);
 
   const tvGlowLight = new THREE.PointLight('#ffd6e8', 0, 7.5, 1.6);
   tvGlowLight.position.set(3.2, 1.65, -0.35);
@@ -2700,10 +2697,15 @@ function buildKitchenDiningFurniture(
   pendantShade.position.set(diningTableCenter.x, 3.12, diningTableCenter.z);
   group.add(pendantCord, pendantShade);
 
-  const diningLight = new THREE.PointLight('#fff1d4', 2.4, 15, 1.25);
-  diningLight.position.set(diningTableCenter.x, 3.0, diningTableCenter.z);
-  diningLight.castShadow = !IS_MOBILE;
-  group.add(diningLight);
+  addIndoorShadowSpotLight(
+    group,
+    '#fff1d4',
+    2.4,
+    15,
+    1.25,
+    [diningTableCenter.x, 3.6, diningTableCenter.z],
+    [diningTableCenter.x, 0, diningTableCenter.z]
+  );
 
   const kitchenCounterLight = new THREE.PointLight('#fff8eb', 1.5, 10, 1.5);
   kitchenCounterLight.position.set(1.0, 2.05, counterZ + 0.45);
@@ -3335,12 +3337,10 @@ function buildBathroomFurniture(
   leftWallGroup.add(toteBag);
 
   // --- Warm Bright Bathroom Ceiling Spotlights ---
-  const bathLight = new THREE.PointLight('#fff8ec', 2.5, 15, 1.25);
-  bathLight.position.set(-0.6, 3.85, -1.2);
-  bathLight.castShadow = !IS_MOBILE;
+  addIndoorShadowSpotLight(group, '#fff8ec', 2.5, 15, 1.25, [-0.6, 3.85, -1.2], [-0.6, 0, -1.2]);
   const tubLight = new THREE.PointLight('#f2fbff', 1.4, 10, 1.4);
   tubLight.position.set(tubX, 3.6, tubZ);
-  group.add(bathLight, tubLight);
+  group.add(tubLight);
 
   // Colliders
   colliders.push(
@@ -3932,10 +3932,15 @@ export function buildCottageInterior(): CottageInterior {
   lampShade.position.set(0.55, 1.32, -3.25);
   standardDecorGroup.add(lampShade);
 
-  const lampLight = new THREE.PointLight('#ffd28a', 2.4, 14, 1.4);
-  lampLight.position.set(0.55, 1.65, -3.0);
-  lampLight.castShadow = !IS_MOBILE;
-  standardDecorGroup.add(lampLight);
+  const lampLight = addIndoorShadowSpotLight(
+    standardDecorGroup,
+    '#ffd28a',
+    2.4,
+    14,
+    1.4,
+    [0.55, 3.6, -2.4],
+    [0.55, 0, -2.4]
+  );
 
   const roomAmbient = new THREE.HemisphereLight('#fff8eb', '#d9b88f', 0.9);
   root.add(roomAmbient);

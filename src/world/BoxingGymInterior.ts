@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { IS_MOBILE } from '../config/performance';
+import { addIndoorShadowSpotLight } from '../config/performance';
 import type { CircleCollider } from './CottageVillage';
 
 export interface WoodenDummySpot {
@@ -498,10 +498,7 @@ export function buildBoxingGymInterior(): BoxingGymInterior {
     root.add(lantern);
   }
 
-  const mainLight = new THREE.PointLight('#ffe6be', 2.8, 18, 1.2);
-  mainLight.position.set(0, 3.85, -0.4);
-  mainLight.castShadow = !IS_MOBILE;
-  root.add(mainLight);
+  addIndoorShadowSpotLight(root, '#ffe6be', 2.8, 18, 1.2, [0, 3.95, -0.4], [0, 0, -0.4]);
 
   const frontFillLight = new THREE.PointLight('#ffdca8', 1.4, 15, 1.3);
   frontFillLight.position.set(0, 3.4, 3.4);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { freezeStaticMatrices } from '../config/performance';
 import { getTerrainHeight } from './terrain';
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
 import { RABBIT_HOME_SPECS, type RabbitHomeSpec } from './rabbitHomesData';
@@ -13,6 +14,7 @@ export interface RabbitHomeExteriorRecord {
   yardRestYaw: number;
   yardRestSpots: Array<{ pos: THREE.Vector3; yaw: number }>;
   setOccupied: (occupied: boolean) => void;
+  setLod: (visible: boolean, detailVisible: boolean) => void;
   update: (dt: number, elapsed: number, baseWindowFactor: number) => void;
 }
 
@@ -832,6 +834,7 @@ export function buildRabbitHomesExterior(
           roughness: 1,
         });
         const puff = new THREE.Mesh(puffGeo, puffMat);
+        puff.userData.dynamicMatrix = true;
         group.add(puff);
         chimneyPuffs.push({
           mesh: puff,
@@ -840,6 +843,13 @@ export function buildRabbitHomesExterior(
           phase: i * 0.5 + idx * 0.13,
         });
       }
+    }
+
+    // Fine detail subgroup hidden automatically when camera is far away (LOD)
+    const detailGroup = new THREE.Group();
+    group.add(detailGroup);
+    for (const p of chimneyPuffs) {
+      detailGroup.add(p.mesh);
     }
 
     // Front door + frame + brass knob + awning
@@ -866,7 +876,7 @@ export function buildRabbitHomesExterior(
     const signBack = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.72, 0.1), trimMat);
     signBack.position.set(0, 3.06, 2.32);
     signBack.castShadow = true;
-    group.add(signBack);
+    detailGroup.add(signBack);
 
     const signFace = new THREE.Mesh(
       new THREE.PlaneGeometry(2.26, 0.62),
@@ -876,7 +886,7 @@ export function buildRabbitHomesExterior(
       })
     );
     signFace.position.set(0, 3.06, 2.38);
-    group.add(signFace);
+    detailGroup.add(signFace);
 
     // Front windows with shutters
     for (const sx of [-1.52, 1.52]) {
@@ -921,18 +931,20 @@ export function buildRabbitHomesExterior(
       const st = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.07, 10), pathStoneMat);
       st.position.set((s % 2 === 0 ? -0.1 : 0.1), 0.04, 3.35 + s * 0.95);
       st.receiveShadow = true;
-      group.add(st);
+      detailGroup.add(st);
     }
 
     // Bespoke front-yard props & architectural flourishes for THIS rabbit!
-    addSignatureExteriorDetails(group, spec, accentMat, trimMat, goldMat, darkMat);
+    addSignatureExteriorDetails(detailGroup, spec, accentMat, trimMat, goldMat, darkMat);
 
     // Floating subtle "🏠 在家" badge above porch when the owner rabbit is resting inside
     const { sprite: occupiedSprite, mat: occupiedMat } = createOccupiedBadgeSprite(spec.roofColor);
     occupiedSprite.position.set(0, 4.15, 2.45);
-    group.add(occupiedSprite);
+    occupiedSprite.userData.dynamicMatrix = true;
+    detailGroup.add(occupiedSprite);
 
     parent.add(group);
+    freezeStaticMatrices(group);
 
     // Register main house collider
     colliders.push({
@@ -978,6 +990,7 @@ export function buildRabbitHomesExterior(
     ];
 
     let isOccupied = false;
+    let isDetailVisible = true;
 
     const record: RabbitHomeExteriorRecord = {
       spec,
@@ -990,7 +1003,13 @@ export function buildRabbitHomesExterior(
       setOccupied(occupied: boolean) {
         isOccupied = occupied;
       },
+      setLod(visible: boolean, detailVisible: boolean) {
+        group.visible = visible;
+        isDetailVisible = visible && detailVisible;
+        detailGroup.visible = isDetailVisible;
+      },
       update(dt: number, elapsed: number, baseWindowFactor: number) {
+        if (!group.visible) return;
         const targetGlow = isOccupied
           ? Math.max(0.85, baseWindowFactor * 1.15)
           : baseWindowFactor * 0.55;
@@ -1002,6 +1021,8 @@ export function buildRabbitHomesExterior(
         lanternBulbMat.emissiveIntensity = isOccupied
           ? 1.1 + Math.sin(elapsed * 3.2 + idx) * 0.18
           : baseWindowFactor * 0.65;
+
+        if (!isDetailVisible) return;
 
         const targetOpacity = isOccupied ? 0.94 : 0;
         occupiedMat.opacity = THREE.MathUtils.lerp(

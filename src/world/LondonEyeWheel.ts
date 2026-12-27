@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { freezeStaticMatrices } from '../config/performance';
 import { getTerrainHeight, LONDON_EYE_CENTER } from './terrain';
 import type { CircleCollider } from './CottageVillage';
 
@@ -34,6 +36,7 @@ export interface LondonEyeController {
   ) => number;
   findClosestBottomCapsule: (predicate: (capsuleIndex: number) => boolean) => number;
   updateMatrixWorld: () => void;
+  setDetailVisible: (visible: boolean) => void;
   update: (dt: number, elapsed: number, lampFactor: number) => void;
 }
 
@@ -517,6 +520,7 @@ export function buildLondonEyeWheel(
 
   // --- 4. Rotating Wheel Assembly (Double Rim + Truss Lattice + 36 Tension Spokes + 18 Capsules) ---
   const wheelGroup = new THREE.Group();
+  wheelGroup.userData.dynamicMatrix = true;
   wheelGroup.position.copy(hubLocal);
   root.add(wheelGroup);
 
@@ -617,15 +621,48 @@ export function buildLondonEyeWheel(
   ledNodeInst.instanceMatrix.needsUpdate = true;
   wheelGroup.add(spokeInst, trussInst, ledNodeInst);
 
-  // --- 5. 18 Spacious Open-Air Panoramic Observation Pods mounted in circular London Eye rings flush on the outer rim ---
+  // --- 5. 18 Spacious Open-Air Panoramic Observation Pods (merged + instanced: 486 draw calls -> 8!) ---
   const capsules: LondonEyeCapsule[] = [];
   const podWidth = 2.9;
   const podDepth = 2.5;
   const floorY = -1.7;
   const benchTopY = -1.16;
   const canopyY = 1.96;
+  const skirtY = floorY + 0.24;
+  const glassY = floorY + 0.74;
+  const railY = floorY + 1.03;
+  const benchZ = 0.42;
+
+  const mergeParts = (parts: Array<{ geo: THREE.BufferGeometry; mat4: THREE.Matrix4 }>): THREE.BufferGeometry => {
+    const baked = parts.map(({ geo, mat4 }) => {
+      const g = geo.index ? geo.toNonIndexed() : geo.clone();
+      g.applyMatrix4(mat4);
+      return g;
+    });
+    const merged = mergeGeometries(baked, false);
+    for (const g of baked) g.dispose();
+    if (!merged) {
+      throw new Error('Failed to merge LondonEyeWheel capsule geometries');
+    }
+    return merged;
+  };
+  const makeTransform = (
+    px: number,
+    py: number,
+    pz: number,
+    rx = 0,
+    ry = 0,
+    rz = 0
+  ): THREE.Matrix4 => {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz));
+    m.compose(new THREE.Vector3(px, py, pz), q, new THREE.Vector3(1, 1, 1));
+    return m;
+  };
 
   const podFloorGeo = new THREE.BoxGeometry(podWidth - 0.16, 0.16, podDepth - 0.16);
+  podFloorGeo.translate(0, floorY, 0);
+
   const podTubFrontBackGeo = new THREE.BoxGeometry(podWidth, 0.48, 0.12);
   const podTubSideGeo = new THREE.BoxGeometry(0.12, 0.48, podDepth);
   const podGlassFrontGeo = new THREE.BoxGeometry(podWidth - 0.24, 0.54, 0.05);
@@ -637,14 +674,95 @@ export function buildLondonEyeWheel(
   const podSaddleGeo = new THREE.BoxGeometry(0.46, 0.34, rimDepth + 0.28);
   const podCanopyBarGeo = new THREE.CylinderGeometry(0.075, 0.075, podWidth + 0.08, 10);
   const podLampGeo = new THREE.SphereGeometry(0.12, 8, 6);
+  podLampGeo.translate(0, canopyY - 0.14, 0);
   const benchSeatGeo = new THREE.BoxGeometry(2.3, 0.16, 0.66);
   const benchBackGeo = new THREE.BoxGeometry(2.3, 0.6, 0.14);
   const benchBaseGeo = new THREE.BoxGeometry(2.1, 0.4, 0.54);
+  benchBaseGeo.translate(0, floorY + 0.26, benchZ);
+
+  const axleLen = Math.abs(POD_RING_RADIUS - 0.45 - podWidth * 0.5);
+  const axleGeo = new THREE.CylinderGeometry(0.06, 0.06, axleLen, 8);
+
+  const mergedWhiteSteelGeo = mergeParts([
+    { geo: podOuterRingGeo, mat4: makeTransform(0, 0, -rimDepth * 0.5) },
+    { geo: podOuterRingGeo, mat4: makeTransform(0, 0, rimDepth * 0.5) },
+    { geo: podTubFrontBackGeo, mat4: makeTransform(0, skirtY, -podDepth * 0.5) },
+    { geo: podTubFrontBackGeo, mat4: makeTransform(0, skirtY, podDepth * 0.5) },
+    { geo: podTubSideGeo, mat4: makeTransform(-podWidth * 0.5, skirtY, 0) },
+    { geo: podTubSideGeo, mat4: makeTransform(podWidth * 0.5, skirtY, 0) },
+    { geo: podCornerPostGeo, mat4: makeTransform(-podWidth * 0.5, floorY + 0.53, -podDepth * 0.5) },
+    { geo: podCornerPostGeo, mat4: makeTransform(-podWidth * 0.5, floorY + 0.53, podDepth * 0.5) },
+    { geo: podCornerPostGeo, mat4: makeTransform(podWidth * 0.5, floorY + 0.53, -podDepth * 0.5) },
+    { geo: podCornerPostGeo, mat4: makeTransform(podWidth * 0.5, floorY + 0.53, podDepth * 0.5) },
+    { geo: podCanopyBarGeo, mat4: makeTransform(0, canopyY, 0, 0, 0, Math.PI / 2) },
+  ]);
+  const mergedSilverGeo = mergeParts([
+    { geo: podRailFrontGeo, mat4: makeTransform(0, railY, -podDepth * 0.5) },
+    { geo: podRailFrontGeo, mat4: makeTransform(0, railY, podDepth * 0.5) },
+    { geo: podRailSideGeo, mat4: makeTransform(-podWidth * 0.5, railY, 0) },
+    { geo: podRailSideGeo, mat4: makeTransform(podWidth * 0.5, railY, 0) },
+    { geo: axleGeo, mat4: makeTransform(-(podWidth * 0.5 + axleLen * 0.5), floorY + 0.2, 0, 0, 0, Math.PI / 2) },
+    { geo: axleGeo, mat4: makeTransform(podWidth * 0.5 + axleLen * 0.5, floorY + 0.2, 0, 0, 0, Math.PI / 2) },
+  ]);
+  const mergedGlassGeo = mergeParts([
+    { geo: podGlassFrontGeo, mat4: makeTransform(0, glassY, -podDepth * 0.5) },
+    { geo: podGlassFrontGeo, mat4: makeTransform(0, glassY, podDepth * 0.5) },
+    { geo: podGlassSideGeo, mat4: makeTransform(-podWidth * 0.5, glassY, 0) },
+    { geo: podGlassSideGeo, mat4: makeTransform(podWidth * 0.5, glassY, 0) },
+  ]);
+  const mergedCushionGeo = mergeParts([
+    { geo: benchSeatGeo, mat4: makeTransform(0, benchTopY - 0.08, benchZ) },
+    { geo: benchBackGeo, mat4: makeTransform(0, benchTopY + 0.27, benchZ + 0.3, 0.12, 0, 0) },
+  ]);
+
+  // Dispose temporary unmerged template geometries
+  podTubFrontBackGeo.dispose();
+  podTubSideGeo.dispose();
+  podGlassFrontGeo.dispose();
+  podGlassSideGeo.dispose();
+  podRailFrontGeo.dispose();
+  podRailSideGeo.dispose();
+  podCornerPostGeo.dispose();
+  podOuterRingGeo.dispose();
+  podCanopyBarGeo.dispose();
+  benchSeatGeo.dispose();
+  benchBackGeo.dispose();
+  axleGeo.dispose();
 
   const podCushionMat = new THREE.MeshStandardMaterial({
     color: '#e8c49a',
     roughness: 0.78,
   });
+
+  const saddleInst = new THREE.InstancedMesh(podSaddleGeo, silverSteelMat, CAPSULE_COUNT);
+  const podWhiteInst = new THREE.InstancedMesh(mergedWhiteSteelGeo, whiteSteelMat, CAPSULE_COUNT);
+  const podFloorInst = new THREE.InstancedMesh(podFloorGeo, capsuleFloorMat, CAPSULE_COUNT);
+  const podSilverInst = new THREE.InstancedMesh(mergedSilverGeo, silverSteelMat, CAPSULE_COUNT);
+  const podGlassInst = new THREE.InstancedMesh(mergedGlassGeo, capsuleGlassMat, CAPSULE_COUNT);
+  const podLampInst = new THREE.InstancedMesh(podLampGeo, capsuleInteriorLightMat, CAPSULE_COUNT);
+  const podBenchBaseInst = new THREE.InstancedMesh(benchBaseGeo, capsuleBenchMat, CAPSULE_COUNT);
+  const podCushionInst = new THREE.InstancedMesh(mergedCushionGeo, podCushionMat, CAPSULE_COUNT);
+  const podAllInsts = [
+    podWhiteInst,
+    podFloorInst,
+    podSilverInst,
+    podGlassInst,
+    podLampInst,
+    podBenchBaseInst,
+    podCushionInst,
+  ];
+  const podDetailInsts = [podSilverInst, podGlassInst, podBenchBaseInst, podCushionInst];
+  for (const inst of podAllInsts) {
+    inst.frustumCulled = false;
+  }
+  saddleInst.frustumCulled = false;
+  wheelGroup.add(saddleInst, ...podAllInsts);
+
+  const podMat4 = new THREE.Matrix4();
+  const podPos = new THREE.Vector3();
+  const podQuat = new THREE.Quaternion();
+  const podScale = new THREE.Vector3(1, 1, 1);
+  const podZAxis = new THREE.Vector3(0, 0, 1);
 
   for (let i = 0; i < CAPSULE_COUNT; i++) {
     // Start capsule 0 right at the bottom (-PI/2) so there's always a pod ready at the gate!
@@ -653,11 +771,12 @@ export function buildLondonEyeWheel(
     const sinA = Math.sin(baseAngle);
 
     // Compact white steel saddle clamp welding the circular pod ring directly onto the twin outer rims!
-    const saddle = new THREE.Mesh(podSaddleGeo, silverSteelMat);
-    saddle.position.set(cosA * (outerRimRadius + 0.12), sinA * (outerRimRadius + 0.12), 0);
-    saddle.rotation.z = baseAngle + Math.PI / 2;
-    wheelGroup.add(saddle);
+    podPos.set(cosA * (outerRimRadius + 0.12), sinA * (outerRimRadius + 0.12), 0);
+    podQuat.setFromAxisAngle(podZAxis, baseAngle + Math.PI / 2);
+    podMat4.compose(podPos, podQuat, podScale);
+    saddleInst.setMatrixAt(i, podMat4);
 
+    // Lightweight anchor group holding the 2 seat Object3Ds (visual meshes are instanced above!)
     const podGroup = new THREE.Group();
     podGroup.position.set(
       cosA * CAPSULE_ORBIT_RADIUS,
@@ -665,95 +784,6 @@ export function buildLondonEyeWheel(
       0
     );
     wheelGroup.add(podGroup);
-
-    // Twin circular London Eye outer mounting rings aligned with the front & back outer rims (symmetric at top, sides & bottom!)
-    for (const rz of [-rimDepth * 0.5, rimDepth * 0.5]) {
-      const outerMountRing = new THREE.Mesh(podOuterRingGeo, whiteSteelMat);
-      outerMountRing.position.z = rz;
-      podGroup.add(outerMountRing);
-    }
-
-    // Spacious warm timber floor deck
-    const floor = new THREE.Mesh(podFloorGeo, capsuleFloorMat);
-    floor.position.y = floorY;
-    podGroup.add(floor);
-
-    // Lower white composite gondola skirt / tub walls around all 4 edges
-    const skirtY = floorY + 0.24;
-    const frontSkirt = new THREE.Mesh(podTubFrontBackGeo, whiteSteelMat);
-    frontSkirt.position.set(0, skirtY, -podDepth * 0.5);
-    const backSkirt = new THREE.Mesh(podTubFrontBackGeo, whiteSteelMat);
-    backSkirt.position.set(0, skirtY, podDepth * 0.5);
-    const leftSkirt = new THREE.Mesh(podTubSideGeo, whiteSteelMat);
-    leftSkirt.position.set(-podWidth * 0.5, skirtY, 0);
-    const rightSkirt = new THREE.Mesh(podTubSideGeo, whiteSteelMat);
-    rightSkirt.position.set(podWidth * 0.5, skirtY, 0);
-    podGroup.add(frontSkirt, backSkirt, leftSkirt, rightSkirt);
-
-    // Open-air panoramic clear glass safety balustrades + sleek silver top handrail (completely open above waist height!)
-    const glassY = floorY + 0.74;
-    const railY = floorY + 1.03;
-    const frontGlass = new THREE.Mesh(podGlassFrontGeo, capsuleGlassMat);
-    frontGlass.position.set(0, glassY, -podDepth * 0.5);
-    const backGlass = new THREE.Mesh(podGlassFrontGeo, capsuleGlassMat);
-    backGlass.position.set(0, glassY, podDepth * 0.5);
-    const leftGlass = new THREE.Mesh(podGlassSideGeo, capsuleGlassMat);
-    leftGlass.position.set(-podWidth * 0.5, glassY, 0);
-    const rightGlass = new THREE.Mesh(podGlassSideGeo, capsuleGlassMat);
-    rightGlass.position.set(podWidth * 0.5, glassY, 0);
-    podGroup.add(frontGlass, backGlass, leftGlass, rightGlass);
-
-    const frontRail = new THREE.Mesh(podRailFrontGeo, silverSteelMat);
-    frontRail.position.set(0, railY, -podDepth * 0.5);
-    const backRail = new THREE.Mesh(podRailFrontGeo, silverSteelMat);
-    backRail.position.set(0, railY, podDepth * 0.5);
-    const leftRail = new THREE.Mesh(podRailSideGeo, silverSteelMat);
-    leftRail.position.set(-podWidth * 0.5, railY, 0);
-    const rightRail = new THREE.Mesh(podRailSideGeo, silverSteelMat);
-    rightRail.position.set(podWidth * 0.5, railY, 0);
-    podGroup.add(frontRail, backRail, leftRail, rightRail);
-
-    for (const sx of [-podWidth * 0.5, podWidth * 0.5]) {
-      for (const sz of [-podDepth * 0.5, podDepth * 0.5]) {
-        const post = new THREE.Mesh(podCornerPostGeo, whiteSteelMat);
-        post.position.set(sx, floorY + 0.53, sz);
-        podGroup.add(post);
-      }
-    }
-
-    // Horizontal side-axle pins connecting the pod's left/right sides cleanly into the twin circular outer rings
-    for (const side of [-1, 1]) {
-      const axle = createTubeBetween(
-        new THREE.Vector3(side * (podWidth * 0.5), floorY + 0.2, 0),
-        new THREE.Vector3(side * (POD_RING_RADIUS - 0.45), floorY + 0.2, 0),
-        0.06,
-        0.06,
-        silverSteelMat,
-        8
-      );
-      podGroup.add(axle);
-    }
-
-    // Sleek open overhead tie-bar & warm night cabin lamp tucked neatly inside the top of the circular rings
-    const canopyBar = new THREE.Mesh(podCanopyBarGeo, whiteSteelMat);
-    canopyBar.rotation.z = Math.PI / 2;
-    canopyBar.position.set(0, canopyY, 0);
-    podGroup.add(canopyBar);
-
-    const lamp = new THREE.Mesh(podLampGeo, capsuleInteriorLightMat);
-    lamp.position.set(0, canopyY - 0.14, 0);
-    podGroup.add(lamp);
-
-    // Wide forward-facing wooden bench with backrest along the rear (+Z) so rabbits sit facing straight forward (North, -Z)!
-    const benchZ = 0.42;
-    const benchBase = new THREE.Mesh(benchBaseGeo, capsuleBenchMat);
-    benchBase.position.set(0, floorY + 0.26, benchZ);
-    const benchSeat = new THREE.Mesh(benchSeatGeo, podCushionMat);
-    benchSeat.position.set(0, benchTopY - 0.08, benchZ);
-    const benchBack = new THREE.Mesh(benchBackGeo, podCushionMat);
-    benchBack.position.set(0, benchTopY + 0.27, benchZ + 0.3);
-    benchBack.rotation.x = 0.12;
-    podGroup.add(benchBase, benchSeat, benchBack);
 
     // 2 forward-facing seat anchors on the bench (facing North -Z toward the open panoramic front & village!)
     const seat0 = new THREE.Object3D();
@@ -773,6 +803,7 @@ export function buildLondonEyeWheel(
       seats: [seat0, seat1],
     });
   }
+  saddleInst.instanceMatrix.needsUpdate = true;
 
   // --- 6. Queue Path Markers & Velvet Stanchions (from West parking lot through Entrance Arch onto the boarding deck!) ---
   const plazaTopY = PLAZA_TOP_Y + 0.02;
@@ -857,11 +888,21 @@ export function buildLondonEyeWheel(
 
   const updateCapsuleUpright = () => {
     wheelGroup.rotation.z = wheelAngle;
+    podQuat.setFromAxisAngle(podZAxis, -wheelAngle);
     for (let i = 0; i < capsules.length; i++) {
-      capsules[i].group.rotation.z = -wheelAngle;
+      const cap = capsules[i];
+      cap.group.rotation.z = -wheelAngle;
+      podMat4.compose(cap.group.position, podQuat, podScale);
+      for (let j = 0; j < podAllInsts.length; j++) {
+        podAllInsts[j].setMatrixAt(i, podMat4);
+      }
+    }
+    for (let j = 0; j < podAllInsts.length; j++) {
+      podAllInsts[j].instanceMatrix.needsUpdate = true;
     }
   };
   updateCapsuleUpright();
+  freezeStaticMatrices(root);
 
   const getCapsuleWorldAngle = (capsuleIndex: number): number => {
     const cap = capsules[capsuleIndex];
@@ -935,6 +976,11 @@ export function buildLondonEyeWheel(
     },
     updateMatrixWorld: () => {
       root.updateMatrixWorld(true);
+    },
+    setDetailVisible: (visible: boolean) => {
+      for (let i = 0; i < podDetailInsts.length; i++) {
+        podDetailInsts[i].visible = visible;
+      }
     },
     update: (dt: number, elapsed: number, lampFactor: number) => {
       const modeSpeed =

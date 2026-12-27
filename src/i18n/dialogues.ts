@@ -1,49 +1,5 @@
 import type { Locale } from './translations';
-import {
-  BASE_OPENING_VARIANTS_ZH,
-  EXTRA_RABBIT_DIALOGUES_ZH,
-  type OpeningSeq,
-} from './dialogueExpansionsZh';
-import {
-  BASE_OPENING_VARIANTS_EN,
-  EXTRA_RABBIT_DIALOGUES_EN,
-} from './dialogueExpansionsEn';
-import {
-  BATCH1_DIALOGUES_EN,
-  BATCH1_DIALOGUES_ZH,
-} from './extraDialoguesBatch1';
-import {
-  BATCH2_DIALOGUES_EN,
-  BATCH2_DIALOGUES_ZH,
-} from './extraDialoguesBatch2';
-import {
-  BATCH3_DIALOGUES_EN,
-  BATCH3_DIALOGUES_ZH,
-} from './extraDialoguesBatch3';
-import {
-  BATCH4_DIALOGUES_EN,
-  BATCH4_DIALOGUES_ZH,
-} from './extraDialoguesBatch4';
-import {
-  BATCH5_DIALOGUES_EN,
-  BATCH5_DIALOGUES_ZH,
-} from './extraDialoguesBatch5';
-import {
-  BATCH6_DIALOGUES_EN,
-  BATCH6_DIALOGUES_ZH,
-} from './extraDialoguesBatch6';
-import {
-  BATCH7_DIALOGUES_EN,
-  BATCH7_DIALOGUES_ZH,
-} from './extraDialoguesBatch7';
-import {
-  BATCH8_DIALOGUES_EN,
-  BATCH8_DIALOGUES_ZH,
-} from './extraDialoguesBatch8';
-import {
-  BATCH9_DIALOGUES_EN,
-  BATCH9_DIALOGUES_ZH,
-} from './extraDialoguesBatch9';
+import type { OpeningSeq } from './dialogueExpansionsZh';
 
 export type DialogueSpeaker = 'npc' | 'player';
 
@@ -3301,33 +3257,44 @@ function applyDialogueExpansions(
   }
 }
 
-applyDialogueExpansions('zh-TW', BASE_OPENING_VARIANTS_ZH, EXTRA_RABBIT_DIALOGUES_ZH);
-applyDialogueExpansions('en', BASE_OPENING_VARIANTS_EN, EXTRA_RABBIT_DIALOGUES_EN);
-for (const batch of [
-  BATCH1_DIALOGUES_ZH,
-  BATCH2_DIALOGUES_ZH,
-  BATCH3_DIALOGUES_ZH,
-  BATCH4_DIALOGUES_ZH,
-  BATCH5_DIALOGUES_ZH,
-  BATCH6_DIALOGUES_ZH,
-  BATCH7_DIALOGUES_ZH,
-  BATCH8_DIALOGUES_ZH,
-  BATCH9_DIALOGUES_ZH,
-]) {
-  applyDialogueExpansions('zh-TW', {}, batch);
+let extraDialoguesLoaded = false;
+function loadExtraDialoguesAsync(): void {
+  if (extraDialoguesLoaded) return;
+  extraDialoguesLoaded = true;
+  void import('./extraDialoguesLoader').then((m) => {
+    applyDialogueExpansions('zh-TW', m.BASE_OPENING_VARIANTS_ZH, m.EXTRA_RABBIT_DIALOGUES_ZH);
+    applyDialogueExpansions('en', m.BASE_OPENING_VARIANTS_EN, m.EXTRA_RABBIT_DIALOGUES_EN);
+    for (const batch of [
+      m.BATCH1_DIALOGUES_ZH,
+      m.BATCH2_DIALOGUES_ZH,
+      m.BATCH3_DIALOGUES_ZH,
+      m.BATCH4_DIALOGUES_ZH,
+      m.BATCH5_DIALOGUES_ZH,
+      m.BATCH6_DIALOGUES_ZH,
+      m.BATCH7_DIALOGUES_ZH,
+      m.BATCH8_DIALOGUES_ZH,
+      m.BATCH9_DIALOGUES_ZH,
+    ]) {
+      applyDialogueExpansions('zh-TW', {}, batch);
+    }
+    for (const batch of [
+      m.BATCH1_DIALOGUES_EN,
+      m.BATCH2_DIALOGUES_EN,
+      m.BATCH3_DIALOGUES_EN,
+      m.BATCH4_DIALOGUES_EN,
+      m.BATCH5_DIALOGUES_EN,
+      m.BATCH6_DIALOGUES_EN,
+      m.BATCH7_DIALOGUES_EN,
+      m.BATCH8_DIALOGUES_EN,
+      m.BATCH9_DIALOGUES_EN,
+    ]) {
+      applyDialogueExpansions('en', {}, batch);
+    }
+  });
 }
-for (const batch of [
-  BATCH1_DIALOGUES_EN,
-  BATCH2_DIALOGUES_EN,
-  BATCH3_DIALOGUES_EN,
-  BATCH4_DIALOGUES_EN,
-  BATCH5_DIALOGUES_EN,
-  BATCH6_DIALOGUES_EN,
-  BATCH7_DIALOGUES_EN,
-  BATCH8_DIALOGUES_EN,
-  BATCH9_DIALOGUES_EN,
-]) {
-  applyDialogueExpansions('en', {}, batch);
+
+if (typeof window !== 'undefined') {
+  window.setTimeout(loadExtraDialoguesAsync, 120);
 }
 
 /**

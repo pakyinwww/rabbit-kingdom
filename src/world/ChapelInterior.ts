@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createFabricMaterial, IS_MOBILE } from '../config/performance';
+import { addIndoorShadowSpotLight, createFabricMaterial } from '../config/performance';
 import type { CircleCollider } from './CottageVillage';
 
 export interface ChapelInterior {
@@ -742,10 +742,15 @@ export function buildChapelInterior(): ChapelInterior {
   const roomAmbient = new THREE.HemisphereLight('#fffaf0', '#e4ccb0', 1.05);
   root.add(roomAmbient);
 
-  const altarLight = new THREE.PointLight('#ffe2a8', 2.8, 20, 1.3);
-  altarLight.position.set(0, 4.6, -2.8);
-  altarLight.castShadow = !IS_MOBILE;
-  root.add(altarLight);
+  const altarLight = addIndoorShadowSpotLight(
+    root,
+    '#ffe2a8',
+    2.8,
+    20,
+    1.3,
+    [0, 4.7, -2.8],
+    [0, 0, -2.8]
+  );
 
   const roseFillLight = new THREE.PointLight('#ffd4e6', 1.25, 14, 1.4);
   roseFillLight.position.set(0, 3.6, -5.2);

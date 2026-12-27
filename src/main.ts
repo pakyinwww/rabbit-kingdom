@@ -171,7 +171,11 @@ function init(): void {
 
   const outdoorBg = initialPreset.bgColor.clone();
   const indoorBg = new THREE.Color('#2d2536');
-  const outdoorFog = new THREE.Fog(initialPreset.fogColor.getHex(), 36, 98);
+  const outdoorFog = new THREE.Fog(
+    initialPreset.fogColor.getHex(),
+    initialQuality.fogNear,
+    initialQuality.fogFar
+  );
   scene.background = outdoorBg;
   scene.fog = outdoorFog;
   const skyAtmosphere = new SkyAtmosphere(scene, initialPreset);
@@ -234,24 +238,58 @@ function init(): void {
     skyAtmosphere.state.cloudEmissive,
     skyAtmosphere.state.cloudEmissiveIntensity
   );
-  const interior = buildCottageInterior();
-  scene.add(interior.root);
-  const chapelInterior = buildChapelInterior();
-  scene.add(chapelInterior.root);
-  const gymInterior = buildBoxingGymInterior();
-  scene.add(gymInterior.root);
-  const officeInterior = buildChiefOfficeInterior();
-  scene.add(officeInterior.root);
-  const lobby256Interior = buildApartment256LobbyInterior();
-  scene.add(lobby256Interior.root);
+  function createLazyInterior<T extends { root: THREE.Group }>(
+    build: () => T
+  ): { proxy: T; isBuilt: () => boolean; setVisibleIfBuilt: (v: boolean) => void } {
+    let instance: T | null = null;
+    const get = (): T => {
+      if (!instance) {
+        instance = build();
+        scene.add(instance.root);
+      }
+      return instance;
+    };
+    const proxy = new Proxy({} as T, {
+      get(_target, prop) {
+        const inst = get();
+        const val = Reflect.get(inst, prop, inst);
+        return typeof val === 'function' ? val.bind(inst) : val;
+      },
+      set(_target, prop, value) {
+        const inst = get();
+        return Reflect.set(inst, prop, value, inst);
+      },
+    });
+    return {
+      proxy,
+      isBuilt: () => instance !== null,
+      setVisibleIfBuilt: (v: boolean) => {
+        if (instance) instance.root.visible = v;
+      },
+    };
+  }
+
+  const interiorLazy = createLazyInterior(buildCottageInterior);
+  const interior = interiorLazy.proxy;
+  const chapelInteriorLazy = createLazyInterior(buildChapelInterior);
+  const chapelInterior = chapelInteriorLazy.proxy;
+  const gymInteriorLazy = createLazyInterior(buildBoxingGymInterior);
+  const gymInterior = gymInteriorLazy.proxy;
+  const officeInteriorLazy = createLazyInterior(buildChiefOfficeInterior);
+  const officeInterior = officeInteriorLazy.proxy;
+  const lobby256InteriorLazy = createLazyInterior(buildApartment256LobbyInterior);
+  const lobby256Interior = lobby256InteriorLazy.proxy;
   const rabbitHomeInteriors = createRabbitHomeInteriorManager();
   scene.add(rabbitHomeInteriors.root);
   const rabbits: RabbitActor[] = createRabbitFamily(scene);
   bindRabbitHomes(rabbits, village.rabbitHomes, 0);
+  const lastOccupiedHomes = new Map<string, boolean>();
+  const lastAtHomeFlags: boolean[] = rabbits.map(() => false);
   for (const spec of RABBIT_HOME_SPECS) {
     const anyInside = rabbits.some(
       (r) => r.homeRoutine === 'atHomeInside' && r.currentHomeTargetId === spec.homeId
     );
+    lastOccupiedHomes.set(spec.homeId, anyInside);
     village.setRabbitHomeOccupied(spec.homeId, anyInside);
   }
   const indoorOccupancy = new IndoorOccupancySystem(rabbits, village.cottageDoors, 0);
@@ -2466,7 +2504,9 @@ function init(): void {
     currentCottageIsBathroom = false;
     isSleeping = false;
     isRunningTreadmill = false;
-    interior.setTreadmillRunning(false);
+    if (interiorLazy.isBuilt()) {
+      interior.setTreadmillRunning(false);
+    }
     isSittingOnSofa = false;
     isUsingMacbook = false;
     isSittingInChiefChair = false;
@@ -2511,17 +2551,24 @@ function init(): void {
     bus.root.visible = false;
     rabbits.forEach((r, idx) => {
       r.doll.root.visible = idx === activeIndex;
+      r.doll.setLodState(true, true);
     });
     const isChapel = currentIndoorKind === 'chapel';
     const isGym = currentIndoorKind === 'gym';
     const isOffice = currentIndoorKind === 'office';
     const isLobby256 = currentIndoorKind === 'lobby256';
     const isRabbitHome = currentIndoorKind === 'rabbitHome';
-    interior.root.visible = !isChapel && !isGym && !isOffice && !isLobby256 && !isRabbitHome;
-    chapelInterior.root.visible = isChapel;
-    gymInterior.root.visible = isGym;
-    officeInterior.root.visible = isOffice;
-    lobby256Interior.root.visible = isLobby256;
+    const isCottage = !isChapel && !isGym && !isOffice && !isLobby256 && !isRabbitHome;
+    if (isCottage) interior.root.visible = true;
+    else interiorLazy.setVisibleIfBuilt(false);
+    if (isChapel) chapelInterior.root.visible = true;
+    else chapelInteriorLazy.setVisibleIfBuilt(false);
+    if (isGym) gymInterior.root.visible = true;
+    else gymInteriorLazy.setVisibleIfBuilt(false);
+    if (isOffice) officeInterior.root.visible = true;
+    else officeInteriorLazy.setVisibleIfBuilt(false);
+    if (isLobby256) lobby256Interior.root.visible = true;
+    else lobby256InteriorLazy.setVisibleIfBuilt(false);
     if (isRabbitHome && currentRabbitHomeId) {
       currentRabbitHomeRoom = rabbitHomeInteriors.showHome(currentRabbitHomeId);
     } else {
@@ -2790,6 +2837,7 @@ function init(): void {
     scene.fog = null;
     scene.background = indoorBg;
     sunLight.intensity = 0.25;
+    sunLight.castShadow = false;
     hemiLight.intensity = 0.35;
 
     const actor = rabbits[activeIndex];
@@ -2876,8 +2924,10 @@ function init(): void {
     nearTalkFounder = false;
     indoorOccupancy.onPlayerExitRoom(exitedRoom);
     seatedChatter.resetAll();
-    interior.setTvOn(false);
-    interior.setMacbookOpen(false, true);
+    if (interiorLazy.isBuilt()) {
+      interior.setTvOn(false);
+      interior.setMacbookOpen(false, true);
+    }
     isIndoors = false;
     currentIndoorKind = 'cottage';
     currentCottageHasBed = false;
@@ -2904,11 +2954,11 @@ function init(): void {
     nearGymDummyIndex = -1;
     nearIndoorExit = false;
 
-    interior.root.visible = false;
-    chapelInterior.root.visible = false;
-    gymInterior.root.visible = false;
-    officeInterior.root.visible = false;
-    lobby256Interior.root.visible = false;
+    interiorLazy.setVisibleIfBuilt(false);
+    chapelInteriorLazy.setVisibleIfBuilt(false);
+    gymInteriorLazy.setVisibleIfBuilt(false);
+    officeInteriorLazy.setVisibleIfBuilt(false);
+    lobby256InteriorLazy.setVisibleIfBuilt(false);
     village.root.visible = true;
     car.root.visible = true;
     bike.root.visible = true;
@@ -2919,6 +2969,7 @@ function init(): void {
     scene.fog = outdoorFog;
     scene.background = outdoorBg;
     sunLight.intensity = skyAtmosphere.state.sunLightIntensity;
+    sunLight.castShadow = getQualityConfig(qualityPreset).shadowsEnabled;
     hemiLight.intensity = skyAtmosphere.state.hemiIntensity;
     rimLight.intensity = skyAtmosphere.state.rimIntensity;
 
@@ -9129,7 +9180,9 @@ function init(): void {
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = cfg.shadowsEnabled;
     renderer.shadowMap.type = nextShadowType;
-    sunLight.castShadow = cfg.shadowsEnabled;
+    sunLight.castShadow = cfg.shadowsEnabled && !isIndoors;
+    outdoorFog.near = cfg.fogNear;
+    outdoorFog.far = cfg.fogFar;
     if (
       sunLight.shadow.mapSize.x !== cfg.shadowMapSize ||
       sunLight.shadow.mapSize.y !== cfg.shadowMapSize
@@ -9955,6 +10008,7 @@ function init(): void {
   // --- Main Loop ---
   const clock = new THREE.Clock();
   let lastAutoClockCheck = 0;
+  let lastLodUpdate = -1;
 
   function animate(): void {
     requestAnimationFrame(animate);
@@ -12968,15 +13022,22 @@ function init(): void {
       isIndoors && currentIndoorKind === 'rabbitHome' ? currentRabbitHomeId : null
     );
 
-    // Sync occupied porch badges & rabbit switcher home pills
+    // Sync occupied porch badges & rabbit switcher home pills (dirty-checked to avoid per-frame DOM churn)
     for (const spec of RABBIT_HOME_SPECS) {
       const anyInside = rabbits.some(
         (r) => r.homeRoutine === 'atHomeInside' && r.currentHomeTargetId === spec.homeId
       );
-      village.setRabbitHomeOccupied(spec.homeId, anyInside);
+      if (lastOccupiedHomes.get(spec.homeId) !== anyInside) {
+        lastOccupiedHomes.set(spec.homeId, anyInside);
+        village.setRabbitHomeOccupied(spec.homeId, anyInside);
+      }
     }
     for (let i = 0; i < rabbits.length; i++) {
-      pillButtons[i]?.classList.toggle('at-home', isRabbitAtHome(rabbits[i]));
+      const atHome = isRabbitAtHome(rabbits[i]);
+      if (lastAtHomeFlags[i] !== atHome) {
+        lastAtHomeFlags[i] = atHome;
+        pillButtons[i]?.classList.toggle('at-home', atHome);
+      }
     }
 
     if (dojoRaidEvent.isActive()) {
@@ -13753,6 +13814,34 @@ function init(): void {
         camera.updateProjectionMatrix();
       }
       followCamera.update(cameraTargetPos, dt);
+    }
+
+    // Periodic distance-based LOD & fog culling (~5 Hz) using camera.position
+    if (elapsed - lastLodUpdate >= 0.18) {
+      lastLodUpdate = elapsed;
+      const lodCfg = getQualityConfig(qualityPreset);
+      village.updateLod(camera.position, lodCfg.detailCullDistance, lodCfg.objectCullDistance);
+      const detailSq = lodCfg.detailCullDistance * lodCfg.detailCullDistance;
+      const shadowDist = Math.min(lodCfg.detailCullDistance, 42);
+      const shadowSq = shadowDist * shadowDist;
+      const cullSq = lodCfg.objectCullDistance * lodCfg.objectCullDistance;
+      for (let i = 0; i < rabbits.length; i++) {
+        const actor = rabbits[i];
+        if (i === activeIndex) {
+          actor.doll.setLodState(true, true);
+          continue;
+        }
+        if (actor.indoorRoom !== null) continue;
+        const pos = actor.doll.root.position;
+        const dx = pos.x - camera.position.x;
+        const dz = pos.z - camera.position.z;
+        const dSq = dx * dx + dz * dz;
+        const inFogRange = dSq <= cullSq;
+        actor.doll.root.visible = inFogRange;
+        if (inFogRange) {
+          actor.doll.setLodState(dSq <= detailSq, dSq <= shadowSq);
+        }
+      }
     }
 
     renderer.render(scene, camera);

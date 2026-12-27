@@ -1,13 +1,3 @@
-import { BATCH1_LINES_EN, BATCH1_LINES_ZH } from './extraDialoguesBatch1';
-import { BATCH2_LINES_EN, BATCH2_LINES_ZH } from './extraDialoguesBatch2';
-import { BATCH3_LINES_EN, BATCH3_LINES_ZH } from './extraDialoguesBatch3';
-import { BATCH4_LINES_EN, BATCH4_LINES_ZH } from './extraDialoguesBatch4';
-import { BATCH5_LINES_EN, BATCH5_LINES_ZH } from './extraDialoguesBatch5';
-import { BATCH6_LINES_EN, BATCH6_LINES_ZH } from './extraDialoguesBatch6';
-import { BATCH7_LINES_EN, BATCH7_LINES_ZH } from './extraDialoguesBatch7';
-import { BATCH8_LINES_EN, BATCH8_LINES_ZH } from './extraDialoguesBatch8';
-import { BATCH9_LINES_EN, BATCH9_LINES_ZH } from './extraDialoguesBatch9';
-
 export type Locale = 'zh-TW' | 'en';
 
 export type BbqFoodId = 'marshmallow' | 'sausage' | 'corn' | 'carrot' | 'sweetPotato' | 'fish';
@@ -5372,31 +5362,42 @@ function applyExtraRabbitLines(locale: Locale, batch: Record<string, string[]>):
   }
 }
 
-for (const batch of [
-  BATCH1_LINES_ZH,
-  BATCH2_LINES_ZH,
-  BATCH3_LINES_ZH,
-  BATCH4_LINES_ZH,
-  BATCH5_LINES_ZH,
-  BATCH6_LINES_ZH,
-  BATCH7_LINES_ZH,
-  BATCH8_LINES_ZH,
-  BATCH9_LINES_ZH,
-]) {
-  applyExtraRabbitLines('zh-TW', batch);
+let extraLinesLoaded = false;
+function loadExtraRabbitLinesAsync(): void {
+  if (extraLinesLoaded) return;
+  extraLinesLoaded = true;
+  void import('./extraDialoguesLoader').then((m) => {
+    for (const batch of [
+      m.BATCH1_LINES_ZH,
+      m.BATCH2_LINES_ZH,
+      m.BATCH3_LINES_ZH,
+      m.BATCH4_LINES_ZH,
+      m.BATCH5_LINES_ZH,
+      m.BATCH6_LINES_ZH,
+      m.BATCH7_LINES_ZH,
+      m.BATCH8_LINES_ZH,
+      m.BATCH9_LINES_ZH,
+    ]) {
+      applyExtraRabbitLines('zh-TW', batch);
+    }
+    for (const batch of [
+      m.BATCH1_LINES_EN,
+      m.BATCH2_LINES_EN,
+      m.BATCH3_LINES_EN,
+      m.BATCH4_LINES_EN,
+      m.BATCH5_LINES_EN,
+      m.BATCH6_LINES_EN,
+      m.BATCH7_LINES_EN,
+      m.BATCH8_LINES_EN,
+      m.BATCH9_LINES_EN,
+    ]) {
+      applyExtraRabbitLines('en', batch);
+    }
+  });
 }
-for (const batch of [
-  BATCH1_LINES_EN,
-  BATCH2_LINES_EN,
-  BATCH3_LINES_EN,
-  BATCH4_LINES_EN,
-  BATCH5_LINES_EN,
-  BATCH6_LINES_EN,
-  BATCH7_LINES_EN,
-  BATCH8_LINES_EN,
-  BATCH9_LINES_EN,
-]) {
-  applyExtraRabbitLines('en', batch);
+
+if (typeof window !== 'undefined') {
+  window.setTimeout(loadExtraRabbitLinesAsync, 120);
 }
 
 const STORAGE_KEY = 'rabbit-kingdom-locale';

@@ -18,6 +18,10 @@ export interface QualityConfig {
   shadowMapSize: number;
   softShadows: boolean;
   maxLampLights: number;
+  fogNear: number;
+  fogFar: number;
+  detailCullDistance: number;
+  objectCullDistance: number;
 }
 
 export function getDefaultQualityPreset(): QualityPreset {
@@ -44,6 +48,10 @@ export function getQualityConfig(preset: QualityPreset): QualityConfig {
       shadowMapSize: 512,
       softShadows: false,
       maxLampLights: 0,
+      fogNear: 28,
+      fogFar: 74,
+      detailCullDistance: 30,
+      objectCullDistance: 78,
     };
   }
   if (preset === 'medium') {
@@ -53,6 +61,10 @@ export function getQualityConfig(preset: QualityPreset): QualityConfig {
       shadowMapSize: IS_MOBILE ? 768 : 1024,
       softShadows: false,
       maxLampLights: 2,
+      fogNear: 34,
+      fogFar: 90,
+      detailCullDistance: 42,
+      objectCullDistance: 94,
     };
   }
   return {
@@ -61,6 +73,10 @@ export function getQualityConfig(preset: QualityPreset): QualityConfig {
     shadowMapSize: IS_MOBILE ? 1024 : 2048,
     softShadows: true,
     maxLampLights: 4,
+    fogNear: 36,
+    fogFar: 98,
+    detailCullDistance: 56,
+    objectCullDistance: 104,
   };
 }
 
@@ -90,4 +106,61 @@ export function createFabricMaterial(
     ...standardParams
   } = params;
   return new THREE.MeshStandardMaterial(standardParams);
+}
+
+/**
+ * Creates a single-pass downward SpotLight for indoor rooms instead of a shadow-casting
+ * PointLight (which renders 6 CubeMap shadow passes per frame).
+ */
+export function addIndoorShadowSpotLight(
+  parent: THREE.Object3D,
+  color: THREE.ColorRepresentation,
+  intensity: number,
+  distance: number,
+  decay: number,
+  position: [number, number, number],
+  targetPosition?: [number, number, number]
+): THREE.SpotLight {
+  const light = new THREE.SpotLight(
+    color,
+    intensity * 1.15,
+    distance,
+    Math.PI * 0.46,
+    0.72,
+    decay
+  );
+  light.position.set(position[0], position[1], position[2]);
+  light.target.position.set(
+    targetPosition ? targetPosition[0] : position[0],
+    targetPosition ? targetPosition[1] : 0,
+    targetPosition ? targetPosition[2] : position[2]
+  );
+  light.castShadow = !IS_MOBILE;
+  if (light.castShadow) {
+    light.shadow.mapSize.set(512, 512);
+    light.shadow.bias = -0.0008;
+    light.shadow.normalBias = 0.02;
+    light.shadow.camera.near = 0.5;
+    light.shadow.camera.far = Math.max(8, distance);
+  }
+  parent.add(light);
+  parent.add(light.target);
+  return light;
+}
+
+/**
+ * Freezes world/local matrix updates on a static Object3D subtree after computing its
+ * current transform once, avoiding thousands of redundant per-frame matrix multiplications.
+ * Objects with `userData.dynamicMatrix = true` are skipped (along with their descendants).
+ */
+export function freezeStaticMatrices(root: THREE.Object3D): void {
+  root.updateMatrixWorld(true);
+  const walk = (obj: THREE.Object3D): void => {
+    if (obj.userData.dynamicMatrix) return;
+    obj.matrixAutoUpdate = false;
+    for (let i = 0; i < obj.children.length; i++) {
+      walk(obj.children[i]);
+    }
+  };
+  walk(root);
 }

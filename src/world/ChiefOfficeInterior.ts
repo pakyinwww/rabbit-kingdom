@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { createFabricMaterial, IS_MOBILE } from '../config/performance';
+import { addIndoorShadowSpotLight, createFabricMaterial } from '../config/performance';
 import type { CircleCollider } from './CottageVillage';
-import foundersPhotoUrl from '../assets/founders-couple-autumn.png';
+import foundersPhotoUrl from '../assets/founders-couple-autumn.jpg';
 
 export interface ChiefOfficeInterior {
   root: THREE.Group;
@@ -823,10 +823,7 @@ export function buildChiefOfficeInterior(): ChiefOfficeInterior {
   const roomAmbient = new THREE.HemisphereLight('#fff8eb', '#c8a67c', 0.98);
   root.add(roomAmbient);
 
-  const ceilingLight = new THREE.PointLight('#ffe4b3', 2.4, 16, 1.35);
-  ceilingLight.position.set(0, 4.0, 0.2);
-  ceilingLight.castShadow = !IS_MOBILE;
-  root.add(ceilingLight);
+  addIndoorShadowSpotLight(root, '#ffe4b3', 2.4, 16, 1.35, [0, 4.0, 0.2], [0, 0, 0.2]);
 
   const portraitLight = new THREE.PointLight('#ffe8b8', 1.65, 7.5, 1.5);
   portraitLight.position.set(0, 3.65, -roomD / 2 + 1.15);
