@@ -24,6 +24,8 @@ export type BalloonFireworkPhase =
   | 'launching'
   | 'celebrating';
 
+export type ShapedFireworkPattern = 'bunny' | 'money' | 'zzz';
+
 export interface BalloonFireworkUpdateContext {
   isNight: boolean;
   playerOnBalloon: boolean;
@@ -164,6 +166,7 @@ export class BalloonFireworkEvent {
   private playerCloudTimer = 0;
   private justFinished = false;
   private iLoveUBurstPending = false;
+  private shapedBurstPending: ShapedFireworkPattern | null = null;
 
   // Pass tracking so it fires once per town-center pass, then re-arms after leaving or re-boarding
   private triggeredThisPass = false;
@@ -490,6 +493,14 @@ export class BalloonFireworkEvent {
     if (!this.iLoveUBurstPending) return false;
     this.iLoveUBurstPending = false;
     return true;
+  }
+
+  /** Returns the shape once on the frame a bunny / $ / Zzz firework bursts in the sky. */
+  public consumeShapedBurst(): ShapedFireworkPattern | null {
+    if (!this.shapedBurstPending) return null;
+    const shape = this.shapedBurstPending;
+    this.shapedBurstPending = null;
+    return shape;
   }
 
   public cancel(actor?: RabbitActor): void {
@@ -1088,6 +1099,7 @@ export class BalloonFireworkEvent {
         spawnGlyphSpark(ux, uy, i % 2 === 0 ? 0xffffff : 0xffe66d);
       }
     } else if (pattern === 'bunny' || pattern === 'money' || pattern === 'zzz') {
+      this.shapedBurstPending = pattern;
       // Custom shaped fireworks facing the player's hot air balloon: 兔兔型, 錢符號 ($), Zzz!
       const toBx = this.lastBalloonPos.x - pos.x;
       const toBz = this.lastBalloonPos.z - pos.z;

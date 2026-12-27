@@ -652,6 +652,73 @@ export class BalloonCoupleManager {
   }
 
   /**
+   * Called on the frame a special shaped firework (bunny / $ / Zzz) bursts in the night sky!
+   * 梁敏嬋 reacts with playful random lines matching the firework shape.
+   */
+  public reactToShapedFirework(shape: 'bunny' | 'money' | 'zzz'): void {
+    if (!this.leung.root.visible) return;
+    this.clearPendingReply();
+    this.scoldAnimTimer = 0;
+    if (this.phase === 'riding') {
+      this.rideSawFireworks = true;
+    }
+    this.fireworkRomanceTimer = 4.2;
+    this.fireworkSweetCooldown = Math.max(this.fireworkSweetCooldown, 4.5);
+    this.rideChatterTimer = Math.max(this.rideChatterTimer, 5.2);
+
+    const isEn = getLocale() === 'en';
+    let lines: string[];
+    if (shape === 'money') {
+      lines = isEn
+        ? [
+            'So cheesy and tacky, yet I love it—love you to bits! 🤑💖💰',
+            'A giant $ firework?! Totally tacky, totally my vibe, love you! 😆💰❤️',
+            'Hahaha so flashy and extra—and I secretly adore it! 🤑✨',
+            'Dollar signs in the sky?! Super cheesy, yet I love it! 💸🥰',
+          ]
+        : [
+            '好屎燴但我鐘意，愛死你！🤑💖💰',
+            '放個 $ 字煙花咁屎燴，不過我好鐘意，愛死你啦！😆💰❤️',
+            '哈哈哈好土豪好屎燴呀！但我真係好鐘意，愛死你！🤑✨',
+            '滿天都係 $ 符號～ 雖然好屎燴，但我受落，愛死你！💸🥰',
+            '咁俗氣咁屎燴嘅 $ 煙花… 偏偏最啱我心水，愛死你！💰💕',
+          ];
+    } else if (shape === 'zzz') {
+      lines = isEn
+        ? [
+            'Sleepy Bunny helped make the fireworks—that Zzz is definitely his doing! 😴🎆',
+            'A Zzz in the sky?! Sleepy Bunny had a paw in these fireworks for sure! 😂💤',
+            'Who puts Zzz in a firework show?! Definitely Sleepy Bunny’s handiwork! 😴✨',
+            'Even the fireworks look sleepy—100% Sleepy Bunny’s mischief! 🤣💤',
+          ]
+        : [
+            '訓覺兔有份整煙花，實係佢嘅好事！😴🎆',
+            '天空出現 Zzz？！訓覺兔有份整煙花，實係佢嘅好事啦！😂💤',
+            '邊個連放煙花都要放 Zzz 呀～ 一定係訓覺兔嘅傑作！😴✨',
+            '睇個 Zzz 字就知，訓覺兔肯定有份整煙花，實係佢搞鬼！🤣💤',
+            '連煙花都恰眼瞓出 Zzz～ 訓覺兔有份整，實走唔甩係佢嘅好事！😴🎆',
+          ];
+    } else {
+      lines = isEn
+        ? [
+            'Whoa! A bunny-shaped firework—it’s SO cute!! 🐰✨💖',
+            'Quick, look! A giant glowing bunny in the sky—adorable! 🐰🎆🥰',
+            'That bunny firework is way too cute! Peak Rabbit Kingdom magic! 🐰💕✨',
+            'Aww, look at those little glowing bunny ears in the night sky! 🐰🌟',
+          ]
+        : [
+            '嘩！係兔兔型煙花呀，好得意呀！！🐰✨💖',
+            '快啲睇！天空開咗隻大兔兔呀，得意到犯規！🐰🎆🥰',
+            '兔兔煙花好萌呀！成個兔仔王國最靚係呢下！🐰💕✨',
+            '哇～ 兩隻長長兔耳仔嘅煙花，好可愛好想要！🐰🌟',
+            '兔兔型煙花呀！柏然你快啲睇，得意死我啦！🐰💖🎆',
+          ];
+    }
+
+    this.leung.dialogueCloud.showTemporaryLine(pickRandom(lines), 4.0);
+  }
+
+  /**
    * Returns 梁敏嬋's world position whenever she is visible standing on the ground,
    * so the player can approach her and show the "讚佢靚" compliment option.
    */

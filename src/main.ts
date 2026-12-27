@@ -16029,6 +16029,10 @@ function init(): void {
     if (balloonFireworks.consumeILoveUBurst()) {
       balloonCouple.reactToILoveUFirework();
     }
+    const shapedFireworkBurst = balloonFireworks.consumeShapedBurst();
+    if (shapedFireworkBurst) {
+      balloonCouple.reactToShapedFirework(shapedFireworkBurst);
+    }
     balloonCouple.resolvePlayerCollision(activePos, 0.45);
 
     // When 梁敏嬋 is shopping for clothes (morning solo or night with 王柏然), invite & prompt advisor bunnies to compliment her!
