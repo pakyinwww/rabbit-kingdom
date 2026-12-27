@@ -5,6 +5,8 @@ import {
   getItemDescription,
   getItemName,
   type ItemDefinition,
+  type OutfitCultureRegion,
+  type OutfitGender,
 } from '../data/items';
 import { getLocale, t } from '../i18n/translations';
 import type { InventorySystem } from '../systems/InventorySystem';
@@ -26,6 +28,20 @@ export interface ClothingShopModalCallbacks {
 
 const BOUTIQUE_SET = new Set(BOUTIQUE_OUTFIT_IDS);
 
+type ShopRegionFilter = 'all' | 'world' | OutfitCultureRegion | 'village';
+type ShopGenderFilter = 'all' | OutfitGender;
+
+const REGION_ORDER: OutfitCultureRegion[] = [
+  'india',
+  'china',
+  'japan',
+  'africa',
+  'europe',
+  'western',
+  'middleEast',
+  'otherWorld',
+];
+
 /**
  * Boutique Clothing Stall modal allowing the active rabbit to buy and try on outfits
  * whenever a rotating shopkeeper rabbit (Chloe, Maple, or Velvet) is staffing the stall.
@@ -45,6 +61,8 @@ export class ClothingShopModal {
   private open = false;
   private toastMessage: string | null = null;
   private toastTimeout: number | null = null;
+  private activeRegion: ShopRegionFilter = 'all';
+  private activeGender: ShopGenderFilter = 'all';
 
   constructor(inventory: InventorySystem, callbacks: ClothingShopModalCallbacks) {
     this.inventory = inventory;
@@ -135,13 +153,31 @@ export class ClothingShopModal {
       (item) => item.category === 'equipment' && item.slot === 'outfit'
     );
 
+    const filtered = allOutfits.filter((item) => {
+      if (this.activeRegion === 'world' && !item.cultureRegion) return false;
+      if (this.activeRegion === 'village' && item.cultureRegion) return false;
+      if (
+        this.activeRegion !== 'all' &&
+        this.activeRegion !== 'world' &&
+        this.activeRegion !== 'village' &&
+        item.cultureRegion !== this.activeRegion
+      ) {
+        return false;
+      }
+      if (this.activeGender !== 'all' && item.outfitGender !== this.activeGender) {
+        return false;
+      }
+      return true;
+    });
+
     const priority = (item: ItemDefinition): number => {
       if (featured.has(item.id)) return 0;
-      if (BOUTIQUE_SET.has(item.id)) return 1;
-      return 2;
+      if (item.cultureRegion) return 1;
+      if (BOUTIQUE_SET.has(item.id)) return 2;
+      return 3;
     };
 
-    return allOutfits.sort((a, b) => {
+    return filtered.sort((a, b) => {
       const pa = priority(a);
       const pb = priority(b);
       if (pa !== pb) return pa - pb;
@@ -170,6 +206,60 @@ export class ClothingShopModal {
 
     const outfits = this.getSortedOutfits(ctx.sellerId);
     this.bodyEl.innerHTML = '';
+
+    // Filter bar: region chips + men/women toggle
+    const filterWrap = document.createElement('div');
+    filterWrap.className = 'clothing-shop-filters';
+
+    const regionRow = document.createElement('div');
+    regionRow.className = 'clothing-shop-filter-row';
+    const regionTabs: Array<{ id: ShopRegionFilter; label: string }> = [
+      { id: 'all', label: tr.filterAll },
+      { id: 'world', label: tr.filterWorld },
+      ...REGION_ORDER.map((reg) => ({ id: reg as ShopRegionFilter, label: tr.regionLabels[reg] })),
+      { id: 'village', label: tr.filterVillage },
+    ];
+    for (const tab of regionTabs) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'clothing-shop-filter-chip';
+      if (this.activeRegion === tab.id) btn.classList.add('active');
+      btn.textContent = tab.label;
+      btn.addEventListener('click', () => {
+        this.activeRegion = tab.id;
+        if (tab.id === 'village') {
+          this.activeGender = 'all';
+        }
+        this.render();
+      });
+      regionRow.appendChild(btn);
+    }
+
+    const genderRow = document.createElement('div');
+    genderRow.className = 'clothing-shop-filter-row gender';
+    const genderTabs: Array<{ id: ShopGenderFilter; label: string }> = [
+      { id: 'all', label: tr.filterGenderAll },
+      { id: 'men', label: tr.filterGenderMen },
+      { id: 'women', label: tr.filterGenderWomen },
+    ];
+    for (const gTab of genderTabs) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'clothing-shop-filter-chip gender-chip';
+      if (this.activeGender === gTab.id) btn.classList.add('active');
+      btn.textContent = gTab.label;
+      btn.addEventListener('click', () => {
+        this.activeGender = gTab.id;
+        if (gTab.id !== 'all' && this.activeRegion === 'village') {
+          this.activeRegion = 'world';
+        }
+        this.render();
+      });
+      genderRow.appendChild(btn);
+    }
+
+    filterWrap.append(regionRow, genderRow);
+    this.bodyEl.appendChild(filterWrap);
 
     const list = document.createElement('div');
     list.className = 'clothing-shop-list';
@@ -221,12 +311,25 @@ export class ClothingShopModal {
         titleRow.appendChild(swatches);
       }
 
+      if (def.cultureRegion) {
+        const cultureBadge = document.createElement('span');
+        cultureBadge.className = 'clothing-shop-badge culture';
+        const genderLabel =
+          def.outfitGender === 'men'
+            ? ` · ${tr.genderMenTag}`
+            : def.outfitGender === 'women'
+            ? ` · ${tr.genderWomenTag}`
+            : '';
+        cultureBadge.textContent = `${tr.regionLabels[def.cultureRegion]}${genderLabel}`;
+        titleRow.appendChild(cultureBadge);
+      }
+
       if (isFeatured) {
         const badge = document.createElement('span');
         badge.className = 'clothing-shop-badge featured';
         badge.textContent = tr.featuredBadge;
         titleRow.appendChild(badge);
-      } else if (isExclusive) {
+      } else if (isExclusive && !def.cultureRegion) {
         const badge = document.createElement('span');
         badge.className = 'clothing-shop-badge exclusive';
         badge.textContent = tr.exclusiveBadge;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createFabricMaterial } from '../config/performance';
-import { getItemDef, type OutfitSpec } from '../data/items';
+import { getItemDef, type OutfitSpec, type OutfitStyle } from '../data/items';
 import type { BbqFoodId } from '../i18n/translations';
 import { getHomeBedBlanketStyle, RABBIT_HOME_SPEC_BY_ID } from '../world/rabbitHomesData';
 import {
@@ -27,20 +27,7 @@ export interface RabbitDollConfig {
   shirtPattern: ShirtPattern;
   bowColor: string;
   shortsColor: string;
-  outfitStyle?:
-    | 'blouse'
-    | 'coat'
-    | 'vest'
-    | 'tunic'
-    | 'pinafore'
-    | 'dress'
-    | 'sleevelessDress'
-    | 'hoodie'
-    | 'knitHoodie'
-    | 'bride'
-    | 'suit'
-    | 'santa'
-    | 'ribbon';
+  outfitStyle?: OutfitStyle;
   underShirtColor?: string;
   vestColor?: string;
   skirtColor?: string;
@@ -1535,9 +1522,79 @@ export class RabbitDoll {
     const isSuit = spec.outfitStyle === 'suit';
     const isRibbon = spec.outfitStyle === 'ribbon';
     const isSanta = spec.outfitStyle === 'santa';
+    const isHanfuMen = spec.outfitStyle === 'hanfuMen';
+    const isHanfuWomen = spec.outfitStyle === 'hanfuWomen';
+    const isKimonoMen = spec.outfitStyle === 'kimonoMen';
+    const isKimonoWomen = spec.outfitStyle === 'kimonoWomen';
+    const isIndianMen = spec.outfitStyle === 'indianMen';
+    const isIndianWomen = spec.outfitStyle === 'indianWomen';
+    const isAfricanMen = spec.outfitStyle === 'africanMen';
+    const isAfricanWomen = spec.outfitStyle === 'africanWomen';
+    const isRoyalMen = spec.outfitStyle === 'royalMen';
+    const isRoyalWomen = spec.outfitStyle === 'royalWomen';
+    const isCowboyMen = spec.outfitStyle === 'cowboyMen';
+    const isCowboyWomen = spec.outfitStyle === 'cowboyWomen';
+    const isMiddleEastMen = spec.outfitStyle === 'middleEastMen';
+    const isMiddleEastWomen = spec.outfitStyle === 'middleEastWomen';
+    const isHanbokMen = spec.outfitStyle === 'hanbokMen';
+    const isHanbokWomen = spec.outfitStyle === 'hanbokWomen';
+    const isKiltMen = spec.outfitStyle === 'kiltMen';
+    const isFlamencoWomen = spec.outfitStyle === 'flamencoWomen';
+    const isEthnicStyle =
+      isHanfuMen ||
+      isHanfuWomen ||
+      isKimonoMen ||
+      isKimonoWomen ||
+      isIndianMen ||
+      isIndianWomen ||
+      isAfricanMen ||
+      isAfricanWomen ||
+      isRoyalMen ||
+      isRoyalWomen ||
+      isCowboyMen ||
+      isCowboyWomen ||
+      isMiddleEastMen ||
+      isMiddleEastWomen ||
+      isHanbokMen ||
+      isHanbokWomen ||
+      isKiltMen ||
+      isFlamencoWomen;
+    const isWideSleeve = isHanfuMen || isHanfuWomen || isKimonoMen || isKimonoWomen;
+    const isPuffSleeve = isRoyalWomen || isFlamencoWomen;
     const sleeveless = isVest || isTunic || isBride || isRibbon || isSanta || isSleevelessDress;
-    const longSleeves = isHoodie || isKnitHoodie || isSuit || Boolean(spec.furCollarColor);
-    const noShorts = isVest || isDress || isHoodie || isBride || isRibbon;
+    const longSleeves =
+      isHoodie ||
+      isKnitHoodie ||
+      isSuit ||
+      Boolean(spec.furCollarColor) ||
+      isIndianMen ||
+      isAfricanMen ||
+      isRoyalMen ||
+      isCowboyMen ||
+      isCowboyWomen ||
+      isMiddleEastMen ||
+      isMiddleEastWomen ||
+      isHanbokMen ||
+      isHanbokWomen ||
+      isKiltMen;
+    const isRobeOrLongSkirt =
+      isHanfuMen ||
+      isHanfuWomen ||
+      isKimonoMen ||
+      isKimonoWomen ||
+      isIndianMen ||
+      isIndianWomen ||
+      isAfricanMen ||
+      isAfricanWomen ||
+      isRoyalWomen ||
+      isCowboyWomen ||
+      isMiddleEastMen ||
+      isMiddleEastWomen ||
+      isHanbokMen ||
+      isHanbokWomen ||
+      isKiltMen ||
+      isFlamencoWomen;
+    const noShorts = isVest || isDress || isHoodie || isBride || isRibbon || isRobeOrLongSkirt;
 
     // Show bare plush torso when wearing a neck-ribbon-only outfit; hide underneath full clothes to prevent z-fighting
     this.bareTorsoGroup.visible = isRibbon;
@@ -1653,18 +1710,76 @@ export class RabbitDoll {
           underSleeve.castShadow = true;
           armSlot.add(underSleeve);
         }
+      } else if (isWideSleeve) {
+        // Flowing wide sleeves for Chinese Hanfu & Japanese Kimono / Furisode
+        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.122, 14, 12), shirtMaterial);
+        shoulder.position.set(side * 0.025, -0.03, 0);
+        shoulder.castShadow = true;
+        const flareBottom = isKimonoWomen || isHanfuWomen ? 0.185 : 0.155;
+        const sleeveLen = isKimonoWomen ? 0.48 : 0.42;
+        const wideSleeve = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.105, flareBottom, sleeveLen, 14),
+          shirtMaterial
+        );
+        wideSleeve.position.set(side * 0.055, -sleeveLen * 0.52, 0);
+        wideSleeve.rotation.z = side * 0.16;
+        wideSleeve.scale.set(1.0, 1.0, 0.72);
+        wideSleeve.castShadow = true;
+        armSlot.add(shoulder, wideSleeve);
+        if (spec.trimColor) {
+          const cuffTrimMat = new THREE.MeshStandardMaterial({
+            color: spec.trimColor,
+            roughness: 0.45,
+            metalness: 0.22,
+          });
+          const cuffTrim = new THREE.Mesh(
+            new THREE.TorusGeometry(flareBottom * 0.92, 0.016, 8, 18),
+            cuffTrimMat
+          );
+          cuffTrim.rotation.x = Math.PI / 2;
+          cuffTrim.position.set(side * 0.082, -sleeveLen * 0.96, 0);
+          cuffTrim.scale.set(1.0, 0.72, 1.0);
+          armSlot.add(cuffTrim);
+        }
+      } else if (isPuffSleeve) {
+        // Voluminous royal court puff sleeves / flamenco ruffled sleeves
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.148, 16, 14), shirtMaterial);
+        puff.position.set(side * 0.04, -0.05, 0);
+        puff.scale.set(1.06, 0.96, 1.0);
+        puff.castShadow = true;
+        armSlot.add(puff);
+        if (spec.trimColor) {
+          const trimMat = new THREE.MeshStandardMaterial({ color: spec.trimColor, roughness: 0.6 });
+          const ruffleBand = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.022, 8, 16), trimMat);
+          ruffleBand.rotation.x = Math.PI / 2;
+          ruffleBand.position.set(side * 0.045, -0.15, 0);
+          armSlot.add(ruffleBand);
+        }
       } else if (longSleeves) {
-        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.116, 14, 12), shirtMaterial);
+        const sleeveMat =
+          isKiltMen || isRoyalMen || isMiddleEastMen ? shirtMaterial : shirtMaterial;
+        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.116, 14, 12), sleeveMat);
         shoulder.position.set(side * 0.025, -0.03, 0);
         shoulder.castShadow = true;
         const longSleeve = new THREE.Mesh(
           new THREE.CylinderGeometry(0.098, 0.096, 0.42, 14),
-          shirtMaterial
+          sleeveMat
         );
         longSleeve.position.set(side * 0.048, -0.23, 0);
         longSleeve.rotation.z = side * 0.14;
         longSleeve.castShadow = true;
         armSlot.add(shoulder, longSleeve);
+        if ((isRoyalMen || isIndianMen || isMiddleEastMen) && spec.trimColor) {
+          const goldCuffMat = new THREE.MeshStandardMaterial({
+            color: spec.trimColor,
+            roughness: 0.38,
+            metalness: 0.42,
+          });
+          const cuffRing = new THREE.Mesh(new THREE.TorusGeometry(0.096, 0.016, 8, 16), goldCuffMat);
+          cuffRing.rotation.x = Math.PI / 2;
+          cuffRing.position.set(side * 0.072, -0.41, 0);
+          armSlot.add(cuffRing);
+        }
       } else if (!sleeveless) {
         const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.118, 14, 12), shirtMaterial);
         sleeve.position.set(side * 0.03, -0.03, 0);
@@ -1721,6 +1836,86 @@ export class RabbitDoll {
       dressSkirt.castShadow = true;
       dressSkirt.receiveShadow = true;
       this.outfitBodySlot.add(dressSkirt);
+    } else if (isRobeOrLongSkirt) {
+      this.seatedButtLocalY = 0.49;
+      let lowerMat: THREE.Material = shirtMaterial;
+      if (spec.skirtPattern) {
+        const skTex = createClothingTexture(
+          spec.skirtPattern,
+          spec.skirtColor ?? spec.shirtColor,
+          spec.trimColor ?? spec.bowColor
+        );
+        lowerMat = createFabricMaterial({
+          map: skTex,
+          bumpMap: fabricBump,
+          bumpScale: 0.008,
+          roughness: 0.82,
+          sheen: 0.4,
+          sheenColor: new THREE.Color('#ffffff'),
+        });
+      } else if (spec.skirtColor) {
+        lowerMat = createFabricMaterial({
+          color: spec.skirtColor,
+          bumpMap: fabricBump,
+          bumpScale: 0.008,
+          roughness: 0.82,
+          sheen: 0.38,
+          sheenColor: new THREE.Color('#fff8f0'),
+        });
+      }
+      const isBallGown = isRoyalWomen || isHanbokWomen || isIndianWomen || isFlamencoWomen;
+      const isKilt = isKiltMen || isCowboyWomen;
+      const topR = isHanbokWomen ? 0.31 : 0.285;
+      const hemR = isRoyalWomen || isHanbokWomen
+        ? 0.51
+        : isIndianWomen || isHanfuWomen || isFlamencoWomen
+        ? 0.465
+        : isKilt
+        ? 0.39
+        : isKimonoWomen
+        ? 0.355
+        : 0.385;
+      const skirtH = isKilt ? 0.33 : isBallGown || isHanfuWomen ? 0.54 : 0.48;
+      const skirtY = isKilt ? 0.01 : isBallGown || isHanfuWomen ? -0.07 : -0.04;
+      const robeSkirt = new THREE.Mesh(
+        new THREE.CylinderGeometry(topR, hemR, skirtH, 24),
+        lowerMat
+      );
+      robeSkirt.position.y = skirtY;
+      robeSkirt.scale.set(1.05, 1, 0.92);
+      robeSkirt.castShadow = true;
+      robeSkirt.receiveShadow = true;
+      this.outfitBodySlot.add(robeSkirt);
+
+      // Decorative hem trim ring for royal/ethnic skirts & robes
+      if (spec.trimColor && !isCowboyWomen) {
+        const trimMat = new THREE.MeshStandardMaterial({
+          color: spec.trimColor,
+          roughness: 0.44,
+          metalness: 0.32,
+        });
+        const hemTrim = new THREE.Mesh(new THREE.TorusGeometry(hemR * 0.99, 0.019, 8, 28), trimMat);
+        hemTrim.rotation.x = Math.PI / 2;
+        hemTrim.position.y = skirtY - skirtH * 0.48;
+        hemTrim.scale.set(1.05, 0.92, 1.0);
+        this.outfitBodySlot.add(hemTrim);
+      }
+
+      // Layered tiered ruffle overskirt for Flamenco / European Royal Court
+      if (isFlamencoWomen || isRoyalWomen) {
+        const tierMat = new THREE.MeshStandardMaterial({
+          color: isRoyalWomen ? spec.trimColor ?? '#fff7e6' : spec.sashColor ?? '#1a1518',
+          roughness: 0.65,
+        });
+        const tier = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, hemR * 0.92, 0.22, 24),
+          tierMat
+        );
+        tier.position.y = -0.04;
+        tier.scale.set(1.07, 1, 0.94);
+        tier.castShadow = true;
+        this.outfitBodySlot.add(tier);
+      }
     } else if (isHoodie) {
       this.seatedButtLocalY = 0.56;
       const tunicHem = new THREE.Mesh(
@@ -2022,6 +2217,465 @@ export class RabbitDoll {
       patch.position.set(0, 0.56, 0.165);
       patch.scale.set(1.0, 1.0, 0.45);
       this.outfitBodySlot.add(patch);
+    } else if (isEthnicStyle) {
+      const goldTrimMat = new THREE.MeshStandardMaterial({
+        color: spec.trimColor ?? '#e8c45a',
+        roughness: 0.38,
+        metalness: 0.38,
+      });
+      const sashMat = createFabricMaterial({
+        color: spec.sashColor ?? spec.bowColor,
+        bumpMap: fabricBump,
+        bumpScale: 0.008,
+        roughness: 0.65,
+        sheen: 0.5,
+        sheenColor: new THREE.Color('#fff5e6'),
+      });
+
+      // Helper for diagonal cross-collar lapel (交領) used in Hanfu, Kimono & Hanbok
+      const addCrossCollar = (lapelMat: THREE.Material) => {
+        for (const side of [-1, 1]) {
+          const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.3, 0.028), lapelMat);
+          lapel.position.set(side * 0.072, 0.48, 0.215);
+          lapel.rotation.z = side * 0.44;
+          lapel.rotation.x = -0.18;
+          this.outfitBodySlot.add(lapel);
+        }
+      };
+
+      // Helper for diagonal draped stole / sash across chest
+      const addDiagonalSash = (mat: THREE.Material, sideSign = 1, radius = 0.036) => {
+        const sashCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.17 * sideSign, 0.61, 0.13),
+          new THREE.Vector3(-0.04 * sideSign, 0.44, 0.245),
+          new THREE.Vector3(0.14 * sideSign, 0.24, 0.265),
+          new THREE.Vector3(0.24 * sideSign, 0.14, 0.12),
+          new THREE.Vector3(0.18 * sideSign, 0.22, -0.22),
+          new THREE.Vector3(-0.08 * sideSign, 0.48, -0.22),
+          new THREE.Vector3(-0.17 * sideSign, 0.61, 0.13),
+        ]);
+        const sashMesh = new THREE.Mesh(new THREE.TubeGeometry(sashCurve, 32, radius, 8), mat);
+        sashMesh.castShadow = true;
+        this.outfitBodySlot.add(sashMesh);
+      };
+
+      if (isHanfuMen || isHanfuWomen) {
+        addCrossCollar(goldTrimMat);
+        // Waist sash (腰帶) — higher for women's Ruqun (齊胸襦裙), mid for men
+        const beltY = isHanfuWomen ? 0.34 : 0.22;
+        const beltR = isHanfuWomen ? 0.265 : 0.295;
+        const waistBelt = new THREE.Mesh(
+          new THREE.TorusGeometry(beltR, 0.034, 10, 26),
+          sashMat
+        );
+        waistBelt.rotation.x = Math.PI / 2;
+        waistBelt.position.y = beltY;
+        waistBelt.scale.set(1.04, 0.89, 1.0);
+        this.outfitBodySlot.add(waistBelt);
+
+        // Hanging ribbon tails + jade pendant (玉佩)
+        for (const side of [-1, 1]) {
+          const tail = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.32, 0.014), sashMat);
+          tail.position.set(side * 0.045, beltY - 0.17, 0.265);
+          tail.rotation.z = side * 0.08;
+          this.outfitBodySlot.add(tail);
+        }
+        const jadeMat = new THREE.MeshStandardMaterial({
+          color: '#4eb88a',
+          roughness: 0.25,
+          metalness: 0.12,
+        });
+        const jade = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.011, 8, 16), jadeMat);
+        jade.position.set(0.11, beltY - 0.1, 0.265);
+        this.outfitBodySlot.add(jade);
+
+        // Flowing silk shawl ribbon (披帛) for women's Hanfu
+        if (isHanfuWomen) {
+          const piboMat = new THREE.MeshStandardMaterial({
+            color: spec.capeColor ?? spec.sashColor ?? '#ffe3ec',
+            roughness: 0.45,
+            transparent: true,
+            opacity: 0.86,
+          });
+          const piboCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-0.26, 0.46, 0.16),
+            new THREE.Vector3(-0.22, 0.59, -0.14),
+            new THREE.Vector3(0, 0.62, -0.24),
+            new THREE.Vector3(0.22, 0.59, -0.14),
+            new THREE.Vector3(0.26, 0.46, 0.16),
+            new THREE.Vector3(0.32, 0.12, 0.14),
+          ]);
+          const pibo = new THREE.Mesh(new THREE.TubeGeometry(piboCurve, 28, 0.022, 8), piboMat);
+          this.outfitBodySlot.add(pibo);
+        }
+      } else if (isKimonoMen || isKimonoWomen) {
+        const whiteCollarMat = new THREE.MeshStandardMaterial({ color: '#fbf9f5', roughness: 0.72 });
+        addCrossCollar(whiteCollarMat);
+
+        // Wide Japanese Obi sash
+        const obiY = isKimonoWomen ? 0.26 : 0.21;
+        const obiH = isKimonoWomen ? 0.15 : 0.1;
+        const obi = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.275, 0.295, obiH, 24),
+          sashMat
+        );
+        obi.position.y = obiY;
+        obi.scale.set(1.05, 1, 0.9);
+        obi.castShadow = true;
+        this.outfitBodySlot.add(obi);
+
+        // Obi-jime decorative cord
+        const cord = new THREE.Mesh(new THREE.TorusGeometry(0.288, 0.014, 8, 24), goldTrimMat);
+        cord.rotation.x = Math.PI / 2;
+        cord.position.y = obiY;
+        cord.scale.set(1.05, 0.9, 1.0);
+        this.outfitBodySlot.add(cord);
+
+        if (isKimonoWomen) {
+          // Big Taiko / butterfly Obi bow on the back!
+          const backBow = this.createCollarBow(sashMat);
+          backBow.position.set(0, obiY + 0.02, -0.285);
+          backBow.rotation.y = Math.PI;
+          backBow.scale.set(1.9, 1.9, 1.5);
+          this.outfitBodySlot.add(backBow);
+        } else {
+          // Haori-himo braided chest cord for men's Montsuki Haori
+          const haoriCord = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.024, 0.02), goldTrimMat);
+          haoriCord.position.set(0, 0.42, 0.245);
+          this.outfitBodySlot.add(haoriCord);
+          const haoriKnot = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 10), goldTrimMat);
+          haoriKnot.position.set(0, 0.42, 0.258);
+          this.outfitBodySlot.add(haoriKnot);
+        }
+      } else if (isIndianMen || isIndianWomen) {
+        if (isIndianMen) {
+          // Mandarin standing collar + gold buttoned placket + draped silk dupatta stole
+          const collar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.175, 0.195, 0.09, 18),
+            goldTrimMat
+          );
+          collar.position.y = 0.615;
+          this.outfitBodySlot.add(collar);
+          for (const [by, bz] of [
+            [0.52, 0.228],
+            [0.42, 0.242],
+            [0.32, 0.256],
+            [0.22, 0.268],
+          ]) {
+            const btn = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), goldTrimMat);
+            btn.position.set(0, by, bz);
+            this.outfitBodySlot.add(btn);
+          }
+          addDiagonalSash(sashMat, 1, 0.04);
+        } else {
+          // Indian Sari / Lehenga: draped silk pallu sash + golden waist chain & jeweled necklace
+          addDiagonalSash(sashMat, -1, 0.044);
+          const necklace = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.024, 8, 22), goldTrimMat);
+          necklace.rotation.x = Math.PI / 2 + 0.15;
+          necklace.position.set(0, 0.585, 0.03);
+          this.outfitBodySlot.add(necklace);
+          const waistBelt = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.02, 8, 24), goldTrimMat);
+          waistBelt.rotation.x = Math.PI / 2;
+          waistBelt.position.y = 0.23;
+          waistBelt.scale.set(1.04, 0.9, 1.0);
+          this.outfitBodySlot.add(waistBelt);
+        }
+      } else if (isAfricanMen || isAfricanWomen) {
+        if (isAfricanMen) {
+          // Embroidered V-neck trim + Kente woven shoulder stole
+          addCrossCollar(goldTrimMat);
+          addDiagonalSash(sashMat, 1, 0.045);
+        } else {
+          // Layered colorful beaded collar necklace + vibrant waist sash
+          const beadColors = [spec.trimColor ?? '#f2c12e', spec.sashColor ?? '#d93829', '#1f7a4c'];
+          for (let ring = 0; ring < 3; ring++) {
+            const bMat = new THREE.MeshStandardMaterial({
+              color: beadColors[ring],
+              roughness: 0.35,
+              metalness: 0.2,
+            });
+            const collar = new THREE.Mesh(
+              new THREE.TorusGeometry(0.19 + ring * 0.022, 0.017, 8, 24),
+              bMat
+            );
+            collar.rotation.x = Math.PI / 2 + 0.12;
+            collar.position.set(0, 0.605 - ring * 0.026, 0.025);
+            this.outfitBodySlot.add(collar);
+          }
+          const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.295, 0.09, 22), sashMat);
+          belt.position.y = 0.24;
+          belt.scale.set(1.05, 1, 0.9);
+          this.outfitBodySlot.add(belt);
+        }
+      } else if (isRoyalMen || isRoyalWomen) {
+        if (isRoyalMen) {
+          // Golden epaulettes on both shoulders
+          for (const side of [-1, 1]) {
+            const ep = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.032, 0.085), goldTrimMat);
+            ep.position.set(side * 0.21, 0.62, 0.01);
+            ep.rotation.z = side * -0.18;
+            this.outfitBodySlot.add(ep);
+          }
+          // Lace cravat / jabot at collar
+          const jabotMat = new THREE.MeshStandardMaterial({ color: '#fdfaf4', roughness: 0.7 });
+          const jabot = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.17, 8), jabotMat);
+          jabot.rotation.z = Math.PI;
+          jabot.position.set(0, 0.54, 0.215);
+          jabot.scale.set(1.0, 1.0, 0.45);
+          this.outfitBodySlot.add(jabot);
+
+          // Royal sash + double-breasted gold buttons
+          addDiagonalSash(sashMat, 1, 0.032);
+          for (const side of [-1, 1]) {
+            for (const [by, bz] of [
+              [0.45, 0.232],
+              [0.34, 0.248],
+              [0.23, 0.262],
+            ]) {
+              const btn = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), goldTrimMat);
+              btn.position.set(side * 0.075, by, bz);
+              this.outfitBodySlot.add(btn);
+            }
+          }
+
+          // Flowing royal velvet cape on the back!
+          const capeMat = createFabricMaterial({
+            color: spec.capeColor ?? '#8f1d2c',
+            bumpMap: fabricBump,
+            bumpScale: 0.01,
+            roughness: 0.78,
+            sheen: 0.6,
+            sheenColor: new THREE.Color('#ffccd5'),
+            side: THREE.DoubleSide,
+          });
+          const cape = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.22, 0.39, 0.82, 18, 1, true, Math.PI * 0.68, Math.PI * 0.64),
+            capeMat
+          );
+          cape.position.set(0, 0.21, -0.04);
+          cape.castShadow = true;
+          this.outfitBodySlot.add(cape);
+        } else {
+          // Royal Princess corset bodice lacing + satin waist bow + pearl collar
+          const laceMat = new THREE.MeshStandardMaterial({ color: '#fffaf2', roughness: 0.68 });
+          const neckLace = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 10, 24), laceMat);
+          neckLace.rotation.x = Math.PI / 2;
+          neckLace.position.y = 0.6;
+          this.outfitBodySlot.add(neckLace);
+          for (const [by, bz] of [
+            [0.48, 0.228],
+            [0.4, 0.242],
+            [0.32, 0.255],
+          ]) {
+            const ribbonCross = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.018, 0.015), goldTrimMat);
+            ribbonCross.position.set(0, by, bz);
+            this.outfitBodySlot.add(ribbonCross);
+          }
+          const courtBow = this.createCollarBow(sashMat);
+          courtBow.position.set(0, 0.23, 0.285);
+          courtBow.scale.setScalar(1.45);
+          this.outfitBodySlot.add(courtBow);
+        }
+      } else if (isCowboyMen || isCowboyWomen) {
+        // Leather / suede cowboy vest panels
+        const vestMat = createFabricMaterial({
+          color: spec.vestColor ?? '#7a4a2a',
+          bumpMap: fabricBump,
+          bumpScale: 0.014,
+          roughness: 0.9,
+        });
+        const vestBack = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.222, 0.305, 0.42, 20, 1, true, Math.PI * 0.28, Math.PI * 1.44),
+          vestMat
+        );
+        vestBack.position.y = 0.39;
+        vestBack.scale.set(1.05, 1, 0.92);
+        this.outfitBodySlot.add(vestBack);
+        for (const side of [-1, 1]) {
+          const panel = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.36, 0.05), vestMat);
+          panel.position.set(side * 0.14, 0.4, 0.205);
+          panel.rotation.y = side * 0.34;
+          panel.rotation.x = -0.14;
+          this.outfitBodySlot.add(panel);
+        }
+        // Triangle cowboy bandana neckerchief
+        const bandana = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.18, 4), sashMat);
+        bandana.rotation.z = Math.PI;
+        bandana.rotation.y = Math.PI / 4;
+        bandana.position.set(0, 0.54, 0.215);
+        bandana.scale.set(1.15, 1.0, 0.42);
+        this.outfitBodySlot.add(bandana);
+        const bandanaRing = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.028, 8, 22), sashMat);
+        bandanaRing.rotation.x = Math.PI / 2;
+        bandanaRing.position.y = 0.615;
+        this.outfitBodySlot.add(bandanaRing);
+
+        // Leather belt with big brass buckle
+        const belt = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.026, 8, 24), vestMat);
+        belt.rotation.x = Math.PI / 2;
+        belt.position.y = 0.19;
+        belt.scale.set(1.05, 0.9, 1.0);
+        this.outfitBodySlot.add(belt);
+        const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.075, 0.024), goldTrimMat);
+        buckle.position.set(0, 0.19, 0.278);
+        this.outfitBodySlot.add(buckle);
+
+        // Golden sheriff star badge for cowboy men
+        if (isCowboyMen) {
+          const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), goldTrimMat);
+          star.position.set(0.14, 0.47, 0.238);
+          star.scale.set(1, 1, 0.35);
+          this.outfitBodySlot.add(star);
+        }
+      } else if (isMiddleEastMen || isMiddleEastWomen) {
+        if (isMiddleEastMen) {
+          // Gold-trimmed Bisht outer cloak draped over the Thobe
+          const bishtMat = createFabricMaterial({
+            color: spec.capeColor ?? '#1d1b22',
+            bumpMap: fabricBump,
+            bumpScale: 0.008,
+            roughness: 0.76,
+            sheen: 0.45,
+            sheenColor: new THREE.Color('#e8c45a'),
+            side: THREE.DoubleSide,
+          });
+          const bisht = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.23, 0.41, 0.88, 20, 1, true, Math.PI * 0.26, Math.PI * 1.48),
+            bishtMat
+          );
+          bisht.position.y = 0.22;
+          bisht.scale.set(1.06, 1, 0.94);
+          bisht.castShadow = true;
+          this.outfitBodySlot.add(bisht);
+
+          // Gold front trim strips on the Bisht
+          for (const side of [-1, 1]) {
+            const strip = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.78, 0.02), goldTrimMat);
+            strip.position.set(side * 0.16, 0.24, 0.245);
+            strip.rotation.z = side * -0.1;
+            this.outfitBodySlot.add(strip);
+          }
+
+          // Traditional Keffiyeh headcloth + black & gold Agal headband on head slot!
+          const wrapTex = createClothingTexture(
+            spec.headWrapPattern ?? 'gingham',
+            spec.headWrapColor ?? '#ffffff',
+            spec.sashColor ?? '#b8242e'
+          );
+          const wrapMat = createFabricMaterial({
+            map: wrapTex,
+            bumpMap: fabricBump,
+            bumpScale: 0.008,
+            roughness: 0.82,
+            side: THREE.DoubleSide,
+          });
+          const keffiyehCap = new THREE.Mesh(
+            new THREE.SphereGeometry(0.39, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.58),
+            wrapMat
+          );
+          keffiyehCap.position.set(0, 0.36, -0.02);
+          keffiyehCap.scale.set(0.97, 1.06, 0.95);
+          this.outfitHeadSlot.add(keffiyehCap);
+          const keffiyehDrape = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.34, 0.38, 0.42, 18, 1, true, Math.PI * 0.55, Math.PI * 0.9),
+            wrapMat
+          );
+          keffiyehDrape.position.set(0, 0.18, -0.03);
+          this.outfitHeadSlot.add(keffiyehDrape);
+          const agalMat = new THREE.MeshStandardMaterial({ color: '#1b1a1f', roughness: 0.65 });
+          const agal = new THREE.Mesh(new THREE.TorusGeometry(0.325, 0.034, 10, 26), agalMat);
+          agal.rotation.x = Math.PI / 2 - 0.1;
+          agal.position.set(0, 0.56, 0.0);
+          this.outfitHeadSlot.add(agal);
+          const agalGold = new THREE.Mesh(new THREE.TorusGeometry(0.328, 0.012, 8, 24), goldTrimMat);
+          agalGold.rotation.x = Math.PI / 2 - 0.1;
+          agalGold.position.set(0, 0.56, 0.0);
+          this.outfitHeadSlot.add(agalGold);
+          this.tagEquippedGroup(this.outfitHeadSlot);
+        } else {
+          // Middle Eastern Princess: sheer silk veil shawl + gold coin waist belt + jeweled collar
+          const veilMat = new THREE.MeshStandardMaterial({
+            color: spec.capeColor ?? '#f5d78e',
+            transparent: true,
+            opacity: 0.56,
+            roughness: 0.4,
+            side: THREE.DoubleSide,
+          });
+          const shawl = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.44, 0.72, 18, 1, true, Math.PI * 0.65, Math.PI * 0.7),
+            veilMat
+          );
+          shawl.position.set(0, 0.25, -0.03);
+          this.outfitBodySlot.add(shawl);
+
+          const coinBelt = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.022, 8, 24), goldTrimMat);
+          coinBelt.rotation.x = Math.PI / 2;
+          coinBelt.position.y = 0.23;
+          coinBelt.scale.set(1.05, 0.9, 1.0);
+          this.outfitBodySlot.add(coinBelt);
+          for (let i = -3; i <= 3; i++) {
+            const ang = i * 0.26;
+            const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.008, 10), goldTrimMat);
+            coin.rotation.x = Math.PI / 2;
+            coin.position.set(Math.sin(ang) * 0.295, 0.195, Math.cos(ang) * 0.255);
+            this.outfitBodySlot.add(coin);
+          }
+          const gemCollar = new THREE.Mesh(new THREE.TorusGeometry(0.195, 0.022, 8, 22), goldTrimMat);
+          gemCollar.rotation.x = Math.PI / 2 + 0.14;
+          gemCollar.position.set(0, 0.59, 0.02);
+          this.outfitBodySlot.add(gemCollar);
+        }
+      } else if (isHanbokMen || isHanbokWomen) {
+        const whiteCollarMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 });
+        addCrossCollar(whiteCollarMat);
+        // Goreum (long Korean chest ribbon bow)
+        const goreumBow = this.createCollarBow(sashMat);
+        goreumBow.position.set(0.06, 0.42, 0.248);
+        goreumBow.scale.set(1.15, 1.15, 1.0);
+        this.outfitBodySlot.add(goreumBow);
+        const goreumTail = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.28, 0.012), sashMat);
+        goreumTail.position.set(0.08, 0.28, 0.26);
+        goreumTail.rotation.z = 0.12;
+        this.outfitBodySlot.add(goreumTail);
+      } else if (isKiltMen) {
+        // Scottish Highland jacket buttons + tartan shoulder plaid + fur sporran pouch
+        const tartanTex = createClothingTexture(
+          'tartan',
+          spec.skirtColor ?? '#a8222a',
+          spec.trimColor ?? '#1b5e3c'
+        );
+        const tartanMat = createFabricMaterial({
+          map: tartanTex,
+          bumpMap: fabricBump,
+          bumpScale: 0.009,
+          roughness: 0.85,
+        });
+        addDiagonalSash(tartanMat, 1, 0.04);
+        const sporranMat = createFabricMaterial({
+          color: '#f2ece1',
+          bumpMap: plushBump,
+          bumpScale: 0.016,
+          roughness: 0.94,
+        });
+        const sporran = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 10), sporranMat);
+        sporran.position.set(0, 0.11, 0.295);
+        sporran.scale.set(0.95, 1.15, 0.45);
+        this.outfitBodySlot.add(sporran);
+        const sporranCap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.035, 0.045), goldTrimMat);
+        sporranCap.position.set(0, 0.18, 0.292);
+        this.outfitBodySlot.add(sporranCap);
+      } else if (isFlamencoWomen) {
+        // Flamenco ruffled shawl neckline + crimson rose chest ornament
+        const shawlRing = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.042, 10, 24), sashMat);
+        shawlRing.rotation.x = Math.PI / 2;
+        shawlRing.position.y = 0.58;
+        this.outfitBodySlot.add(shawlRing);
+        const roseMat = new THREE.MeshStandardMaterial({ color: '#e01b3c', roughness: 0.5 });
+        const rose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), roseMat);
+        rose.position.set(0.11, 0.54, 0.235);
+        rose.scale.set(1.0, 1.0, 0.65);
+        this.outfitBodySlot.add(rose);
+      }
     } else if (!isBride && !isSanta && !isSleevelessDress) {
       const bowGroup = this.createCollarBow(bowMaterial);
       bowGroup.position.set(0, 0.605, 0.205);

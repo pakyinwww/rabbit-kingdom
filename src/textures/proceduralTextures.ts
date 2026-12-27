@@ -162,7 +162,14 @@ export type ShirtPattern =
   | 'corduroy'
   | 'floral'
   | 'darkFloral'
-  | 'knitHearts';
+  | 'knitHearts'
+  | 'brocade'
+  | 'kimono'
+  | 'sari'
+  | 'kente'
+  | 'tartan'
+  | 'denim'
+  | 'damask';
 
 /**
  * Generates crisp cotton clothing fabric textures (polka dots, gingham, stripes, plaid).
@@ -336,6 +343,228 @@ export function createClothingTexture(
     for (let x = 32; x < size; x += 64) {
       drawHeart(x, 165, 16);
     }
+  } else if (pattern === 'brocade') {
+    // Silk brocade with subtle sheen lines and golden cloud/floral medallions
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 1;
+    for (let y = 0; y < size; y += 6) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(size, y);
+      ctx.stroke();
+    }
+    const step = 64;
+    for (let row = 0; row * step < size + step; row++) {
+      const offset = (row % 2) * (step / 2);
+      for (let col = -1; col * step < size + step; col++) {
+        const cx = col * step + offset;
+        const cy = row * step;
+        ctx.strokeStyle = accentHex;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = accentHex;
+        ctx.globalAlpha = 0.45;
+        for (let p = 0; p < 6; p++) {
+          const ang = (p * Math.PI * 2) / 6;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(ang) * 12, cy + Math.sin(ang) * 12, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (pattern === 'kimono') {
+    // Japanese seigaiha waves + scattered sakura blossoms
+    const waveR = 24;
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 1.6;
+    ctx.globalAlpha = 0.42;
+    for (let row = 0; row <= size / 14 + 2; row++) {
+      const offset = (row % 2) * waveR;
+      const cy = row * 14;
+      for (let col = -1; col <= size / (waveR * 2) + 2; col++) {
+        const cx = col * waveR * 2 + offset;
+        for (const r of [waveR, waveR * 0.68, waveR * 0.36]) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, Math.PI, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+    // Delicate 5-petal sakura blossoms
+    const rand = mulberry32(2041);
+    ctx.globalAlpha = 0.82;
+    for (let i = 0; i < 14; i++) {
+      const cx = rand() * size;
+      const cy = rand() * size;
+      const r = 4.2 + rand() * 3.2;
+      ctx.fillStyle = i % 2 === 0 ? accentHex : '#fff4f7';
+      for (let p = 0; p < 5; p++) {
+        const ang = (p * Math.PI * 2) / 5 + rand() * 0.3;
+        ctx.beginPath();
+        ctx.ellipse(
+          cx + Math.cos(ang) * r * 0.85,
+          cy + Math.sin(ang) * r * 0.85,
+          r * 0.58,
+          r * 0.34,
+          ang,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+      ctx.fillStyle = '#f2c96b';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (pattern === 'sari') {
+    // Indian zari gold borders & diamond/mandala embroidery
+    ctx.fillStyle = accentHex;
+    ctx.globalAlpha = 0.78;
+    // Ornamental gold zari bands
+    ctx.fillRect(0, 12, size, 10);
+    ctx.fillRect(0, 26, size, 3);
+    ctx.fillRect(0, size - 22, size, 10);
+    ctx.fillRect(0, size - 29, size, 3);
+    // Repeated diamond & lotus motifs
+    const step = 36;
+    for (let row = 0; row * step < size + step; row++) {
+      const offset = (row % 2) * (step / 2);
+      for (let col = -1; col * step < size + step; col++) {
+        const cx = col * step + offset;
+        const cy = row * step + 18;
+        ctx.fillStyle = accentHex;
+        ctx.globalAlpha = 0.6;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 7);
+        ctx.lineTo(cx + 5, cy);
+        ctx.lineTo(cx, cy + 7);
+        ctx.lineTo(cx - 5, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fff5cc';
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (pattern === 'kente') {
+    // Vibrant African Kente / Ankara geometric woven stripes & tribal diamonds
+    const palette = [accentHex, '#f2c12e', '#1f7a4c', '#c92a2a', '#1d1b1a'];
+    const bandH = 32;
+    for (let row = 0; row < size / bandH; row++) {
+      const y = row * bandH;
+      ctx.fillStyle = palette[row % palette.length];
+      ctx.globalAlpha = 0.75;
+      ctx.fillRect(0, y, size, 5);
+      // Geometric zig-zag / diamond blocks inside each band
+      for (let x = 0; x < size; x += 32) {
+        const c = palette[(row + Math.floor(x / 32)) % palette.length];
+        ctx.fillStyle = c;
+        ctx.globalAlpha = 0.85;
+        if ((row + Math.floor(x / 32)) % 2 === 0) {
+          ctx.beginPath();
+          ctx.moveTo(x + 16, y + 7);
+          ctx.lineTo(x + 28, y + 19);
+          ctx.lineTo(x + 16, y + 30);
+          ctx.lineTo(x + 4, y + 19);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#fff8e0';
+          ctx.beginPath();
+          ctx.arc(x + 16, y + 19, 3, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          for (let sx = 4; sx < 28; sx += 6) {
+            ctx.fillRect(x + sx, y + 8, 3, 20);
+          }
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (pattern === 'tartan') {
+    // Classic Scottish multi-band tartan plaid
+    ctx.fillStyle = accentHex;
+    ctx.globalAlpha = 0.55;
+    for (let i = 0; i < size; i += 64) {
+      ctx.fillRect(i, 0, 22, size);
+      ctx.fillRect(0, i, size, 22);
+    }
+    ctx.fillStyle = '#182b24';
+    ctx.globalAlpha = 0.45;
+    for (let i = 32; i < size; i += 64) {
+      ctx.fillRect(i, 0, 12, size);
+      ctx.fillRect(0, i, size, 12);
+    }
+    ctx.fillStyle = '#f5d259';
+    ctx.globalAlpha = 0.7;
+    for (let i = 10; i < size; i += 64) {
+      ctx.fillRect(i, 0, 3, size);
+      ctx.fillRect(0, i, size, 3);
+    }
+    ctx.globalAlpha = 1;
+  } else if (pattern === 'denim') {
+    // Diagonal twill denim weave with subtle contrast stitching
+    const base = new THREE.Color(baseHex);
+    const light = base.clone().lerp(new THREE.Color('#ffffff'), 0.25);
+    ctx.strokeStyle = `rgba(${Math.round(light.r * 255)}, ${Math.round(light.g * 255)}, ${Math.round(light.b * 255)}, 0.24)`;
+    ctx.lineWidth = 1.5;
+    for (let i = -size; i < size * 2; i += 6) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + size, size);
+      ctx.stroke();
+    }
+    // Warm saddle-stitch dashed line
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(10, 10, size - 20, size - 20);
+    ctx.setLineDash([]);
+  } else if (pattern === 'damask') {
+    // Baroque / Rococo royal damask scrollwork
+    const step = 64;
+    ctx.strokeStyle = accentHex;
+    ctx.fillStyle = accentHex;
+    for (let row = 0; row * step < size + step; row++) {
+      const offset = (row % 2) * (step / 2);
+      for (let col = -1; col * step < size + step; col++) {
+        const cx = col * step + offset;
+        const cy = row * step;
+        ctx.globalAlpha = 0.42;
+        ctx.lineWidth = 2;
+        // Fleur-de-lis / diamond frame
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 22);
+        ctx.quadraticCurveTo(cx + 16, cy - 8, cx + 18, cy);
+        ctx.quadraticCurveTo(cx + 16, cy + 8, cx, cy + 22);
+        ctx.quadraticCurveTo(cx - 16, cy + 8, cx - 18, cy);
+        ctx.quadraticCurveTo(cx - 16, cy - 8, cx, cy - 22);
+        ctx.stroke();
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy - 11, 2.5, 0, Math.PI * 2);
+        ctx.arc(cx, cy + 11, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   const tex = configureRepeat(new THREE.CanvasTexture(canvas), 2, 2, true);

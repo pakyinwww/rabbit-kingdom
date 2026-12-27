@@ -197,6 +197,24 @@ export interface Translations {
     boughtAndWoreToast: string;
     boughtToBagToast: string;
     equippedToast: string;
+    filterAll: string;
+    filterWorld: string;
+    filterVillage: string;
+    filterGenderAll: string;
+    filterGenderMen: string;
+    filterGenderWomen: string;
+    genderMenTag: string;
+    genderWomenTag: string;
+    regionLabels: {
+      india: string;
+      china: string;
+      japan: string;
+      africa: string;
+      europe: string;
+      western: string;
+      middleEast: string;
+      otherWorld: string;
+    };
     buyerHappyLines: string[];
     sellerThanksLines: string[];
     chloeOpenLines: string[];
@@ -943,6 +961,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       boughtAndWoreToast: '已買入並換上「{name}」！✨',
       boughtToBagToast: '已買入「{name}」並放入背包！🛍️',
       equippedToast: '已換上「{name}」！👗',
+      filterAll: '全部',
+      filterWorld: '🌍 各國民族服',
+      filterVillage: '🎀 村莊日常',
+      filterGenderAll: '男女裝',
+      filterGenderMen: '♂️ 男裝',
+      filterGenderWomen: '♀️ 女裝',
+      genderMenTag: '男裝',
+      genderWomenTag: '女裝',
+      regionLabels: {
+        india: '🇮🇳 印度',
+        china: '🏮 中國漢服',
+        japan: '⛩️ 日式和服',
+        africa: '🌍 非洲民族',
+        europe: '👑 歐洲宮廷',
+        western: '🤠 西部牛仔',
+        middleEast: '🕌 中東',
+        otherWorld: '✈️ 其他國家',
+      },
       buyerHappyLines: [
         '買咗新衫「{name}」好開心呀！👗✨',
         '哇～呢件「{name}」好靚，多謝老闆！🛍️💖',
@@ -3292,6 +3328,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       boughtAndWoreToast: 'Bought & equipped “{name}”! ✨',
       boughtToBagToast: 'Bought “{name}” and placed it in your backpack! 🛍️',
       equippedToast: 'Equipped “{name}”! 👗',
+      filterAll: 'All',
+      filterWorld: '🌍 World Costumes',
+      filterVillage: '🎀 Village Daily',
+      filterGenderAll: 'All',
+      filterGenderMen: '♂️ Men',
+      filterGenderWomen: '♀️ Women',
+      genderMenTag: 'Men',
+      genderWomenTag: 'Women',
+      regionLabels: {
+        india: '🇮🇳 India',
+        china: '🏮 Hanfu',
+        japan: '⛩️ Kimono',
+        africa: '🌍 Africa',
+        europe: '👑 Royal Court',
+        western: '🤠 Cowboy',
+        middleEast: '🕌 Middle East',
+        otherWorld: '✈️ More Nations',
+      },
       buyerHappyLines: [
         'Yay! Love my new “{name}” outfit! 👗✨',
         'Ooh~ “{name}” looks so cute! Thank you! 🛍️💖',
