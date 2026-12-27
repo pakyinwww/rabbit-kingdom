@@ -1416,6 +1416,68 @@ body,
   color: #4f63a8;
 }
 
+.aurora-bed-prompt {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(16, 28, 44, 0.9);
+  border: 1.5px solid rgba(72, 232, 184, 0.62);
+  box-shadow: 0 8px 26px rgba(18, 128, 118, 0.34);
+  backdrop-filter: blur(8px);
+  z-index: 30;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.aurora-bed-prompt.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(8px);
+}
+
+.aurora-bed-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  user-select: none;
+  background: linear-gradient(135deg, #22c997, #5c7cfa);
+  color: #ffffff;
+  box-shadow: 0 3px 12px rgba(42, 198, 168, 0.42);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.aurora-bed-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.aurora-bed-btn:active {
+  transform: scale(0.96);
+}
+
+.aurora-bed-status {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #a6f7dc;
+  padding-right: 4px;
+  white-space: nowrap;
+}
+
+.aurora-bed-status:empty {
+  display: none;
+}
+
 .spinner-btn.hidden {
   display: none;
 }
@@ -1530,6 +1592,15 @@ body,
 .bike-btn:hover {
   transform: translateY(-1px);
   filter: brightness(1.05);
+}
+
+.bike-btn:disabled {
+  background: linear-gradient(135deg, #b5a7aa, #938588);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+  opacity: 0.92;
 }
 
 .bike-status {
@@ -1976,6 +2047,12 @@ body,
   background: linear-gradient(135deg, #ff9d5c, #f06d5d);
   color: #ffffff;
   box-shadow: 0 3px 10px rgba(240, 109, 93, 0.36);
+}
+
+.talk-btn.compliment {
+  background: linear-gradient(135deg, #ff85b3, #ec488a);
+  color: #ffffff;
+  box-shadow: 0 3px 12px rgba(236, 72, 138, 0.38);
 }
 
 .talk-btn.secondary {
@@ -3236,6 +3313,7 @@ body,
   .swing-btn,
   .seesaw-btn,
   .bench-btn,
+  .aurora-bed-btn,
   .car-btn,
   .bike-btn,
   .bus-btn,

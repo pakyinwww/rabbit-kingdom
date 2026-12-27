@@ -1,22 +1,144 @@
 import * as THREE from 'three';
-import { t } from '../i18n/translations';
-import { getTerrainHeight } from '../world/terrain';
+import { BOUTIQUE_OUTFIT_IDS, getItemName } from '../data/items';
+import { getLocale, t } from '../i18n/translations';
+import {
+  AURORA_IGLOO_SPOTS,
+  BALLOON_FIELD_CENTER,
+  BIG_LAKE_CENTER,
+  WATER_SURFACE_Y,
+  balloonFieldLocalToWorldXZ,
+  getTerrainHeight,
+} from '../world/terrain';
+import type { AuroraIglooBedData } from '../world/AuroraIgloos';
+import type { TimeOfDay } from '../world/timeOfDay';
 import {
   getBalloonFieldFloorHeight,
   type HotAirBalloonFieldController,
 } from '../world/HotAirBalloonField';
+import {
+  CLOTHING_STALL,
+  getClothingStallBrowseSpots,
+} from '../world/CottageVillage';
 import { FounderLeungDoll, type FounderLeungPose } from './FounderLeungDoll';
 import { FounderWangDoll, type FounderWangPose } from './FounderWangDoll';
 import type { DialogueCloud } from './DialogueCloud';
 
+export type NightCoupleActivity = 'nightIgloo' | 'nightBoating' | 'nightShopping';
+
 export type BalloonCouplePhase =
+  | 'morningAway'
+  | 'morningShopping'
   | 'wanderWait'
   | 'wangArrive'
   | 'groundScold'
   | 'walkToBalloon'
   | 'riding'
   | 'disembark'
-  | 'wangLeave';
+  | 'wangLeave'
+  | NightCoupleActivity;
+
+const NIGHT_COUPLE_ACTIVITIES: readonly NightCoupleActivity[] = [
+  'nightIgloo',
+  'nightBoating',
+  'nightShopping',
+];
+
+interface CoupleBoatRig {
+  root: THREE.Group;
+  updateOars: (dt: number, elapsed: number) => number;
+}
+
+function createCoupleBoat(): CoupleBoatRig {
+  const root = new THREE.Group();
+  const hullMat = new THREE.MeshStandardMaterial({ color: '#e68fa3', side: THREE.DoubleSide });
+  const creamMat = new THREE.MeshStandardMaterial({ color: '#fff1ce', side: THREE.DoubleSide });
+  const woodMat = new THREE.MeshStandardMaterial({ color: '#ae7046', roughness: 0.8 });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: '#d8a956',
+    roughness: 0.35,
+    metalness: 0.65,
+  });
+  const lanternGlowMat = new THREE.MeshStandardMaterial({
+    color: '#fff6d8',
+    emissive: '#ffcf6e',
+    emissiveIntensity: 1.4,
+    roughness: 0.2,
+  });
+
+  // Slightly longer 2-seater romantic couple hull
+  const hullGeo = new THREE.CylinderGeometry(1, 0.68, 0.38, 24, 1, true);
+  const hull = new THREE.Mesh(hullGeo, hullMat);
+  hull.scale.set(0.62, 1, 1.48);
+  hull.position.y = 0.07;
+  root.add(hull);
+
+  const rimGeo = new THREE.CylinderGeometry(1, 0.97, 0.08, 24, 1, true);
+  const rim = new THREE.Mesh(rimGeo, creamMat);
+  rim.scale.set(0.65, 1, 1.52);
+  rim.position.y = 0.29;
+  root.add(rim);
+
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.05, 24), woodMat);
+  floor.scale.set(0.56, 1, 1.36);
+  floor.position.y = 0.06;
+  root.add(floor);
+
+  // Two wooden benches: rear/center for 王柏然 rowing, front for 梁敏嬋 sitting
+  const benchGeo = new THREE.BoxGeometry(1, 1, 1);
+  for (const [z, w] of [
+    [-0.36, 1.12],
+    [0.54, 1.02],
+  ] as const) {
+    const bench = new THREE.Mesh(benchGeo, woodMat);
+    bench.scale.set(w, 0.08, 0.3);
+    bench.position.set(0, 0.3, z);
+    root.add(bench);
+  }
+
+  // Twin rowing oars mounted beside 王柏然's bench
+  const bladeGeo = new THREE.SphereGeometry(1, 12, 8);
+  const oars = [-1, 1].map((side) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.6, 0.37, -0.26);
+    root.add(pivot);
+    const shaft = new THREE.Mesh(benchGeo, woodMat);
+    shaft.scale.set(1.12, 0.05, 0.05);
+    shaft.position.set(side * 0.18, 0, 0);
+    pivot.add(shaft);
+    const blade = new THREE.Mesh(bladeGeo, hullMat);
+    blade.scale.set(0.28, 0.05, 0.12);
+    blade.position.set(side * 0.78, 0, 0);
+    pivot.add(blade);
+    return pivot;
+  });
+
+  // Cozy warm bow lantern for romantic night lake rowing
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.56, 8), brassMat);
+  post.position.set(0, 0.54, 1.32);
+  root.add(post);
+
+  const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), lanternGlowMat);
+  lantern.position.set(0, 0.82, 1.36);
+  root.add(lantern);
+
+  let oarPhase = 0;
+  return {
+    root,
+    updateOars(dt: number, elapsed: number): number {
+      oarPhase += dt * 3.4;
+      const pull = Math.sin(oarPhase);
+      root.position.y = WATER_SURFACE_Y + Math.sin(elapsed * 2.1 + root.position.x) * 0.028;
+      root.rotation.z = Math.sin(elapsed * 1.6) * 0.028;
+      root.rotation.x = Math.cos(oarPhase) * 0.015;
+      oars.forEach((oar, i) => {
+        const side = i ? 1 : -1;
+        oar.rotation.y = side * pull * 0.58;
+        oar.rotation.z = -side * (0.32 + Math.cos(oarPhase) * 0.22);
+      });
+      return pull;
+    },
+  };
+}
 
 export interface CoupleDialogueCloudEntry {
   id: string;
@@ -26,6 +148,15 @@ export interface CoupleDialogueCloudEntry {
   cloud: DialogueCloud;
   visible: boolean;
 }
+
+// The 4 same-side adjacent corner seat pairs in the 3.1m × 3.1m balloon basket:
+// 0=NW(-,-), 1=NE(+,-), 2=SW(-,+), 3=SE(+,+) (seat 4 is center, not on any side edge)
+const ADJACENT_SIDE_SEAT_PAIRS: ReadonlyArray<readonly [number, number]> = [
+  [0, 1], // North side
+  [2, 3], // South side
+  [0, 2], // West side
+  [1, 3], // East side
+];
 
 // Local offsets relative to balloonField.center (staying cleanly on walkways/apron, clear of pads)
 const FIELD_WANDER_SPOTS: ReadonlyArray<[number, number]> = [
@@ -76,12 +207,33 @@ export class BalloonCoupleManager {
   public readonly wang: FounderWangDoll;
 
   private readonly balloonField: HotAirBalloonFieldController;
+  private readonly auroraBeds: readonly AuroraIglooBedData[];
   private readonly isSeatTakenByRabbits: (balloonIndex: number, seatIndex: number) => boolean;
   private readonly onOccupancyChanged: () => void;
+
+  // Romantic night couple rowboat on the Big Lake
+  private readonly coupleBoat: CoupleBoatRig;
+  private readonly nightBoatRoute: THREE.CatmullRomCurve3;
+  private nightBoatProgress = 0;
+  private nightBoatPull = 0;
+  private readonly tmpBoatPos = new THREE.Vector3();
+  private readonly tmpBoatTan = new THREE.Vector3();
 
   private phase: BalloonCouplePhase = 'wanderWait';
   private phaseTimer = 0;
   private dateCooldown = 18 + Math.random() * 10;
+
+  // Nighttime routine state: always starts at the balloon field, then randomly cycles among
+  // (1) lying in Aurora Igloo releasing aurora, (2) rowing on the Big Lake, (3) clothes shopping together!
+  private wasNight = false;
+  private nightInitialBalloonTimer = 0;
+  private nightActivityTimer = 0;
+  private nightChatterTimer = 0;
+  private lastNightActivity: NightCoupleActivity | null = null;
+  private activeAuroraBedIndex = -1;
+  private nightShopSubPhase: 'arriving' | 'browsing' | 'leaving' = 'browsing';
+  private readonly wangShopBrowseSpot: THREE.Vector3;
+  private readonly wangShopApproachSpot: THREE.Vector3;
 
   // 梁敏嬋 ground wandering state
   private wanderTarget = new THREE.Vector3();
@@ -90,12 +242,38 @@ export class BalloonCoupleManager {
   private leungMoveSpeed = 0;
   private wangMoveSpeed = 0;
 
-  // Scolding / banter choreography timers
+  // Scolding / banter / firework romance choreography timers
   private pendingWangReplyTimer = -1;
   private pendingWangReplyText = '';
+  private pendingWangReplyFlinch = true;
+  private pendingLeungReplyTimer = -1;
+  private pendingLeungReplyText = '';
   private scoldAnimTimer = 0;
+  private fireworkRomanceTimer = 0;
+  private fireworkSweetCooldown = 0;
+  private waitNextBalloonLineCooldown = 0;
   private wangArriveSpoke = false;
   private disembarkFarewellSpoke = false;
+
+  // Player "讚佢靚" (compliment her) reaction state
+  private complimentReactTimer = 0;
+  private complimentCooldown = 0;
+  private complimentTargetYaw = 0;
+  private complimentReplyTimer = -1;
+  private complimentReplyText = '';
+  private complimentWangChimeTimer = -1;
+  private complimentWangChimeText = '';
+
+  // Morning clothes-shopping routine state (梁敏嬋 is never at the balloon field in the morning!)
+  private readonly shopBrowseSpot: THREE.Vector3;
+  private readonly shopApproachSpot: THREE.Vector3;
+  private morningStateTimer = 0;
+  private morningShopLineTimer = 0;
+  private morningTryOnSwapTimer = 0;
+  private morningTryOnCount = 0;
+  private morningDiscountFrenzy = false;
+  private morningDiscountTriggered = false;
+  private morningShopSubPhase: 'arriving' | 'browsing' | 'leaving' = 'browsing';
 
   // Balloon riding state
   private targetBalloonIndex = -1;
@@ -109,24 +287,73 @@ export class BalloonCoupleManager {
   private wangBoarded = false;
 
   private readonly tmpSeatPos = new THREE.Vector3();
+  private readonly tmpBasketPos = new THREE.Vector3();
   private readonly tmpSeatQuat = new THREE.Quaternion();
   private readonly tmpSeatEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 
   constructor(
     parent: THREE.Object3D,
     balloonField: HotAirBalloonFieldController,
+    auroraBeds: readonly AuroraIglooBedData[],
     isSeatTakenByRabbits: (balloonIndex: number, seatIndex: number) => boolean,
-    onOccupancyChanged: () => void
+    onOccupancyChanged: () => void,
+    initialTimeOfDay: TimeOfDay = 'afternoon'
   ) {
     this.balloonField = balloonField;
+    this.auroraBeds = auroraBeds;
     this.isSeatTakenByRabbits = isSeatTakenByRabbits;
     this.onOccupancyChanged = onOccupancyChanged;
 
+    const browseSpots = getClothingStallBrowseSpots();
+    // Place 梁敏嬋 right in front-center of the boutique so advisor bunnies can stand beside her!
+    this.shopBrowseSpot =
+      browseSpots[1]?.clone() ??
+      new THREE.Vector3(CLOTHING_STALL.x + 0.6, getTerrainHeight(CLOTHING_STALL.x + 0.6, CLOTHING_STALL.z - 3.3), CLOTHING_STALL.z - 3.3);
+    const appX = CLOTHING_STALL.x - 6.2;
+    const appZ = CLOTHING_STALL.z - 6.5;
+    this.shopApproachSpot = new THREE.Vector3(appX, getTerrainHeight(appX, appZ), appZ);
+
+    // 王柏然 stands right next to 梁敏嬋 when they shop together at night!
+    const wangBrowseX = this.shopBrowseSpot.x - 1.35;
+    const wangBrowseZ = this.shopBrowseSpot.z - 0.35;
+    this.wangShopBrowseSpot = new THREE.Vector3(
+      wangBrowseX,
+      getTerrainHeight(wangBrowseX, wangBrowseZ),
+      wangBrowseZ
+    );
+    const wangAppX = appX - 1.25;
+    const wangAppZ = appZ - 0.65;
+    this.wangShopApproachSpot = new THREE.Vector3(
+      wangAppX,
+      getTerrainHeight(wangAppX, wangAppZ),
+      wangAppZ
+    );
+
+    // Build romantic 2-seater couple rowboat & scenic closed Big Lake loop
+    this.coupleBoat = createCoupleBoat();
+    this.coupleBoat.root.visible = false;
+    parent.add(this.coupleBoat.root);
+
+    const lakePts: THREE.Vector3[] = [];
+    const loopSteps = 10;
+    for (let i = 0; i < loopSteps; i++) {
+      const ang = (i / loopSteps) * Math.PI * 2;
+      const rx = 7.4 + Math.sin(ang * 2) * 0.9;
+      const rz = 4.6 + Math.cos(ang * 2) * 0.6;
+      lakePts.push(
+        new THREE.Vector3(
+          BIG_LAKE_CENTER.x + Math.cos(ang) * rx,
+          WATER_SURFACE_Y,
+          BIG_LAKE_CENTER.z + Math.sin(ang) * rz
+        )
+      );
+    }
+    this.nightBoatRoute = new THREE.CatmullRomCurve3(lakePts, true, 'centripetal');
+
     this.leung = new FounderLeungDoll();
-    const startX = balloonField.center.x - 1.6;
-    const startZ = balloonField.center.z - 10.4;
-    this.leung.root.position.set(startX, sampleFieldGroundY(startX, startZ), startZ);
-    this.leung.root.rotation.y = 0.25;
+    const startPos = balloonFieldLocalToWorldXZ(-1.6, -10.4);
+    this.leung.root.position.set(startPos.x, sampleFieldGroundY(startPos.x, startPos.z), startPos.z);
+    this.leung.root.rotation.y = 0.25 + BALLOON_FIELD_CENTER.rotY;
     parent.add(this.leung.root);
 
     this.wang = new FounderWangDoll();
@@ -134,15 +361,216 @@ export class BalloonCoupleManager {
     parent.add(this.wang.root);
 
     this.pickNextWanderTarget();
+
+    this.wasNight = initialTimeOfDay === 'night';
+    if (initialTimeOfDay === 'morning') {
+      this.enterMorningRoutine(true);
+    } else if (initialTimeOfDay === 'night') {
+      // At the start of nighttime, 梁敏嬋 is ALWAYS at the Hot Air Balloon Field first!
+      this.nightInitialBalloonTimer = 28 + Math.random() * 12;
+      this.dateCooldown = 12 + Math.random() * 6;
+    }
   }
 
-  /** True whenever 王柏然 is active at the balloon field or riding a balloon with 梁敏嬋. */
+  /** Picks a random outfit sold in the boutique (different from her current try-on outfit). */
+  private pickRandomBoutiqueOutfit(excludeId: string | null): string {
+    if (BOUTIQUE_OUTFIT_IDS.length === 0) return '';
+    let picked = pickRandom(BOUTIQUE_OUTFIT_IDS);
+    if (picked === excludeId && BOUTIQUE_OUTFIT_IDS.length > 1) {
+      picked =
+        BOUTIQUE_OUTFIT_IDS[
+          (BOUTIQUE_OUTFIT_IDS.indexOf(picked) + 1) % BOUTIQUE_OUTFIT_IDS.length
+        ];
+    }
+    return picked;
+  }
+
+  private resetMorningTryOnVisuals(): void {
+    this.leung.setHeartEyes(false);
+    this.leung.setTryOnOutfit(null);
+    this.morningDiscountFrenzy = false;
+    this.morningDiscountTriggered = false;
+    this.morningTryOnCount = 0;
+    this.morningTryOnSwapTimer = 0;
+  }
+
+  private swapLeungToRandomOutfit(useFrenzyLine = false): void {
+    const picked = this.pickRandomBoutiqueOutfit(this.leung.getTryOnOutfitId());
+    if (!picked) return;
+    this.leung.setTryOnOutfit(picked);
+    this.morningTryOnCount++;
+    const tr = t().founderLeung;
+    const pool = useFrenzyLine ? tr.morningDiscountFrenzyLines : tr.morningTryOnLines;
+    const line = pickRandom(pool).replace('{name}', getItemName(picked, getLocale()));
+    this.leung.dialogueCloud.showTemporaryLine(line, useFrenzyLine ? 3.2 : 3.8);
+  }
+
+  /**
+   * Called when the clothing stall seller shouts a "buy 1 get 1 free" / discount promo!
+   * 梁敏嬋 immediately gets sparkling heart-eyes (心心眼) and rapidly tries on outfit after outfit!
+   */
+  public triggerMorningDiscountFrenzy(): void {
+    if (!this.isLeungShopping() || this.morningDiscountTriggered) return;
+    this.morningDiscountTriggered = true;
+    this.morningDiscountFrenzy = true;
+    this.leung.setHeartEyes(true);
+    // Give her plenty of enthusiastic non-stop trying-on time!
+    if (this.phase === 'morningShopping') {
+      this.morningStateTimer = Math.max(this.morningStateTimer, 12.5 + Math.random() * 4.5);
+    } else if (this.phase === 'nightShopping') {
+      this.nightActivityTimer = Math.max(this.nightActivityTimer, 12.5 + Math.random() * 4.5);
+    }
+    this.swapLeungToRandomOutfit(true);
+    this.morningTryOnSwapTimer = 1.65;
+  }
+
+  public hasTriggeredMorningDiscount(): boolean {
+    return this.morningDiscountTriggered;
+  }
+
+  /**
+   * Called if the clothing seller interacting with 梁敏嬋 actually walks away
+   * (e.g. because the player switched perspective to that seller and moved off).
+   * 梁敏嬋 snaps out of heart-eyes mode, admits she doesn't quite have enough money, and wraps up!
+   */
+  public onMorningSellerWalkedAway(): void {
+    if (!this.isLeungShopping()) return;
+    this.resetMorningTryOnVisuals();
+    const tr = t().founderLeung;
+    this.leung.dialogueCloud.showTemporaryLine(pickRandom(tr.morningNotEnoughMoneyLines), 4.4);
+    if (this.phase === 'morningShopping') {
+      this.morningShopSubPhase = 'leaving';
+    } else if (this.phase === 'nightShopping') {
+      this.nightShopSubPhase = 'leaving';
+    }
+  }
+
+  /** Transitions 梁敏嬋 out of the balloon field into her morning routine (sometimes shopping for clothes!). */
+  private enterMorningRoutine(instantStart = false): void {
+    this.clearPendingReply();
+    this.complimentReactTimer = 0;
+    this.complimentReplyTimer = -1;
+    this.complimentReplyText = '';
+    this.complimentWangChimeTimer = -1;
+    this.complimentWangChimeText = '';
+    this.resetMorningTryOnVisuals();
+    this.scoldAnimTimer = 0;
+    this.fireworkRomanceTimer = 0;
+    this.targetBalloonIndex = -1;
+    this.wang.root.visible = false;
+    this.wang.dialogueCloud.hideImmediately(0.5);
+
+    if (Math.random() < 0.68) {
+      this.phase = 'morningShopping';
+      this.phaseTimer = 0;
+      this.leung.root.visible = true;
+      if (instantStart) {
+        this.morningShopSubPhase = 'browsing';
+        this.leung.root.position.copy(this.shopBrowseSpot);
+        this.leung.root.rotation.y = Math.atan2(
+          CLOTHING_STALL.x - this.shopBrowseSpot.x,
+          CLOTHING_STALL.z - this.shopBrowseSpot.z
+        );
+        this.morningTryOnSwapTimer = 1.4;
+      } else {
+        this.morningShopSubPhase = 'arriving';
+        this.leung.root.position.copy(this.shopApproachSpot);
+        this.morningTryOnSwapTimer = 1.6;
+      }
+      this.morningStateTimer = 26 + Math.random() * 12;
+      this.morningShopLineTimer = 4.5 + Math.random() * 2.5;
+    } else {
+      this.phase = 'morningAway';
+      this.phaseTimer = 0;
+      this.leung.root.visible = false;
+      this.leung.dialogueCloud.hideImmediately(0.5);
+      this.morningStateTimer = instantStart ? 8 + Math.random() * 8 : 16 + Math.random() * 14;
+    }
+  }
+
+  /** True when 梁敏嬋 is currently standing in front of the boutique shopping for clothes (morning or night). */
+  public isLeungShopping(): boolean {
+    if (!this.leung.root.visible) return false;
+    return (
+      (this.phase === 'morningShopping' && this.morningShopSubPhase === 'browsing') ||
+      (this.phase === 'nightShopping' && this.nightShopSubPhase === 'browsing')
+    );
+  }
+
+  /** Backwards-compatible alias for checking whether 梁敏嬋 is browsing at the boutique. */
+  public isLeungMorningShopping(): boolean {
+    return this.isLeungShopping();
+  }
+
+  /** True when 梁敏嬋 & 王柏然 are lying together in an Aurora Glass Igloo releasing/watching the Northern Lights! */
+  public isCoupleInAuroraIgloo(): boolean {
+    return this.phase === 'nightIgloo' && this.leung.root.visible && this.wang.root.visible;
+  }
+
+  /** True whenever 王柏然 is active with 梁敏嬋 (balloon field, igloo, lake boat, or night shopping). */
   public isWangActive(): boolean {
-    return this.phase !== 'wanderWait' && this.wang.root.visible;
+    return (
+      this.phase !== 'wanderWait' &&
+      this.phase !== 'morningAway' &&
+      this.phase !== 'morningShopping' &&
+      this.wang.root.visible
+    );
   }
 
   public getPhase(): BalloonCouplePhase {
     return this.phase;
+  }
+
+  /**
+   * Returns 梁敏嬋's world position whenever she is visible standing on the ground,
+   * so the player can approach her and show the "讚佢靚" compliment option.
+   */
+  public getLeungGroundPosition(): THREE.Vector3 | null {
+    if (
+      !this.leung.root.visible ||
+      this.phase === 'riding' ||
+      this.phase === 'morningAway' ||
+      this.phase === 'nightBoating' ||
+      this.phase === 'nightIgloo'
+    ) {
+      return null;
+    }
+    return this.leung.root.position;
+  }
+
+  /**
+   * Triggered when the player rabbit chooses "讚佢靚" near 梁敏嬋!
+   * She turns to face the player, gets sparkling heart-eyes, waves happily, and replies sweetly
+   * (and if 王柏然 is standing right next to her, he chimes in proudly!).
+   */
+  public reactToPlayerCompliment(playerPos: THREE.Vector3): boolean {
+    if (!this.getLeungGroundPosition() || this.complimentCooldown > 0) {
+      return false;
+    }
+    const tr = t().founderLeung;
+    this.complimentCooldown = 2.0;
+    this.complimentReactTimer = 4.2;
+    this.scoldAnimTimer = 0;
+    this.complimentTargetYaw = Math.atan2(
+      playerPos.x - this.leung.root.position.x,
+      playerPos.z - this.leung.root.position.z
+    );
+    this.leung.setHeartEyes(true);
+    this.complimentReplyTimer = 0.55;
+    this.complimentReplyText = pickRandom(tr.complimentReplyLines);
+
+    if (
+      this.wang.root.visible &&
+      this.phase !== 'riding' &&
+      this.wang.root.position.distanceTo(this.leung.root.position) < 8.5
+    ) {
+      this.complimentWangChimeTimer = 2.3;
+      this.complimentWangChimeText = pickRandom(tr.complimentWangChimeLines);
+    } else {
+      this.complimentWangChimeTimer = -1;
+      this.complimentWangChimeText = '';
+    }
+    return true;
   }
 
   /** True if 梁敏嬋 or 王柏然 currently occupies the given balloon seat. */
@@ -181,7 +609,13 @@ export class BalloonCoupleManager {
 
   /** Gently keeps the player rabbit from clipping through 梁敏嬋 or 王柏然 on the ground. */
   public resolvePlayerCollision(playerPos: THREE.Vector3, playerRadius = 0.45): void {
-    if (this.phase === 'riding') return;
+    if (
+      this.phase === 'riding' ||
+      this.phase === 'nightBoating' ||
+      this.phase === 'nightIgloo'
+    ) {
+      return;
+    }
 
     const pushOut = (npcPos: THREE.Vector3, npcRadius: number) => {
       const dx = playerPos.x - npcPos.x;
@@ -205,38 +639,76 @@ export class BalloonCoupleManager {
   }
 
   private pickNextWanderTarget(): void {
-    const cx = this.balloonField.center.x;
-    const cz = this.balloonField.center.z;
-    let bestX = cx;
-    let bestZ = cz - 10.5;
+    const fallback = balloonFieldLocalToWorldXZ(0, -10.5);
+    let bestX = fallback.x;
+    let bestZ = fallback.z;
     for (let attempt = 0; attempt < 8; attempt++) {
       const [lx, lz] = pickRandom(FIELD_WANDER_SPOTS);
-      const wx = cx + lx + (Math.random() - 0.5) * 1.1;
-      const wz = cz + lz + (Math.random() - 0.5) * 1.1;
+      const wp = balloonFieldLocalToWorldXZ(
+        lx + (Math.random() - 0.5) * 1.1,
+        lz + (Math.random() - 0.5) * 1.1
+      );
       if (
-        Math.hypot(wx - this.leung.root.position.x, wz - this.leung.root.position.z) > 2.6 ||
+        Math.hypot(wp.x - this.leung.root.position.x, wp.z - this.leung.root.position.z) > 2.6 ||
         attempt === 7
       ) {
-        bestX = wx;
-        bestZ = wz;
+        bestX = wp.x;
+        bestZ = wp.z;
         break;
       }
     }
     this.wanderTarget.set(bestX, sampleFieldGroundY(bestX, bestZ), bestZ);
   }
 
-  /** Finds two free seats on a given balloon (preferring adjacent corners so they stand side-by-side). */
-  private findTwoFreeSeats(balloonIndex: number): [number, number] | null {
+  /**
+   * Finds two adjacent seats on the SAME side of a balloon basket so 梁敏嬋 & 王柏然
+   * always stand right next to each other. Returns null if no same-side pair is free!
+   */
+  private findAdjacentSideSeats(balloonIndex: number): [number, number] | null {
     const b = this.balloonField.balloons[balloonIndex];
     if (!b) return null;
-    const free: number[] = [];
-    for (let s = 0; s < b.seats.length; s++) {
-      if (!this.isSeatTakenByRabbits(balloonIndex, s)) {
-        free.push(s);
+    for (const [sA, sB] of ADJACENT_SIDE_SEAT_PAIRS) {
+      if (
+        sA < b.seats.length &&
+        sB < b.seats.length &&
+        !this.isSeatTakenByRabbits(balloonIndex, sA) &&
+        !this.isSeatTakenByRabbits(balloonIndex, sB)
+      ) {
+        return [sA, sB];
       }
     }
-    if (free.length < 2) return null;
-    return [free[0], free[1]];
+    return null;
+  }
+
+  /**
+   * Picks a balloon that has two same-side adjacent seats free:
+   * 1) Prefer an already-boardable balloon.
+   * 2) Otherwise pick the nearest airborne balloon with an adjacent pair and call it down.
+   * Returns -1 if no balloon currently has an adjacent side pair free.
+   */
+  private findBalloonWithAdjacentSeats(excludeIndex = -1): number {
+    const boardableIdx = this.balloonField.findNearestBoardableBalloon(
+      this.leung.root.position,
+      (idx) => idx !== excludeIndex && this.findAdjacentSideSeats(idx) !== null
+    );
+    if (boardableIdx >= 0) return boardableIdx;
+
+    let bestIdx = -1;
+    let bestScore = Infinity;
+    for (let i = 0; i < this.balloonField.balloons.length; i++) {
+      if (i === excludeIndex) continue;
+      if (this.findAdjacentSideSeats(i) === null) continue;
+      const b = this.balloonField.balloons[i];
+      const d = this.leung.root.position.distanceTo(b.padWorldPos) + b.getAltitude() * 0.6;
+      if (d < bestScore) {
+        bestScore = d;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx >= 0) {
+      this.balloonField.balloons[bestIdx]?.requestDescend();
+    }
+    return bestIdx;
   }
 
   /** Steps a character smoothly toward (tx, tz), returning true once within stopDist. */
@@ -267,6 +739,162 @@ export class BalloonCoupleManager {
   private clearPendingReply(): void {
     this.pendingWangReplyTimer = -1;
     this.pendingWangReplyText = '';
+    this.pendingWangReplyFlinch = true;
+    this.pendingLeungReplyTimer = -1;
+    this.pendingLeungReplyText = '';
+  }
+
+  private isNightCouplePhase(): boolean {
+    return (
+      this.phase === 'nightIgloo' ||
+      this.phase === 'nightBoating' ||
+      this.phase === 'nightShopping'
+    );
+  }
+
+  /** Resets couple state cleanly and places 梁敏嬋 at the Hot Air Balloon Field. */
+  private returnToBalloonField(isNightStart = false): void {
+    this.clearPendingReply();
+    this.resetMorningTryOnVisuals();
+    this.coupleBoat.root.visible = false;
+    this.activeAuroraBedIndex = -1;
+    this.complimentReactTimer = 0;
+    this.scoldAnimTimer = 0;
+    this.fireworkRomanceTimer = 0;
+    this.targetBalloonIndex = -1;
+
+    const startPos = balloonFieldLocalToWorldXZ(-1.6, -10.4);
+    this.leung.root.position.set(
+      startPos.x,
+      sampleFieldGroundY(startPos.x, startPos.z),
+      startPos.z
+    );
+    this.leung.root.rotation.set(0, 0.25 + BALLOON_FIELD_CENTER.rotY, 0);
+    this.leung.root.visible = true;
+
+    this.wang.root.visible = false;
+    this.wang.root.rotation.set(0, 0, 0);
+    this.wang.dialogueCloud.hideImmediately(0.5);
+
+    this.phase = 'wanderWait';
+    this.phaseTimer = 0;
+    this.wanderPauseTimer = 2.0;
+    this.dateCooldown = isNightStart ? 12 + Math.random() * 6 : 16 + Math.random() * 12;
+    this.pickNextWanderTarget();
+  }
+
+  /** Places 梁敏嬋 & 王柏然 side-by-side on the two pillows of the chosen Aurora Glass Igloo bed. */
+  private placeCoupleInAuroraIgloo(bedIndex: number): void {
+    const bed = this.auroraBeds[bedIndex];
+    const spot = AURORA_IGLOO_SPOTS[bedIndex];
+    if (!bed || !spot) return;
+
+    const cos = Math.cos(spot.rotY);
+    const sin = Math.sin(spot.rotY);
+    const toWorldXZ = (lx: number, lz: number) => ({
+      x: spot.x + lx * cos + lz * sin,
+      z: spot.z - lx * sin + lz * cos,
+    });
+
+    // Pillows are at local x = ±0.58, z = -2.13; lying dolls extend from root (feet) toward local -Z (head)
+    const leungXZ = toWorldXZ(-0.56, -0.35);
+    const wangXZ = toWorldXZ(0.56, -0.35);
+    const lieY = bed.bedCenter.y + 0.14;
+
+    this.leung.root.position.set(leungXZ.x, lieY, leungXZ.z);
+    this.leung.root.rotation.set(0, bed.sleepYaw, 0);
+    this.wang.root.position.set(wangXZ.x, lieY, wangXZ.z);
+    this.wang.root.rotation.set(0, bed.sleepYaw, 0);
+  }
+
+  /** Syncs the romantic couple rowboat and both seated dolls onto the Big Lake curve. */
+  private syncCoupleToBoat(dt: number, elapsed: number): void {
+    this.nightBoatProgress = (this.nightBoatProgress + dt / 34) % 1;
+    this.nightBoatRoute.getPointAt(this.nightBoatProgress, this.tmpBoatPos);
+    this.nightBoatRoute.getTangentAt(this.nightBoatProgress, this.tmpBoatTan);
+
+    const boat = this.coupleBoat.root;
+    boat.position.x = this.tmpBoatPos.x;
+    boat.position.z = this.tmpBoatPos.z;
+    const yaw = Math.atan2(this.tmpBoatTan.x, this.tmpBoatTan.z);
+    boat.rotation.y = yaw;
+    this.nightBoatPull = this.coupleBoat.updateOars(dt, elapsed);
+
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+
+    // 王柏然 sits at the center-rear bench rowing forward
+    this.wang.root.position.set(
+      boat.position.x - fx * 0.34,
+      boat.position.y + 0.2,
+      boat.position.z - fz * 0.34
+    );
+    this.wang.root.rotation.set(boat.rotation.x * 0.5, yaw, boat.rotation.z * 0.6);
+
+    // 梁敏嬋 sits at the front bow bench facing slightly back/outward admiring the starry lake
+    this.leung.root.position.set(
+      boat.position.x + fx * 0.54,
+      boat.position.y + 0.22,
+      boat.position.z + fz * 0.54
+    );
+    this.leung.root.rotation.set(boat.rotation.x * 0.5, yaw, boat.rotation.z * 0.6);
+  }
+
+  /**
+   * Transitions 梁敏嬋 & 王柏然 into one of the 3 random nighttime couple activities:
+   * - 'nightIgloo': Lying together in an Aurora Glass Igloo releasing/watching Northern Lights
+   * - 'nightBoating': Rowing together on the Big Lake
+   * - 'nightShopping': Shopping for clothes together at the village boutique
+   */
+  private enterRandomNightActivity(playerAuroraBedIndex = -1): void {
+    this.clearPendingReply();
+    this.resetMorningTryOnVisuals();
+    this.coupleBoat.root.visible = false;
+    this.activeAuroraBedIndex = -1;
+    this.complimentReactTimer = 0;
+    this.scoldAnimTimer = 0;
+    this.fireworkRomanceTimer = 0;
+    this.targetBalloonIndex = -1;
+
+    const candidates = this.lastNightActivity
+      ? NIGHT_COUPLE_ACTIVITIES.filter((a) => a !== this.lastNightActivity)
+      : NIGHT_COUPLE_ACTIVITIES;
+    const chosen = pickRandom(candidates);
+    this.lastNightActivity = chosen;
+
+    this.phase = chosen;
+    this.phaseTimer = 0;
+    this.leung.root.visible = true;
+    this.wang.root.visible = true;
+    this.leung.root.rotation.set(0, 0, 0);
+    this.wang.root.rotation.set(0, 0, 0);
+
+    if (chosen === 'nightIgloo' && this.auroraBeds.length > 0) {
+      // Prefer an Aurora Igloo bed not currently occupied by the player
+      const freeIndices = this.auroraBeds
+        .map((_, idx) => idx)
+        .filter((idx) => idx !== playerAuroraBedIndex);
+      const bedIdx = freeIndices.length > 0 ? pickRandom(freeIndices) : 0;
+      this.activeAuroraBedIndex = bedIdx;
+      this.placeCoupleInAuroraIgloo(bedIdx);
+      this.nightActivityTimer = 38 + Math.random() * 12;
+      this.nightChatterTimer = 2.0;
+    } else if (chosen === 'nightBoating' || chosen === 'nightIgloo') {
+      this.phase = 'nightBoating';
+      this.coupleBoat.root.visible = true;
+      this.nightBoatProgress = Math.random();
+      this.syncCoupleToBoat(0, 0);
+      this.nightActivityTimer = 38 + Math.random() * 12;
+      this.nightChatterTimer = 2.2;
+    } else {
+      // 'nightShopping': both walk up to the clothing boutique together!
+      this.nightShopSubPhase = 'arriving';
+      this.leung.root.position.copy(this.shopApproachSpot);
+      this.wang.root.position.copy(this.wangShopApproachSpot);
+      this.nightActivityTimer = 34 + Math.random() * 12;
+      this.morningTryOnSwapTimer = 1.8;
+      this.nightChatterTimer = 3.2;
+    }
   }
 
   public update(
@@ -275,33 +903,268 @@ export class BalloonCoupleManager {
     listenerPos: THREE.Vector3,
     isWangBusyExternally: boolean,
     isGlobalCinematic: boolean,
-    isNight: boolean
+    isNight: boolean,
+    fireworksActive = false,
+    fireworkCenter?: THREE.Vector3,
+    isMorning = false,
+    playerAuroraBedIndex = -1
   ): void {
     this.phaseTimer += dt;
     this.leungMoveSpeed = 0;
     this.wangMoveSpeed = 0;
 
+    // 1. Handle transitions into & out of Night (夜晚):
+    // At the start of nighttime, 梁敏嬋 is ALWAYS at the Hot Air Balloon Field first!
+    if (isNight && !this.wasNight) {
+      this.lastNightActivity = null;
+      if (this.phase === 'riding') {
+        this.nightInitialBalloonTimer = 20 + Math.random() * 10;
+      } else {
+        this.returnToBalloonField(true);
+        this.nightInitialBalloonTimer = 28 + Math.random() * 12;
+      }
+    } else if (!isNight && this.wasNight) {
+      if (this.isNightCouplePhase()) {
+        if (isMorning) {
+          this.coupleBoat.root.visible = false;
+          this.activeAuroraBedIndex = -1;
+          this.enterMorningRoutine(false);
+        } else {
+          this.returnToBalloonField(false);
+        }
+      }
+    }
+    this.wasNight = isNight;
+
+    // 2. Handle transitions into & out of Morning (早上):
+    // In the morning, 梁敏嬋 is never at the balloon field—she sometimes shops for clothes at the boutique!
+    const inMorningPhase = this.phase === 'morningAway' || this.phase === 'morningShopping';
+    if (isMorning && !inMorningPhase) {
+      if (this.phase === 'riding') {
+        // Finish landing gracefully before leaving the balloon field
+        this.rideTimer = 0;
+      } else {
+        this.coupleBoat.root.visible = false;
+        this.activeAuroraBedIndex = -1;
+        this.enterMorningRoutine(false);
+      }
+    } else if (!isMorning && inMorningPhase) {
+      // Afternoon/dusk/night: 梁敏嬋 reverts to her own outfit & heads back to the Hot Air Balloon Field!
+      this.returnToBalloonField(isNight);
+      if (isNight) {
+        this.nightInitialBalloonTimer = 28 + Math.random() * 12;
+      }
+    }
+
     if (this.scoldAnimTimer > 0) {
       this.scoldAnimTimer = Math.max(0, this.scoldAnimTimer - dt);
     }
+    if (this.fireworkRomanceTimer > 0) {
+      this.fireworkRomanceTimer = Math.max(0, this.fireworkRomanceTimer - dt);
+    }
+    if (this.fireworkSweetCooldown > 0) {
+      this.fireworkSweetCooldown = Math.max(0, this.fireworkSweetCooldown - dt);
+    }
+    if (this.waitNextBalloonLineCooldown > 0) {
+      this.waitNextBalloonLineCooldown = Math.max(0, this.waitNextBalloonLineCooldown - dt);
+    }
+    if (this.complimentCooldown > 0) {
+      this.complimentCooldown = Math.max(0, this.complimentCooldown - dt);
+    }
+    if (this.complimentReactTimer > 0) {
+      this.complimentReactTimer = Math.max(0, this.complimentReactTimer - dt);
+      if (this.complimentReactTimer <= 0 && !this.morningDiscountFrenzy) {
+        this.leung.setHeartEyes(false);
+      }
+    }
+    if (this.complimentReplyTimer > 0) {
+      this.complimentReplyTimer -= dt;
+      if (this.complimentReplyTimer <= 0 && this.complimentReplyText) {
+        if (this.leung.root.visible) {
+          this.leung.dialogueCloud.showTemporaryLine(this.complimentReplyText, 4.2);
+        }
+        this.complimentReplyTimer = -1;
+        this.complimentReplyText = '';
+      }
+    }
+    if (this.complimentWangChimeTimer > 0) {
+      this.complimentWangChimeTimer -= dt;
+      if (this.complimentWangChimeTimer <= 0 && this.complimentWangChimeText) {
+        if (this.wang.root.visible && this.phase !== 'riding') {
+          this.wang.dialogueCloud.showTemporaryLine(this.complimentWangChimeText, 3.8);
+        }
+        this.complimentWangChimeTimer = -1;
+        this.complimentWangChimeText = '';
+      }
+    }
 
-    // Handle delayed sheepish reply from 王柏然 after 梁敏嬋 scolds him
+    // Handle delayed reply from 王柏然 after 梁敏嬋 speaks/scolds him
     if (this.pendingWangReplyTimer > 0) {
       this.pendingWangReplyTimer -= dt;
       if (this.pendingWangReplyTimer <= 0 && this.pendingWangReplyText) {
         if (this.wang.root.visible) {
           this.wang.dialogueCloud.showTemporaryLine(this.pendingWangReplyText, 3.8);
-          this.wang.triggerKickReaction();
+          if (this.pendingWangReplyFlinch) {
+            this.wang.triggerKickReaction();
+          }
         }
-        this.clearPendingReply();
+        this.pendingWangReplyTimer = -1;
+        this.pendingWangReplyText = '';
+        this.pendingWangReplyFlinch = true;
+      }
+    }
+
+    // Handle delayed sweet romantic reply from 梁敏嬋 during fireworks
+    if (this.pendingLeungReplyTimer > 0) {
+      this.pendingLeungReplyTimer -= dt;
+      if (this.pendingLeungReplyTimer <= 0 && this.pendingLeungReplyText) {
+        if (this.leung.root.visible) {
+          this.leung.dialogueCloud.showTemporaryLine(this.pendingLeungReplyText, 4.0);
+        }
+        this.pendingLeungReplyTimer = -1;
+        this.pendingLeungReplyText = '';
       }
     }
 
     const tr = t().founderLeung;
+
+    // Romantic love-talk whenever fireworks are going off and 王柏然 & 梁敏嬋 are nearby together!
+    if (
+      fireworksActive &&
+      this.wang.root.visible &&
+      this.phase !== 'wanderWait' &&
+      this.phase !== 'wangLeave'
+    ) {
+      const distToPlayer = Math.hypot(
+        this.leung.root.position.x - listenerPos.x,
+        this.leung.root.position.z - listenerPos.z
+      );
+      const distToFireworks = fireworkCenter
+        ? Math.hypot(
+            this.leung.root.position.x - fireworkCenter.x,
+            this.leung.root.position.z - fireworkCenter.z
+          )
+        : Infinity;
+      const isNearby = distToPlayer <= 34.0 || distToFireworks <= 36.0;
+      if (isNearby) {
+        this.scoldAnimTimer = 0;
+        if (this.fireworkSweetCooldown <= 0) {
+          const pair = pickRandom(tr.fireworkSweetPairs);
+          this.clearPendingReply();
+          this.wang.dialogueCloud.showTemporaryLine(pair.wang, 4.0);
+          this.pendingLeungReplyTimer = 2.1;
+          this.pendingLeungReplyText = pair.leung;
+          this.fireworkRomanceTimer = 5.4;
+          this.fireworkSweetCooldown = 6.2;
+          // Push back regular mid-air scold chatter so romance isn't interrupted
+          this.rideChatterTimer = Math.max(this.rideChatterTimer, 7.5);
+        }
+      }
+    }
     let leungPose: FounderLeungPose = 'idle';
     let wangPose: FounderWangPose = 'idle';
 
-    if (this.phase === 'wanderWait') {
+    if (this.phase === 'morningAway') {
+      // 梁敏嬋 is away from the balloon field in the morning; periodically visits the clothing stall!
+      this.leung.root.visible = false;
+      this.wang.root.visible = false;
+      this.morningStateTimer -= dt;
+      if (this.morningStateTimer <= 0) {
+        this.resetMorningTryOnVisuals();
+        this.phase = 'morningShopping';
+        this.phaseTimer = 0;
+        this.morningShopSubPhase = 'arriving';
+        this.leung.root.position.copy(this.shopApproachSpot);
+        this.leung.root.visible = true;
+        this.morningStateTimer = 26 + Math.random() * 12;
+        this.morningShopLineTimer = 4.5 + Math.random() * 2.0;
+        this.morningTryOnSwapTimer = 1.6;
+      }
+    } else if (this.phase === 'morningShopping') {
+      // 梁敏嬋 strolls to the village clothing boutique, randomly tries on several outfits,
+      // and goes into heart-eyes non-stop try-on frenzy when the seller announces buy-1-get-1-free!
+      this.leung.root.visible = true;
+      this.wang.root.visible = false;
+
+      if (this.morningShopSubPhase === 'arriving') {
+        const res = this.moveToward(
+          this.leung.root,
+          this.shopBrowseSpot.x,
+          this.shopBrowseSpot.z,
+          2.05,
+          0.25,
+          dt
+        );
+        this.leungMoveSpeed = res.actualSpeed;
+        leungPose = res.arrived ? 'rideHappy' : 'walk';
+        if (res.arrived) {
+          this.morningShopSubPhase = 'browsing';
+          this.leung.dialogueCloud.showTemporaryLine(pickRandom(tr.morningShopLines), 3.8);
+          this.morningShopLineTimer = 6.5 + Math.random() * 3.0;
+          this.morningTryOnSwapTimer = 1.8;
+        }
+      } else if (this.morningShopSubPhase === 'browsing') {
+        const baseYaw = Math.atan2(
+          CLOTHING_STALL.x - this.leung.root.position.x,
+          CLOTHING_STALL.z - this.leung.root.position.z
+        );
+        // Excited faster twirling in front of the mirror during buy-1-get-1-free heart-eyes frenzy!
+        const admireSway = this.morningDiscountFrenzy
+          ? Math.sin(elapsed * 4.4) * 0.72
+          : Math.sin(elapsed * 1.6) * 0.45;
+        lerpYaw(this.leung.root, baseYaw + admireSway, this.morningDiscountFrenzy ? 7.5 : 4.5, dt);
+        leungPose = 'rideHappy';
+
+        // Randomly swap through boutique outfits (several normally, or non-stop rapid-fire during discount frenzy!)
+        this.morningTryOnSwapTimer -= dt;
+        if (this.morningTryOnSwapTimer <= 0) {
+          if (this.morningDiscountFrenzy) {
+            // Non-stop rapid-fire outfit trying-on with heart-eyes!
+            this.swapLeungToRandomOutfit(this.morningTryOnCount % 2 === 0);
+            this.morningTryOnSwapTimer = 1.45 + Math.random() * 0.45;
+          } else if (this.morningTryOnCount < 4) {
+            this.swapLeungToRandomOutfit(false);
+            this.morningTryOnSwapTimer = 4.6 + Math.random() * 1.8;
+          } else {
+            this.morningTryOnSwapTimer = 5.0;
+          }
+        }
+
+        if (!this.morningDiscountFrenzy) {
+          this.morningShopLineTimer -= dt;
+          if (this.morningShopLineTimer <= 0) {
+            this.leung.dialogueCloud.showTemporaryLine(pickRandom(tr.morningShopLines), 3.8);
+            this.morningShopLineTimer = 7.0 + Math.random() * 3.5;
+          }
+        }
+
+        this.morningStateTimer -= dt;
+        if (this.morningStateTimer <= 0) {
+          this.resetMorningTryOnVisuals();
+          this.leung.dialogueCloud.showTemporaryLine(pickRandom(tr.morningShopFinishLines), 3.8);
+          this.morningShopSubPhase = 'leaving';
+        }
+      } else {
+        // Stroll away gently after shopping before going off-field
+        const res = this.moveToward(
+          this.leung.root,
+          this.shopApproachSpot.x,
+          this.shopApproachSpot.z,
+          2.0,
+          0.5,
+          dt
+        );
+        this.leungMoveSpeed = res.actualSpeed;
+        leungPose = 'walk';
+        if (res.arrived) {
+          this.phase = 'morningAway';
+          this.phaseTimer = 0;
+          this.leung.root.visible = false;
+          this.leung.dialogueCloud.hideImmediately(1.2);
+          this.morningStateTimer = 18 + Math.random() * 14;
+        }
+      }
+    } else if (this.phase === 'wanderWait') {
       // 梁敏嬋 wanders around the hot air balloon field waiting for balloons!
       if (this.wanderPauseTimer > 0) {
         this.wanderPauseTimer -= dt;
@@ -342,18 +1205,29 @@ export class BalloonCoupleManager {
         this.leung.dialogueCloud.showTemporaryLine(pickRandom(pool), 4.0);
       }
 
+      // After her initial nighttime stay at the Hot Air Balloon Field, randomly head out on a couple date!
+      if (isNight) {
+        this.nightInitialBalloonTimer -= dt;
+        if (
+          this.nightInitialBalloonTimer <= 0 &&
+          !isWangBusyExternally &&
+          !isGlobalCinematic
+        ) {
+          this.enterRandomNightActivity(playerAuroraBedIndex);
+        }
+      }
+
       // Periodically trigger 王柏然 arriving to ride a hot air balloon together!
-      if (!isWangBusyExternally && !isGlobalCinematic) {
+      if (this.phase === 'wanderWait' && !isWangBusyExternally && !isGlobalCinematic) {
         this.dateCooldown -= dt;
         if (this.dateCooldown <= 0) {
           this.phase = 'wangArrive';
           this.phaseTimer = 0;
           this.wangArriveSpoke = false;
           this.clearPendingReply();
-          const spawnX = this.balloonField.center.x + 0.6;
-          const spawnZ = this.balloonField.center.z - 18.8;
-          this.wang.root.position.set(spawnX, sampleFieldGroundY(spawnX, spawnZ), spawnZ);
-          this.wang.root.rotation.y = 0;
+          const spawn = balloonFieldLocalToWorldXZ(0.6, -18.8);
+          this.wang.root.position.set(spawn.x, sampleFieldGroundY(spawn.x, spawn.z), spawn.z);
+          this.wang.root.rotation.y = BALLOON_FIELD_CENTER.rotY;
           this.wang.root.visible = true;
           this.wang.dialogueCloud.showTemporaryLine(pickRandom(tr.wangArriveLines), 3.8);
           this.wangArriveSpoke = true;
@@ -408,17 +1282,11 @@ export class BalloonCoupleManager {
       wangPose = this.phaseTimer > 2.2 ? 'surrounded' : 'idle';
 
       if (this.phaseTimer >= 5.6) {
-        // Choose a boardable balloon with 2 free seats, or call down the nearest balloon!
-        const boardableIdx = this.balloonField.findNearestBoardableBalloon(
-          this.leung.root.position,
-          (idx) => this.findTwoFreeSeats(idx) !== null
-        );
-        if (boardableIdx >= 0) {
-          this.targetBalloonIndex = boardableIdx;
-        } else {
-          const nearestIdx = this.balloonField.findNearestBalloon(this.leung.root.position);
-          this.targetBalloonIndex = nearestIdx;
-          this.balloonField.balloons[nearestIdx]?.requestDescend();
+        // Choose a balloon that has two same-side adjacent seats free; otherwise wait for the next balloon!
+        this.targetBalloonIndex = this.findBalloonWithAdjacentSeats();
+        if (this.targetBalloonIndex < 0 && this.waitNextBalloonLineCooldown <= 0) {
+          this.leung.dialogueCloud.showTemporaryLine(pickRandom(tr.waitNextBalloonLines), 3.8);
+          this.waitNextBalloonLineCooldown = 7.0;
         }
         this.leungBoarded = false;
         this.wangBoarded = false;
@@ -426,60 +1294,87 @@ export class BalloonCoupleManager {
         this.phaseTimer = 0;
       }
     } else if (this.phase === 'walkToBalloon') {
-      const b = this.balloonField.balloons[this.targetBalloonIndex];
-      if (!b || this.phaseTimer > 28.0) {
-        // Fallback if balloon couldn't be boarded in time
+      // If waiting for a balloon with adjacent side seats to become free, re-check continuously
+      if (this.targetBalloonIndex < 0) {
+        this.targetBalloonIndex = this.findBalloonWithAdjacentSeats();
+      }
+      const b =
+        this.targetBalloonIndex >= 0
+          ? this.balloonField.balloons[this.targetBalloonIndex]
+          : undefined;
+
+      if (this.phaseTimer > 42.0) {
+        // Fallback if no balloon with adjacent seats became available in time
         this.phase = 'wangLeave';
         this.phaseTimer = 0;
+      } else if (!b) {
+        // Wait together politely at the field for the next balloon with adjacent side seats
+        leungPose = 'waitLookUp';
+        wangPose = 'idle';
       } else {
-        // Ensure target balloon is descending if still airborne
-        if (!b.isBoardable() && (b.getPhase() === 'cruising' || b.getPhase() === 'ascending')) {
-          b.requestDescend();
-        }
+        // If our target balloon lost its adjacent side seats while we were walking/waiting, wait for the next one!
+        if (this.findAdjacentSideSeats(this.targetBalloonIndex) === null) {
+          if (this.waitNextBalloonLineCooldown <= 0) {
+            this.leung.dialogueCloud.showTemporaryLine(pickRandom(tr.waitNextBalloonLines), 3.8);
+            this.waitNextBalloonLineCooldown = 7.0;
+          }
+          const nextIdx = this.findBalloonWithAdjacentSeats(this.targetBalloonIndex);
+          this.targetBalloonIndex = nextIdx;
+          this.leungBoarded = false;
+          this.wangBoarded = false;
+          leungPose = 'waitLookUp';
+          wangPose = 'idle';
+        } else {
+          // Ensure target balloon is descending if still airborne
+          if (!b.isBoardable() && (b.getPhase() === 'cruising' || b.getPhase() === 'ascending')) {
+            b.requestDescend();
+          }
 
-        const spotL = b.boardingSpot;
-        const resL = this.moveToward(this.leung.root, spotL.x, spotL.z, 2.35, 0.55, dt);
-        this.leungMoveSpeed = resL.actualSpeed;
-        leungPose = resL.arrived ? 'waitLookUp' : 'walk';
+          const spotL = b.boardingSpot;
+          const resL = this.moveToward(this.leung.root, spotL.x, spotL.z, 2.35, 0.55, dt);
+          this.leungMoveSpeed = resL.actualSpeed;
+          leungPose = resL.arrived ? 'waitLookUp' : 'walk';
 
-        const resW = this.moveToward(
-          this.wang.root,
-          spotL.x + 0.85,
-          spotL.z - 0.55,
-          2.45,
-          0.6,
-          dt
-        );
-        this.wangMoveSpeed = resW.actualSpeed;
-        wangPose = resW.arrived ? 'idle' : 'walk';
+          const resW = this.moveToward(
+            this.wang.root,
+            spotL.x + 0.85,
+            spotL.z - 0.55,
+            2.45,
+            0.6,
+            dt
+          );
+          this.wangMoveSpeed = resW.actualSpeed;
+          wangPose = resW.arrived ? 'idle' : 'walk';
 
-        if (resL.arrived) this.leungBoarded = true;
-        if (resW.arrived) this.wangBoarded = true;
+          if (resL.arrived) this.leungBoarded = true;
+          if (resW.arrived) this.wangBoarded = true;
 
-        if (this.leungBoarded && this.wangBoarded && b.isBoardable()) {
-          const seats = this.findTwoFreeSeats(this.targetBalloonIndex);
-          if (seats) {
-            this.ridingBalloonIndex = this.targetBalloonIndex;
-            this.leungSeatIndex = seats[0];
-            this.wangSeatIndex = seats[1];
-            this.phase = 'riding';
-            this.phaseTimer = 0;
-            this.rideTimer = 34 + Math.random() * 10;
-            this.rideChatterTimer = 6.5;
-            this.rideAscendDelay = 2.6;
-            this.onOccupancyChanged();
+          if (this.leungBoarded && this.wangBoarded && b.isBoardable()) {
+            const seats = this.findAdjacentSideSeats(this.targetBalloonIndex);
+            if (seats) {
+              this.ridingBalloonIndex = this.targetBalloonIndex;
+              this.leungSeatIndex = seats[0];
+              this.wangSeatIndex = seats[1];
+              this.phase = 'riding';
+              this.phaseTimer = 0;
+              this.rideTimer = 34 + Math.random() * 10;
+              this.rideChatterTimer = 6.5;
+              this.rideAscendDelay = 2.6;
+              this.onOccupancyChanged();
 
-            this.leung.dialogueCloud.showTemporaryLine(pickRandom(tr.boardBalloonLines), 3.5);
-            this.pendingWangReplyTimer = 1.6;
-            this.pendingWangReplyText = pickRandom(tr.wangBoardLines);
-          } else {
-            // Try another boardable balloon with 2 free seats
-            const altIdx = this.balloonField.findNearestBoardableBalloon(
-              this.leung.root.position,
-              (idx) => this.findTwoFreeSeats(idx) !== null
-            );
-            if (altIdx >= 0) {
-              this.targetBalloonIndex = altIdx;
+              this.leung.dialogueCloud.showTemporaryLine(pickRandom(tr.boardBalloonLines), 3.5);
+              this.pendingWangReplyTimer = 1.6;
+              this.pendingWangReplyText = pickRandom(tr.wangBoardLines);
+            } else {
+              // No same-side adjacent pair left — wait for the next balloon!
+              if (this.waitNextBalloonLineCooldown <= 0) {
+                this.leung.dialogueCloud.showTemporaryLine(
+                  pickRandom(tr.waitNextBalloonLines),
+                  3.8
+                );
+                this.waitNextBalloonLineCooldown = 7.0;
+              }
+              this.targetBalloonIndex = this.findBalloonWithAdjacentSeats(this.targetBalloonIndex);
               this.leungBoarded = false;
               this.wangBoarded = false;
             }
@@ -573,9 +1468,8 @@ export class BalloonCoupleManager {
       }
     } else if (this.phase === 'wangLeave') {
       // 王柏然 strolls back out of the balloon field waving goodbye; 梁敏嬋 resumes waiting!
-      const exitX = this.balloonField.center.x + 0.8;
-      const exitZ = this.balloonField.center.z - 20.5;
-      const resW = this.moveToward(this.wang.root, exitX, exitZ, 2.55, 0.7, dt);
+      const exit = balloonFieldLocalToWorldXZ(0.8, -20.5);
+      const resW = this.moveToward(this.wang.root, exit.x, exit.z, 2.55, 0.7, dt);
       this.wangMoveSpeed = resW.actualSpeed;
       wangPose = 'leave';
       leungPose = 'idle';
@@ -583,29 +1477,221 @@ export class BalloonCoupleManager {
       if (resW.arrived || this.phaseTimer > 12.0) {
         this.wang.root.visible = false;
         this.wang.dialogueCloud.hideImmediately(1.5);
-        this.phase = 'wanderWait';
-        this.phaseTimer = 0;
-        this.dateCooldown = 30 + Math.random() * 18;
-        this.wanderPauseTimer = 2.0;
-        this.pickNextWanderTarget();
+        if (isNight && !isGlobalCinematic) {
+          // After finishing their initial nighttime balloon date, head into a random night couple activity!
+          this.nightInitialBalloonTimer = 0;
+          this.enterRandomNightActivity(playerAuroraBedIndex);
+        } else {
+          this.phase = 'wanderWait';
+          this.phaseTimer = 0;
+          this.dateCooldown = 30 + Math.random() * 18;
+          this.wanderPauseTimer = 2.0;
+          this.pickNextWanderTarget();
+        }
+      }
+    } else if (this.phase === 'nightIgloo') {
+      // Lying together in the Finnish Aurora Glass Igloo releasing/watching the Northern Lights!
+      this.leung.root.visible = true;
+      this.wang.root.visible = true;
+      this.coupleBoat.root.visible = false;
+      if (this.activeAuroraBedIndex >= 0) {
+        this.placeCoupleInAuroraIgloo(this.activeAuroraBedIndex);
+      }
+      leungPose = 'lieAurora';
+      wangPose = 'lieAurora';
+
+      this.nightChatterTimer -= dt;
+      if (this.nightChatterTimer <= 0) {
+        this.nightChatterTimer = 8.5 + Math.random() * 4.0;
+        const pair = pickRandom(tr.nightIglooPairs);
+        this.leung.dialogueCloud.showTemporaryLine(pair.leung, 4.0);
+        this.pendingWangReplyTimer = 2.2;
+        this.pendingWangReplyText = pair.wang;
+        this.pendingWangReplyFlinch = false;
+      }
+
+      this.nightActivityTimer -= dt;
+      if (this.nightActivityTimer <= 0 && isNight) {
+        this.enterRandomNightActivity(playerAuroraBedIndex);
+      }
+    } else if (this.phase === 'nightBoating') {
+      // Rowing together on the Big Lake under the starry night sky!
+      this.leung.root.visible = true;
+      this.wang.root.visible = true;
+      this.coupleBoat.root.visible = true;
+      this.syncCoupleToBoat(dt, elapsed);
+      leungPose = 'boatSit';
+      wangPose = 'boatRow';
+
+      this.nightChatterTimer -= dt;
+      if (this.nightChatterTimer <= 0) {
+        this.nightChatterTimer = 8.5 + Math.random() * 4.0;
+        const pair = pickRandom(tr.nightBoatPairs);
+        this.leung.dialogueCloud.showTemporaryLine(pair.leung, 4.0);
+        this.pendingWangReplyTimer = 2.2;
+        this.pendingWangReplyText = pair.wang;
+        this.pendingWangReplyFlinch = false;
+      }
+
+      this.nightActivityTimer -= dt;
+      if (this.nightActivityTimer <= 0 && isNight) {
+        this.enterRandomNightActivity(playerAuroraBedIndex);
+      }
+    } else if (this.phase === 'nightShopping') {
+      // Shopping for clothes together at the village boutique at night!
+      this.leung.root.visible = true;
+      this.wang.root.visible = true;
+      this.coupleBoat.root.visible = false;
+
+      if (this.nightShopSubPhase === 'arriving') {
+        const resL = this.moveToward(
+          this.leung.root,
+          this.shopBrowseSpot.x,
+          this.shopBrowseSpot.z,
+          2.1,
+          0.25,
+          dt
+        );
+        const resW = this.moveToward(
+          this.wang.root,
+          this.wangShopBrowseSpot.x,
+          this.wangShopBrowseSpot.z,
+          2.15,
+          0.25,
+          dt
+        );
+        this.leungMoveSpeed = resL.actualSpeed;
+        this.wangMoveSpeed = resW.actualSpeed;
+        leungPose = resL.arrived ? 'rideHappy' : 'walk';
+        wangPose = resW.arrived ? 'idle' : 'walk';
+        if (resL.arrived && resW.arrived) {
+          this.nightShopSubPhase = 'browsing';
+          const pair = pickRandom(tr.nightShopPairs);
+          this.leung.dialogueCloud.showTemporaryLine(pair.leung, 4.0);
+          this.pendingWangReplyTimer = 2.1;
+          this.pendingWangReplyText = pair.wang;
+          this.pendingWangReplyFlinch = false;
+          this.nightChatterTimer = 8.0 + Math.random() * 3.5;
+          this.morningTryOnSwapTimer = 2.2;
+        }
+      } else if (this.nightShopSubPhase === 'browsing') {
+        const baseYaw = Math.atan2(
+          CLOTHING_STALL.x - this.leung.root.position.x,
+          CLOTHING_STALL.z - this.leung.root.position.z
+        );
+        const admireSway = this.morningDiscountFrenzy
+          ? Math.sin(elapsed * 4.4) * 0.72
+          : Math.sin(elapsed * 1.6) * 0.45;
+        lerpYaw(this.leung.root, baseYaw + admireSway, this.morningDiscountFrenzy ? 7.5 : 4.5, dt);
+        leungPose = 'rideHappy';
+
+        // 王柏然 turns warmly toward 梁敏嬋 admiring her outfits!
+        const wangFaceLeungYaw = Math.atan2(
+          this.leung.root.position.x - this.wang.root.position.x,
+          this.leung.root.position.z - this.wang.root.position.z
+        );
+        lerpYaw(this.wang.root, wangFaceLeungYaw, 5.5, dt);
+        wangPose = this.morningDiscountFrenzy ? 'wave' : 'idle';
+
+        // Randomly try on boutique outfits
+        this.morningTryOnSwapTimer -= dt;
+        if (this.morningTryOnSwapTimer <= 0) {
+          if (this.morningDiscountFrenzy) {
+            this.swapLeungToRandomOutfit(this.morningTryOnCount % 2 === 0);
+            this.morningTryOnSwapTimer = 1.45 + Math.random() * 0.45;
+          } else if (this.morningTryOnCount < 4) {
+            this.swapLeungToRandomOutfit(false);
+            this.morningTryOnSwapTimer = 5.2 + Math.random() * 2.0;
+          } else {
+            this.morningTryOnSwapTimer = 5.0;
+          }
+        }
+
+        if (!this.morningDiscountFrenzy) {
+          this.nightChatterTimer -= dt;
+          if (this.nightChatterTimer <= 0) {
+            this.nightChatterTimer = 8.5 + Math.random() * 3.5;
+            const pair = pickRandom(tr.nightShopPairs);
+            this.leung.dialogueCloud.showTemporaryLine(pair.leung, 4.0);
+            this.pendingWangReplyTimer = 2.1;
+            this.pendingWangReplyText = pair.wang;
+            this.pendingWangReplyFlinch = false;
+          }
+        }
+
+        this.nightActivityTimer -= dt;
+        if (this.nightActivityTimer <= 0) {
+          this.resetMorningTryOnVisuals();
+          this.leung.dialogueCloud.showTemporaryLine(pickRandom(tr.morningShopFinishLines), 3.8);
+          this.nightShopSubPhase = 'leaving';
+        }
+      } else {
+        const resL = this.moveToward(
+          this.leung.root,
+          this.shopApproachSpot.x,
+          this.shopApproachSpot.z,
+          2.05,
+          0.55,
+          dt
+        );
+        const resW = this.moveToward(
+          this.wang.root,
+          this.wangShopApproachSpot.x,
+          this.wangShopApproachSpot.z,
+          2.1,
+          0.55,
+          dt
+        );
+        this.leungMoveSpeed = resL.actualSpeed;
+        this.wangMoveSpeed = resW.actualSpeed;
+        leungPose = 'walk';
+        wangPose = 'walk';
+        if ((resL.arrived && resW.arrived) || this.phaseTimer > 65.0) {
+          if (isNight) {
+            this.enterRandomNightActivity(playerAuroraBedIndex);
+          } else {
+            this.returnToBalloonField(false);
+          }
+        }
       }
     }
 
+    // Happy flattered reaction when the player rabbit compliments 梁敏嬋!
+    if (
+      this.complimentReactTimer > 0 &&
+      this.leung.root.visible &&
+      this.phase !== 'riding' &&
+      this.phase !== 'morningAway' &&
+      this.phase !== 'walkToBalloon' &&
+      this.phase !== 'nightIgloo' &&
+      this.phase !== 'nightBoating' &&
+      !(this.phase === 'morningShopping' && this.morningShopSubPhase === 'leaving') &&
+      !(this.phase === 'nightShopping' && this.nightShopSubPhase === 'leaving')
+    ) {
+      if (this.phase === 'wanderWait') {
+        this.wanderPauseTimer = Math.max(this.wanderPauseTimer, 0.35);
+      }
+      lerpYaw(this.leung.root, this.complimentTargetYaw, 8.5, dt);
+      leungPose = 'rideHappy';
+    }
+
     // Update 3D doll animations & floating dialogue clouds
-    this.leung.update({
-      dt,
-      elapsed,
-      pose: leungPose,
-      moveSpeed: this.leungMoveSpeed,
-    });
-    const leungDist =
-      this.phase === 'riding'
-        ? Math.hypot(
-            this.leung.root.position.x - listenerPos.x,
-            this.leung.root.position.z - listenerPos.z
-          )
-        : this.leung.root.position.distanceTo(listenerPos);
-    this.leung.dialogueCloud.update(dt, elapsed, false, leungDist, false, isNight);
+    if (this.leung.root.visible) {
+      this.leung.update({
+        dt,
+        elapsed,
+        pose: leungPose,
+        moveSpeed: this.leungMoveSpeed,
+      });
+      const leungDist =
+        this.phase === 'riding'
+          ? Math.hypot(
+              this.leung.root.position.x - listenerPos.x,
+              this.leung.root.position.z - listenerPos.z
+            )
+          : this.leung.root.position.distanceTo(listenerPos);
+      this.leung.dialogueCloud.update(dt, elapsed, false, leungDist, false, isNight);
+    }
 
     if (this.wang.root.visible) {
       this.wang.update({
@@ -613,6 +1699,7 @@ export class BalloonCoupleManager {
         elapsed,
         pose: wangPose,
         moveSpeed: this.wangMoveSpeed,
+        rowingPull: this.phase === 'nightBoating' ? this.nightBoatPull : 0,
       });
       const wangDist =
         this.phase === 'riding'
@@ -647,8 +1734,18 @@ export class BalloonCoupleManager {
     placeOnSeat(this.leung.root, this.leungSeatIndex);
     placeOnSeat(this.wang.root, this.wangSeatIndex);
 
-    // When scolding mid-air, turn 梁敏嬋 & 王柏然 to face each other inside the basket!
-    if (this.scoldAnimTimer > 0) {
+    // Always face OUTWARD over the shared side of the basket (never facing inward when on the back/side edges!)
+    b.getWorldPosition(this.tmpBasketPos);
+    const outX = (this.leung.root.position.x + this.wang.root.position.x) * 0.5 - this.tmpBasketPos.x;
+    const outZ = (this.leung.root.position.z + this.wang.root.position.z) * 0.5 - this.tmpBasketPos.z;
+    if (Math.hypot(outX, outZ) > 0.05) {
+      const outwardYaw = Math.atan2(outX, outZ);
+      this.leung.root.rotation.y = outwardYaw;
+      this.wang.root.rotation.y = outwardYaw;
+    }
+
+    // When scolding or whispering sweet love words under fireworks, turn 梁敏嬋 & 王柏然 to face each other!
+    if (this.scoldAnimTimer > 0 || this.fireworkRomanceTimer > 0) {
       const dx = this.wang.root.position.x - this.leung.root.position.x;
       const dz = this.wang.root.position.z - this.leung.root.position.z;
       if (Math.hypot(dx, dz) > 0.05) {

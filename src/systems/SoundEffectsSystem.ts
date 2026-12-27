@@ -70,6 +70,21 @@ export class SoundEffectsSystem {
   private burnerHissGain: GainNode | null = null;
   private burnerLevel = 0;
 
+  // Procedural Web Audio outboard motor + rushing water spray loop for boosted LakeBoats
+  private boatMotorCtx: AudioContext | null = null;
+  private boatMotorMasterGain: GainNode | null = null;
+  private boatMotorOscA: OscillatorNode | null = null;
+  private boatMotorOscB: OscillatorNode | null = null;
+  private boatMotorLfo: OscillatorNode | null = null;
+  private boatMotorFilter: BiquadFilterNode | null = null;
+  private boatSprayFilter: BiquadFilterNode | null = null;
+  private boatSprayGain: GainNode | null = null;
+  private boatMotorLevel = 0;
+
+  // Shared procedural Web Audio context + white-noise buffer for firework SFX
+  private fireworkCtx: AudioContext | null = null;
+  private fireworkNoiseBuf: AudioBuffer | null = null;
+
   constructor(isEnabledFn: () => boolean, getVolumeFn: () => number = () => 1) {
     this.isEnabledFn = isEnabledFn;
     this.getVolumeFn = getVolumeFn;
@@ -118,6 +133,7 @@ export class SoundEffectsSystem {
         this.pauseShower();
         this.pauseHelicopter();
         this.muteBalloonBurner();
+        this.muteBoatMotor();
       }
     });
   }
@@ -330,6 +346,156 @@ export class SoundEffectsSystem {
     }
   }
 
+  private initBoatMotorAudio(): boolean {
+    if (this.boatMotorCtx) return true;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return false;
+    try {
+      const ctx = new AudioCtx();
+
+      // 1. Rapid rhythmic turbo-paddling water-churn pulse ("摩打手" splash-splash-splash!)
+      const oscA = ctx.createOscillator();
+      oscA.type = 'triangle';
+      oscA.frequency.value = 88;
+
+      const oscB = ctx.createOscillator();
+      oscB.type = 'sine';
+      oscB.frequency.value = 176;
+
+      const motorFilter = ctx.createBiquadFilter();
+      motorFilter.type = 'lowpass';
+      motorFilter.frequency.value = 260;
+      motorFilter.Q.value = 1.2;
+
+      const motorGain = ctx.createGain();
+      motorGain.gain.value = 0.22;
+
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 12;
+      const lfoDepth = ctx.createGain();
+      lfoDepth.gain.value = 0.16;
+      lfo.connect(lfoDepth);
+      lfoDepth.connect(motorGain.gain);
+
+      oscA.connect(motorFilter);
+      oscB.connect(motorFilter);
+      motorFilter.connect(motorGain);
+
+      // 2. Crisp rushing bilateral water spray + oar-churn noise channel
+      const noiseLen = Math.floor(ctx.sampleRate * 2.0);
+      const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < noiseLen; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const noiseSrc = ctx.createBufferSource();
+      noiseSrc.buffer = noiseBuf;
+      noiseSrc.loop = true;
+
+      const sprayFilter = ctx.createBiquadFilter();
+      sprayFilter.type = 'bandpass';
+      sprayFilter.frequency.value = 1550;
+      sprayFilter.Q.value = 0.72;
+
+      const sprayGain = ctx.createGain();
+      sprayGain.gain.value = 0.52;
+      lfoDepth.connect(sprayGain.gain);
+
+      noiseSrc.connect(sprayFilter);
+      sprayFilter.connect(sprayGain);
+
+      const masterGain = ctx.createGain();
+      masterGain.gain.value = 0;
+
+      motorGain.connect(masterGain);
+      sprayGain.connect(masterGain);
+      masterGain.connect(ctx.destination);
+
+      oscA.start();
+      oscB.start();
+      lfo.start();
+      noiseSrc.start();
+
+      this.boatMotorCtx = ctx;
+      this.boatMotorMasterGain = masterGain;
+      this.boatMotorOscA = oscA;
+      this.boatMotorOscB = oscB;
+      this.boatMotorLfo = lfo;
+      this.boatMotorFilter = motorFilter;
+      this.boatSprayFilter = sprayFilter;
+      this.boatSprayGain = sprayGain;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private muteBoatMotor(): void {
+    this.boatMotorLevel = 0;
+    if (this.boatMotorMasterGain && this.boatMotorCtx) {
+      this.boatMotorMasterGain.gain.setTargetAtTime(0, this.boatMotorCtx.currentTime, 0.03);
+    }
+    if (this.boatMotorCtx && this.boatMotorCtx.state === 'running') {
+      this.boatMotorCtx.suspend().catch(() => {});
+    }
+  }
+
+  /**
+   * Smoothly drives the procedural outboard motor purr + rushing water spray when boosting a boat.
+   * @param intensity 0..1 motor boost level
+   * @param speedNorm 0..1 normalized boat speed
+   */
+  public updateBoatMotorLoop(dt: number, intensity: number, speedNorm: number): void {
+    const enabled = this.isEnabledFn() && this.unlocked && !document.hidden;
+    const clamped = enabled ? Math.max(0, Math.min(1, intensity)) : 0;
+    const smooth = Math.min(1, dt * 8.0);
+    this.boatMotorLevel += (clamped - this.boatMotorLevel) * smooth;
+
+    if (this.boatMotorLevel < 0.01 && clamped < 0.01) {
+      if (this.boatMotorCtx) {
+        this.muteBoatMotor();
+      }
+      return;
+    }
+
+    if (!this.initBoatMotorAudio() || !this.boatMotorCtx || !this.boatMotorMasterGain) {
+      return;
+    }
+    if (this.boatMotorCtx.state === 'suspended') {
+      this.boatMotorCtx.resume().catch(() => {});
+    }
+
+    const now = this.boatMotorCtx.currentTime;
+    const lvl = this.boatMotorLevel;
+    const spd = Math.max(0, Math.min(1, speedNorm));
+    const rev = Math.min(1, lvl * 0.55 + spd * 0.55);
+
+    const targetGain = Math.pow(lvl, 1.05) * 0.28 * this.getVolumeFn();
+    this.boatMotorMasterGain.gain.setTargetAtTime(targetGain, now, 0.04);
+
+    if (this.boatMotorOscA) {
+      this.boatMotorOscA.frequency.setTargetAtTime(76 + rev * 62, now, 0.05);
+    }
+    if (this.boatMotorOscB) {
+      this.boatMotorOscB.frequency.setTargetAtTime(152 + rev * 124, now, 0.05);
+    }
+    if (this.boatMotorLfo) {
+      this.boatMotorLfo.frequency.setTargetAtTime(9 + rev * 11, now, 0.05);
+    }
+    if (this.boatMotorFilter) {
+      this.boatMotorFilter.frequency.setTargetAtTime(220 + rev * 380, now, 0.05);
+    }
+    if (this.boatSprayFilter) {
+      this.boatSprayFilter.frequency.setTargetAtTime(1050 + rev * 1700, now, 0.06);
+    }
+    if (this.boatSprayGain) {
+      this.boatSprayGain.gain.setTargetAtTime(0.32 + rev * 0.56, now, 0.05);
+    }
+  }
+
   public updateHelicopterLoop(dt: number, active: boolean, rising = false): void {
     const enabled = this.isEnabledFn() && this.unlocked && !document.hidden;
     const baseVol = rising ? 0.44 : 0.34;
@@ -465,5 +631,136 @@ export class SoundEffectsSystem {
 
   public playStinkBlast(volumeScale = 1.0): void {
     this.play('stinkBlast', 0.5 * volumeScale, 0.25, 0.92, 1.08);
+  }
+
+  private ensureFireworkCtx(): { ctx: AudioContext; noiseBuf: AudioBuffer } | null {
+    if (this.fireworkCtx && this.fireworkNoiseBuf) {
+      if (this.fireworkCtx.state === 'suspended') {
+        this.fireworkCtx.resume().catch(() => {});
+      }
+      return { ctx: this.fireworkCtx, noiseBuf: this.fireworkNoiseBuf };
+    }
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    try {
+      const ctx = new AudioCtx();
+      const length = Math.floor(ctx.sampleRate * 1.2);
+      const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      this.fireworkCtx = ctx;
+      this.fireworkNoiseBuf = buf;
+      return { ctx, noiseBuf: buf };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Procedural rising firework rocket whistle + whoosh ("fweeew~"). */
+  public playFireworkLaunch(volumeScale = 1.0): void {
+    if (!this.isEnabledFn() || !this.unlocked || document.hidden) return;
+    const vol = Math.max(0, Math.min(1, 0.22 * volumeScale * this.getVolumeFn()));
+    if (vol < 0.015) return;
+    const fw = this.ensureFireworkCtx();
+    if (!fw) return;
+
+    const { ctx, noiseBuf } = fw;
+    const now = ctx.currentTime;
+
+    try {
+      // Soft rising whistle tone
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      const startFreq = 620 + Math.random() * 180;
+      const endFreq = 1650 + Math.random() * 420;
+      osc.frequency.setValueAtTime(startFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.42);
+
+      const oscGain = ctx.createGain();
+      oscGain.gain.setValueAtTime(0.001, now);
+      oscGain.gain.linearRampToValueAtTime(vol * 0.42, now + 0.06);
+      oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+
+      osc.connect(oscGain);
+      oscGain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.48);
+
+      // Fizzy propellant tail whoosh
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1400, now);
+      bp.frequency.exponentialRampToValueAtTime(3200, now + 0.42);
+      bp.Q.value = 1.8;
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.001, now);
+      nGain.gain.linearRampToValueAtTime(vol * 0.55, now + 0.04);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
+      noise.stop(now + 0.46);
+    } catch {
+      // ignore audio node errors
+    }
+  }
+
+  /** Procedural aerial firework burst boom + sparkling crackle. */
+  public playFireworkBurst(volumeScale = 1.0): void {
+    if (!this.isEnabledFn() || !this.unlocked || document.hidden) return;
+    const vol = Math.max(0, Math.min(1, 0.44 * volumeScale * this.getVolumeFn()));
+    if (vol < 0.015) return;
+    const fw = this.ensureFireworkCtx();
+    if (!fw) return;
+
+    const { ctx, noiseBuf } = fw;
+    const now = ctx.currentTime;
+
+    try {
+      // 1. Warm aerial shell thump ("BOOM")
+      const thump = ctx.createOscillator();
+      thump.type = 'triangle';
+      thump.frequency.setValueAtTime(125 + Math.random() * 35, now);
+      thump.frequency.exponentialRampToValueAtTime(34, now + 0.28);
+
+      const thumpGain = ctx.createGain();
+      thumpGain.gain.setValueAtTime(vol * 0.85, now);
+      thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+      thump.connect(thumpGain);
+      thumpGain.connect(ctx.destination);
+      thump.start(now);
+      thump.stop(now + 0.34);
+
+      // 2. Crisp burst crackle + shimmer tail
+      const crackle = ctx.createBufferSource();
+      crackle.buffer = noiseBuf;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.setValueAtTime(2200 + Math.random() * 900, now);
+      hp.Q.value = 0.7;
+
+      const cGain = ctx.createGain();
+      cGain.gain.setValueAtTime(vol * 0.72, now);
+      cGain.gain.exponentialRampToValueAtTime(vol * 0.18, now + 0.18);
+      cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
+
+      crackle.connect(hp);
+      hp.connect(cGain);
+      cGain.connect(ctx.destination);
+      crackle.start(now);
+      crackle.stop(now + 0.8);
+    } catch {
+      // ignore audio node errors
+    }
   }
 }

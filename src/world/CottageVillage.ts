@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import {
+  AURORA_IGLOOS_CENTER,
   BALLOON_FIELD_CENTER,
+  worldToBalloonFieldLocalXZ,
   BUILDING_256_CENTER,
+  getGiantBDrivewayDistance,
   getPathFactor,
   getRawTerrainHeight,
   getRingRoadBridgeParam,
@@ -9,16 +12,23 @@ import {
   getRiverOrLakeSignedDistance,
   getTerrainHeight,
   getWaterBankFactor,
+  GIANT_B_DRIVEWAY,
+  GIANT_B_PARKING_LOT,
+  giantBParkingLocalToWorldXZ,
   LONDON_EYE_CENTER,
   PARKING_LOT_CENTER,
   POND_CENTER,
   POND_RADIUS,
   RING_ROAD,
   RIVER_BRIDGE,
+  SCENIC_EAST_PATH_BRANCHES,
   sampleRingRoadPoint,
   WORLD_RADIUS,
+  worldToGiantBParkingLocalXZ,
 } from './terrain';
+import { buildParkedLamborghini } from './ParkedLamborghini';
 import { buildRiverAndLake } from './RiverAndLake';
+import { buildAuroraIgloos, type AuroraIglooBedData } from './AuroraIgloos';
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
 import { buildApartment256 } from './Apartment256';
 import {
@@ -35,7 +45,7 @@ import {
   buildHotAirBalloonField,
   type HotAirBalloonFieldController,
 } from './HotAirBalloonField';
-import { createFabricMaterial, IS_MOBILE } from '../config/performance';
+import { freezeStaticMatrices, IS_MOBILE } from '../config/performance';
 
 export { PARKING_LOT_CENTER, LONDON_EYE_CENTER, BALLOON_FIELD_CENTER };
 export type { FerrisSpeedMode, LondonEyeController, HotAirBalloonFieldController };
@@ -504,6 +514,7 @@ export interface VillageWorld {
   lampPosts: readonly BreakableLampPost[];
   christmasStall: ChristmasStallController;
   plazaBench: PlazaBenchData;
+  auroraIglooBeds: readonly AuroraIglooBedData[];
   bbqSpot: THREE.Vector3;
   bbqSeats: THREE.Vector3[];
   bbqGrill: BbqGrillController;
@@ -1259,15 +1270,27 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
 
   // 12. Scenic Outer Ring Road (環村外圍馬路), Roadside Parking Lot, Stepped Apartment Building No. 256 & London Eye Ferris Wheel
   buildRingRoad(root, colliders, lampGlowMats, lampHaloMats, lampPosts);
-  // 12b. Winding River from the Village Pond under the Ring Road Bridge to the Big Lake near the Balloon Field
+  // 12b. Winding River from the Village Pond under the Ring Road Bridge to the Big Lake behind 木咀兔
+  const sharedLampGlowTexture = createLampGlowTexture();
   const riverAndLake = buildRiverAndLake(
     root,
     colliders,
     lampGlowMats,
     lampHaloMats,
-    createLampGlowTexture()
+    sharedLampGlowTexture
   );
+  // 12c. Two Finnish Aurora-viewing Glass Igloos (芬蘭北極光玻璃屋) on the original Big Lake site
+  const auroraIgloos = buildAuroraIgloos(
+    root,
+    colliders,
+    lampGlowMats,
+    lampHaloMats,
+    sharedLampGlowTexture
+  );
+  // 12d. Scenic SE Footpath connecting Big Lake Pier, Aurora Igloos exit, Balloon Field exit & Ring Road
+  buildScenicEastPath(root);
   const parkingSpots = buildParkingLot(root, colliders, lampGlowMats);
+  buildGiantBBackyardParkingLot(root, colliders, lampGlowMats);
   buildApartment256(root, colliders, cottageDoors);
   const londonEye = buildLondonEyeWheel(root, colliders);
   const balloonField = buildHotAirBalloonField(root, colliders);
@@ -1439,6 +1462,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     lampPosts,
     christmasStall,
     plazaBench,
+    auroraIglooBeds: auroraIgloos.beds,
     bbqSpot: bbqResult.center,
     bbqSeats: bbqResult.seats,
     bbqGrill,
@@ -1636,6 +1660,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       londonEye.update(dt, elapsed, Math.max(0, currentLampFactor));
       balloonField.update(dt, elapsed, Math.max(0, currentLampFactor));
       riverAndLake.update(dt, elapsed);
+      auroraIgloos.update(dt, elapsed);
       // Gentle shimmering pond water, bobbing lily pads & swimming duckies
       if (pondWaterMesh) {
         pondWaterMesh.position.y = -0.14 + Math.sin(elapsed * 1.8) * 0.018;
@@ -3692,11 +3717,24 @@ function buildTrees(parent: THREE.Object3D, colliders: CircleCollider[]): void {
       Math.abs(z - LONDON_EYE_CENTER.z) < LONDON_EYE_CENTER.halfDepth + 4.0
     )
       continue;
+    const blTree = worldToBalloonFieldLocalXZ(x, z);
     if (
-      Math.abs(x - BALLOON_FIELD_CENTER.x) < BALLOON_FIELD_CENTER.halfWidth + 4.0 &&
-      Math.abs(z - BALLOON_FIELD_CENTER.z) < BALLOON_FIELD_CENTER.halfDepth + 4.0
+      Math.abs(blTree.lx) < BALLOON_FIELD_CENTER.halfWidth + 4.0 &&
+      Math.abs(blTree.lz) < BALLOON_FIELD_CENTER.halfDepth + 4.0
     )
       continue;
+    if (
+      Math.abs(x - AURORA_IGLOOS_CENTER.x) < AURORA_IGLOOS_CENTER.halfWidth + 3.5 &&
+      Math.abs(z - AURORA_IGLOOS_CENTER.z) < AURORA_IGLOOS_CENTER.halfDepth + 3.5
+    )
+      continue;
+    const gbTree = worldToGiantBParkingLocalXZ(x, z);
+    if (
+      Math.abs(gbTree.lx) < GIANT_B_PARKING_LOT.halfWidth + 3.2 &&
+      Math.abs(gbTree.lz) < GIANT_B_PARKING_LOT.halfDepth + 3.2
+    )
+      continue;
+    if (getGiantBDrivewayDistance(x, z) < GIANT_B_DRIVEWAY.width * 0.5 + 2.6) continue;
     if (RABBIT_HOME_SPECS.some((h) => Math.hypot(x - h.x, z - h.z) < 7.8)) continue;
 
     const y = getTerrainHeight(x, z) - 0.1;
@@ -3810,11 +3848,24 @@ function buildMeadowFlora(
       Math.abs(cz - LONDON_EYE_CENTER.z) < LONDON_EYE_CENTER.halfDepth + 3.2
     )
       continue;
+    const blFlower = worldToBalloonFieldLocalXZ(cx, cz);
     if (
-      Math.abs(cx - BALLOON_FIELD_CENTER.x) < BALLOON_FIELD_CENTER.halfWidth + 3.2 &&
-      Math.abs(cz - BALLOON_FIELD_CENTER.z) < BALLOON_FIELD_CENTER.halfDepth + 3.2
+      Math.abs(blFlower.lx) < BALLOON_FIELD_CENTER.halfWidth + 3.2 &&
+      Math.abs(blFlower.lz) < BALLOON_FIELD_CENTER.halfDepth + 3.2
     )
       continue;
+    if (
+      Math.abs(cx - AURORA_IGLOOS_CENTER.x) < AURORA_IGLOOS_CENTER.halfWidth + 2.5 &&
+      Math.abs(cz - AURORA_IGLOOS_CENTER.z) < AURORA_IGLOOS_CENTER.halfDepth + 2.5
+    )
+      continue;
+    const gbFlower = worldToGiantBParkingLocalXZ(cx, cz);
+    if (
+      Math.abs(gbFlower.lx) < GIANT_B_PARKING_LOT.halfWidth + 2.4 &&
+      Math.abs(gbFlower.lz) < GIANT_B_PARKING_LOT.halfDepth + 2.4
+    )
+      continue;
+    if (getGiantBDrivewayDistance(cx, cz) < GIANT_B_DRIVEWAY.width * 0.5 + 1.8) continue;
     let blocked = false;
     for (const col of colliders) {
       if (Math.hypot(cx - col.x, cz - col.z) < col.radius + 0.6) {
@@ -4173,23 +4224,17 @@ function buildVillagePond(
   const px = POND_CENTER.x;
   const pz = POND_CENTER.z;
 
-  // Shimmering translucent turquoise-sky water surface.
-  // On mobile, createFabricMaterial drops `transmission` to avoid Three.js's extra
-  // full-scene transmission render pass every frame.
-  const waterMat = createFabricMaterial({
+  // Match the exact water material & surface plane height (WATER_SURFACE_Y = -0.14) of the river & Big Lake
+  const waterMat = new THREE.MeshStandardMaterial({
     color: '#6ec9d6',
-    roughness: 0.14,
-    metalness: 0.06,
-    transmission: 0.35,
+    roughness: 0.16,
+    metalness: 0.08,
     transparent: true,
-    opacity: IS_MOBILE ? 0.8 : 0.86,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.12,
+    opacity: 0.84,
   });
-  const water = new THREE.Mesh(
-    new THREE.CylinderGeometry(POND_RADIUS * 1.06, POND_RADIUS * 0.96, 0.18, 36),
-    waterMat
-  );
+  const waterGeo = new THREE.CircleGeometry(POND_RADIUS * 1.06, 48);
+  waterGeo.rotateX(-Math.PI / 2);
+  const water = new THREE.Mesh(waterGeo, waterMat);
   water.position.set(px, -0.14, pz);
   water.receiveShadow = true;
   parent.add(water);
@@ -4204,8 +4249,8 @@ function buildVillagePond(
     const ang = (i / 20) * Math.PI * 2 + (i % 3) * 0.08;
     // Leave small opening on the north-west bank for the wooden viewing pier
     if (ang > 3.6 && ang < 4.35) continue;
-    // Leave opening on the east-northeast bank where the river flows out toward the bridge & lake
-    if (ang < 0.35 || ang > Math.PI * 2 - 0.68) continue;
+    // Leave wide opening on the east-northeast bank where the river flows out toward the bridge & lake
+    if (ang < 0.52 || ang > Math.PI * 2 - 0.88) continue;
     const r = POND_RADIUS * (0.98 + (i % 3) * 0.06);
     const sx = px + Math.cos(ang) * r;
     const sz = pz + Math.sin(ang) * r;
@@ -5826,8 +5871,15 @@ function buildRingRoad(
 
       const pMid = sampleRingRoadPoint((t0 + t1) * 0.5, (innerOffset + outerOffset) * 0.5);
 
-      // Leave a clean driveway opening where the south parking lot meets the outer road edge
+      // Leave a clean driveway opening where the south parking lot or Giant B's backyard driveway meets the outer road edge
       if (skipOuterEntrance && pMid.z > 35 && Math.abs(pMid.x - PARKING_LOT_CENTER.x) < 8.35) {
+        continue;
+      }
+      if (
+        skipOuterEntrance &&
+        Math.hypot(pMid.x - GIANT_B_DRIVEWAY.roadEdgeX, pMid.z - GIANT_B_DRIVEWAY.roadEdgeZ) <
+          GIANT_B_DRIVEWAY.width * 0.5 + 0.45
+      ) {
         continue;
       }
 
@@ -5920,7 +5972,8 @@ function buildRingRoad(
 
   const roadLamps: Array<{ x: number; y: number; z: number; yaw: number; collider: CircleCollider }> = [];
   for (let i = 0; i < lampCount; i++) {
-    const theta = (i / lampCount) * Math.PI * 2;
+    // Place the first lamp east of the bridge between Clover and Bluebell, clear of Clover's path.
+    const theta = i === 1 ? 0.23 : (i / lampCount) * Math.PI * 2;
     if (getRingRoadBridgeParam(theta) !== null) continue;
     const p = sampleRingRoadPoint(theta, halfW + 1.05);
     if (getRiverOrLakeSignedDistance(p.x, p.z) < 1.6) continue;
@@ -5936,11 +5989,14 @@ function buildRingRoad(
       Math.abs(p.z - LONDON_EYE_CENTER.z) < LONDON_EYE_CENTER.halfDepth + 2.6
     )
       continue;
+    const blLamp = worldToBalloonFieldLocalXZ(p.x, p.z);
     if (
-      Math.abs(p.x - BALLOON_FIELD_CENTER.x) < BALLOON_FIELD_CENTER.halfWidth + 2.2 &&
-      Math.abs(p.z - BALLOON_FIELD_CENTER.z) < BALLOON_FIELD_CENTER.halfDepth + 2.6
+      Math.abs(blLamp.lx) < BALLOON_FIELD_CENTER.halfWidth + 2.2 &&
+      Math.abs(blLamp.lz) < BALLOON_FIELD_CENTER.halfDepth + 2.6
     )
       continue;
+    if (getGiantBDrivewayDistance(p.x, p.z) < GIANT_B_DRIVEWAY.width * 0.5 + 1.4) continue;
+    if (Math.hypot(p.x - 25.6, p.z - 37.5) < 2.4) continue;
 
     const y = getTerrainHeight(p.x, p.z);
     const yaw = Math.atan2(-p.nx, -p.nz);
@@ -6236,6 +6292,301 @@ function buildParkingLot(
   };
 }
 
+/**
+ * Builds Giant B's cozy 2-bay backyard parking lot (巨B屋背後小停車場) with a narrow asphalt driveway (小馬路)
+ * connecting seamlessly to the outer Ring Road, with a metallic yellow Lamborghini parked inside!
+ */
+function buildGiantBBackyardParkingLot(
+  parent: THREE.Object3D,
+  colliders: CircleCollider[],
+  lampGlowMats: THREE.MeshStandardMaterial[]
+): void {
+  const cx = GIANT_B_PARKING_LOT.x;
+  const cz = GIANT_B_PARKING_LOT.z;
+  const cy = getTerrainHeight(cx, cz);
+
+  const asphaltMat = new THREE.MeshStandardMaterial({
+    color: '#7a828c',
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const lotAsphaltMat = new THREE.MeshStandardMaterial({
+    color: '#7f8791',
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const curbMat = new THREE.MeshStandardMaterial({ color: '#ddd4c6', roughness: 0.9 });
+  const lineMat = new THREE.MeshStandardMaterial({ color: '#fff8ea', roughness: 0.72 });
+  const stopYellowMat = new THREE.MeshStandardMaterial({ color: '#f5ce69', roughness: 0.75 });
+  const stopDarkMat = new THREE.MeshStandardMaterial({ color: '#4d5259', roughness: 0.85 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: '#a87952', roughness: 0.86 });
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: '#fff6d6',
+    emissive: '#ffd97d',
+    emissiveIntensity: 0.55,
+    roughness: 0.3,
+  });
+  lampGlowMats.push(lanternMat);
+
+  // --- 1. Narrow Asphalt Driveway (小馬路) connecting Ring Road to the Small Parking Lot ---
+  const driveGroup = new THREE.Group();
+  const dx = GIANT_B_DRIVEWAY.endX - GIANT_B_DRIVEWAY.startX;
+  const dz = GIANT_B_DRIVEWAY.endZ - GIANT_B_DRIVEWAY.startZ;
+  const driveLen = Math.hypot(dx, dz);
+  const driveDirX = dx / driveLen;
+  const driveDirZ = dz / driveLen;
+  // Right-hand unit normal in XZ
+  const driveNx = -driveDirZ;
+  const driveNz = driveDirX;
+  const halfDriveW = GIANT_B_DRIVEWAY.width * 0.5;
+
+  const buildDriveRibbon = (
+    offsetMin: number,
+    offsetMax: number,
+    yHeight: number,
+    mat: THREE.Material,
+    tStart = 0,
+    tEnd = 1
+  ): THREE.Mesh => {
+    const segs = 12;
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const indices: number[] = [];
+
+    for (let i = 0; i < segs; i++) {
+      const f0 = THREE.MathUtils.lerp(tStart, tEnd, i / segs);
+      const f1 = THREE.MathUtils.lerp(tStart, tEnd, (i + 1) / segs);
+      const p0x = GIANT_B_DRIVEWAY.startX + dx * f0;
+      const p0z = GIANT_B_DRIVEWAY.startZ + dz * f0;
+      const p1x = GIANT_B_DRIVEWAY.startX + dx * f1;
+      const p1z = GIANT_B_DRIVEWAY.startZ + dz * f1;
+
+      const pts: Array<[number, number]> = [
+        [p0x + driveNx * offsetMin, p0z + driveNz * offsetMin],
+        [p0x + driveNx * offsetMax, p0z + driveNz * offsetMax],
+        [p1x + driveNx * offsetMax, p1z + driveNz * offsetMax],
+        [p1x + driveNx * offsetMin, p1z + driveNz * offsetMin],
+      ];
+      const base = positions.length / 3;
+      for (const [px, pz] of pts) {
+        positions.push(px, getRawTerrainHeight(px, pz) + yHeight, pz);
+        normals.push(0, 1, 0);
+      }
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setIndex(indices);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+
+  // Asphalt deck (slightly below Ring Road's 0.04 so junction merge has zero z-fighting)
+  driveGroup.add(buildDriveRibbon(-halfDriveW, halfDriveW, 0.036, asphaltMat, 0, 1));
+  // Stone curbs along both sides of the driveway (starting just outside Ring Road outer curb)
+  driveGroup.add(buildDriveRibbon(-halfDriveW - 0.22, -halfDriveW + 0.02, 0.072, curbMat, 0.05, 1));
+  driveGroup.add(buildDriveRibbon(halfDriveW - 0.02, halfDriveW + 0.22, 0.072, curbMat, 0.05, 1));
+  // Crisp white edge lines
+  driveGroup.add(buildDriveRibbon(-halfDriveW + 0.14, -halfDriveW + 0.24, 0.046, lineMat, 0.05, 0.99));
+  driveGroup.add(buildDriveRibbon(halfDriveW - 0.24, halfDriveW - 0.14, 0.046, lineMat, 0.05, 0.99));
+
+  // Warm-white dashed center line along the small driveway
+  const dashCount = 5;
+  const driveYaw = Math.atan2(driveDirX, driveDirZ);
+  for (let i = 0; i < dashCount; i++) {
+    const f = 0.16 + (i / (dashCount - 1)) * 0.7;
+    const dpx = GIANT_B_DRIVEWAY.startX + dx * f;
+    const dpz = GIANT_B_DRIVEWAY.startZ + dz * f;
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.014, 1.35), lineMat);
+    dash.position.set(dpx, getRawTerrainHeight(dpx, dpz) + 0.046, dpz);
+    dash.rotation.y = driveYaw;
+    dash.receiveShadow = true;
+    driveGroup.add(dash);
+  }
+
+  freezeStaticMatrices(driveGroup);
+  parent.add(driveGroup);
+
+  // --- 2. Cozy 2-Bay Small Parking Lot (小停車場) ---
+  const lot = new THREE.Group();
+  lot.position.set(cx, cy, cz);
+  lot.rotation.y = GIANT_B_PARKING_LOT.rotY;
+
+  const lotW = GIANT_B_PARKING_LOT.halfWidth * 2; // 8.2
+  const lotD = GIANT_B_PARKING_LOT.halfDepth * 2; // 6.8
+
+  // Main paved apron (slightly below driveway so transition has zero z-fighting)
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(lotW, 0.068, lotD), lotAsphaltMat);
+  apron.position.y = -0.002;
+  apron.receiveShadow = true;
+  lot.add(apron);
+
+  // Perimeter stone curbs (back +X, north -Z, south +Z, and partial front -X flanking the driveway opening)
+  const backCurb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, lotD + 0.24), curbMat);
+  backCurb.position.set(lotW / 2 + 0.06, 0.075, 0);
+  backCurb.castShadow = true;
+  backCurb.receiveShadow = true;
+  lot.add(backCurb);
+
+  for (const side of [-1, 1]) {
+    const sideCurb = new THREE.Mesh(new THREE.BoxGeometry(lotW + 0.18, 0.15, 0.24), curbMat);
+    sideCurb.position.set(0, 0.075, side * (lotD / 2 + 0.06));
+    sideCurb.castShadow = true;
+    sideCurb.receiveShadow = true;
+    lot.add(sideCurb);
+
+    // Front-edge wing curb framing the driveway opening
+    const wingLen = lotD / 2 - halfDriveW;
+    if (wingLen > 0.2) {
+      const wingCurb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, wingLen + 0.14), curbMat);
+      wingCurb.position.set(
+        -lotW / 2 - 0.06,
+        0.075,
+        side * (halfDriveW + wingLen / 2 + 0.05)
+      );
+      wingCurb.castShadow = true;
+      wingCurb.receiveShadow = true;
+      lot.add(wingCurb);
+    }
+  }
+
+  // Painted parking bay lines for 2 side-by-side bays (oriented along X, nose out toward -X driveway)
+  const lineY = 0.036;
+  const bayWidth = 3.0;
+  const bayLength = 5.6;
+  const bayBackX = 3.55;
+  const bayFrontX = bayBackX - bayLength;
+  const bayCenterX = (bayFrontX + bayBackX) / 2;
+
+  for (const lz of [-bayWidth, 0, bayWidth]) {
+    const divider = new THREE.Mesh(new THREE.BoxGeometry(bayLength, 0.014, 0.12), lineMat);
+    divider.position.set(bayCenterX, lineY, lz);
+    divider.receiveShadow = true;
+    lot.add(divider);
+  }
+  const backLine = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.014, bayWidth * 2 + 0.12), lineMat);
+  backLine.position.set(bayBackX, lineY, 0);
+  backLine.receiveShadow = true;
+  lot.add(backLine);
+
+  // Striped wheel stops in both bays + golden VIP stripe for the Lamborghini bay
+  const bayCentersZ = [-bayWidth / 2, bayWidth / 2];
+  for (let i = 0; i < 2; i++) {
+    const bz = bayCentersZ[i];
+    const stopBase = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 2.0), stopYellowMat);
+    stopBase.position.set(bayBackX - 0.34, 0.1, bz);
+    stopBase.castShadow = true;
+    stopBase.receiveShadow = true;
+    lot.add(stopBase);
+
+    for (const sz of [-0.6, 0, 0.6]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.125, 0.22), stopDarkMat);
+      band.position.set(bayBackX - 0.34, 0.1, bz + sz);
+      lot.add(band);
+    }
+  }
+
+  // Golden Lamborghini VIP bay front accent stripe
+  const vipStripe = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.014, 2.1),
+    new THREE.MeshStandardMaterial({ color: '#f6c400', roughness: 0.65 })
+  );
+  vipStripe.position.set(bayFrontX + 0.2, lineY, bayCentersZ[0]);
+  vipStripe.receiveShadow = true;
+  lot.add(vipStripe);
+
+  // Warm wooden perimeter bollards with glowing lantern caps along the back (+X) edge
+  const bollardX = lotW / 2 + 0.42;
+  for (const bz of [-2.85, 0, 2.85]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.98, 10), woodMat);
+    post.position.set(bollardX, 0.49, bz);
+    post.castShadow = true;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), lanternMat);
+    cap.position.set(bollardX, 1.05, bz);
+    lot.add(post, cap);
+    const wp = giantBParkingLocalToWorldXZ(bollardX, bz);
+    colliders.push({ x: wp.x, z: wp.z, radius: 0.3, height: 1.2 });
+  }
+
+  // Cute blue-and-cream "P" parking sign with tiny bunny ears at the front-south corner
+  const signLx = -lotW / 2 - 0.38;
+  const signLz = lotD / 2 - 0.55;
+  const signGroup = new THREE.Group();
+  signGroup.position.set(signLx, 0, signLz);
+  signGroup.rotation.y = -Math.PI / 4;
+
+  const signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 1.72, 10), woodMat);
+  signPost.position.y = 0.86;
+  signPost.castShadow = true;
+  signGroup.add(signPost);
+
+  const pCanvas = document.createElement('canvas');
+  pCanvas.width = 128;
+  pCanvas.height = 128;
+  const pCtx = pCanvas.getContext('2d');
+  if (pCtx) {
+    pCtx.fillStyle = '#4c88c4';
+    pCtx.fillRect(0, 0, 128, 128);
+    pCtx.strokeStyle = '#fff8ec';
+    pCtx.lineWidth = 10;
+    pCtx.strokeRect(10, 10, 108, 108);
+    pCtx.fillStyle = '#fff8ec';
+    pCtx.font = 'bold 84px sans-serif';
+    pCtx.textAlign = 'center';
+    pCtx.textBaseline = 'middle';
+    pCtx.fillText('P', 66, 68);
+  }
+  const pTex = new THREE.CanvasTexture(pCanvas);
+  pTex.colorSpace = THREE.SRGBColorSpace;
+
+  const signSideMat = new THREE.MeshStandardMaterial({ color: '#4c88c4', roughness: 0.55 });
+  const signFaceMat = new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.45 });
+  const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.78, 0.09), [
+    signSideMat,
+    signSideMat,
+    signSideMat,
+    signSideMat,
+    signFaceMat,
+    signFaceMat,
+  ]);
+  signBoard.position.y = 2.11;
+  signBoard.castShadow = true;
+  signGroup.add(signBoard);
+
+  const earMat = new THREE.MeshStandardMaterial({ color: '#fff8ec', roughness: 0.65 });
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.2, 6, 10), earMat);
+    ear.position.set(side * 0.17, 2.62, 0);
+    ear.rotation.z = -side * 0.14;
+    ear.scale.z = 0.55;
+    ear.castShadow = true;
+    signGroup.add(ear);
+  }
+
+  lot.add(signGroup);
+  const signWorld = giantBParkingLocalToWorldXZ(signLx, signLz);
+  colliders.push({ x: signWorld.x, z: signWorld.z, radius: 0.32, height: 2.8 });
+
+  // --- 3. Parked Giallo Orion Yellow Lamborghini in Bay 1 (facing out toward the driveway!) ---
+  const lambo = buildParkedLamborghini(lampGlowMats);
+  const lamboLx = bayCenterX + 0.15;
+  const lamboLz = bayCentersZ[0];
+  lambo.position.set(lamboLx, 0.035, lamboLz);
+  lambo.rotation.y = -Math.PI / 2; // Nose points along -X straight out toward the driveway & Ring Road
+  lot.add(lambo);
+
+  // Two smooth circle colliders covering the Lamborghini's front & rear halves
+  for (const offsetX of [-1.05, 1.05]) {
+    const cw = giantBParkingLocalToWorldXZ(lamboLx + offsetX, lamboLz);
+    colliders.push({ x: cw.x, z: cw.z, radius: 1.15, height: 1.25 });
+  }
+
+  parent.add(lot);
+}
+
 let cachedLampGlowTex: THREE.CanvasTexture | null = null;
 function createLampGlowTexture(): THREE.CanvasTexture {
   if (cachedLampGlowTex) return cachedLampGlowTex;
@@ -6509,4 +6860,189 @@ function buildVillageStreetLamps(
   }
 
   parent.add(lampsGroup);
+}
+
+/**
+ * Builds the scenic SE garden footpath connecting the Big Lake Pier (south bank),
+ * Aurora Igloos West exit, Hot Air Balloon Field exit, and the Ring Road between
+ * the London Eye Ferris Wheel and Giant B's Cabin.
+ */
+function buildScenicEastPath(parent: THREE.Object3D): void {
+  const pathGroup = new THREE.Group();
+
+  const surfaceMat = new THREE.MeshStandardMaterial({
+    color: '#e3cfa9',
+    roughness: 0.92,
+    metalness: 0.0,
+  });
+  const borderMat = new THREE.MeshStandardMaterial({
+    color: '#c9b38c',
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  const stoneMat = new THREE.MeshStandardMaterial({
+    color: '#d8d0c4',
+    roughness: 0.92,
+    metalness: 0.0,
+  });
+
+  const buildBranchRibbon = (
+    samples: Array<{ x: number; z: number; nx: number; nz: number }>,
+    halfWidth: number,
+    yOffset: number,
+    mat: THREE.Material
+  ): THREE.Mesh => {
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const indices: number[] = [];
+
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i];
+      const lx = s.x - s.nx * halfWidth;
+      const lz = s.z - s.nz * halfWidth;
+      const rx = s.x + s.nx * halfWidth;
+      const rz = s.z + s.nz * halfWidth;
+
+      positions.push(
+        lx,
+        getRawTerrainHeight(lx, lz) + yOffset,
+        lz,
+        rx,
+        getRawTerrainHeight(rx, rz) + yOffset,
+        rz
+      );
+      normals.push(0, 1, 0, 0, 1, 0);
+
+      if (i < samples.length - 1) {
+        const base = i * 2;
+        indices.push(base, base + 1, base + 3, base, base + 3, base + 2);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setIndex(indices);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+
+  interface SteppingStoneSpot {
+    x: number;
+    y: number;
+    z: number;
+    radius: number;
+    scaleZ: number;
+    rotY: number;
+  }
+  const steppingStones: SteppingStoneSpot[] = [];
+
+  for (let bIdx = 0; bIdx < SCENIC_EAST_PATH_BRANCHES.length; bIdx++) {
+    const branch = SCENIC_EAST_PATH_BRANCHES[bIdx];
+    const samples: Array<{ x: number; z: number; nx: number; nz: number }> = [];
+
+    if (branch.length === 2) {
+      const [ax, az] = branch[0];
+      const [bx, bz] = branch[1];
+      const dx = bx - ax;
+      const dz = bz - az;
+      const len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len;
+      const nz = dx / len;
+      const steps = 4;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        samples.push({
+          x: THREE.MathUtils.lerp(ax, bx, t),
+          z: THREE.MathUtils.lerp(az, bz, t),
+          nx,
+          nz,
+        });
+      }
+    } else {
+      const curve = new THREE.CatmullRomCurve3(
+        branch.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+        false,
+        'centripetal',
+        0.5
+      );
+      const steps = IS_MOBILE ? Math.max(18, branch.length * 4) : Math.max(28, branch.length * 7);
+      const p = new THREE.Vector3();
+      const tan = new THREE.Vector3();
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        curve.getPoint(t, p);
+        curve.getTangent(t, tan);
+        const tLen = Math.hypot(tan.x, tan.z) || 1;
+        samples.push({
+          x: p.x,
+          z: p.z,
+          nx: -tan.z / tLen,
+          nz: tan.x / tLen,
+        });
+      }
+
+      // Scatter gentle storybook stepping stones along the main branches
+      const totalLen = curve.getLength();
+      const stoneSpacing = 2.15;
+      const stoneCount = Math.max(2, Math.floor(totalLen / stoneSpacing));
+      for (let s = 1; s < stoneCount; s++) {
+        const u = s / stoneCount;
+        curve.getPointAt(u, p);
+        curve.getTangentAt(u, tan);
+        const tLen = Math.hypot(tan.x, tan.z) || 1;
+        const nx = -tan.z / tLen;
+        const nz = tan.x / tLen;
+        const side = (s + bIdx) % 2 === 0 ? 1 : -1;
+        const lat = side * (0.24 + ((s * 5 + bIdx) % 3) * 0.08);
+        const sx = p.x + nx * lat;
+        const sz = p.z + nz * lat;
+        steppingStones.push({
+          x: sx,
+          y: getRawTerrainHeight(sx, sz) + 0.036,
+          z: sz,
+          radius: 0.34 + ((s * 3 + bIdx) % 3) * 0.06,
+          scaleZ: 0.8 + ((s + bIdx) % 3) * 0.14,
+          rotY: Math.atan2(tan.x, tan.z) + side * 0.25,
+        });
+      }
+    }
+
+    pathGroup.add(buildBranchRibbon(samples, 1.22, 0.022, borderMat));
+    pathGroup.add(buildBranchRibbon(samples, 1.02, 0.032, surfaceMat));
+  }
+
+  // Round junction disc at the Aurora Igloos T-junction (70.0, 36.8) so the spur merges seamlessly
+  const jx = 70.0;
+  const jz = 36.8;
+  const jy = getRawTerrainHeight(jx, jz);
+  const jBorder = new THREE.Mesh(new THREE.CylinderGeometry(1.26, 1.26, 0.014, 18), borderMat);
+  jBorder.position.set(jx, jy + 0.017, jz);
+  jBorder.receiveShadow = true;
+  const jTop = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.016, 18), surfaceMat);
+  jTop.position.set(jx, jy + 0.026, jz);
+  jTop.receiveShadow = true;
+  pathGroup.add(jBorder, jTop);
+
+  // Instanced flat stepping stones (1 draw call)
+  if (steppingStones.length > 0) {
+    const stoneGeo = new THREE.CylinderGeometry(1, 1.06, 0.045, 10);
+    const stoneInst = new THREE.InstancedMesh(stoneGeo, stoneMat, steppingStones.length);
+    stoneInst.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < steppingStones.length; i++) {
+      const st = steppingStones[i];
+      dummy.position.set(st.x, st.y, st.z);
+      dummy.rotation.set(0, st.rotY, 0);
+      dummy.scale.set(st.radius, 1, st.radius * st.scaleZ);
+      dummy.updateMatrix();
+      stoneInst.setMatrixAt(i, dummy.matrix);
+    }
+    stoneInst.instanceMatrix.needsUpdate = true;
+    pathGroup.add(stoneInst);
+  }
+
+  freezeStaticMatrices(pathGroup);
+  parent.add(pathGroup);
 }

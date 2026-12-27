@@ -89,6 +89,16 @@ export class PlayerController {
     return this.helicopterRising;
   }
 
+  public rowingInput() {
+    const pressed = (key: string, arrow: string) =>
+      Number(this.keys.has(key) || (this.lockBackMode && this.keys.has(arrow)));
+    return {
+      thrust: THREE.MathUtils.clamp(pressed('KeyW', 'ArrowUp') - pressed('KeyS', 'ArrowDown') + this.touchMoveY, -1, 1),
+      turn: THREE.MathUtils.clamp(pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft') + this.touchMoveX, -1, 1),
+      boost: this.touchSprint || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'),
+    };
+  }
+
   public hasMovementInput(): boolean {
     const useArrowsForMove = this.lockBackMode;
     return (

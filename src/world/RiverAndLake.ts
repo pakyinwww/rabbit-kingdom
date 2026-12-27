@@ -3,6 +3,7 @@ import { freezeStaticMatrices, IS_MOBILE } from '../config/performance';
 import type { CircleCollider } from './CottageVillage';
 import {
   BIG_LAKE_CENTER,
+  LAKE_DOCK,
   getBigLakeEdgeRadiusScale,
   getRawTerrainHeight,
   getRingRoadBridgeDeckY,
@@ -146,32 +147,55 @@ function buildRiverWaterMesh(waterMat: THREE.Material): THREE.Mesh {
   const normals: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
+  const insidePond: boolean[] = [];
+  const pondEdgeR = POND_RADIUS * 1.06;
+
+  const clampOutsidePond = (x: number, z: number): [number, number, boolean] => {
+    const dx = x - POND_CENTER.x;
+    const dz = z - POND_CENTER.z;
+    const d = Math.hypot(dx, dz);
+    if (d < pondEdgeR && d > 1e-4) {
+      const scale = pondEdgeR / d;
+      return [POND_CENTER.x + dx * scale, POND_CENTER.z + dz * scale, true];
+    }
+    return [x, z, d < pondEdgeR];
+  };
 
   for (let i = 0; i < RIVER_SAMPLES.length; i++) {
     const s = RIVER_SAMPLES[i];
     // Tuck water slightly into the sloped riverbanks so there are never visual gaps
     const hw = s.halfWidth * 1.2;
-    const lx = s.x - s.nx * hw;
-    const lz = s.z - s.nz * hw;
-    const rx = s.x + s.nx * hw;
-    const rz = s.z + s.nz * hw;
+    const [lx, lz, lIn] = clampOutsidePond(s.x - s.nx * hw, s.z - s.nz * hw);
+    const [rx, rz, rIn] = clampOutsidePond(s.x + s.nx * hw, s.z + s.nz * hw);
 
     positions.push(lx, 0, lz, rx, 0, rz);
     normals.push(0, 1, 0, 0, 1, 0);
     uvs.push(0, s.t * 14, 1, s.t * 14);
+    insidePond.push(lIn, rIn);
 
     if (i < RIVER_SAMPLES.length - 1) {
       const base = i * 2;
-      // Counter-clockwise when viewed from +Y
+      // Skip degenerate quads that lie completely inside the pond disc so there is no overlap/z-fighting
+      // (deferred check using next row's flags below)
       indices.push(base, base + 1, base + 3, base, base + 3, base + 2);
     }
+  }
+
+  const filteredIndices: number[] = [];
+  for (let i = 0; i < indices.length; i += 6) {
+    const a = indices[i];
+    const b = indices[i + 1];
+    const c = indices[i + 2];
+    const d = indices[i + 5];
+    if (insidePond[a] && insidePond[b] && insidePond[c] && insidePond[d]) continue;
+    filteredIndices.push(a, b, c, indices[i + 3], indices[i + 4], d);
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
+  geo.setIndex(filteredIndices);
 
   const mesh = new THREE.Mesh(geo, waterMat);
   mesh.receiveShadow = true;
@@ -254,7 +278,7 @@ function buildRingRoadBridge(
   parent.add(bridgeGroup);
 
   const halfW = RING_ROAD.width * 0.5;
-  const segments = 24;
+  const segments = 64;
   const tStart = RIVER_BRIDGE.centerTheta - RIVER_BRIDGE.halfAngle;
   const tEnd = RIVER_BRIDGE.centerTheta + RIVER_BRIDGE.halfAngle;
 
@@ -298,29 +322,23 @@ function buildRingRoadBridge(
   bridgeHaloMat.visible = false;
   lampHaloMats.push(bridgeHaloMat);
 
-  // Helper: underside arch height (open culvert over the river, solid stone abutments at the ends)
-  const getArchUndersideY = (u: number, deckY: number): number => {
-    const absU = Math.abs(u);
-    if (absU >= 0.68) {
-      return -1.05; // Solid masonry abutment rooted below the riverbed
-    }
-    const archT = absU / 0.68;
-    const archCurve = Math.sqrt(Math.max(0, 1 - archT * archT));
-    // Leaves a clear graceful arch above the water (-0.14) up to deckY - 0.18 at the crown
-    const crownClearY = deckY - 0.18;
-    return THREE.MathUtils.lerp(-0.92, crownClearY, archCurve);
-  };
+  // A shallow crown with steeper haunches keeps the channel clear.
+  const getArchUndersideY = (u: number, deckY: number) =>
+    Math.max(-1.05, deckY - 0.28 - 1.25 * (u / 0.56) ** 4);
+  const archMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
 
   // Helper to build a curved top ribbon following the bridge arch
   const buildBridgeTopRibbon = (
     innerOffset: number,
     outerOffset: number,
     yExtra: number,
-    mat: THREE.Material
+    mat: THREE.Material,
+    from = 0,
+    to = segments
   ): THREE.Mesh => {
     const positions: number[] = [];
     const indices: number[] = [];
-    for (let i = 0; i <= segments; i++) {
+    for (let i = from; i <= to; i++) {
       const f = i / segments;
       const u = f * 2 - 1;
       const theta = THREE.MathUtils.lerp(tStart, tEnd, f);
@@ -328,8 +346,8 @@ function buildRingRoadBridge(
       const pIn = sampleRingRoadPoint(theta, innerOffset);
       const pOut = sampleRingRoadPoint(theta, outerOffset);
       positions.push(pIn.x, y, pIn.z, pOut.x, y, pOut.z);
-      if (i < segments) {
-        const base = i * 2;
+      if (i < to) {
+        const base = (i - from) * 2;
         indices.push(base, base + 3, base + 1, base, base + 2, base + 3);
       }
     }
@@ -358,8 +376,8 @@ function buildRingRoadBridge(
       const theta = THREE.MathUtils.lerp(tStart, tEnd, f);
       const deckY = getRingRoadBridgeDeckY(u);
       const underY = getArchUndersideY(u, deckY);
-      const pIn = sampleRingRoadPoint(theta, -halfW - 0.28);
-      const pOut = sampleRingRoadPoint(theta, halfW + 0.28);
+      const pIn = sampleRingRoadPoint(theta, -halfW - 0.34);
+      const pOut = sampleRingRoadPoint(theta, halfW + 0.34);
       positions.push(pIn.x, underY, pIn.z, pOut.x, underY, pOut.z);
       if (i < segments) {
         const base = i * 2;
@@ -411,6 +429,34 @@ function buildRingRoadBridge(
     wallMesh.castShadow = !IS_MOBILE;
     wallMesh.receiveShadow = true;
     bridgeGroup.add(wallMesh);
+
+    // Pale wedge stones and a taller honey-coloured keystone, batched per face.
+    const stones: number[] = [];
+    const colors: number[] = [];
+    const faces: number[] = [];
+    for (let block = -9; block <= 9; block++) {
+      const color = new THREE.Color(block === 0 ? '#e7ad64' : block % 2 ? '#fff0d4' : '#efdabc');
+      for (let j = 0; j <= 2; j++) {
+        const u = (block * 2 + (j - 1) * 0.94) / (segments / 2);
+        const theta = RIVER_BRIDGE.centerTheta + u * RIVER_BRIDGE.halfAngle;
+        const p = sampleRingRoadPoint(theta, side * (halfW + 0.352));
+        const y = getArchUndersideY(u, getRingRoadBridgeDeckY(u));
+        const height = block === 0 ? 0.43 : 0.22 + 0.003 * block * block;
+        const k = stones.length / 3;
+        stones.push(p.x, y, p.z, p.x, y + height, p.z);
+        colors.push(color.r, color.g, color.b, color.r, color.g, color.b);
+        if (j < 2) {
+          if (side > 0) faces.push(k, k + 1, k + 3, k, k + 3, k + 2);
+          else faces.push(k, k + 3, k + 1, k, k + 2, k + 3);
+        }
+      }
+    }
+    const archGeo = new THREE.BufferGeometry();
+    archGeo.setAttribute('position', new THREE.Float32BufferAttribute(stones, 3));
+    archGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    archGeo.setIndex(faces);
+    archGeo.computeVertexNormals();
+    bridgeGroup.add(new THREE.Mesh(archGeo, archMat));
 
     // Inner-facing parapet curb (facing the roadway)
     const curbWallPos: number[] = [];
@@ -465,7 +511,7 @@ function buildRingRoadBridge(
     bridgeGroup.add(midRail);
 
     // Vertical wooden balusters & railing colliders along the span
-    const postCount = 9;
+    const postCount = 15;
     for (let i = 0; i < postCount; i++) {
       const f = i / (postCount - 1);
       const u = f * 2 - 1;
@@ -522,35 +568,16 @@ function buildRingRoadBridge(
   }
 
   // 4. Center dashed road lines following the arched bridge deck
-  const bridgeDashCount = 5;
-  const dashGeo = new THREE.BoxGeometry(0.16, 0.018, 1.55);
-  for (let i = 0; i < bridgeDashCount; i++) {
-    const f = (i + 0.5) / bridgeDashCount;
-    const u = f * 2 - 1;
-    const theta = THREE.MathUtils.lerp(tStart, tEnd, f);
-    const p = sampleRingRoadPoint(theta, 0);
-    const tx = -RING_ROAD.radiusX * Math.sin(theta);
-    const tz = RING_ROAD.radiusZ * Math.cos(theta);
-    const deckY = getRingRoadBridgeDeckY(u);
-    const nextY = getRingRoadBridgeDeckY(Math.min(1, u + 0.05));
-    const prevY = getRingRoadBridgeDeckY(Math.max(-1, u - 0.05));
-    const stepArc = 0.05 * RIVER_BRIDGE.halfAngle * Math.hypot(tx, tz);
-    const pitch = Math.atan2(nextY - prevY, stepArc * 2);
-
-    const dash = new THREE.Mesh(dashGeo, lineMat);
-    dash.position.set(p.x, deckY + 0.014, p.z);
-    dash.rotation.order = 'YXZ';
-    dash.rotation.y = Math.atan2(tx, tz);
-    dash.rotation.x = -pitch;
-    dash.receiveShadow = true;
-    bridgeGroup.add(dash);
+  // Use the same subdivisions as the deck so markings hug both slopes.
+  for (let center = 8; center < segments; center += 8) {
+    bridgeGroup.add(buildBridgeTopRibbon(-0.08, 0.08, 0.014, lineMat, center - 2, center + 2));
   }
 
   return bridgeGroup;
 }
 
 /**
- * Adds cozy river stones, cattail reeds, and a wooden lakeside viewing dock facing the Hot Air Balloon Field.
+ * Adds cozy river stones, cattail reeds, and a wooden lakeside viewing dock on the east bank.
  */
 function buildRiverAndLakeShoreDetails(
   parent: THREE.Object3D,
@@ -609,9 +636,9 @@ function buildRiverAndLakeShoreDetails(
   const lakeShoreCount = 34;
   for (let i = 0; i < lakeShoreCount; i++) {
     const ang = (i / lakeShoreCount) * Math.PI * 2 + (i % 3) * 0.04;
-    // Leave NW river inlet open (ang ~ 2.9..3.6) and South viewing dock open (ang ~ 1.45..1.88)
-    if (ang > 2.85 && ang < 3.62) continue;
-    if (ang > 1.45 && ang < 1.92) continue;
+    // Leave SW river inlet open (ang ~ 2.25..2.95) and south dock open (ang ~ 1.48..1.92)
+    if (ang > 2.25 && ang < 2.95) continue;
+    if (ang > 1.48 && ang < 1.92) continue;
 
     const scale = getBigLakeEdgeRadiusScale(ang) * (1.02 + (i % 3) * 0.025);
     const sx = BIG_LAKE_CENTER.x + Math.cos(ang) * BIG_LAKE_CENTER.radiusX * scale;
@@ -689,30 +716,25 @@ function buildRiverAndLakeShoreDetails(
     shoreGroup.add(stemInst, tipInst);
   }
 
-  // Cozy Wooden Lakeside Viewing Dock on the south shore of the Big Lake (facing the Balloon Field!)
-  const dockAngle = 1.68; // South-southwest shore, right beside the Hot Air Balloon Field
-  const edgeScale = getBigLakeEdgeRadiusScale(dockAngle);
-  const dockX = BIG_LAKE_CENTER.x + Math.cos(dockAngle) * BIG_LAKE_CENTER.radiusX * edgeScale * 0.94;
-  const dockZ = BIG_LAKE_CENTER.z + Math.sin(dockAngle) * BIG_LAKE_CENTER.radiusZ * edgeScale * 0.94;
-
   const dockGroup = new THREE.Group();
-  dockGroup.position.set(dockX, 0.04, dockZ);
-  // Point northward out over the Big Lake
-  dockGroup.rotation.y = Math.atan2(BIG_LAKE_CENTER.x - dockX, BIG_LAKE_CENTER.z - dockZ);
+  dockGroup.position.set(LAKE_DOCK.x, LAKE_DOCK.y - 0.105, LAKE_DOCK.bankZ);
+  // Extend North (-Z) from the south bank into the Big Lake
+  dockGroup.rotation.y = Math.PI;
+  const length = Math.abs(LAKE_DOCK.tipZ - LAKE_DOCK.bankZ);
 
   const plankMat = new THREE.MeshStandardMaterial({ color: '#c49668', roughness: 0.86 });
   const postMat = new THREE.MeshStandardMaterial({ color: '#946b45', roughness: 0.9 });
 
-  for (let p = 0; p < 10; p++) {
+  for (let p = 0; p < 15; p++) {
     const plank = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.09, 0.34), plankMat);
-    plank.position.set(0, 0.06, p * 0.38 - 0.8);
+    plank.position.set(0, 0.06, (p + 0.5) * length / 15);
     plank.castShadow = !IS_MOBILE;
     plank.receiveShadow = true;
     dockGroup.add(plank);
   }
 
   for (const lx of [-0.92, 0.92]) {
-    for (const lz of [-0.7, 0.8, 2.4]) {
+    for (const lz of [0.2, 2, 3.8, length - 0.2]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 1.15, 8), postMat);
       post.position.set(lx, -0.15, lz);
       post.castShadow = !IS_MOBILE;
@@ -724,7 +746,7 @@ function buildRiverAndLakeShoreDetails(
   // Colliders for the two outer tip bollards so they feel solid without blocking walking onto the dock
   dockGroup.updateMatrixWorld(true);
   for (const lx of [-0.92, 0.92]) {
-    const worldPt = new THREE.Vector3(lx, 0, 2.4).applyMatrix4(dockGroup.matrixWorld);
+    const worldPt = new THREE.Vector3(lx, 0, length - 0.2).applyMatrix4(dockGroup.matrixWorld);
     colliders.push({ x: worldPt.x, z: worldPt.z, radius: 0.22, height: 0.8 });
   }
 

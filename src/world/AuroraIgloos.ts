@@ -1,0 +1,981 @@
+import * as THREE from 'three';
+import { freezeStaticMatrices, IS_MOBILE } from '../config/performance';
+import type { CircleCollider } from './CottageVillage';
+import {
+  AURORA_IGLOOS_CENTER,
+  AURORA_IGLOO_SPOTS,
+  getRawTerrainHeight,
+  type AuroraIglooSpot,
+} from './terrain';
+
+export interface AuroraIglooBedData {
+  id: AuroraIglooSpot['id'];
+  iglooCenter: THREE.Vector3;
+  bedCenter: THREE.Vector3;
+  standPos: THREE.Vector3;
+  sleepYaw: number;
+  /** First-person eye position on the pillow looking straight up through the open roof oculus. */
+  firstPersonCamPos: THREE.Vector3;
+  /** World-space lookAt point high in the night sky centered through the open roof oculus. */
+  firstPersonLookAt: THREE.Vector3;
+  getSleepPos: (scale?: number, out?: THREE.Vector3) => THREE.Vector3;
+}
+
+export interface AuroraIgloosController {
+  beds: readonly AuroraIglooBedData[];
+  update: (dt: number, elapsed: number) => void;
+}
+
+interface AnimatedFlame {
+  mesh: THREE.Mesh;
+  baseY: number;
+  baseScaleY: number;
+  phase: number;
+}
+
+/**
+ * Builds a bilingual wooden Finnish Lapland signboard canvas texture.
+ */
+function createAuroraSignTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Deep Nordic night-pine wooden plaque with aurora accent stripe
+    const bg = ctx.createLinearGradient(0, 0, 512, 192);
+    bg.addColorStop(0, '#1e3240');
+    bg.addColorStop(0.5, '#193b42');
+    bg.addColorStop(1, '#272a47');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 512, 192);
+
+    // Subtle aurora shimmer arc at top
+    const auroraGrad = ctx.createLinearGradient(40, 20, 472, 48);
+    auroraGrad.addColorStop(0, 'rgba(61, 245, 168, 0.0)');
+    auroraGrad.addColorStop(0.3, 'rgba(61, 245, 168, 0.72)');
+    auroraGrad.addColorStop(0.65, 'rgba(72, 214, 224, 0.65)');
+    auroraGrad.addColorStop(0.88, 'rgba(164, 118, 255, 0.55)');
+    auroraGrad.addColorStop(1, 'rgba(164, 118, 255, 0.0)');
+    ctx.strokeStyle = auroraGrad;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(36, 36);
+    ctx.bezierCurveTo(150, 12, 330, 52, 476, 26);
+    ctx.stroke();
+
+    // Warm golden border
+    ctx.strokeStyle = '#e8cf9b';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(10, 10, 492, 172);
+
+    // Bilingual titles
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff9ec';
+    ctx.font = 'bold 44px "Microsoft JhengHei", "PingFang TC", sans-serif';
+    ctx.fillText('芬蘭北極光玻璃屋', 256, 86);
+
+    ctx.fillStyle = '#9ef5d4';
+    ctx.font = 'bold 24px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText('FINLAND AURORA GLASS IGLOOS', 256, 140);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Builds a Scandinavian geometric knit duvet texture for each igloo's stargazing bed.
+ */
+function createNordicDuvetTexture(baseHex: string, patternHex: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Classic Nordic horizontal knit bands & snowflake diamonds
+    ctx.fillStyle = patternHex;
+    for (const yBand of [28, 124, 216]) {
+      ctx.fillRect(0, yBand, 256, 10);
+      ctx.fillRect(0, yBand + 26, 256, 6);
+      for (let x = 16; x < 256; x += 32) {
+        ctx.beginPath();
+        ctx.moveTo(x, yBand + 10);
+        ctx.lineTo(x + 8, yBand + 18);
+        ctx.lineTo(x, yBand + 26);
+        ctx.lineTo(x - 8, yBand + 18);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Subtle knit weave dots
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    for (let y = 70; y < 200; y += 16) {
+      for (let x = 8; x < 256; x += 16) {
+        ctx.fillRect(x, y, 4, 4);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Builds two walk-in Kakslauttanen-style Finnish Aurora Glass Igloos (芬蘭北極光玻璃屋)
+ * on the original Big Lake site, complete with geodesic glass domes, cozy stargazing beds,
+ * crackling Finnish wood stoves, a shared outdoor stone firepit lounge, boardwalks,
+ * and snow-dusted Lapland spruce trees.
+ */
+export function buildAuroraIgloos(
+  parent: THREE.Object3D,
+  colliders: CircleCollider[],
+  lampGlowMats: THREE.MeshStandardMaterial[],
+  lampHaloMats: THREE.SpriteMaterial[],
+  lampGlowTexture: THREE.Texture
+): AuroraIgloosController {
+  const group = new THREE.Group();
+  parent.add(group);
+
+  const staticGroup = new THREE.Group();
+  group.add(staticGroup);
+
+  const flames: AnimatedFlame[] = [];
+  const beds: AuroraIglooBedData[] = [];
+
+  // Shared materials
+  const pineLogMat = new THREE.MeshStandardMaterial({ color: '#9c6e46', roughness: 0.85 });
+  const darkTimberMat = new THREE.MeshStandardMaterial({ color: '#5c402c', roughness: 0.88 });
+  const oakFloorMat = new THREE.MeshStandardMaterial({ color: '#c89b6e', roughness: 0.78 });
+  const steelFrameMat = new THREE.MeshStandardMaterial({
+    color: '#2c343d',
+    roughness: 0.42,
+    metalness: 0.58,
+  });
+  const glassDomeMat = new THREE.MeshStandardMaterial({
+    color: '#c8f0ff',
+    roughness: 0.08,
+    metalness: 0.14,
+    transparent: true,
+    opacity: 0.21,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const snowMat = new THREE.MeshStandardMaterial({ color: '#f3f8fc', roughness: 0.9 });
+  const creamWoolMat = new THREE.MeshStandardMaterial({ color: '#faf4e8', roughness: 0.92 });
+  const castIronMat = new THREE.MeshStandardMaterial({
+    color: '#23262b',
+    roughness: 0.55,
+    metalness: 0.62,
+  });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: '#8f969e', roughness: 0.92 });
+  const emberMat = new THREE.MeshStandardMaterial({
+    color: '#ff6d2b',
+    emissive: '#ff4d12',
+    emissiveIntensity: 1.5,
+    roughness: 0.5,
+  });
+  const flameOuterMat = new THREE.MeshBasicMaterial({
+    color: '#ff9c38',
+    transparent: true,
+    opacity: 0.88,
+  });
+  const flameInnerMat = new THREE.MeshBasicMaterial({
+    color: '#fff2a6',
+    transparent: true,
+    opacity: 0.92,
+  });
+
+  // Warm fairy-light / lantern glow material (brightens smoothly at dusk & night!)
+  const warmGlowMat = new THREE.MeshStandardMaterial({
+    color: '#fff6da',
+    emissive: '#ffd27a',
+    emissiveIntensity: 0.85,
+    roughness: 0.25,
+  });
+  lampGlowMats.push(warmGlowMat);
+
+  const warmHaloMat = new THREE.SpriteMaterial({
+    map: lampGlowTexture,
+    color: '#ffcf78',
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  warmHaloMat.visible = false;
+  lampHaloMats.push(warmHaloMat);
+
+  // 1. Frosted Nordic clearing pad & warm cedar boardwalks connecting the two igloos
+  buildCourtyardBase(staticGroup, oakFloorMat, darkTimberMat, snowMat);
+
+  // 2. Build the two walk-in Finnish Aurora Glass Igloos
+  const iglooThemes = [
+    {
+      duvetBase: '#276b5e', // Pine-Emerald Nordic knit
+      duvetPattern: '#f7f1e3',
+      chairColor: '#d9c5a9',
+      mugColor: '#4da89b',
+      accentRim: '#4ee0b0',
+    },
+    {
+      duvetBase: '#8f3346', // Lapland Berry-Crimson Nordic knit
+      duvetPattern: '#faf0e1',
+      chairColor: '#d6c2c7',
+      mugColor: '#d46a7e',
+      accentRim: '#b388ff',
+    },
+  ];
+
+  for (let i = 0; i < AURORA_IGLOO_SPOTS.length; i++) {
+    const bedData = buildSingleAuroraIgloo(
+      staticGroup,
+      group,
+      AURORA_IGLOO_SPOTS[i],
+      iglooThemes[i % iglooThemes.length],
+      {
+        pineLogMat,
+        darkTimberMat,
+        oakFloorMat,
+        steelFrameMat,
+        glassDomeMat,
+        snowMat,
+        creamWoolMat,
+        castIronMat,
+        emberMat,
+        flameOuterMat,
+        flameInnerMat,
+        warmGlowMat,
+        warmHaloMat,
+      },
+      colliders,
+      flames
+    );
+    beds.push(bedData);
+  }
+
+  // 3. Central outdoor Nordic stone firepit lounge between the two igloos
+  buildOutdoorFirepitLounge(
+    staticGroup,
+    group,
+    { stoneMat, pineLogMat, darkTimberMat, emberMat, flameOuterMat, flameInnerMat, warmHaloMat },
+    colliders,
+    flames
+  );
+
+  // 4. Bilingual Wooden Welcome Signboard at the front north approach
+  buildAuroraSignboard(
+    staticGroup,
+    { darkTimberMat, pineLogMat, snowMat, warmGlowMat, warmHaloMat },
+    colliders
+  );
+
+  // 5. Snow-dusted Lapland spruce trees framing the south/east/west perimeter (keeping North lake/aurora view open!)
+  buildLaplandSpruces(staticGroup, darkTimberMat, snowMat, colliders);
+
+  freezeStaticMatrices(staticGroup);
+
+  return {
+    beds,
+    update(_dt: number, elapsed: number): void {
+      for (let i = 0; i < flames.length; i++) {
+        const f = flames[i];
+        const flicker = 0.86 + Math.sin(elapsed * 9.5 + f.phase) * 0.14 + Math.cos(elapsed * 14.3 + f.phase * 1.7) * 0.08;
+        f.mesh.scale.y = f.baseScaleY * flicker;
+        f.mesh.position.y = f.baseY + (flicker - 1) * 0.08;
+        f.mesh.rotation.y = elapsed * 1.2 + f.phase;
+      }
+    },
+  };
+}
+
+function buildCourtyardBase(
+  parent: THREE.Object3D,
+  oakFloorMat: THREE.Material,
+  darkTimberMat: THREE.Material,
+  snowMat: THREE.Material
+): void {
+  const cx = AURORA_IGLOOS_CENTER.x;
+  const cz = AURORA_IGLOOS_CENTER.z;
+  const baseY = getRawTerrainHeight(cx, cz);
+
+  // Soft snow-dusted Nordic gravel oval clearing (longer North-South to frame both West-facing igloos)
+  const snowPad = new THREE.Mesh(new THREE.CylinderGeometry(12.2, 12.6, 0.06, 36), snowMat);
+  snowPad.scale.set(0.76, 1, 1.12);
+  snowPad.position.set(cx + 0.2, baseY + 0.015, cz);
+  snowPad.receiveShadow = true;
+  parent.add(snowPad);
+
+  // Cedar boardwalk running North-South connecting the two West-facing igloo entrances along x ~ 77.2
+  const bridgePlanks = 24;
+  const startZ = AURORA_IGLOO_SPOTS[0].z;
+  const endZ = AURORA_IGLOO_SPOTS[1].z;
+  const walkX = 77.2;
+  for (let i = 0; i < bridgePlanks; i++) {
+    const t = i / (bridgePlanks - 1);
+    const pz = THREE.MathUtils.lerp(startZ, endZ, t);
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.07, 0.46), oakFloorMat);
+    plank.position.set(walkX, baseY + 0.06, pz);
+    plank.receiveShadow = true;
+    parent.add(plank);
+  }
+  // Two longitudinal boardwalk sleepers underneath
+  for (const dx of [-0.55, 0.55]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, endZ - startZ + 0.5), darkTimberMat);
+    rail.position.set(walkX + dx, baseY + 0.03, (startZ + endZ) * 0.5);
+    parent.add(rail);
+  }
+
+  // Welcoming West entrance spur boardwalk extending toward the village & Giant B
+  for (let i = 0; i < 8; i++) {
+    const px = walkX - 0.9 - i * 0.55;
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 1.7), oakFloorMat);
+    plank.position.set(px, baseY + 0.06, cz);
+    plank.receiveShadow = true;
+    parent.add(plank);
+  }
+}
+
+interface IglooTheme {
+  duvetBase: string;
+  duvetPattern: string;
+  chairColor: string;
+  mugColor: string;
+  accentRim: string;
+}
+
+interface IglooMaterials {
+  pineLogMat: THREE.Material;
+  darkTimberMat: THREE.Material;
+  oakFloorMat: THREE.Material;
+  steelFrameMat: THREE.Material;
+  glassDomeMat: THREE.Material;
+  snowMat: THREE.Material;
+  creamWoolMat: THREE.Material;
+  castIronMat: THREE.Material;
+  emberMat: THREE.Material;
+  flameOuterMat: THREE.Material;
+  flameInnerMat: THREE.Material;
+  warmGlowMat: THREE.Material;
+  warmHaloMat: THREE.SpriteMaterial;
+}
+
+function buildSingleAuroraIgloo(
+  staticParent: THREE.Object3D,
+  animParent: THREE.Object3D,
+  spot: AuroraIglooSpot,
+  theme: IglooTheme,
+  mats: IglooMaterials,
+  colliders: CircleCollider[],
+  flames: AnimatedFlame[]
+): AuroraIglooBedData {
+  const igloo = new THREE.Group();
+  const groundY = getRawTerrainHeight(spot.x, spot.z);
+  igloo.position.set(spot.x, groundY, spot.z);
+  igloo.rotation.y = spot.rotY;
+  staticParent.add(igloo);
+
+  const R = 4.35; // Glass dome & floor radius
+  const wallH = 0.92; // Low Nordic timber perimeter wall height
+  const floorY = spot.floorY; // 0.20 walkable wood floor
+
+  // Helper to convert igloo-local (lx, lz) into world (wx, wz) for colliders & animated flames
+  const cosR = Math.cos(spot.rotY);
+  const sinR = Math.sin(spot.rotY);
+  const toWorld = (lx: number, lz: number) => ({
+    x: spot.x + lx * cosR + lz * sinR,
+    z: spot.z - lx * sinR + lz * cosR,
+  });
+
+  // 1. Warm oak circular floor & outer timber foundation plinth
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.16, R + 0.24, floorY, 32), mats.darkTimberMat);
+  plinth.position.y = floorY * 0.5;
+  plinth.receiveShadow = true;
+  igloo.add(plinth);
+
+  const floorDisc = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.04, 32), mats.oakFloorMat);
+  floorDisc.position.y = floorY;
+  floorDisc.receiveShadow = true;
+  igloo.add(floorDisc);
+
+  // 2. Low circular Nordic pine-log perimeter wall with open doorway gap at local +Z (theta ~ PI/2)
+  // Using 22 wall segments around the circle, skipping the front entrance arc (~±0.26 rad around +Z)
+  const wallSegs = 22;
+  const doorHalfAngle = 0.26; // ~2.25m wide open doorway — completely clear of wall & glass!
+  for (let i = 0; i < wallSegs; i++) {
+    const a0 = (i / wallSegs) * Math.PI * 2;
+    const a1 = ((i + 1) / wallSegs) * Math.PI * 2;
+    const mid = (a0 + a1) * 0.5;
+    // Local +Z corresponds to sin(mid) ~ 1, cos(mid) ~ 0 -> angle from +Z is atan2(lx, lz)
+    const lx = Math.sin(mid) * (R + 0.06);
+    const lz = Math.cos(mid) * (R + 0.06);
+    const angleFromFront = Math.abs(Math.atan2(lx, lz));
+    if (angleFromFront < doorHalfAngle) continue;
+
+    const segLen = (2 * Math.PI * (R + 0.06)) / wallSegs + 0.06;
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(segLen, wallH, 0.22), mats.pineLogMat);
+    seg.position.set(lx, floorY + wallH * 0.5, lz);
+    seg.rotation.y = mid;
+    seg.castShadow = !IS_MOBILE;
+    seg.receiveShadow = true;
+    igloo.add(seg);
+
+    // Snow-frosted timber sill cap on top of the low wall
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.04, 0.1, 0.3), mats.snowMat);
+    cap.position.set(lx, floorY + wallH + 0.04, lz);
+    cap.rotation.y = mid;
+    igloo.add(cap);
+
+    // Perimeter wall collider
+    const wp = toWorld(lx, lz);
+    colliders.push({ x: wp.x, z: wp.z, radius: 0.42, height: 3.2 });
+  }
+
+  // 3. Open-Sky Geodesic Glass Dome rising from y = floorY + wallH:
+  //    - Entrance arc (±doorHalfAngle around +Z) has NO glass or steel bars blocking the doorway!
+  //    - Top 1/3 of the dome (theta 0 .. PI/6) is completely open to the sky for aurora viewing,
+  //      leaving the curved lower 2/3 glass dome (elev 0 .. PI/3).
+  const domeBaseY = floorY + wallH - 0.05;
+  const doorClearElev = Math.PI / 6; // Above the vestibule gable roof (~3.25m)
+  const maxDomeElev = Math.PI / 3; // Lower 2/3 glass dome; top 1/3 (theta 0 .. PI/6) is open sky!
+  // In Three.js SphereGeometry, phi = PI/2 corresponds to local +Z (the front entrance).
+  const glassPhiStart = Math.PI / 2 + doorHalfAngle;
+  const glassPhiLength = Math.PI * 2 - doorHalfAngle * 2;
+
+  // Lower glass band (elev 0 .. PI/6): skips the front doorway so nothing blocks the entrance!
+  const lowerDomeGeo = new THREE.SphereGeometry(
+    R,
+    IS_MOBILE ? 20 : 28,
+    IS_MOBILE ? 5 : 7,
+    glassPhiStart,
+    glassPhiLength,
+    Math.PI / 2 - doorClearElev,
+    doorClearElev
+  );
+  const lowerDomeMesh = new THREE.Mesh(lowerDomeGeo, mats.glassDomeMat);
+  lowerDomeMesh.position.y = domeBaseY;
+  igloo.add(lowerDomeMesh);
+
+  // Upper glass band (elev PI/6 .. PI/3): full 360° curved ring above the vestibule roof up to the open top-1/3 oculus
+  const upperDomeGeo = new THREE.SphereGeometry(
+    R,
+    IS_MOBILE ? 20 : 28,
+    IS_MOBILE ? 5 : 7,
+    0,
+    Math.PI * 2,
+    Math.PI / 2 - maxDomeElev,
+    maxDomeElev - doorClearElev
+  );
+  const upperDomeMesh = new THREE.Mesh(upperDomeGeo, mats.glassDomeMat);
+  upperDomeMesh.position.y = domeBaseY;
+  igloo.add(upperDomeMesh);
+
+  // Dark anthracite geodesic steel meridian ribs:
+  // - Regular ribs outside doorway run from elev 0 .. maxDomeElev
+  // - Doorway-edge framing ribs at ±doorHalfAngle run from elev 0 .. maxDomeElev
+  // - Front-center rib (m = 0) starts above the vestibule roof (doorClearElev .. maxDomeElev)
+  const addMeridianRib = (az: number, startElev: number, endElev: number): void => {
+    const ribPts: THREE.Vector3[] = [];
+    const steps = endElev - startElev > 0.7 ? 8 : 5;
+    for (let s = 0; s <= steps; s++) {
+      const elev = THREE.MathUtils.lerp(startElev, endElev, s / steps);
+      const rHoriz = Math.cos(elev) * (R + 0.02);
+      const y = domeBaseY + Math.sin(elev) * R;
+      ribPts.push(new THREE.Vector3(Math.sin(az) * rHoriz, y, Math.cos(az) * rHoriz));
+    }
+    const curve = new THREE.CatmullRomCurve3(ribPts);
+    const rib = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, IS_MOBILE ? 6 : 10, 0.045, 6, false),
+      mats.steelFrameMat
+    );
+    igloo.add(rib);
+  };
+
+  addMeridianRib(-doorHalfAngle, 0, maxDomeElev);
+  addMeridianRib(doorHalfAngle, 0, maxDomeElev);
+  const meridianCount = 12;
+  for (let m = 0; m < meridianCount; m++) {
+    const az = (m / meridianCount) * Math.PI * 2;
+    const angleFromFront = Math.abs(Math.atan2(Math.sin(az), Math.cos(az)));
+    if (angleFromFront < doorHalfAngle + 0.06) {
+      addMeridianRib(az, doorClearElev, maxDomeElev);
+    } else {
+      addMeridianRib(az, 0, maxDomeElev);
+    }
+  }
+
+  // Helper to build an open-arc horizontal ring that skips the entrance doorway (±doorHalfAngle around +Z)
+  const buildOpenArcRing = (
+    elev: number,
+    tubeRadius: number,
+    mat: THREE.Material,
+    radialOffset = 0.02
+  ): void => {
+    const ringR = Math.cos(elev) * (R + radialOffset);
+    const ringY = domeBaseY + Math.sin(elev) * R;
+    const arcPts: THREE.Vector3[] = [];
+    const arcSteps = IS_MOBILE ? 22 : 30;
+    const azStart = doorHalfAngle;
+    const azEnd = Math.PI * 2 - doorHalfAngle;
+    for (let s = 0; s <= arcSteps; s++) {
+      const az = THREE.MathUtils.lerp(azStart, azEnd, s / arcSteps);
+      arcPts.push(new THREE.Vector3(Math.sin(az) * ringR, ringY, Math.cos(az) * ringR));
+    }
+    const curve = new THREE.CatmullRomCurve3(arcPts);
+    const ring = new THREE.Mesh(new THREE.TubeGeometry(curve, arcSteps, tubeRadius, 6, false), mat);
+    igloo.add(ring);
+  };
+
+  // Bottom open-arc steel ring (skips doorway) + mid & top full circular steel rings above the vestibule
+  buildOpenArcRing(0.015, 0.042, mats.steelFrameMat);
+  for (const [elev, tubeR] of [
+    [doorClearElev, 0.044],
+    [maxDomeElev, 0.06],
+  ] as const) {
+    const ringR = Math.cos(elev) * (R + 0.02);
+    const ringY = domeBaseY + Math.sin(elev) * R;
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(ringR, tubeR, 7, IS_MOBILE ? 24 : 32),
+      mats.steelFrameMat
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = ringY;
+    igloo.add(ring);
+  }
+
+  // Subtle aurora-tinted LED crown ring around the open top-1/3 sky oculus
+  const oculusGlowMat = new THREE.MeshStandardMaterial({
+    color: theme.accentRim,
+    emissive: theme.accentRim,
+    emissiveIntensity: 0.55,
+    roughness: 0.3,
+  });
+  const oculusR = Math.cos(maxDomeElev) * (R - 0.05);
+  const oculusY = domeBaseY + Math.sin(maxDomeElev) * R;
+  const oculusAccent = new THREE.Mesh(
+    new THREE.TorusGeometry(oculusR, 0.03, 6, IS_MOBILE ? 22 : 28),
+    oculusGlowMat
+  );
+  oculusAccent.rotation.x = Math.PI / 2;
+  oculusAccent.position.y = oculusY;
+  igloo.add(oculusAccent);
+
+  // 4. Cozy Walk-In Finnish Timber Entrance Vestibule at local +Z (open doorway!)
+  const vestZ = R + 0.65;
+  const vestHalfW = 1.02;
+  const vestH = 2.25;
+
+  // Front wooden entry deck & step
+  const porchDeck = new THREE.Mesh(new THREE.BoxGeometry(2.45, floorY, 1.85), mats.oakFloorMat);
+  porchDeck.position.set(0, floorY * 0.5, vestZ + 0.1);
+  porchDeck.receiveShadow = true;
+  igloo.add(porchDeck);
+
+  // Left & right vestibule timber walls
+  for (const side of [-1, 1] as const) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.18, vestH, 1.55), mats.pineLogMat);
+    wall.position.set(side * vestHalfW, floorY + vestH * 0.5, vestZ);
+    wall.castShadow = !IS_MOBILE;
+    wall.receiveShadow = true;
+    igloo.add(wall);
+
+    // Front corner wooden post
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, vestH + 0.15, 0.22), mats.darkTimberMat);
+    post.position.set(side * (vestHalfW + 0.02), floorY + (vestH + 0.15) * 0.5, vestZ + 0.78);
+    igloo.add(post);
+
+    // Vestibule side collider (leaves the 1.8m middle doorway completely clear!)
+    const wp = toWorld(side * (vestHalfW + 0.08), vestZ + 0.35);
+    colliders.push({ x: wp.x, z: wp.z, radius: 0.32, height: 2.5 });
+  }
+
+  // Pitched snow-capped Nordic gable roof over the vestibule
+  for (const side of [-1, 1] as const) {
+    const roofSlope = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.12, 1.95), mats.darkTimberMat);
+    roofSlope.position.set(side * 0.62, floorY + vestH + 0.32, vestZ + 0.05);
+    roofSlope.rotation.z = -side * 0.44;
+    roofSlope.castShadow = !IS_MOBILE;
+    igloo.add(roofSlope);
+
+    const roofSnow = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.1, 1.98), mats.snowMat);
+    roofSnow.position.set(side * 0.64, floorY + vestH + 0.41, vestZ + 0.05);
+    roofSnow.rotation.z = -side * 0.44;
+    igloo.add(roofSnow);
+  }
+
+  // Warm brass entrance lantern hanging under the vestibule gable
+  const porchBulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mats.warmGlowMat);
+  porchBulb.position.set(0, floorY + vestH + 0.16, vestZ + 0.8);
+  igloo.add(porchBulb);
+
+  const porchHalo = new THREE.Sprite(mats.warmHaloMat);
+  porchHalo.position.set(0, floorY + vestH + 0.16, vestZ + 0.8);
+  porchHalo.scale.set(2.3, 2.3, 1);
+  igloo.add(porchHalo);
+
+  // 5. Interior Fairy-Light String along the wooden base rim (makes both glass domes glow magically at night!)
+  const bulbCount = 12;
+  for (let b = 0; b < bulbCount; b++) {
+    const ang = (b / bulbCount) * Math.PI * 2;
+    const lx = Math.sin(ang) * (R - 0.14);
+    const lz = Math.cos(ang) * (R - 0.14);
+    if (Math.abs(Math.atan2(lx, lz)) < doorHalfAngle + 0.05) continue;
+
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 6), mats.warmGlowMat);
+    bulb.position.set(lx, floorY + wallH - 0.05, lz);
+    igloo.add(bulb);
+
+    if (b % 3 === 0) {
+      const halo = new THREE.Sprite(mats.warmHaloMat);
+      halo.position.set(lx, floorY + wallH - 0.05, lz);
+      halo.scale.set(1.65, 1.65, 1);
+      igloo.add(halo);
+    }
+  }
+
+  // 6. Cozy Finnish Interior Furnishings!
+  // 6a. Plush cream sheepskin rug in center
+  const rug = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.2, 0.04, 24), mats.creamWoolMat);
+  rug.scale.set(1.15, 1, 0.95);
+  rug.position.set(0, floorY + 0.02, 0.55);
+  rug.receiveShadow = true;
+  igloo.add(rug);
+
+  // 6b. King-size Nordic Stargazing Bed (centered at z = -1.35, looking up through the glass dome & north!)
+  const bedGroup = new THREE.Group();
+  bedGroup.position.set(0, floorY, -1.35);
+  igloo.add(bedGroup);
+
+  const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.34, 2.35), mats.pineLogMat);
+  bedFrame.position.y = 0.17;
+  bedFrame.castShadow = !IS_MOBILE;
+  bedFrame.receiveShadow = true;
+  bedGroup.add(bedFrame);
+
+  const headboard = new THREE.Mesh(new THREE.BoxGeometry(2.65, 1.05, 0.16), mats.darkTimberMat);
+  headboard.position.set(0, 0.52, -1.16);
+  bedGroup.add(headboard);
+
+  const mattress = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.24, 2.18), mats.creamWoolMat);
+  mattress.position.y = 0.44;
+  bedGroup.add(mattress);
+
+  const duvetMat = new THREE.MeshStandardMaterial({
+    map: createNordicDuvetTexture(theme.duvetBase, theme.duvetPattern),
+    roughness: 0.88,
+  });
+  const duvet = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.18, 1.56), duvetMat);
+  duvet.position.set(0, 0.58, 0.26);
+  bedGroup.add(duvet);
+
+  // Two fluffy pillows
+  for (const px of [-0.58, 0.58]) {
+    const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.18, 0.46), mats.creamWoolMat);
+    pillow.position.set(px, 0.62, -0.78);
+    pillow.rotation.x = 0.16;
+    bedGroup.add(pillow);
+  }
+
+  // Gentle collider for the bed
+  const bedWorld = toWorld(0, -1.35);
+  colliders.push({ x: bedWorld.x, z: bedWorld.z, radius: 1.35, height: 1.0 });
+
+  // 6c. Two Nordic wooden nightstands with warm glowing table lamps & steaming cocoa mugs
+  const mugMat = new THREE.MeshStandardMaterial({ color: theme.mugColor, roughness: 0.45 });
+  for (const side of [-1, 1] as const) {
+    const nx = side * 1.78;
+    const nz = -1.95;
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.54, 0.52), mats.pineLogMat);
+    stand.position.set(nx, floorY + 0.27, nz);
+    igloo.add(stand);
+
+    const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.22, 8), mats.darkTimberMat);
+    lampBase.position.set(nx, floorY + 0.65, nz - 0.04);
+    igloo.add(lampBase);
+
+    const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 0.2, 10), mats.warmGlowMat);
+    lampShade.position.set(nx, floorY + 0.84, nz - 0.04);
+    igloo.add(lampShade);
+
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.11, 8), mugMat);
+    mug.position.set(nx - side * 0.14, floorY + 0.595, nz + 0.12);
+    igloo.add(mug);
+  }
+
+  // 6d. Cast-iron Finnish wood-burning stove on the left side (-2.45, 0.55)
+  const stoveX = -2.45;
+  const stoveZ = 0.55;
+  const hearthPad = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.65, 0.05, 16), mats.castIronMat);
+  hearthPad.position.set(stoveX, floorY + 0.025, stoveZ);
+  igloo.add(hearthPad);
+
+  const stoveBody = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.92, 12), mats.castIronMat);
+  stoveBody.position.set(stoveX, floorY + 0.5, stoveZ);
+  igloo.add(stoveBody);
+
+  const stovePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.35, 8), mats.castIronMat);
+  stovePipe.position.set(stoveX, floorY + 2.08, stoveZ);
+  igloo.add(stovePipe);
+
+  // Glowing stove fire window & animated flame
+  const stoveEmber = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), mats.emberMat);
+  stoveEmber.position.set(stoveX + 0.26, floorY + 0.44, stoveZ);
+  igloo.add(stoveEmber);
+
+  const stoveWorld = toWorld(stoveX + 0.26, stoveZ);
+  const stoveFlame = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 7), mats.flameOuterMat);
+  stoveFlame.position.set(stoveWorld.x, groundY + floorY + 0.55, stoveWorld.z);
+  animParent.add(stoveFlame);
+  flames.push({ mesh: stoveFlame, baseY: groundY + floorY + 0.55, baseScaleY: 1, phase: spot.x * 0.3 });
+
+  const stoveColWorld = toWorld(stoveX, stoveZ);
+  colliders.push({ x: stoveColWorld.x, z: stoveColWorld.z, radius: 0.65, height: 2.2 });
+
+  // 6e. Cozy shearling-draped Nordic viewing armchair & footstool on the right side (2.4, 0.75)
+  const chairMat = new THREE.MeshStandardMaterial({ color: theme.chairColor, roughness: 0.88 });
+  const chairGroup = new THREE.Group();
+  chairGroup.position.set(2.38, floorY, 0.78);
+  chairGroup.rotation.y = -0.75;
+  igloo.add(chairGroup);
+
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.32, 0.88), chairMat);
+  seat.position.y = 0.26;
+  chairGroup.add(seat);
+
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 0.2), chairMat);
+  back.position.set(0, 0.65, -0.36);
+  back.rotation.x = -0.18;
+  chairGroup.add(back);
+
+  const furThrow = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.62), mats.creamWoolMat);
+  furThrow.position.set(0, 0.44, 0.02);
+  chairGroup.add(furThrow);
+
+  const chairWorld = toWorld(2.38, 0.78);
+  colliders.push({ x: chairWorld.x, z: chairWorld.z, radius: 0.62, height: 1.0 });
+
+  // Build stargazing bed interaction data for night-time press-E aurora watching
+  const standWorld = toWorld(0, 0.65);
+  const fpEyeWorld = toWorld(0, -1.85);
+  const fpLookWorld = toWorld(0, 0.35);
+  const bedData: AuroraIglooBedData = {
+    id: spot.id,
+    iglooCenter: new THREE.Vector3(spot.x, groundY + floorY, spot.z),
+    bedCenter: new THREE.Vector3(bedWorld.x, groundY + floorY + 0.56, bedWorld.z),
+    standPos: new THREE.Vector3(standWorld.x, groundY + floorY, standWorld.z),
+    sleepYaw: spot.rotY,
+    firstPersonCamPos: new THREE.Vector3(fpEyeWorld.x, groundY + floorY + 0.96, fpEyeWorld.z),
+    firstPersonLookAt: new THREE.Vector3(fpLookWorld.x, groundY + floorY + 18.0, fpLookWorld.z),
+    getSleepPos(scale = 1, out = new THREE.Vector3()): THREE.Vector3 {
+      const wp = toWorld(0, -1.35 + 0.56 * scale);
+      return out.set(wp.x, groundY + floorY + 0.58 + 0.24 * scale, wp.z);
+    },
+  };
+  return bedData;
+}
+
+function buildOutdoorFirepitLounge(
+  staticParent: THREE.Object3D,
+  animParent: THREE.Object3D,
+  mats: {
+    stoneMat: THREE.Material;
+    pineLogMat: THREE.Material;
+    darkTimberMat: THREE.Material;
+    emberMat: THREE.Material;
+    flameOuterMat: THREE.Material;
+    flameInnerMat: THREE.Material;
+    warmHaloMat: THREE.SpriteMaterial;
+  },
+  colliders: CircleCollider[],
+  flames: AnimatedFlame[]
+): void {
+  const fx = 81.2;
+  const fz = AURORA_IGLOOS_CENTER.z;
+  const fy = getRawTerrainHeight(fx, fz);
+
+  const pitGroup = new THREE.Group();
+  pitGroup.position.set(fx, fy, fz);
+  staticParent.add(pitGroup);
+
+  // Ring of 10 river stones
+  const stoneCount = 10;
+  for (let i = 0; i < stoneCount; i++) {
+    const ang = (i / stoneCount) * Math.PI * 2;
+    const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26, 0), mats.stoneMat);
+    st.scale.set(1.2, 0.72, 1.0);
+    st.position.set(Math.cos(ang) * 0.88, 0.14, Math.sin(ang) * 0.88);
+    st.rotation.y = ang;
+    st.castShadow = !IS_MOBILE;
+    pitGroup.add(st);
+  }
+
+  // Crossed firewood logs & glowing embers
+  for (let i = 0; i < 3; i++) {
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.92, 7), mats.darkTimberMat);
+    log.rotation.z = Math.PI / 2;
+    log.rotation.y = (i / 3) * Math.PI;
+    log.position.y = 0.14 + i * 0.04;
+    pitGroup.add(log);
+  }
+  const emberBed = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 0.12, 12), mats.emberMat);
+  emberBed.position.y = 0.08;
+  pitGroup.add(emberBed);
+
+  // Animated crackling firepit flames
+  const outerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.72, 8), mats.flameOuterMat);
+  outerFlame.position.set(fx, fy + 0.5, fz);
+  animParent.add(outerFlame);
+  flames.push({ mesh: outerFlame, baseY: fy + 0.5, baseScaleY: 1, phase: 0.4 });
+
+  const innerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.48, 7), mats.flameInnerMat);
+  innerFlame.position.set(fx, fy + 0.42, fz);
+  animParent.add(innerFlame);
+  flames.push({ mesh: innerFlame, baseY: fy + 0.42, baseScaleY: 1, phase: 2.1 });
+
+  const fireHalo = new THREE.Sprite(mats.warmHaloMat);
+  fireHalo.position.set(0, 0.65, 0);
+  fireHalo.scale.set(3.4, 3.4, 1);
+  pitGroup.add(fireHalo);
+
+  colliders.push({ x: fx, z: fz, radius: 1.05, height: 0.85 });
+
+  // Two rustic timber log benches facing the firepit (west-east sides, clear of both igloos)
+  for (const dx of [-1.95, 1.95]) {
+    const bench = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.25, 1.9, 10), mats.pineLogMat);
+    bench.rotation.x = Math.PI / 2;
+    bench.position.set(dx, 0.34, 0);
+    bench.castShadow = !IS_MOBILE;
+    bench.receiveShadow = true;
+    pitGroup.add(bench);
+
+    for (const lz of [-0.65, 0.65]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.32, 7), mats.darkTimberMat);
+      leg.position.set(dx, 0.16, lz);
+      pitGroup.add(leg);
+    }
+
+    colliders.push({ x: fx + dx, z: fz, radius: 0.72, height: 0.55 });
+  }
+}
+
+function buildAuroraSignboard(
+  parent: THREE.Object3D,
+  mats: {
+    darkTimberMat: THREE.Material;
+    pineLogMat: THREE.Material;
+    snowMat: THREE.Material;
+    warmGlowMat: THREE.Material;
+    warmHaloMat: THREE.SpriteMaterial;
+  },
+  colliders: CircleCollider[]
+): void {
+  const sx = 74.0;
+  const sz = 33.4;
+  const sy = getRawTerrainHeight(sx, sz);
+
+  const signGroup = new THREE.Group();
+  signGroup.position.set(sx, sy, sz);
+  // Face West toward arriving visitors from the village & Giant B
+  signGroup.rotation.y = -Math.PI / 2;
+  parent.add(signGroup);
+
+  for (const px of [-1.25, 1.25]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 2.35, 8), mats.darkTimberMat);
+    post.position.set(px, 1.175, 0);
+    post.castShadow = !IS_MOBILE;
+    signGroup.add(post);
+  }
+
+  // Snow-dusted top beam
+  const topBeam = new THREE.Mesh(new THREE.BoxGeometry(2.95, 0.18, 0.28), mats.pineLogMat);
+  topBeam.position.set(0, 2.32, 0);
+  signGroup.add(topBeam);
+
+  const snowCap = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.1, 0.32), mats.snowMat);
+  snowCap.position.set(0, 2.44, 0);
+  signGroup.add(snowCap);
+
+  // Bilingual sign plaque (double-sided so readable from both sides!)
+  const signTex = createAuroraSignTexture();
+  const faceMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.55 });
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.92, 0.1), [
+    mats.darkTimberMat,
+    mats.darkTimberMat,
+    mats.darkTimberMat,
+    mats.darkTimberMat,
+    faceMat,
+    faceMat,
+  ]);
+  plaque.position.set(0, 1.68, 0);
+  plaque.castShadow = !IS_MOBILE;
+  signGroup.add(plaque);
+
+  // Small warm hanging lantern on the sign post
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), mats.warmGlowMat);
+  bulb.position.set(1.42, 2.08, 0);
+  signGroup.add(bulb);
+
+  const halo = new THREE.Sprite(mats.warmHaloMat);
+  halo.position.set(1.42, 2.08, 0);
+  halo.scale.set(1.8, 1.8, 1);
+  signGroup.add(halo);
+
+  colliders.push({ x: sx, z: sz, radius: 0.65, height: 2.4 });
+}
+
+function buildLaplandSpruces(
+  parent: THREE.Object3D,
+  trunkMat: THREE.Material,
+  snowMat: THREE.Material,
+  colliders: CircleCollider[]
+): void {
+  const pineLeafMat = new THREE.MeshStandardMaterial({ color: '#2e5d4b', roughness: 0.88 });
+
+  // Placed gracefully behind (east) & flanking the far north/south edges so the West entrance view stays wide open!
+  const spots: Array<[number, number, number]> = [
+    [88.6, 25.8, 1.05],
+    [90.2, 30.6, 1.2],
+    [90.6, 36.8, 1.25],
+    [90.0, 43.2, 1.15],
+    [88.2, 48.2, 1.12],
+    [83.0, 49.4, 1.08],
+    [77.8, 48.6, 0.98],
+  ];
+
+  for (const [tx, tz, sc] of spots) {
+    const ty = getRawTerrainHeight(tx, tz);
+    const tree = new THREE.Group();
+    tree.position.set(tx, ty, tz);
+    tree.scale.setScalar(sc);
+    parent.add(tree);
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.4, 7), trunkMat);
+    trunk.position.y = 0.7;
+    trunk.castShadow = !IS_MOBILE;
+    tree.add(trunk);
+
+    // 3 tiered Nordic spruce cones with snowy tips
+    const tiers: Array<[number, number, number]> = [
+      [1.35, 1.6, 1.65],
+      [1.05, 1.45, 2.55],
+      [0.72, 1.25, 3.35],
+    ];
+    for (const [r, h, y] of tiers) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), pineLeafMat);
+      cone.position.y = y;
+      cone.castShadow = !IS_MOBILE;
+      tree.add(cone);
+
+      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.62, h * 0.45, 8), snowMat);
+      snowCap.position.y = y + h * 0.3;
+      tree.add(snowCap);
+    }
+
+    colliders.push({ x: tx, z: tz, radius: 0.55 * sc, height: 4.0 * sc });
+  }
+}

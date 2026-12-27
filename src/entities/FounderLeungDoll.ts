@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createFabricMaterial } from '../config/performance';
+import { ITEMS } from '../data/items';
 import { getFabricBumpTexture } from '../textures/proceduralTextures';
 import { DialogueCloud } from './DialogueCloud';
 
@@ -9,7 +10,9 @@ export type FounderLeungPose =
   | 'waitLookUp'
   | 'scold'
   | 'rideHappy'
-  | 'rideScold';
+  | 'rideScold'
+  | 'lieAurora'
+  | 'boatSit';
 
 export interface FounderLeungUpdateOptions {
   dt: number;
@@ -295,7 +298,22 @@ export class FounderLeungDoll {
   private readonly scoldBurstGroup: THREE.Group;
   private readonly scoldSparks: ScoldSparkParticle[] = [];
 
+  // Boutique try-on outfit materials & heart-eyes (心心眼) visuals
+  private readonly blouseTex: THREE.CanvasTexture;
+  private readonly blouseMat: THREE.MeshStandardMaterial;
+  private readonly blouseSolidMat: THREE.MeshStandardMaterial;
+  private readonly skirtMat: THREE.MeshStandardMaterial;
+  private readonly strapMat: THREE.MeshStandardMaterial;
+  private readonly normalEyeMeshes: THREE.Mesh[] = [];
+  private readonly heartEyeGroup: THREE.Group;
+  private readonly heartEyeMeshes: THREE.Mesh[] = [];
+  private readonly floatingHearts: THREE.Mesh[] = [];
+  private heartEyesActive = false;
+  private currentTryOnOutfitId: string | null = null;
+  private tryOnPopTimer = 0;
+
   private walkPhase = 0;
+  private lieAngle = 0;
 
   constructor() {
     this.root = new THREE.Group();
@@ -306,6 +324,7 @@ export class FounderLeungDoll {
 
     const fabricBump = getFabricBumpTexture();
     const blouseTex = createBlouseTexture();
+    this.blouseTex = blouseTex;
     const faceTex = createFaceTexture();
     const hairTex = createHighlightedHairTexture();
 
@@ -316,6 +335,7 @@ export class FounderLeungDoll {
       roughness: 0.78,
       metalness: 0.02,
     });
+    this.blouseMat = blouseMat;
     const blouseSolidMat = createFabricMaterial({
       color: '#f7f3ee',
       bumpMap: fabricBump,
@@ -323,6 +343,7 @@ export class FounderLeungDoll {
       roughness: 0.78,
       metalness: 0.02,
     });
+    this.blouseSolidMat = blouseSolidMat;
     const skinMat = new THREE.MeshStandardMaterial({
       color: '#f6ceb7',
       roughness: 0.74,
@@ -351,6 +372,7 @@ export class FounderLeungDoll {
       bumpScale: 0.009,
       roughness: 0.84,
     });
+    this.skirtMat = skirtMat;
     const pearlMat = new THREE.MeshStandardMaterial({
       color: '#fffdf9',
       roughness: 0.22,
@@ -361,6 +383,7 @@ export class FounderLeungDoll {
       roughness: 0.55,
       metalness: 0.08,
     });
+    this.strapMat = strapMat;
     const shoeMat = new THREE.MeshStandardMaterial({
       color: '#f5efe8',
       roughness: 0.68,
@@ -476,10 +499,55 @@ export class FounderLeungDoll {
       eye.position.set(side * 0.105, 0.252, 0.266);
       eye.scale.set(1.05, 0.95, 0.55);
       this.headGroup.add(eye);
+      this.normalEyeMeshes.push(eye);
 
       const glint = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), sparkleMat);
       glint.position.set(side * 0.105 - 0.011, 0.264, 0.284);
       this.headGroup.add(glint);
+      this.normalEyeMeshes.push(glint);
+    }
+
+    // Sparkling 3D pink Heart-Eyes (心心眼) shown during boutique buy-1-get-1-free frenzy!
+    this.heartEyeGroup = new THREE.Group();
+    this.heartEyeGroup.visible = false;
+    this.headGroup.add(this.heartEyeGroup);
+
+    const heartShape = new THREE.Shape();
+    heartShape.moveTo(0, -0.028);
+    heartShape.bezierCurveTo(-0.044, 0.004, -0.048, 0.046, -0.022, 0.048);
+    heartShape.bezierCurveTo(-0.006, 0.049, 0, 0.034, 0, 0.024);
+    heartShape.bezierCurveTo(0, 0.034, 0.006, 0.049, 0.022, 0.048);
+    heartShape.bezierCurveTo(0.048, 0.046, 0.044, 0.004, 0, -0.028);
+    const heartGeo = new THREE.ExtrudeGeometry(heartShape, {
+      depth: 0.018,
+      bevelEnabled: true,
+      bevelThickness: 0.005,
+      bevelSize: 0.004,
+      bevelSegments: 2,
+    });
+    heartGeo.center();
+
+    const heartEyeMat = new THREE.MeshStandardMaterial({
+      color: '#ff3b7f',
+      emissive: '#ff4d8d',
+      emissiveIntensity: 0.72,
+      roughness: 0.2,
+    });
+    for (const side of [-1, 1]) {
+      const hMesh = new THREE.Mesh(heartGeo, heartEyeMat);
+      hMesh.position.set(side * 0.106, 0.254, 0.282);
+      hMesh.scale.setScalar(1.25);
+      this.heartEyeGroup.add(hMesh);
+      this.heartEyeMeshes.push(hMesh);
+    }
+    // Two cute mini floating hearts beside her head while in heart-eyes mode
+    const miniHeartMat = new THREE.MeshBasicMaterial({ color: '#ff6ba3' });
+    for (const side of [-1, 1]) {
+      const mini = new THREE.Mesh(heartGeo, miniHeartMat);
+      mini.position.set(side * 0.34, 0.42, 0.14);
+      mini.scale.setScalar(0.95);
+      this.heartEyeGroup.add(mini);
+      this.floatingHearts.push(mini);
     }
 
     // Small cute nose
@@ -794,6 +862,44 @@ export class FounderLeungDoll {
     this.root.add(this.dialogueCloud.sprite);
   }
 
+  /** Visually tries on a real boutique outfit (or reverts to her signature white eyelet blouse when null). */
+  public setTryOnOutfit(outfitId: string | null): void {
+    if (this.currentTryOnOutfitId === outfitId) return;
+    this.currentTryOnOutfitId = outfitId;
+    if (!outfitId) {
+      this.blouseMat.map = this.blouseTex;
+      this.blouseMat.color.set('#ffffff');
+      this.blouseMat.needsUpdate = true;
+      this.blouseSolidMat.color.set('#f7f3ee');
+      this.skirtMat.color.set('#d9cbb9');
+      this.strapMat.color.set('#dcd6cf');
+      return;
+    }
+    const spec = ITEMS[outfitId]?.outfitSpec;
+    if (!spec) return;
+    this.blouseMat.map = null;
+    this.blouseMat.color.set(spec.shirtColor);
+    this.blouseMat.needsUpdate = true;
+    this.blouseSolidMat.color.set(spec.shirtAccentColor ?? spec.shirtColor);
+    this.skirtMat.color.set(spec.shortsColor ?? spec.shirtAccentColor ?? spec.shirtColor);
+    this.strapMat.color.set(spec.bowColor ?? '#f7e6c4');
+    this.tryOnPopTimer = 0.42;
+  }
+
+  public getTryOnOutfitId(): string | null {
+    return this.currentTryOnOutfitId;
+  }
+
+  /** Toggles sparkling pink 3D heart-eyes (心心眼) when she hears a buy-1-get-1-free discount! */
+  public setHeartEyes(active: boolean): void {
+    if (this.heartEyesActive === active) return;
+    this.heartEyesActive = active;
+    this.heartEyeGroup.visible = active;
+    for (const m of this.normalEyeMeshes) {
+      m.visible = !active;
+    }
+  }
+
   /** Triggers a cute comic puff of scolding sparks above her head whenever she scolds 王柏然! */
   public triggerScoldBurst(): void {
     this.scoldBurstGroup.visible = true;
@@ -811,6 +917,32 @@ export class FounderLeungDoll {
 
   public update(opts: FounderLeungUpdateOptions): void {
     const { dt, elapsed, pose, moveSpeed = 0 } = opts;
+
+    // Pulse sparkling pink 3D heart-eyes & floating mini-hearts when in discount frenzy!
+    if (this.heartEyesActive) {
+      const pulse = 1.2 + Math.sin(elapsed * 13.5) * 0.22;
+      for (const h of this.heartEyeMeshes) {
+        h.scale.setScalar(pulse);
+      }
+      for (let i = 0; i < this.floatingHearts.length; i++) {
+        const fh = this.floatingHearts[i];
+        const side = i === 0 ? -1 : 1;
+        fh.position.y = 0.42 + Math.sin(elapsed * 6.5 + i * Math.PI) * 0.08;
+        fh.position.x = side * (0.34 + Math.cos(elapsed * 4.5 + i) * 0.03);
+        fh.rotation.y = Math.sin(elapsed * 5.0 + i) * 0.5;
+        fh.scale.setScalar(0.85 + Math.sin(elapsed * 9.0 + i) * 0.18);
+      }
+    }
+
+    // Playful pop-bounce whenever she swaps into a new boutique outfit!
+    if (this.tryOnPopTimer > 0) {
+      this.tryOnPopTimer = Math.max(0, this.tryOnPopTimer - dt);
+      const p = 1 - this.tryOnPopTimer / 0.42;
+      const bounce = 1 + Math.sin(p * Math.PI) * 0.09;
+      this.visualRoot.scale.set(0.94 * bounce, 0.94 * (2 - bounce * 0.96), 0.94 * bounce);
+    } else {
+      this.visualRoot.scale.setScalar(0.94);
+    }
 
     // Update comic scolding sparks
     if (this.scoldBurstGroup.visible) {
@@ -857,6 +989,12 @@ export class FounderLeungDoll {
       const chatter = 0.65 + Math.abs(Math.sin(elapsed * 16.5)) * 0.72;
       this.mouthScold.scale.set(1.12, chatter, 0.42);
     }
+
+    const isLying = pose === 'lieAurora';
+    const targetLie = isLying ? -Math.PI / 2 : 0;
+    this.lieAngle = THREE.MathUtils.lerp(this.lieAngle, targetLie, 1 - Math.exp(-12 * dt));
+    this.visualRoot.rotation.x = this.lieAngle;
+    this.dialogueCloud.setVerticalOffset(isLying ? -1.25 : 0);
 
     let bodyY = 1.0;
     let bodyRotX = 0;
@@ -921,6 +1059,32 @@ export class FounderLeungDoll {
       leftArmZ = 0.24;
       rightArmX = -2.15;
       rightArmZ = -0.28 + Math.sin(elapsed * 6.5) * 0.22;
+    } else if (pose === 'lieAurora') {
+      // Lying cozily on her back in the Aurora Glass Igloo watching/releasing the Northern Lights!
+      bodyY = 1.0 + Math.sin(elapsed * 1.9) * 0.012;
+      headRotX = 0.08 + Math.sin(elapsed * 1.1) * 0.05;
+      headRotY = Math.sin(elapsed * 0.85) * 0.24;
+      headRotZ = Math.sin(elapsed * 1.3) * 0.05;
+      // Right arm gently reaching up/pointing toward the glowing aurora overhead; left arm cozy at side
+      rightArmX = -1.42 + Math.sin(elapsed * 1.7) * 0.14;
+      rightArmZ = -0.18 + Math.cos(elapsed * 1.4) * 0.1;
+      leftArmX = -0.35 + Math.sin(elapsed * 1.5) * 0.06;
+      leftArmZ = 0.24;
+      leftLegX = -0.1 + Math.sin(elapsed * 1.4) * 0.04;
+      rightLegX = 0.05;
+    } else if (pose === 'boatSit') {
+      // Seated gracefully in the Big Lake rowboat admiring the starry water!
+      bodyY = 0.74 + Math.sin(elapsed * 2.2) * 0.015;
+      bodyRotX = 0.04;
+      headRotX = -0.05 + Math.sin(elapsed * 1.0) * 0.06;
+      headRotY = Math.sin(elapsed * 0.9) * 0.42;
+      headRotZ = Math.sin(elapsed * 1.5) * 0.05;
+      leftLegX = -1.42;
+      rightLegX = -1.42;
+      leftArmX = -0.52;
+      leftArmZ = 0.26;
+      rightArmX = -0.68 + Math.sin(elapsed * 2.4) * 0.14;
+      rightArmZ = -0.24;
     } else {
       // Relaxed idle near the balloon field
       bodyY = 1.0 + Math.sin(elapsed * 2.3) * 0.015;

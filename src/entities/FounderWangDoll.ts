@@ -11,6 +11,8 @@ export type FounderWangPose =
   | 'wave'
   | 'leave'
   | 'bedPhone'
+  | 'lieAurora'
+  | 'boatRow'
   | 'treadmillWalk'
   | 'treadmillSprint'
   | 'treadmillFallen'
@@ -25,6 +27,8 @@ export interface FounderWangUpdateOptions {
   moveSpeed?: number;
   /** Optional explicit forward/backward roll angle (radians) when tumbling off the treadmill! */
   tumblePitch?: number;
+  /** Optional rowing stroke pull (-1..1) for the 'boatRow' pose. */
+  rowingPull?: number;
 }
 
 interface KickStarParticle {
@@ -1029,7 +1033,7 @@ export class FounderWangDoll {
   }
 
   public update(opts: FounderWangUpdateOptions): void {
-    const { dt, elapsed, pose, moveSpeed = 0, tumblePitch } = opts;
+    const { dt, elapsed, pose, moveSpeed = 0, tumblePitch, rowingPull = 0 } = opts;
     this.animTime += dt;
 
     if (this.flinchTimer > 0) {
@@ -1074,7 +1078,11 @@ export class FounderWangDoll {
     this.mouthShock.visible = isPanicked;
 
     // Base animation targets
-    const isLying = pose === 'bedPhone' || pose === 'sofaTv' || pose === 'treadmillFallen';
+    const isLying =
+      pose === 'bedPhone' ||
+      pose === 'lieAurora' ||
+      pose === 'sofaTv' ||
+      pose === 'treadmillFallen';
     if (tumblePitch !== undefined) {
       this.lieAngle = tumblePitch;
       this.visualRoot.rotation.x = tumblePitch;
@@ -1152,6 +1160,30 @@ export class FounderWangDoll {
       rightArmZ = -0.68;
       leftLegX = -0.25 + flail * 0.3;
       rightLegX = -0.25 - flail * 0.3;
+    } else if (pose === 'lieAurora') {
+      // Lying relaxed on his back in the Aurora Glass Igloo watching/releasing the Northern Lights!
+      bodyY = 1.02 + Math.sin(elapsed * 1.8) * 0.012;
+      headRotX = 0.06 + Math.sin(elapsed * 1.0) * 0.05;
+      headRotY = Math.sin(elapsed * 0.8) * 0.22;
+      // Right arm tucked lazily behind head, left arm reaching gently toward the aurora sky
+      rightArmX = -2.45;
+      rightArmZ = -0.35;
+      leftArmX = -1.32 + Math.sin(elapsed * 1.6) * 0.14;
+      leftArmZ = 0.22 + Math.cos(elapsed * 1.3) * 0.08;
+      leftLegX = -0.14 + Math.sin(elapsed * 1.5) * 0.05;
+      rightLegX = 0.06;
+    } else if (pose === 'boatRow') {
+      // Seated in the Big Lake rowboat pulling both oars smoothly in rhythm!
+      bodyY = 0.78 + Math.abs(rowingPull) * 0.018;
+      bodyRotX = 0.08 - rowingPull * 0.16;
+      headRotY = Math.sin(elapsed * 1.1) * 0.24;
+      headRotX = -0.04 + rowingPull * 0.06;
+      leftLegX = -1.42;
+      rightLegX = -1.42;
+      leftArmX = -1.08 - rowingPull * 0.44;
+      rightArmX = -1.08 - rowingPull * 0.44;
+      leftArmZ = 0.32;
+      rightArmZ = -0.32;
     } else if (pose === 'bedPhone') {
       // Lying cozily on his back scrolling his glowing smartphone!
       const scrollTap = Math.sin(elapsed * 7.5);

@@ -203,7 +203,7 @@ export class RedCarpetCatwalkEvent {
         p.isNpcDriving ||
         p.isNpcBiking ||
         p.isOnBus ||
-        p.isOnFerrisWheel ||
+        p.isOnOutdoorRide ||
         p.indoorRoom !== null ||
         p.vehicleTransition !== null ||
         p.isInStallEvent ||
@@ -260,7 +260,7 @@ export class RedCarpetCatwalkEvent {
         a.isNpcDriving ||
         a.isNpcBiking ||
         a.isOnBus ||
-        a.isOnFerrisWheel ||
+        a.isOnOutdoorRide ||
         a.indoorRoom !== null ||
         a.vehicleTransition !== null ||
         a.isInStallEvent ||
@@ -483,7 +483,7 @@ export class RedCarpetCatwalkEvent {
         actor.isNpcDriving ||
         actor.isNpcBiking ||
         actor.isOnBus ||
-        actor.isOnFerrisWheel ||
+        actor.isOnOutdoorRide ||
         actor.indoorRoom !== null ||
         actor.isWalkingToIndoorDoor ||
         actor.vehicleTransition !== null ||
@@ -582,7 +582,7 @@ export class RedCarpetCatwalkEvent {
       !actor.isNpcDriving &&
       !actor.isNpcBiking &&
       !actor.isOnBus &&
-      !actor.isOnFerrisWheel &&
+      !actor.isOnOutdoorRide &&
       actor.indoorRoom === null &&
       !actor.isWalkingToIndoorDoor &&
       actor.vehicleTransition === null &&
@@ -607,7 +607,7 @@ export class RedCarpetCatwalkEvent {
         member.isNpcDriving ||
         member.isNpcBiking ||
         member.isOnBus ||
-        member.isOnFerrisWheel ||
+        member.isOnOutdoorRide ||
         member.indoorRoom !== null ||
         member.vehicleTransition !== null ||
         member.isInStallEvent
@@ -957,7 +957,7 @@ export class RedCarpetCatwalkEvent {
       bride.isNpcDriving ||
       bride.isNpcBiking ||
       bride.isOnBus ||
-      bride.isOnFerrisWheel ||
+      bride.isOnOutdoorRide ||
       bride.vehicleTransition !== null ||
       bride.isInStallEvent
     ) {

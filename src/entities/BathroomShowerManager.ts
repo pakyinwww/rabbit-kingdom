@@ -190,7 +190,7 @@ export class BathroomShowerManager {
           !cand.isNpcDriving &&
           !cand.isNpcBiking &&
           !cand.isOnBus &&
-          !cand.isOnFerrisWheel
+          !cand.isOnOutdoorRide
         ) {
           chosen = cand;
           break;

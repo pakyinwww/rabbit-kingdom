@@ -983,7 +983,7 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
 
 /**
  * Compute world positions along the outer scenic arc of the Ring Road:
- * Skips the South zone (Apartment 256, Parking Lot, London Eye) so the 18 homes
+ * Skips the South zone (Apartment 256, Parking Lot, London Eye) so the homes
  * wrap smoothly from ESE (0.70 rad) counterclockwise through East, North, and West to WSW (-3.84 rad).
  */
 const ARC_START_THETA = 0.7;
@@ -992,10 +992,13 @@ const HOUSE_RADIAL_OFFSET = 9.4;
 
 export const RABBIT_HOME_SPECS: readonly RabbitHomeSpec[] = RAW_HOME_BLUEPRINTS.map((bp, idx) => {
   const frac = RAW_HOME_BLUEPRINTS.length > 1 ? idx / (RAW_HOME_BLUEPRINTS.length - 1) : 0;
-  const theta = ARC_START_THETA + (ARC_END_THETA - ARC_START_THETA) * frac;
+  // Move the two bridge neighbours about 2.2 units apart on each bank
+  // and turn their garden paths 5 degrees away from the end pillars.
+  const bridgeSide = bp.rabbitId === 'barnaby' ? 1 : bp.rabbitId === 'clover' ? -1 : 0;
+  const theta = ARC_START_THETA + (ARC_END_THETA - ARC_START_THETA) * frac + bridgeSide * 0.036;
   const pt = sampleRingRoadPoint(theta, HOUSE_RADIAL_OFFSET);
   // Face INWARD toward the ring road & village center (-nx, -nz)
-  const rotY = Math.atan2(-pt.nx, -pt.nz);
+  const rotY = Math.atan2(-pt.nx, -pt.nz) + bridgeSide * (Math.PI / 36);
   return {
     ...bp,
     homeId: bp.homeId ?? bp.rabbitId,

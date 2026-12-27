@@ -59,11 +59,13 @@ import {
 import { ThorScarfEvent } from './entities/ThorScarfEvent';
 import { WeddingCameraProp } from './entities/WeddingCameraProp';
 import { LampRepairRoutine } from './entities/LampRepairRoutine';
+import { BoatReturnRoutine } from './entities/BoatReturnRoutine';
 import { BbqFoodReplaceRoutine } from './entities/BbqFoodReplaceRoutine';
 import { ChristmasStallEvent } from './entities/ChristmasStallEvent';
 import { RedCarpetCatwalkEvent } from './entities/RedCarpetCatwalkEvent';
 import { FounderPatrolEvent } from './entities/FounderPatrolEvent';
 import { BalloonCoupleManager } from './entities/BalloonCoupleManager';
+import { BalloonFireworkEvent } from './entities/BalloonFireworkEvent';
 import { FounderIndoorManager, type FounderIndoorSpot } from './entities/FounderIndoorManager';
 import { BathroomShowerManager, type BathroomActivity } from './entities/BathroomShowerManager';
 import { ChiefLectureEvent } from './entities/ChiefLectureEvent';
@@ -97,6 +99,7 @@ import {
   type EquipmentSlot,
 } from './data/items';
 import { CozyCar } from './entities/CozyCar';
+import { LakeBoats } from './entities/LakeBoats';
 import { CozyBike } from './entities/CozyBike';
 import { CozyBus } from './entities/CozyBus';
 import { getTerrainHeight, POND_CENTER, POND_RADIUS, sampleRingRoadPoint } from './world/terrain';
@@ -306,6 +309,8 @@ function init(): void {
     village.parkingSpots.bike.yaw
   );
   scene.add(bike.root);
+  const boats = new LakeBoats();
+  scene.add(boats.root);
   const bus = new CozyBus(
     village.parkingSpots.bus.x,
     village.parkingSpots.bus.z,
@@ -332,6 +337,16 @@ function init(): void {
     ),
     village
   );
+  const boatReturn = new BoatReturnRoutine(
+    rabbits.filter(
+      (r) =>
+        r.doll.config.id === 'heartie' ||
+        r.doll.config.id === 'clover' ||
+        r.doll.config.id === 'peachy'
+    ),
+    boats,
+    village
+  );
   const bbqReplace = new BbqFoodReplaceRoutine(
     rabbits.find((r) => r.doll.config.id === 'clover') ?? null,
     village
@@ -342,14 +357,23 @@ function init(): void {
   const balloonCouple = new BalloonCoupleManager(
     village.root,
     village.balloonField,
+    village.auroraIglooBeds,
     (balloonIndex, seatIndex) => {
       for (const st of balloonRiders.values()) {
         if (st.balloonIndex === balloonIndex && st.seatIndex === seatIndex) return true;
       }
       return false;
     },
-    () => syncBalloonOccupancies()
+    () => syncBalloonOccupancies(),
+    activeTimeOfDay
   );
+  const leungAdvisorPraiseAt = new WeakMap<RabbitActor, number>();
+  let leungAdvisorInviteTimer = 2.0;
+  let leungSellerDiscountTimer = 6.5 + Math.random() * 3.0;
+  let leungInteractingSeller: RabbitActor | null = null;
+  const balloonFireworks = new BalloonFireworkEvent(scene, rabbits, village.colliders);
+  const balloonFireworkPosTmp = new THREE.Vector3();
+  const balloonFireworkCenterTmp = new THREE.Vector3();
   const founderIndoor = new FounderIndoorManager(interior, rabbits);
   const bathroomShower = new BathroomShowerManager(interior, rabbits);
   const chiefLecture = new ChiefLectureEvent(rabbits, village.cottageDoors, village.colliders, 0);
@@ -528,7 +552,7 @@ function init(): void {
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnOutdoorRide ||
         (r.parkState === 'playing' &&
           r.parkSeatObject !== null &&
           (r.parkSpotKind === 'swing' || r.parkSpotKind === 'seesaw')) ||
@@ -809,6 +833,9 @@ function init(): void {
   const benchToggleBtn = document.getElementById('bench-toggle-btn') as HTMLButtonElement;
   const benchInviteBtn = document.getElementById('bench-invite-btn') as HTMLButtonElement;
   const benchStatusEl = document.getElementById('bench-status') as HTMLElement;
+  const auroraBedPromptEl = document.getElementById('aurora-bed-prompt') as HTMLElement;
+  const auroraBedToggleBtn = document.getElementById('aurora-bed-toggle-btn') as HTMLButtonElement;
+  const auroraBedStatusEl = document.getElementById('aurora-bed-status') as HTMLElement;
   const carPromptEl = document.getElementById('car-prompt') as HTMLElement;
   const carToggleBtn = document.getElementById('car-toggle-btn') as HTMLButtonElement;
   const carStatusEl = document.getElementById('car-status') as HTMLElement;
@@ -841,6 +868,7 @@ function init(): void {
   const cottageStatusEl = document.getElementById('cottage-status') as HTMLElement;
   const talkPromptEl = document.getElementById('talk-prompt') as HTMLElement;
   const talkActionBtn = document.getElementById('talk-action-btn') as HTMLButtonElement;
+  const talkComplimentBtn = document.getElementById('talk-compliment-btn') as HTMLButtonElement;
   const talkBotherBtn = document.getElementById('talk-bother-btn') as HTMLButtonElement;
   const talkGiftBtn = document.getElementById('talk-gift-btn') as HTMLButtonElement;
   const talkSwitchBtn = document.getElementById('talk-switch-btn') as HTMLButtonElement;
@@ -936,6 +964,7 @@ function init(): void {
 
   let nearTalkRabbit: RabbitActor | null = null;
   let nearTalkFounder = false;
+  let nearTalkLeung = false;
   let playerChatKickTimer = 0;
 
   // --- Wedding Group Photo Mode (與結B婚B合照) ---
@@ -1040,8 +1069,15 @@ function init(): void {
   }
 
   function detachNpcForPhoto(actor: RabbitActor): void {
+    boats.release(actor);
+    if (boatReturn.isActiveFor(actor)) {
+      boatReturn.cancel(actor);
+    }
     if (lampRepair.isActiveFor(actor)) {
       lampRepair.cancel(actor);
+    }
+    if (balloonFireworks.isActiveFor(actor)) {
+      balloonFireworks.cancel(actor);
     }
     if (bbqReplace.isActiveFor(actor)) {
       bbqReplace.cancel(actor);
@@ -1544,9 +1580,20 @@ function init(): void {
 
   function updateTalkHudText(): void {
     const tr = t();
+    if (nearTalkLeung) {
+      talkComplimentBtn.textContent =
+        !nearTalkFounder && !nearTalkRabbit
+          ? tr.founderLeung.complimentBtnWithKey
+          : tr.founderLeung.complimentBtn;
+      talkComplimentBtn.classList.remove('hidden');
+    } else {
+      talkComplimentBtn.classList.add('hidden');
+    }
+
     if (nearTalkFounder) {
       const founderName = tr.founderPatrol.founderName;
       talkActionBtn.textContent = `${tr.talk.promptPrefix}${founderName}${tr.talk.promptSuffix}`;
+      talkActionBtn.classList.remove('hidden');
       talkBotherBtn.textContent =
         isIndoors && founderIndoor.getCurrentSpot() === 'treadmill'
           ? tr.founderIndoor.treadmillSpeedUpBtnHint
@@ -1566,10 +1613,16 @@ function init(): void {
       return;
     }
     talkBotherBtn.classList.add('hidden');
-    if (!nearTalkRabbit) return;
+    if (!nearTalkRabbit) {
+      talkActionBtn.classList.add('hidden');
+      talkGiftBtn.classList.add('hidden');
+      talkSwitchBtn.classList.add('hidden');
+      return;
+    }
     const localizedName =
       tr.rabbitNames[nearTalkRabbit.doll.config.id] ?? nearTalkRabbit.doll.config.name;
     talkActionBtn.textContent = `${tr.talk.promptPrefix}${localizedName}${tr.talk.promptSuffix}`;
+    talkActionBtn.classList.remove('hidden');
     talkGiftBtn.textContent = `${tr.talk.giftPrefix}${localizedName}${tr.talk.giftSuffix}`;
     talkGiftBtn.classList.remove('hidden');
     talkSwitchBtn.textContent = `${tr.talk.switchPrefix}${localizedName}${tr.talk.switchSuffix}`;
@@ -1577,6 +1630,7 @@ function init(): void {
   }
 
   function canPlayerStartTalk(): boolean {
+    if (boats.rowing) return false;
     if (dialogueBox.isOpen() || isGiftPickerOpen() || isWeddingPhotoActive) return false;
     const player = rabbits[activeIndex];
     return !(
@@ -1612,6 +1666,7 @@ function init(): void {
       !target.isOnBus &&
       !ridingFerris &&
       !target.isOnHotAirBalloon &&
+      !target.isOnBoatTrip &&
       target.vehicleTransition === null &&
       !target.inRingMatch &&
       target.knockedDownTimer <= 0
@@ -1635,6 +1690,9 @@ function init(): void {
 
     cancelNpcFerrisQueue(target);
     indoorOccupancy.abortDoorWalk(target, 16);
+    if (boatReturn.isActiveFor(target)) {
+      boatReturn.cancel(target);
+    }
     if (lampRepair.isActiveFor(target)) {
       lampRepair.cancel(target);
     }
@@ -1693,6 +1751,28 @@ function init(): void {
     dialogueBox.startFounderChat(player, activeTimeOfDay === 'night');
   }
 
+  function complimentNearestLeung(): void {
+    if (isIndoors || !nearTalkLeung || !canPlayerStartTalk()) return;
+    const leungPos = balloonCouple.getLeungGroundPosition();
+    if (!leungPos) return;
+    const player = rabbits[activeIndex];
+    if (!balloonCouple.reactToPlayerCompliment(player.doll.root.position)) return;
+
+    const dx = leungPos.x - player.doll.root.position.x;
+    const dz = leungPos.z - player.doll.root.position.z;
+    if (Math.hypot(dx, dz) > 0.05) {
+      player.doll.root.rotation.y = Math.atan2(dx, dz);
+    }
+    if (player.isGrounded) {
+      player.velocity.y = Math.max(player.velocity.y, 4.4);
+      player.isGrounded = false;
+    }
+    sfxSystem.playUiChime();
+    const lines = t().founderLeung.playerComplimentLines;
+    const line = lines[Math.floor(Math.random() * lines.length)];
+    player.dialogueCloud.showTemporaryLine(line, 3.8);
+  }
+
   function startTalkingToNearest(): void {
     if (isIndoors) {
       if (nearTalkFounder && founderIndoor.isPlayerInSameRoom()) {
@@ -1702,6 +1782,10 @@ function init(): void {
     }
     if (nearTalkFounder && founderPatrolEvent.isActive()) {
       startTalkingToFounder();
+      return;
+    }
+    if (!nearTalkRabbit && nearTalkLeung) {
+      complimentNearestLeung();
       return;
     }
     if (nearTalkRabbit) {
@@ -1740,6 +1824,7 @@ function init(): void {
   }
 
   talkActionBtn.addEventListener('click', startTalkingToNearest);
+  talkComplimentBtn.addEventListener('click', complimentNearestLeung);
   talkBotherBtn.addEventListener('click', () => {
     tryBotherFounderWithHands();
   });
@@ -2458,6 +2543,10 @@ function init(): void {
       exitCottage();
     }
     exitCar(true);
+    if (boats.rowing) {
+      boats.leave(village.colliders);
+      updateBoatHudText();
+    }
     exitBike(true);
     exitBus(true);
     stopRoasting();
@@ -2466,6 +2555,7 @@ function init(): void {
     if (playerSwingSeatIndex >= 0) exitSwing();
     if (playerSeesawSeatIndex >= 0) exitSeesaw();
     if (playerPlazaBenchSeatIndex >= 0) exitPlazaBench(false);
+    if (playerAuroraBedIndex >= 0) exitAuroraBed(false);
     if (isPlayerOnFerrisWheel()) exitFerrisWheelAsPlayer();
     if (isPlayerOnHotAirBalloon()) exitHotAirBalloonAsPlayer();
 
@@ -2505,6 +2595,10 @@ function init(): void {
     dialogueBox.close();
     closeGiftPicker();
     exitCar(true);
+    if (boats.rowing) {
+      boats.leave(village.colliders);
+      updateBoatHudText();
+    }
     exitBike(true);
     exitBus(true);
     stopRoasting();
@@ -2963,6 +3057,7 @@ function init(): void {
     bathroomShower.onExitBathroom(false);
     founderIndoor.onExitCottage();
     nearTalkFounder = false;
+    nearTalkLeung = false;
     indoorOccupancy.onPlayerExitRoom(exitedRoom);
     seatedChatter.resetAll();
     if (interiorLazy.isBuilt()) {
@@ -3418,6 +3513,12 @@ function init(): void {
   let seesawHudRefreshTimer = 0;
   const seesawLineCooldowns = [0, 0];
   let playerPlazaBenchSeatIndex = -1;
+  let playerAuroraBedIndex = -1;
+  let playerAuroraBedTimer = 0;
+  let nearAuroraBedIndex = -1;
+  const AURORA_FIRST_PERSON_DELAY = 2.5;
+  const auroraCinemaCamPos = new THREE.Vector3();
+  const auroraCinemaLookAt = new THREE.Vector3();
   let playerPlazaBenchSleeping = false;
   let nearPlazaBench = false;
   let playerBenchCloudTimer = 0;
@@ -3542,12 +3643,16 @@ function init(): void {
       !actor.isNpcDriving &&
       !actor.isNpcBiking &&
       !actor.isOnBus &&
+      !actor.isOnOutdoorRide &&
       !actor.isRepairingLamp &&
+      !actor.isLaunchingFireworks &&
+      !boatReturn.isActiveFor(actor) &&
       !actor.isReplacingBbqFood &&
       !actor.isInStallEvent &&
       !actor.isInCatwalkEvent &&
       !actor.isInFounderPatrolEvent &&
       !actor.clothingStallServingPlayer &&
+      !actor.clothingStallServingLeung &&
       actor.vehicleTransition === null &&
       actor.knockedDownTimer <= 0
     );
@@ -3569,13 +3674,52 @@ function init(): void {
       !actor.isNpcDriving &&
       !actor.isNpcBiking &&
       !actor.isOnBus &&
-      !actor.isOnFerrisWheel &&
+      !actor.isOnOutdoorRide &&
       !actor.isRepairingLamp &&
+      !actor.isLaunchingFireworks &&
       !actor.isReplacingBbqFood &&
       !actor.isInStallEvent &&
       !actor.isInCatwalkEvent &&
       !actor.isInFounderPatrolEvent &&
       !actor.clothingStallServingPlayer &&
+      !actor.clothingStallServingLeung &&
+      actor.vehicleTransition === null &&
+      actor.knockedDownTimer <= 0
+    );
+  }
+
+  function isActorFreeForBalloonFireworks(actor: RabbitActor): boolean {
+    if (rabbits[activeIndex] === actor) return false;
+    if (chiefLecture.isActiveFor(actor)) return false;
+    if (balloonRiders.has(actor)) return false;
+    return (
+      !actor.staysAtHome &&
+      actor.homeRoutine === 'out' &&
+      actor.indoorRoom === null &&
+      !actor.isWalkingToIndoorDoor &&
+      !actor.photoPoseActive &&
+      !actor.chapelDutyActive &&
+      !actor.talkingToPlayer &&
+      !actor.giftingWithPlayer &&
+      actor.giftReactionTimer <= 0 &&
+      actor.interactionMode === 'none' &&
+      !actor.inRingMatch &&
+      actor.bbqState === 'none' &&
+      actor.plazaBenchState === 'none' &&
+      !actor.isNpcDriving &&
+      !actor.isNpcBiking &&
+      !actor.isOnBus &&
+      !actor.isOnOutdoorRide &&
+      !actor.isRepairingLamp &&
+      !actor.isLaunchingFireworks &&
+      !boatReturn.isActiveFor(actor) &&
+      !actor.isReplacingBbqFood &&
+      !actor.isInStallEvent &&
+      !actor.isInCatwalkEvent &&
+      !actor.isInFounderPatrolEvent &&
+      !actor.isInDojoRaidEvent &&
+      !actor.clothingStallServingPlayer &&
+      !actor.clothingStallServingLeung &&
       actor.vehicleTransition === null &&
       actor.knockedDownTimer <= 0
     );
@@ -3630,14 +3774,16 @@ function init(): void {
       !actor.isNpcDriving &&
       !actor.isNpcBiking &&
       !actor.isOnBus &&
-      !actor.isOnFerrisWheel &&
+      !actor.isOnOutdoorRide &&
       !actor.isRepairingLamp &&
+      !actor.isLaunchingFireworks &&
       !actor.isReplacingBbqFood &&
       !actor.isInStallEvent &&
       !actor.isInCatwalkEvent &&
       !actor.isInFounderPatrolEvent &&
       !actor.isInDojoRaidEvent &&
       !actor.clothingStallServingPlayer &&
+      !actor.clothingStallServingLeung &&
       actor.vehicleTransition === null &&
       actor.knockedDownTimer <= 0 &&
       actor.flyTimer <= 0 &&
@@ -4468,6 +4614,62 @@ function init(): void {
 
   bikeToggleBtn.addEventListener('click', toggleBike);
 
+  const boatPrompt = document.getElementById('boat-prompt')!;
+  const boatButton = document.getElementById('boat-toggle-btn') as HTMLButtonElement;
+  const boatStatus = document.getElementById('boat-status')!;
+  let nearBoat = false;
+  let boatCooldown = 12;
+  let showingRowingControls = false;
+  let showingUnderBridge = false;
+
+  function updateBoatHudText() {
+    const tr = t().boat;
+    const blockedUnderBridge = boats.rowing && boats.underBridge;
+    boatButton.disabled = blockedUnderBridge;
+    boatButton.textContent = blockedUnderBridge
+      ? tr.underBridgeBtn
+      : boats.rowing
+        ? tr.exitPrompt
+        : tr.enterPrompt;
+    showingRowingControls = boats.rowing;
+    showingUnderBridge = blockedUnderBridge;
+    ctrlSprintEl.textContent = boats.rowing ? t().mobile.boost : t().controls.sprint;
+    for (const label of [ctrlHopEl, ctrlFlyEl, ctrlKungfuEl]) {
+      label.hidden = boats.rowing;
+      const key = label.previousElementSibling as HTMLElement;
+      key.style.display = boats.rowing ? 'none' : '';
+    }
+    updateLockBackHud();
+    boatStatus.textContent = blockedUnderBridge
+      ? tr.underBridgeHint
+      : boats.rowing
+        ? isMobileDevice
+          ? tr.touchHint
+          : tr.ridingHint
+        : '';
+  }
+
+  function toggleBoat() {
+    if (!boats.rowing && !nearBoat) return;
+    playerController.clearQueuedActions();
+    if (boats.rowing) {
+      if (boats.underBridge) {
+        updateBoatHudText();
+        rabbits[activeIndex].dialogueCloud.showTemporaryLine(t().boat.underBridgeHint, 2.2);
+        return;
+      }
+      boats.leave(village.colliders);
+    } else {
+      const targetBoat = boats.findNearestBoardableBoat(rabbits[activeIndex].doll.root.position);
+      if (targetBoat?.returner) {
+        boatReturn.cancel(targetBoat.returner);
+      }
+      boats.board(rabbits[activeIndex]);
+    }
+    updateBoatHudText();
+  }
+  boatButton.addEventListener('click', toggleBoat);
+
   function disembarkNpcBusPassengers(instant = false): void {
     for (let i = 0; i < busPassengerSeats.length; i++) {
       const p = busPassengerSeats[i];
@@ -4533,7 +4735,7 @@ function init(): void {
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnOutdoorRide ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -4996,6 +5198,7 @@ function init(): void {
 
     dojoRaidEvent.start(() => {
       for (const r of rabbits) {
+        boatReturn.cancel(r);
         lampRepair.cancel(r);
         bbqReplace.cancel(r);
         indoorOccupancy.exitIndoorToOutdoor(r, false, village.colliders);
@@ -5889,6 +6092,7 @@ function init(): void {
           (r) =>
             r !== activeActor &&
             !ferrisRiders.has(r) &&
+            !r.isOnBoatTrip &&
             !r.staysAtHome &&
             r.indoorRoom === null &&
             !r.isWalkingToIndoorDoor &&
@@ -6628,7 +6832,7 @@ function init(): void {
         (r) =>
           r !== activeActor &&
           !balloonRiders.has(r) &&
-          !r.isOnFerrisWheel &&
+          !r.isOnOutdoorRide &&
           !r.isOnBus &&
           !r.isNpcDriving &&
           !r.isNpcBiking &&
@@ -6734,7 +6938,7 @@ function init(): void {
             (r) =>
               r !== activeActor &&
               !balloonRiders.has(r) &&
-              !r.isOnFerrisWheel &&
+              !r.isOnOutdoorRide &&
               !r.isOnBus &&
               !r.isNpcDriving &&
               !r.isNpcBiking &&
@@ -6950,8 +7154,10 @@ function init(): void {
     updateSwingHudText();
     updateSeesawHudText();
     updatePlazaBenchHudText();
+    updateAuroraBedHudText();
     updateCarHudText();
     updateBikeHudText();
+    updateBoatHudText();
     updateBusHudText();
     updateFerrisHudText();
     updateBalloonHudText();
@@ -7075,8 +7281,10 @@ function init(): void {
     updateSwingHudText();
     updateSeesawHudText();
     updatePlazaBenchHudText();
+    updateAuroraBedHudText();
     updateCarHudText();
     updateBikeHudText();
+    updateBoatHudText();
     updateBusHudText();
     updateFerrisHudText();
     updateBalloonHudText();
@@ -7243,7 +7451,7 @@ function init(): void {
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnOutdoorRide ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -7641,7 +7849,7 @@ function init(): void {
           !r.isNpcDriving &&
           !r.isNpcBiking &&
           !r.isOnBus &&
-          !r.isOnFerrisWheel &&
+          !r.isOnOutdoorRide &&
           !r.isRepairingLamp &&
           !r.isReplacingBbqFood &&
           !r.isInStallEvent &&
@@ -8573,7 +8781,7 @@ function init(): void {
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnOutdoorRide ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -8620,6 +8828,90 @@ function init(): void {
 
   benchToggleBtn.addEventListener('click', togglePlazaBench);
   benchInviteBtn.addEventListener('click', inviteBunnyToPlazaBench);
+
+  // --- Finnish Aurora Glass Igloo Stargazing Bed (press E at night to lie down & watch Northern Lights!) ---
+  function updateAuroraBedHudText(): void {
+    const tr = t().auroraBed;
+    if (playerAuroraBedIndex >= 0) {
+      auroraBedToggleBtn.textContent = tr.standPrompt;
+      auroraBedStatusEl.textContent = tr.watchingStatus;
+    } else {
+      auroraBedToggleBtn.textContent = tr.liePrompt;
+      auroraBedStatusEl.textContent = '';
+    }
+  }
+
+  function placeActorOnAuroraBed(actor: RabbitActor, bedIndex: number): void {
+    const bed = village.auroraIglooBeds[bedIndex];
+    if (!bed) return;
+    const scale = actor.doll.config.scale ?? 1;
+    bed.getSleepPos(scale, actor.doll.root.position);
+    actor.doll.root.rotation.set(0, bed.sleepYaw, 0);
+  }
+
+  function enterAuroraBed(bedIndex: number): void {
+    if (
+      isIndoors ||
+      activeTimeOfDay !== 'night' ||
+      playerAuroraBedIndex >= 0 ||
+      bedIndex < 0 ||
+      bedIndex >= village.auroraIglooBeds.length
+    ) {
+      return;
+    }
+    const actor = rabbits[activeIndex];
+    if (!actor) return;
+    playerAuroraBedIndex = bedIndex;
+    playerAuroraBedTimer = 0;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.setSelected(false);
+    placeActorOnAuroraBed(actor, bedIndex);
+    const lines = t().auroraBed.watchLines;
+    if (lines.length > 0) {
+      actor.dialogueCloud.showTemporaryLine(
+        lines[Math.floor(Math.random() * lines.length)],
+        5.0
+      );
+    }
+    updateAuroraBedHudText();
+  }
+
+  function exitAuroraBed(placeOutside = true): void {
+    if (playerAuroraBedIndex < 0) return;
+    const bed = village.auroraIglooBeds[playerAuroraBedIndex];
+    playerAuroraBedIndex = -1;
+    playerAuroraBedTimer = 0;
+    const actor = rabbits[activeIndex];
+    if (actor) {
+      actor.doll.root.visible = true;
+      actor.doll.setSelected(true);
+      if (placeOutside && bed) {
+        actor.doll.root.position.copy(bed.standPos);
+        actor.doll.root.rotation.set(0, bed.sleepYaw, 0);
+        resolveCircleCollisions(actor.doll.root.position, 0.5, village.colliders);
+        actor.doll.root.position.y = getTerrainHeight(
+          actor.doll.root.position.x,
+          actor.doll.root.position.z
+        );
+      }
+      actor.velocity.set(0, 0, 0);
+      actor.verticalVelocity = 0;
+      actor.isGrounded = true;
+    }
+    updateAuroraBedHudText();
+  }
+
+  function toggleAuroraBed(): void {
+    if (playerAuroraBedIndex >= 0) {
+      exitAuroraBed(true);
+    } else if (nearAuroraBedIndex >= 0 && activeTimeOfDay === 'night') {
+      enterAuroraBed(nearAuroraBedIndex);
+    }
+  }
+
+  auroraBedToggleBtn.addEventListener('click', toggleAuroraBed);
 
   // --- Autonomous NPC Playground AI (seesaw pumping, outside swing pushing to 360°, spinner speeding) ---
   const npcSeesawPumpCooldowns = [2.5 + Math.random() * 3.5, 2.5 + Math.random() * 3.5];
@@ -8688,7 +8980,10 @@ function init(): void {
       !actor.isNpcDriving &&
       !actor.isNpcBiking &&
       !actor.isOnBus &&
+      !actor.isOnOutdoorRide &&
       !actor.isRepairingLamp &&
+      !actor.isLaunchingFireworks &&
+      !boatReturn.isActiveFor(actor) &&
       !actor.isReplacingBbqFood &&
       !actor.isInStallEvent &&
       !actor.isInCatwalkEvent &&
@@ -8966,6 +9261,7 @@ function init(): void {
     if (isIndoors) {
       exitCottage();
     }
+    boats.release(rabbits[index]);
     const prevActor = rabbits[activeIndex];
     if (index !== activeIndex && ferrisProposal.bigB === prevActor) {
       cancelFerrisProposal(true);
@@ -8975,6 +9271,10 @@ function init(): void {
     }
     // Detach the previous rabbit even when taking over an NPC vehicle below.
     exitCar(true);
+    if (boats.rowing) {
+      boats.leave(village.colliders);
+      updateBoatHudText();
+    }
     exitBike(true);
     exitBus(true);
     stopRoasting();
@@ -9032,6 +9332,9 @@ function init(): void {
       prevActor.isGrounded = true;
       updatePlazaBenchHudText();
     }
+    if (playerAuroraBedIndex >= 0 && index !== activeIndex) {
+      exitAuroraBed(true);
+    }
     playerSpinnerKnockedTimer = 0;
     playerSpinnerCloudTimer = 0;
     playerSlidePhase = 'none';
@@ -9076,6 +9379,9 @@ function init(): void {
       backpackModal.refresh();
       clothingShopModal.close();
       return;
+    }
+    if (boatReturn.isActiveFor(targetActor)) {
+      boatReturn.cancel(targetActor);
     }
     if (lampRepair.isActiveFor(targetActor)) {
       lampRepair.cancel(targetActor);
@@ -9283,7 +9589,7 @@ function init(): void {
 
   function updateLockBackHud(): void {
     const tr = t();
-    ctrlMoveEl.textContent = isLockBackMode ? tr.controls.moveBackLock : tr.controls.move;
+    ctrlMoveEl.textContent = (boats.rowing || isLockBackMode) ? tr.controls.moveBackLock : tr.controls.move;
     ctrlOrbitKeyEl.textContent = isLockBackMode ? 'Drag' : 'Drag / ↑↓←→';
     ctrlLockBackEl.textContent = tr.controls.lockBack;
     backLockBtn.textContent = isLockBackMode ? tr.controls.lockBackBtnOn : tr.controls.lockBackBtnOff;
@@ -9413,6 +9719,9 @@ function init(): void {
     cancelNpcFerrisQueue(target);
     cancelRabbitHomeRoutine(target, false);
     indoorOccupancy.abortDoorWalk(target, 16);
+    if (boatReturn.isActiveFor(target)) {
+      boatReturn.cancel(target);
+    }
     if (lampRepair.isActiveFor(target)) {
       lampRepair.cancel(target);
     }
@@ -9485,7 +9794,7 @@ function init(): void {
         !toActor.isNpcDriving &&
         !toActor.isNpcBiking &&
         !toActor.isOnBus &&
-        !toActor.isOnFerrisWheel &&
+        !toActor.isOnOutdoorRide &&
         !toActor.inRingMatch &&
         toActor.vehicleTransition === null &&
         toActor.knockedDownTimer <= 0;
@@ -10201,8 +10510,10 @@ function init(): void {
     updateSwingHudText();
     updateSeesawHudText();
     updatePlazaBenchHudText();
+    updateAuroraBedHudText();
     updateCarHudText();
     updateBikeHudText();
+    updateBoatHudText();
     updateBusHudText();
     updateFerrisHudText();
     updateBalloonHudText();
@@ -10233,6 +10544,7 @@ function init(): void {
 
   playerController.setInputGate(
     () =>
+      !boats.rowing &&
       !dialogueBox.isOpen() &&
       !isPolaroidOpen() &&
       !isSettingsOpen() &&
@@ -10476,7 +10788,9 @@ function init(): void {
     } else if (e.code === 'KeyQ' && !e.repeat) {
       switchToNearestRabbit();
     } else if (e.code === 'KeyE' && !e.repeat) {
-      if (
+      if (boats.rowing || nearBoat) {
+        toggleBoat();
+      } else if (
         isIndoors ||
         (!isDriving &&
           !isBiking &&
@@ -10508,6 +10822,8 @@ function init(): void {
         toggleSeesaw();
       } else if (playerPlazaBenchSeatIndex >= 0 || nearPlazaBench) {
         togglePlazaBench();
+      } else if (playerAuroraBedIndex >= 0 || nearAuroraBedIndex >= 0) {
+        toggleAuroraBed();
       } else if (isPlayerOnFerrisWheel() || nearFerrisWheel) {
         toggleFerrisWheel();
       } else if (isPlayerOnHotAirBalloon() || nearBalloonField) {
@@ -10516,7 +10832,7 @@ function init(): void {
         startDojoRaid();
       } else if (nearWeddingPhoto) {
         enterWeddingPhoto();
-      } else if (nearTalkFounder || nearTalkRabbit) {
+      } else if (nearTalkFounder || nearTalkRabbit || nearTalkLeung) {
         startTalkingToNearest();
       }
     } else if (e.code === 'KeyG' && !e.repeat) {
@@ -10589,6 +10905,8 @@ function init(): void {
       }
     } else if (e.code === 'Escape' && !e.repeat && playerPlazaBenchSeatIndex >= 0) {
       exitPlazaBench(true);
+    } else if (e.code === 'Escape' && !e.repeat && playerAuroraBedIndex >= 0) {
+      exitAuroraBed(true);
     } else if (e.code === 'Escape' && !e.repeat && isFishing) {
       stopFishing();
     } else if (e.code === 'KeyH' && !e.repeat) {
@@ -10705,7 +11023,17 @@ function init(): void {
       }
     }
 
+    // Auto-stand if daytime arrives while stargazing in an Aurora Igloo
+    if (playerAuroraBedIndex >= 0 && activeTimeOfDay !== 'night') {
+      exitAuroraBed(true);
+    }
+
     // Smoothly blend sky, lighting, clouds, cottage windows & street lamps
+    skyAtmosphere.setAuroraWatchingBoost(
+      !isIndoors &&
+        activeTimeOfDay === 'night' &&
+        (playerAuroraBedIndex >= 0 || balloonCouple.isCoupleInAuroraIgloo())
+    );
     skyAtmosphere.update(TIME_OF_DAY_PRESETS[activeTimeOfDay], dt, elapsed, {
       sunLight,
       hemiLight,
@@ -10724,6 +11052,11 @@ function init(): void {
     );
 
     const activeActor = rabbits[activeIndex];
+    boats.root.visible = !isIndoors;
+    if (isIndoors) {
+      nearBoat = false;
+      boatPrompt.classList.add('hidden');
+    }
     const isNight = activeTimeOfDay === 'night';
     const desiredBgmTrack: BgmTrackId =
       ferrisProposal.phase !== 'idle'
@@ -10754,7 +11087,9 @@ function init(): void {
     }
 
     // Feed touch / virtual joystick inputs into player controller & vehicles
-    const controlMode = isIndoors
+    const controlMode = boats.rowing
+      ? 'boat'
+      : isIndoors
       ? 'indoor'
       : playerBusRole === 'driver'
         ? 'bus'
@@ -10832,6 +11167,7 @@ function init(): void {
       swingPromptEl.classList.add('hidden');
       seesawPromptEl.classList.add('hidden');
       benchPromptEl.classList.add('hidden');
+      auroraBedPromptEl.classList.add('hidden');
       followCamera.dizzyAmount = 0;
       dizzyVignetteEl.style.opacity = '0';
       carPromptEl.classList.add('hidden');
@@ -11095,7 +11431,7 @@ function init(): void {
                 !r.isNpcDriving &&
                 !r.isNpcBiking &&
                 !r.isOnBus &&
-                !r.isOnFerrisWheel &&
+                !r.isOnOutdoorRide &&
                 !r.isInStallEvent &&
                 !r.isInCatwalkEvent &&
                 !r.isInDojoRaidEvent &&
@@ -11923,9 +12259,10 @@ function init(): void {
           !isSittingOnSofa &&
           !isUsingMacbook &&
           founderIndoor.isPlayerNearFounder(p);
-        if (isNearIndoorFounder !== nearTalkFounder || nearTalkRabbit !== null) {
+        if (isNearIndoorFounder !== nearTalkFounder || nearTalkRabbit !== null || nearTalkLeung) {
           nearTalkFounder = isNearIndoorFounder;
           nearTalkRabbit = null;
+          nearTalkLeung = false;
           updateTalkHudText();
         }
         talkPromptEl.classList.toggle('hidden', !nearTalkFounder || isIndoorTalking);
@@ -12054,6 +12391,7 @@ function init(): void {
           npcCarStallTarget = false;
           npcBusStallTarget = false;
           stallEvent.trigger(rabbits[activeIndex], (actor) => {
+            boatReturn.cancel(actor);
             lampRepair.cancel(actor);
             bbqReplace.cancel(actor);
           });
@@ -12161,7 +12499,7 @@ function init(): void {
                 r.bbqState !== 'none' ||
                 r.isNpcBiking ||
                 r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnOutdoorRide ||
                 r.isRepairingLamp ||
                 r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -12286,7 +12624,7 @@ function init(): void {
                 r.bbqState !== 'none' ||
                 r.isNpcDriving ||
                 r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnOutdoorRide ||
                 r.isRepairingLamp ||
                 r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -12444,7 +12782,7 @@ function init(): void {
                 r.isNpcDriving ||
                 r.isNpcBiking ||
                 r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnOutdoorRide ||
                 r.isRepairingLamp ||
                 r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -12523,8 +12861,32 @@ function init(): void {
     dialogueBox.update(dt);
     const isTalking = dialogueBox.isOpen();
     const isGifting = giftPicker.isOpen();
+    if (boats.available && !dojoRaidEvent.isActive()) {
+      boatCooldown -= dt;
+      if (boatCooldown <= 0) {
+        const pool = rabbits.filter(r => isActorFreeToGoIndoors(r) && r.isGrounded &&
+          r.doll.root.position.x > 0 && r.doll.root.position.z > 0);
+        if (pool.length) {
+          boats.invite(pool[Math.floor(Math.random() * pool.length)]);
+          boatCooldown = 24 + Math.random() * 24;
+        } else {
+          boatCooldown = 4;
+        }
+      }
+    }
+    boats.updateVisitors(dt, elapsed, (actor, x, z) => {
+      const speed = stepRabbitTowardTarget(actor, x, z, 5, dt, 7, village.colliders);
+      const p = actor.doll.root.position;
+      p.y = getTerrainHeight(p.x, p.z);
+      actor.doll.updateAnimation({ dt, elapsed, speed, maxSpeed: 5,
+        verticalVelocity: 0, isGrounded: true, justLanded: false });
+    });
+    const { thrust, turn, boost } = playerController.rowingInput();
+    boats.update(dt, elapsed, thrust, turn, boost);
 
-    if (activeActor.vehicleTransition) {
+    if (boats.rowing) {
+      playerController.clearQueuedActions();
+    } else if (activeActor.vehicleTransition) {
       updateVehicleTransition(activeActor, dt, elapsed);
     } else if (isWeddingPhotoActive) {
       // Player bunny stands still right beside 結B & 婚B, facing the 3D camera!
@@ -12715,6 +13077,22 @@ function init(): void {
         justLanded: false,
         sitting: !playerPlazaBenchSleeping,
         sleeping: playerPlazaBenchSleeping,
+      });
+    } else if (playerAuroraBedIndex >= 0) {
+      // Lying down on the Finnish Aurora Glass Igloo bed at night:
+      // Stay in 3rd-person for the first 2.5s so the player sees the bunny tuck in, then switch to 1st-person sky view!
+      playerAuroraBedTimer += dt;
+      placeActorOnAuroraBed(activeActor, playerAuroraBedIndex);
+      activeActor.doll.root.visible = playerAuroraBedTimer < AURORA_FIRST_PERSON_DELAY + 0.35;
+      activeActor.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 0,
+        maxSpeed: 4.5,
+        verticalVelocity: 0,
+        isGrounded: true,
+        justLanded: false,
+        sleeping: true,
       });
     } else if (playerSlidePhase !== 'none') {
       // Player bunny is climbing up the wooden stairs (梯級) and sliding down the pink chute!
@@ -13043,10 +13421,12 @@ function init(): void {
     }
 
     const onPlaygroundRide =
+      boats.rowing ||
       playerSpinnerSeatIndex >= 0 ||
       playerSwingSeatIndex >= 0 ||
       playerSeesawSeatIndex >= 0 ||
       playerPlazaBenchSeatIndex >= 0 ||
+      playerAuroraBedIndex >= 0 ||
       isPlayerOnFerrisWheel() ||
       isPlayerOnHotAirBalloon();
 
@@ -13100,6 +13480,20 @@ function init(): void {
       !nearBus &&
       distToBike < 3.4;
     bikePromptEl.classList.toggle('hidden', isWeddingPhotoActive || isTalking || !(isBiking || nearBike));
+
+    const canBoard = !isTalking && !isGifting && !isWeddingPhotoActive && !isDriving && !isBiking &&
+      !onBusAsPlayer && !onPlaygroundRide && !playerBusyTransition && !nearCar && !nearBike && !nearBus &&
+      activeActor.isGrounded && !playerController.isHelicopterToggled() && boats.canBoardNear(activePos);
+    const underBridgeNow = boats.rowing && boats.underBridge;
+    if (
+      canBoard !== nearBoat ||
+      showingRowingControls !== boats.rowing ||
+      showingUnderBridge !== underBridgeNow
+    ) {
+      updateBoatHudText();
+    }
+    nearBoat = canBoard;
+    boatPrompt.classList.toggle('hidden', !boats.rowing && !nearBoat);
 
     // BBQ proximity & cozy roasting state (hidden while riding or next to vehicle)
     const distToBbq = Math.hypot(
@@ -13421,6 +13815,51 @@ function init(): void {
       plazaBenchHudRefreshTimer = 0;
     }
     benchPromptEl.classList.toggle('hidden', !showBenchPrompt);
+
+    // Finnish Aurora Glass Igloo bed proximity (night-only: press E to lie down & watch Northern Lights!)
+    const prevNearAuroraBed = nearAuroraBedIndex;
+    nearAuroraBedIndex = -1;
+    if (
+      activeTimeOfDay === 'night' &&
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !isRoasting &&
+      !isFishing &&
+      playerSlidePhase === 'none' &&
+      !onPlaygroundRide &&
+      playerSpinnerKnockedTimer <= 0 &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq &&
+      !nearPond &&
+      !nearSpinner &&
+      !nearSwing &&
+      !nearSeesaw &&
+      !nearPlazaBench
+    ) {
+      let bestBedDist = 2.85;
+      for (let i = 0; i < village.auroraIglooBeds.length; i++) {
+        const bed = village.auroraIglooBeds[i];
+        const d = Math.hypot(activePos.x - bed.bedCenter.x, activePos.z - bed.bedCenter.z);
+        if (d < bestBedDist) {
+          bestBedDist = d;
+          nearAuroraBedIndex = i;
+        }
+      }
+    }
+    const showAuroraBedPrompt =
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      (playerAuroraBedIndex >= 0 || nearAuroraBedIndex >= 0);
+    if (nearAuroraBedIndex !== prevNearAuroraBed) {
+      updateAuroraBedHudText();
+    }
+    auroraBedPromptEl.classList.toggle('hidden', !showAuroraBedPrompt);
     if (playerBenchCloudTimer > 0) {
       playerBenchCloudTimer = Math.max(0, playerBenchCloudTimer - dt);
     }
@@ -13604,10 +14043,18 @@ function init(): void {
     // Nearby rabbit & founder conversation / switch prompt (shown when on foot)
     let closestTalkTarget: RabbitActor | null = null;
     let isNearFounder = false;
+    let isNearLeung = false;
     if (canPlayerStartTalk()) {
       const founderPos = founderPatrolEvent.getFounderPosition();
       if (founderPos && founderPos.distanceTo(activePos) < 4.0) {
         isNearFounder = true;
+      }
+      const leungPos = balloonCouple.getLeungGroundPosition();
+      if (leungPos) {
+        const leungDist = leungPos.distanceTo(activePos);
+        if (leungDist < (nearTalkLeung ? 5.0 : 4.2)) {
+          isNearLeung = true;
+        }
       }
       let bestDist = 3.85;
       for (let i = 0; i < rabbits.length; i++) {
@@ -13632,14 +14079,19 @@ function init(): void {
         closestTalkTarget = nearTalkRabbit;
       }
     }
-    if (closestTalkTarget !== nearTalkRabbit || isNearFounder !== nearTalkFounder) {
+    if (
+      closestTalkTarget !== nearTalkRabbit ||
+      isNearFounder !== nearTalkFounder ||
+      isNearLeung !== nearTalkLeung
+    ) {
       nearTalkRabbit = closestTalkTarget;
       nearTalkFounder = isNearFounder;
+      nearTalkLeung = isNearLeung;
       updateTalkHudText();
     }
     talkPromptEl.classList.toggle(
       'hidden',
-      (!nearTalkRabbit && !nearTalkFounder) || isWeddingPhotoActive || isGifting
+      (!nearTalkRabbit && !nearTalkFounder && !nearTalkLeung) || isWeddingPhotoActive || isGifting
     );
 
     if (isRoasting) {
@@ -13872,7 +14324,7 @@ function init(): void {
           !actor.isNpcDriving &&
           !actor.isNpcBiking &&
           !actor.isOnBus &&
-          !actor.isOnFerrisWheel &&
+          !actor.isOnOutdoorRide &&
           !actor.vehicleTransition
         ) {
           updateAutonomousRabbit(
@@ -13929,8 +14381,12 @@ function init(): void {
             driving: isDriver,
             sitting: !isDriver,
           });
+        } else if (boatReturn.isActiveFor(actor)) {
+          boatReturn.updateActor(actor, dt, elapsed);
         } else if (lampRepair.isActiveFor(actor)) {
           lampRepair.updateActor(actor, dt, elapsed);
+        } else if (balloonFireworks.isActiveFor(actor)) {
+          balloonFireworks.updateActor(actor, dt, elapsed);
         } else if (bbqReplace.isActiveFor(actor)) {
           bbqReplace.updateActor(actor, dt, elapsed);
         } else if (stallEvent.isActiveFor(actor)) {
@@ -13941,6 +14397,8 @@ function init(): void {
           founderPatrolEvent.updateActor(actor, dt, elapsed);
         } else if (chiefLecture.isActiveOutdoors() && chiefLecture.isActiveFor(actor)) {
           // Animated & escorted by ChiefLectureEvent outdoors
+        } else if (actor.isOnBoatTrip) {
+          // Walking and rowing are handled by LakeBoats.
         } else if (actor.isOnFerrisWheel) {
           // Managed by London Eye queue & capsule sync
         } else if (actor.isOnHotAirBalloon) {
@@ -14047,9 +14505,12 @@ function init(): void {
       }
     }
     sfxSystem.updateBalloonBurnerLoop(dt, balloonBurnerAudible);
+    sfxSystem.updateBoatMotorLoop(dt, isIndoors ? 0 : boats.motorIntensity, boats.speedNorm);
     const cancelRoutines = (actor: RabbitActor) => {
+      boatReturn.cancel(actor);
       lampRepair.cancel(actor);
       bbqReplace.cancel(actor);
+      balloonFireworks.cancel(actor);
       cancelNpcPlazaBench(actor, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
     };
     stallEvent.update(dt, activeActor, cancelRoutines);
@@ -14069,15 +14530,178 @@ function init(): void {
       isNight
     );
     founderPatrolEvent.resolvePlayerCollision(activePos, 0.45);
+    const fireworksVisibleNow = balloonFireworks.isFireworksVisible();
+    const isMorningNow = activeTimeOfDay === 'morning';
     balloonCouple.update(
       dt,
       elapsed,
       activePos,
       founderPatrolEvent.isActive(),
       isWeddingPhotoActive || dojoRaidEvent.isActive() || isProposalCinematicActive(),
-      isNight
+      isNight,
+      fireworksVisibleNow,
+      fireworksVisibleNow ? balloonFireworks.getFireworkCenter(balloonFireworkCenterTmp) : undefined,
+      isMorningNow,
+      playerAuroraBedIndex
     );
     balloonCouple.resolvePlayerCollision(activePos, 0.45);
+
+    // When 梁敏嬋 is shopping for clothes (morning solo or night with 王柏然), invite & prompt advisor bunnies to compliment her!
+    if (balloonCouple.isLeungShopping()) {
+      const leungPos = balloonCouple.leung.root.position;
+      let advisorCount = 0;
+      const usedBrowseSpots = new Set<number>([1]); // Spot 1 is where 梁敏嬋 stands
+      for (const r of rabbits) {
+        if (
+          r.clothingStallState === 'browsing' ||
+          r.clothingStallState === 'walkingToBrowse'
+        ) {
+          usedBrowseSpots.add(r.clothingStallSpotIndex);
+          if (r.clothingStallRole === 'advisor') advisorCount++;
+        }
+      }
+
+      // Ensure 1-2 advisor bunnies are beside 梁敏嬋 admiring her outfit
+      leungAdvisorInviteTimer -= dt;
+      if (advisorCount < 2 && leungAdvisorInviteTimer <= 0) {
+        leungAdvisorInviteTimer = 2.6;
+        const openSpotIdx = [0, 2, 3].find(
+          (idx) => idx < clothingStallBrowseSpots.length && !usedBrowseSpots.has(idx)
+        );
+        if (openSpotIdx !== undefined) {
+          let bestCandidate: RabbitActor | null = null;
+          let bestDistSq = Infinity;
+          for (const r of rabbits) {
+            if (r === activeActor) continue;
+            if (r.clothingStallState !== 'none') continue;
+            if (!isActorFreeForBalloonFireworks(r)) continue;
+            const dSq = r.doll.root.position.distanceToSquared(leungPos);
+            if (dSq < 42 * 42 && dSq < bestDistSq) {
+              bestDistSq = dSq;
+              bestCandidate = r;
+            }
+          }
+          if (bestCandidate) {
+            bestCandidate.clothingStallState = 'walkingToBrowse';
+            bestCandidate.clothingStallRole = 'advisor';
+            bestCandidate.clothingStallSpotIndex = openSpotIdx;
+            bestCandidate.clothingStallSpotTarget.copy(clothingStallBrowseSpots[openSpotIdx]);
+            bestCandidate.clothingStallTimer = 18 + Math.random() * 8;
+            bestCandidate.clothingTryOnBuddy = null;
+            bestCandidate.clothingTryOnOutfitId = null;
+            bestCandidate.clothingAdvisorLineTimer = 1.6;
+          }
+        }
+      }
+
+      // Advisor bunnies & boutique seller near 梁敏嬋 turn toward her and say she looks gorgeous!
+      const praiseLines = t().clothingStall.advisorPraiseLeungLines;
+      for (const r of rabbits) {
+        if (r === activeActor || r.clothingStallServingPlayer) continue;
+        const isAdvisorHere =
+          r.clothingStallState === 'browsing' &&
+          r.clothingStallRole === 'advisor' &&
+          !r.clothingTryOnBuddy;
+        const isSellerHere = r.clothingStallState === 'selling';
+        if (!isAdvisorHere && !isSellerHere) continue;
+
+        if (isAdvisorHere) {
+          const toLeungYaw = Math.atan2(
+            leungPos.x - r.doll.root.position.x,
+            leungPos.z - r.doll.root.position.z
+          );
+          let yDiff = toLeungYaw - r.doll.root.rotation.y;
+          while (yDiff > Math.PI) yDiff -= Math.PI * 2;
+          while (yDiff < -Math.PI) yDiff += Math.PI * 2;
+          r.doll.root.rotation.y += yDiff * Math.min(1, dt * 6.5);
+        }
+
+        const nextAt = leungAdvisorPraiseAt.get(r) ?? 0;
+        if (elapsed >= nextAt && praiseLines.length > 0) {
+          const line = praiseLines[Math.floor(Math.random() * praiseLines.length)];
+          r.dialogueCloud.showTemporaryLine(line, 4.0);
+          leungAdvisorPraiseAt.set(r, elapsed + 6.5 + Math.random() * 4.5);
+        }
+      }
+
+      // Keep the stationed clothing seller right at the boutique while interacting with 梁敏嬋!
+      if (leungInteractingSeller) {
+        const sellerDistFromStall = Math.hypot(
+          leungInteractingSeller.doll.root.position.x - CLOTHING_STALL.x,
+          leungInteractingSeller.doll.root.position.z - CLOTHING_STALL.z
+        );
+        // If the seller actually walked away (e.g. player switched perspective to them and walked off!)
+        if (
+          (leungInteractingSeller === activeActor && sellerDistFromStall > 4.6) ||
+          (leungInteractingSeller !== activeActor &&
+            leungInteractingSeller.clothingStallState !== 'selling' &&
+            sellerDistFromStall > 4.6)
+        ) {
+          leungInteractingSeller.clothingStallServingLeung = false;
+          leungInteractingSeller = null;
+          balloonCouple.onMorningSellerWalkedAway();
+        } else if (
+          leungInteractingSeller !== activeActor &&
+          leungInteractingSeller.clothingStallState === 'selling'
+        ) {
+          leungInteractingSeller.clothingStallServingLeung = true;
+          leungInteractingSeller.clothingStallTimer = Math.max(
+            leungInteractingSeller.clothingStallTimer,
+            12.0
+          );
+        }
+      } else {
+        const stationedSeller = rabbits.find(
+          (r) => r !== activeActor && r.clothingStallState === 'selling'
+        );
+        if (stationedSeller) {
+          leungInteractingSeller = stationedSeller;
+          stationedSeller.clothingStallServingLeung = true;
+          stationedSeller.clothingStallTimer = Math.max(
+            stationedSeller.clothingStallTimer,
+            12.0
+          );
+        }
+      }
+
+      // Seller announces a "Buy 1 Get 1 Free" / discount promo -> 梁敏嬋 gets heart-eyes & tries on non-stop!
+      if (balloonCouple.isLeungMorningShopping() && !balloonCouple.hasTriggeredMorningDiscount()) {
+        leungSellerDiscountTimer -= dt;
+        if (leungSellerDiscountTimer <= 0) {
+          const seller =
+            leungInteractingSeller &&
+            leungInteractingSeller !== activeActor &&
+            leungInteractingSeller.clothingStallState === 'selling' &&
+            !leungInteractingSeller.clothingStallServingPlayer
+              ? leungInteractingSeller
+              : rabbits.find(
+                  (r) =>
+                    r !== activeActor &&
+                    r.clothingStallState === 'selling' &&
+                    !r.clothingStallServingPlayer
+                );
+          if (seller) {
+            leungInteractingSeller = seller;
+            seller.clothingStallServingLeung = true;
+            const promoLines = t().clothingStall.sellerDiscountPromoLines;
+            if (promoLines.length > 0) {
+              const promo = promoLines[Math.floor(Math.random() * promoLines.length)];
+              seller.dialogueCloud.showTemporaryLine(promo, 4.2);
+              leungAdvisorPraiseAt.set(seller, elapsed + 6.5);
+            }
+            balloonCouple.triggerMorningDiscountFrenzy();
+          } else {
+            leungSellerDiscountTimer = 2.0;
+          }
+        }
+      }
+    } else {
+      leungSellerDiscountTimer = 6.0 + Math.random() * 3.5;
+      if (leungInteractingSeller) {
+        leungInteractingSeller.clothingStallServingLeung = false;
+        leungInteractingSeller = null;
+      }
+    }
     founderIndoor.updateSchedule(dt, founderPatrolEvent.isActive() || balloonCouple.isWangActive());
     bathroomShower.updateSchedule(dt);
     chiefLecture.update(dt, elapsed, {
@@ -14098,13 +14722,44 @@ function init(): void {
       },
     });
     lampRepair.updateSchedule(dt, isActorFreeForLampRepair);
+    boatReturn.updateSchedule(dt, isActorFreeForLampRepair);
     bbqReplace.updateSchedule(dt, isActorFreeForBbqReplace);
+
+    // Town-center fireworks celebration while the player rides a hot air balloon over the plaza!
+    const playerBalloonSt = balloonRiders.get(activeActor);
+    const playerRidingBalloon =
+      playerBalloonSt !== undefined && playerBalloonSt.phase === 'riding';
+    let playerBalloonAlt = 0;
+    if (playerRidingBalloon && playerBalloonSt) {
+      const pb = village.balloonField.balloons[playerBalloonSt.balloonIndex];
+      if (pb) {
+        pb.getWorldPosition(balloonFireworkPosTmp);
+        playerBalloonAlt = pb.getAltitude();
+      }
+    } else {
+      balloonFireworkPosTmp.copy(activePos);
+    }
+    balloonFireworks.update(dt, elapsed, {
+      isNight,
+      playerOnBalloon: playerRidingBalloon,
+      balloonWorldPos: balloonFireworkPosTmp,
+      balloonAltitude: playerBalloonAlt,
+      activeActor,
+      isBusyGlobal:
+        isWeddingPhotoActive ||
+        dojoRaidEvent.isActive() ||
+        isProposalCinematicActive(),
+      canStartForActor: isActorFreeForBalloonFireworks,
+      onCancelOtherRoutines: cancelRoutines,
+      playLaunchSfx: (vol) => sfxSystem.playFireworkLaunch(vol),
+      playBurstSfx: (vol) => sfxSystem.playFireworkBurst(vol),
+    });
 
     // Soft plushie-to-plushie collision so bunnies don't clip through each other
     resolveRabbitCollisions(
       rabbits,
       activeIndex,
-      isDriving || isBiking || onBusAsPlayer,
+      boats.rowing || isDriving || isBiking || onBusAsPlayer,
       isRoasting ||
         isFishing ||
         playerSpinnerSeatIndex >= 0 ||
@@ -14216,10 +14871,10 @@ function init(): void {
           actor.isNpcDriving ||
           actor.isNpcBiking ||
           actor.isOnBus ||
-          actor.isOnFerrisWheel ||
+          actor.isOnOutdoorRide ||
           actor.vehicleTransition?.phase === 'boarding' ||
           actor.vehicleTransition?.phase === 'dismounting' ||
-          (isPlayer && (isDriving || isBiking || onBusAsPlayer));
+          (isPlayer && (boats.rowing || isDriving || isBiking || onBusAsPlayer));
         if (onAnyVehicle || actor.photoPoseActive || (!isPlayer && actor.staysAtHome)) continue;
 
         const rPos = actor.doll.root.position;
@@ -14252,6 +14907,7 @@ function init(): void {
               if (playerSwingSeatIndex >= 0) exitSwing(false);
               if (playerSeesawSeatIndex >= 0) exitSeesaw(false);
               if (playerPlazaBenchSeatIndex >= 0) exitPlazaBench(false);
+    if (playerAuroraBedIndex >= 0) exitAuroraBed(false);
               actor.velocity.set(0, 0, 0);
               actor.knockVelocity.set(hitDirX * launchSpeed, 0, hitDirZ * launchSpeed);
               actor.verticalVelocity = 12.5 + v.tier * 1.2;
@@ -14592,6 +15248,22 @@ function init(): void {
         bigBPos.z * 0.76 + hubPos.z * 0.24
       );
       followCamera.updateCinematic(proposalCinemaCamPos, proposalCinemaLookAt, dt, 2.8);
+    } else if (playerAuroraBedIndex >= 0 && playerAuroraBedTimer >= AURORA_FIRST_PERSON_DELAY) {
+      const bed = village.auroraIglooBeds[playerAuroraBedIndex];
+      if (bed) {
+        const targetFov = getResponsiveFov() * 1.15;
+        if (Math.abs(camera.fov - targetFov) > 0.05) {
+          camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-3.2 * dt));
+          camera.updateProjectionMatrix();
+        }
+        auroraCinemaCamPos.copy(bed.firstPersonCamPos);
+        auroraCinemaLookAt.set(
+          bed.firstPersonLookAt.x + Math.sin(elapsed * 0.2) * 1.4,
+          bed.firstPersonLookAt.y,
+          bed.firstPersonLookAt.z + Math.cos(elapsed * 0.17) * 1.4
+        );
+        followCamera.updateCinematic(auroraCinemaCamPos, auroraCinemaLookAt, dt, 2.6);
+      }
     } else {
       const baseFov = getResponsiveFov();
       if (Math.abs(camera.fov - baseFov) > 0.05) {

@@ -177,6 +177,12 @@ export class SkyAtmosphere {
 
   private readonly skyMat: THREE.ShaderMaterial;
   private readonly starsMat: THREE.PointsMaterial;
+  private readonly auroraMat: THREE.ShaderMaterial;
+  private readonly auroraGroup = new THREE.Group();
+  private readonly overheadAuroraMat: THREE.ShaderMaterial;
+  private readonly overheadAuroraGroup = new THREE.Group();
+  private auroraWatchActive = false;
+  private auroraWatchBoost = 0;
   private readonly moonMeshMat: THREE.MeshBasicMaterial;
   private readonly moonHaloMat: THREE.SpriteMaterial;
   private readonly moonGroup = new THREE.Group();
@@ -264,6 +270,174 @@ export class SkyAtmosphere {
     stars.visible = initial.starOpacity > 0.01;
     this.group.add(stars);
 
+    // Shimmering Northern Lights (Aurora Borealis) curtains across the northern & zenith sky
+    this.auroraMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uOpacity: { value: initial.starOpacity },
+      },
+      vertexShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec3 pos = position;
+          float wave = sin(uv.x * 10.0 + uTime * 0.45) * 4.5 + cos(uv.x * 17.0 - uTime * 0.3) * 2.2;
+          pos.z += wave;
+          pos.y += sin(uv.x * 6.0 + uTime * 0.35) * 2.0;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        void main() {
+          // Soft horizontal and vertical curtain falloff
+          float horizFade = smoothstep(0.0, 0.16, vUv.x) * (1.0 - smoothstep(0.84, 1.0, vUv.x));
+          float vertBottom = smoothstep(0.0, 0.22, vUv.y);
+          float vertTop = 1.0 - smoothstep(0.38, 1.0, vUv.y);
+          float verticalShape = vertBottom * vertTop;
+
+          // Animated vertical aurora rays
+          float ray1 = 0.55 + 0.45 * sin(vUv.x * 36.0 + uTime * 0.75 + sin(vUv.x * 9.0 - uTime * 0.4));
+          float ray2 = 0.5 + 0.5 * sin(vUv.x * 62.0 - uTime * 1.05);
+          float shimmer = mix(ray1, ray1 * ray2, 0.42);
+
+          // Classic Finnish Lapland aurora palette: bright emerald lower edge -> cyan-teal -> soft violet tips
+          vec3 emerald = vec3(0.18, 0.96, 0.62);
+          vec3 teal = vec3(0.14, 0.78, 0.86);
+          vec3 violet = vec3(0.62, 0.36, 0.96);
+          vec3 col = mix(emerald, teal, smoothstep(0.15, 0.52, vUv.y));
+          col = mix(col, violet, smoothstep(0.48, 0.92, vUv.y));
+
+          float alpha = horizFade * verticalShape * shimmer * uOpacity * 0.58;
+          if (alpha < 0.004) discard;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+
+    // Build two gracefully curved sky ribbons overhead & to the north-northeast (framed right above the Big Lake & Aurora Igloos!)
+    const ribbonSpecs: Array<{ radius: number; y: number; height: number; arcStart: number; arcLen: number; rotY: number }> = [
+      { radius: 98, y: 54, height: 28, arcStart: -Math.PI * 0.82, arcLen: Math.PI * 0.78, rotY: 0.18 },
+      { radius: 84, y: 66, height: 24, arcStart: -Math.PI * 0.68, arcLen: Math.PI * 0.68, rotY: -0.14 },
+    ];
+    for (const spec of ribbonSpecs) {
+      const ribbonGeo = new THREE.CylinderGeometry(
+        spec.radius * 0.86,
+        spec.radius,
+        spec.height,
+        48,
+        1,
+        true,
+        spec.arcStart,
+        spec.arcLen
+      );
+      const ribbon = new THREE.Mesh(ribbonGeo, this.auroraMat);
+      ribbon.position.set(18, spec.y, -12);
+      ribbon.rotation.y = spec.rotY;
+      this.auroraGroup.add(ribbon);
+    }
+    this.auroraGroup.visible = initial.starOpacity > 0.05;
+    this.group.add(this.auroraGroup);
+
+    // Vivid overhead Northern Lights (Aurora Borealis) canopy directly above the Finnish Aurora Glass Igloos,
+    // blooming dramatically across the open-sky view when lying down on an igloo bed at night!
+    this.overheadAuroraMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uOpacity: { value: 0 },
+      },
+      vertexShader: `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec3 pos = position;
+          float ripple1 = sin(uv.x * 11.0 + uTime * 0.65) * 3.8;
+          float ripple2 = cos(uv.x * 19.0 - uTime * 0.48 + uv.y * 2.5) * 1.9;
+          pos.z += ripple1 + ripple2;
+          pos.y += sin(uv.x * 7.0 + uTime * 0.5) * 1.8;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        void main() {
+          float horizFade = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.86, 1.0, vUv.x));
+          float vertBottom = smoothstep(0.0, 0.18, vUv.y);
+          float vertTop = 1.0 - smoothstep(0.42, 1.0, vUv.y);
+          float verticalShape = vertBottom * vertTop;
+
+          // Flowing vertical aurora curtains & fine shimmering streaks
+          float wave = sin(vUv.x * 28.0 + uTime * 0.95 + sin(vUv.x * 8.0 - uTime * 0.55) * 1.4);
+          float ray1 = 0.52 + 0.48 * wave;
+          float ray2 = 0.5 + 0.5 * sin(vUv.x * 54.0 - uTime * 1.35 + vUv.y * 2.2);
+          float pulse = 0.82 + 0.18 * sin(uTime * 0.7 + vUv.x * 6.0);
+          float shimmer = mix(ray1, ray1 * ray2, 0.45) * pulse;
+
+          // Vivid Lapland palette: luminous emerald bottom -> glowing cyan-teal -> soft magenta-violet crown
+          vec3 emerald = vec3(0.16, 1.0, 0.64);
+          vec3 cyan = vec3(0.14, 0.88, 0.96);
+          vec3 violet = vec3(0.72, 0.36, 1.0);
+          vec3 col = mix(emerald, cyan, smoothstep(0.14, 0.5, vUv.y));
+          col = mix(col, violet, smoothstep(0.46, 0.92, vUv.y));
+
+          float alpha = horizFade * verticalShape * shimmer * uOpacity * 0.88;
+          if (alpha < 0.004) discard;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+
+    // 4 sweeping aurora curtains arched directly above the Aurora Igloos (x ~ 76..90, z ~ 22..52, y ~ 40..58)
+    // so looking straight up through the open top-1/3 oculus frames vivid dancing Northern Lights!
+    const overheadSpecs: Array<{
+      x: number;
+      y: number;
+      z: number;
+      width: number;
+      height: number;
+      rotY: number;
+      tiltX: number;
+    }> = [
+      { x: 81, y: 44, z: 37, width: 64, height: 22, rotY: Math.PI * 0.48, tiltX: -0.35 },
+      { x: 86, y: 50, z: 32, width: 58, height: 22, rotY: Math.PI * 0.28, tiltX: -0.28 },
+      { x: 78, y: 52, z: 42, width: 56, height: 20, rotY: Math.PI * 0.68, tiltX: 0.3 },
+      { x: 82, y: 47, z: 37, width: 52, height: 18, rotY: Math.PI * 0.12, tiltX: 0.42 },
+    ];
+    for (const s of overheadSpecs) {
+      const geo = new THREE.PlaneGeometry(s.width, s.height, 44, 6);
+      const posAttr = geo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < posAttr.count; i++) {
+        const px = posAttr.getX(i);
+        const normX = px / (s.width * 0.5);
+        // Gentle S-curve drape across the night sky
+        const curveZ = Math.sin(normX * Math.PI * 1.15) * 6.5;
+        posAttr.setZ(i, curveZ);
+      }
+      geo.computeVertexNormals();
+      const curtain = new THREE.Mesh(geo, this.overheadAuroraMat);
+      curtain.position.set(s.x, s.y, s.z);
+      curtain.rotation.set(s.tiltX, s.rotY, 0);
+      this.overheadAuroraGroup.add(curtain);
+    }
+    this.overheadAuroraGroup.visible = false;
+    this.group.add(this.overheadAuroraGroup);
+
     // Soft glowing storybook moon
     this.moonMeshMat = new THREE.MeshBasicMaterial({
       color: '#fff6d6',
@@ -315,6 +489,14 @@ export class SkyAtmosphere {
     };
 
     scene.add(this.group);
+  }
+
+  /**
+   * Smoothly blooms the vivid overhead Northern Lights canopy directly above the Aurora Igloos
+   * when the player lies down on an igloo bed at night.
+   */
+  setAuroraWatchingBoost(active: boolean): void {
+    this.auroraWatchActive = active;
   }
 
   update(
@@ -396,6 +578,19 @@ export class SkyAtmosphere {
       starsObj.visible = !refs.isIndoors && this.starOpacity > 0.01;
       starsObj.rotation.y = elapsed * 0.004;
     }
+
+    this.auroraMat.uniforms.uTime.value = elapsed;
+    const baseNightAurora = Math.max(0, (this.starOpacity - 0.08) / 0.92);
+    const targetWatchBoost = !refs.isIndoors && this.auroraWatchActive && this.starOpacity > 0.2 ? 1 : 0;
+    const boostAlpha = immediate ? 1 : 1 - Math.exp(-dt * 1.9);
+    this.auroraWatchBoost = THREE.MathUtils.lerp(this.auroraWatchBoost, targetWatchBoost, boostAlpha);
+
+    this.auroraMat.uniforms.uOpacity.value = Math.min(1.25, baseNightAurora * (1 + this.auroraWatchBoost * 0.55));
+    this.auroraGroup.visible = !refs.isIndoors && this.starOpacity > 0.08;
+
+    this.overheadAuroraMat.uniforms.uTime.value = elapsed;
+    this.overheadAuroraMat.uniforms.uOpacity.value = baseNightAurora * this.auroraWatchBoost;
+    this.overheadAuroraGroup.visible = !refs.isIndoors && this.auroraWatchBoost > 0.01 && this.starOpacity > 0.08;
 
     this.moonOpacity = THREE.MathUtils.lerp(this.moonOpacity, target.moonOpacity, alpha);
     this.moonMeshMat.opacity = this.moonOpacity;

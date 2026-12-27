@@ -100,7 +100,7 @@ export class BbqFoodReplaceRoutine {
       actor.isNpcDriving ||
       actor.isNpcBiking ||
       actor.isOnBus ||
-      actor.isOnFerrisWheel ||
+      actor.isOnOutdoorRide ||
       actor.vehicleTransition !== null
     ) {
       this.cancel(actor);

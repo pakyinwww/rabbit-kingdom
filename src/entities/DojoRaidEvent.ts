@@ -591,7 +591,7 @@ export class DojoRaidEvent {
         r === this.bigB2 ||
         r === this.thickFootHero ||
         r === this.thickFootTwin;
-      if (!isKeyActor && (r.doll.root.parent !== this.scene || r.isNpcDriving || r.isNpcBiking || r.isOnBus || r.isOnFerrisWheel)) {
+      if (!isKeyActor && (r.doll.root.parent !== this.scene || r.isNpcDriving || r.isNpcBiking || r.isOnBus || r.isOnOutdoorRide)) {
         continue;
       }
 

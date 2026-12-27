@@ -220,6 +220,8 @@ export interface Translations {
     customerFinishNoBuyLines: string[];
     advisorOpinionLines: string[];
     advisorEncourageBuyLines: string[];
+    advisorPraiseLeungLines: string[];
+    sellerDiscountPromoLines: string[];
   };
   pond: {
     promptFishStart: string;
@@ -279,6 +281,10 @@ export interface Translations {
     cruiseLines: string[];
     exitLines: string[];
     callLines: string[];
+    fireworkSleepyLines: string[];
+    fireworkHelperLines: string[];
+    fireworkRiderLines: string[];
+    fireworkSpectatorLines: string[];
   };
   ferris: {
     enterPrompt: string;
@@ -404,6 +410,12 @@ export interface Translations {
     wakeUpLines: string[];
     inviteLines: string[];
   };
+  auroraBed: {
+    liePrompt: string;
+    standPrompt: string;
+    watchingStatus: string;
+    watchLines: string[];
+  };
   seesaw: {
     enterPrompt: string;
     exitPrompt: string;
@@ -432,6 +444,14 @@ export interface Translations {
     recklessDriveLines: string[];
     valetReturnLines: string[];
     valetParkedLines: string[];
+  };
+  boat: {
+    enterPrompt: string;
+    exitPrompt: string;
+    underBridgeBtn: string;
+    underBridgeHint: string;
+    ridingHint: string;
+    touchHint: string;
   };
   bike: {
     enterPrompt: string;
@@ -603,6 +623,19 @@ export interface Translations {
       }
     >;
   };
+  boatReturn: {
+    dispatchLines: string[];
+    rowingLines: string[];
+    doneLines: string[];
+    byRabbit?: Record<
+      string,
+      {
+        dispatchLines: string[];
+        rowingLines: string[];
+        doneLines: string[];
+      }
+    >;
+  };
   bbqReplace: {
     dispatchLines: string[];
     replacingLines: string[];
@@ -665,14 +698,29 @@ export interface Translations {
   };
   founderLeung: {
     name: string;
+    complimentBtn: string;
+    complimentBtnWithKey: string;
+    playerComplimentLines: string[];
+    complimentReplyLines: string[];
+    complimentWangChimeLines: string[];
     waitBalloonLines: string[];
     waitWangPatrolLines: string[];
     wangArriveLines: string[];
     groundScoldPairs: Array<{ leung: string; wang: string }>;
     boardBalloonLines: string[];
     wangBoardLines: string[];
+    waitNextBalloonLines: string[];
     rideHappyLines: string[];
     rideScoldPairs: Array<{ leung: string; wang: string }>;
+    fireworkSweetPairs: Array<{ wang: string; leung: string }>;
+    morningShopLines: string[];
+    morningTryOnLines: string[];
+    morningDiscountFrenzyLines: string[];
+    morningNotEnoughMoneyLines: string[];
+    morningShopFinishLines: string[];
+    nightIglooPairs: Array<{ leung: string; wang: string }>;
+    nightBoatPairs: Array<{ leung: string; wang: string }>;
+    nightShopPairs: Array<{ leung: string; wang: string }>;
     disembarkScoldLines: string[];
     wangFarewellLines: string[];
   };
@@ -1096,6 +1144,20 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '好決定！買返去慢慢襯，幫你揀啱晒啦～👜😆',
         '下次一齊著新衫去影大合照呀！📸💖',
       ],
+      advisorPraiseLeungLines: [
+        '嘩～梁敏嬋著呢件超靚呀！！氣質滿分！👗✨',
+        '梁敏嬋眼光真係好，呢套衫襯到你發光呀！💖🪞',
+        '好靚呀梁敏嬋！呢件簡直係為你度身訂造咁！👏💕',
+        '嘩好靚喎！梁敏嬋著起即刻成個女主角咁！✨👗',
+        '梁敏嬋著呢隻色超顯氣質，王柏然見到實睇呆呀～😆💖',
+        '全場最靚！梁敏嬋呢套一定要買呀，超好睇！🛍️✨',
+      ],
+      sellerDiscountPromoLines: [
+        '梁敏嬋！今日全場買一送一呀，試多幾套啦！！🏷️✨',
+        '限時大減價！今日買一送一再打八折呀梁敏嬋！🎉🛍️',
+        '梁敏嬋 VIP 專享買一送一優惠！鐘意邊套隨便試！💖🏷️',
+        '老闆大放送！今日服飾店全場買一送一呀梁敏嬋！🎊👗',
+      ],
     },
     pond: {
       promptFishStart: '按 H 釣魚 🎣',
@@ -1235,6 +1297,28 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '等埋我！我都要搭熱氣球升空！🎈💨',
         '熱氣球嘉年華開始啦！衝呀！✨',
         '好呀！一齊飛上天睇兔兔王國！🎈',
+      ],
+      fireworkSleepyLines: [
+        '嘻嘻～放煙花俾氣球上面嘅你哋睇！🎆✨',
+        '唔訓覺住啦！幫你哋喺市中心大放煙花！🎇🎈',
+        '砰砰砰！空中睇煙花係咪好震撼呢～ 🎆',
+        '再放多幾發！熱氣球專用煙花騷！✨🎆',
+      ],
+      fireworkHelperLines: [
+        '氣球飛到市中心啦！下面幫你哋放煙花！🎆🎈',
+        '睇住呀！市中心煙花大放送開始！🎇✨',
+        '砰！一齊慶祝熱氣球飛過市中心！🎆',
+        '超靚煙花送上高空！慢慢欣賞呀！✨🎈',
+      ],
+      fireworkRiderLines: [
+        '哇！！下面市中心係{name}幫我哋放煙花呀！🎆✨',
+        '係{name}喺下面放緊煙花！喺熱氣球上面近距離睇超夢幻！🎇🎈',
+        '好靚呀！多謝{name}喺下面放成個天空嘅彩色煙花！🎆',
+      ],
+      fireworkSpectatorLines: [
+        '睇下！係{name}幫上面隻熱氣球放煙花呀！🎆🎈',
+        '原來係{name}喺市中心放緊煙花！好靚呀！🎇✨',
+        '快啲睇！係{name}幫熱氣球放緊煙花呀！🎆💕',
       ],
     },
     ferris: {
@@ -1517,6 +1601,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '等我呀！我都想坐低曬太陽～ ☀️',
       ],
     },
+    auroraBed: {
+      liePrompt: '按 E 躺下看北極光 🌌',
+      standPrompt: '按 E 起身 ✨',
+      watchingStatus: '望住星空同北極光好浪漫呀～ 🌌💚💜',
+      watchLines: [
+        '嘩！天上面真係有北極光呀！好靚呀～ 🌌✨',
+        '瞓喺玻璃屋望住北極光跳舞，好夢幻呀～ 💚💜',
+        '呢度睇北極光完全無遮擋，好似喺芬蘭咁呀～ ❄️🌌',
+      ],
+    },
     seesaw: {
       enterPrompt: '按 E 坐上搖搖板 ⚖️',
       exitPrompt: '按 E 落搖搖板',
@@ -1641,6 +1735,59 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
             '大B 2 號任務完成！盞燈柱閃令令啦！💡🎀',
             '搞掂晒！唔好認錯係大B整，今次係大B 2 號呀！✨🌟',
             '修好啦～大家揸車記得小心啲燈柱呀！👍🔧',
+          ],
+        },
+      },
+    },
+    boatReturn: {
+      dispatchLines: [
+        '有隻小艇亂放咗喺出面？大B去划返佢返原位先！🚣',
+        '邊個划完艇冇泊返好呀？等大B去收返佢返位～🚤✨',
+        '得閒巡河見到隻艇漂咗出嚟，大B去送佢返屋企！🌊',
+      ],
+      rowingLines: [
+        '一二、一二～划返隻艇返原位先！🚣✨',
+        '順住水流慢慢划返去泊好佢～🌊',
+        '大B水上快遞，準備泊返好隻艇啦！🚤',
+      ],
+      doneLines: [
+        '泊返好啦！大家下次記得放返好隻艇呀～🚣✨',
+        '搞掂！隻艇乖乖返到原本個位啦！🌟',
+        '水上整理完成！隨時可以再嚟划船～💧',
+      ],
+      byRabbit: {
+        clover: {
+          dispatchLines: [
+            '隻艇又俾人亂放咗？木咀兔得閒去划返佢返位…🚣😐',
+            '細細隻木咀兔出動收艇！唔好亂泊喺河邊呀～🌊',
+            '見到有隻艇走失咗，等木咀兔送佢返原位先！😐✨',
+          ],
+          rowingLines: [
+            '細細力划槳…一二、一二…（專心木咀樣）🚣😐',
+            '雖然手仔短啲，划艇返原位都冇問題！🌊',
+            '順住條河慢慢送隻艇返去先～😐✨',
+          ],
+          doneLines: [
+            '木咀式完美泊船！返到原本個位啦！😐✨',
+            '搞掂！隻艇整整齊齊泊返好～🚣🌟',
+            '下次划完記得泊好啲呀，唔係又要木咀兔收尾！😐💧',
+          ],
+        },
+        peachy: {
+          dispatchLines: [
+            '大B 2 號見到有隻艇亂放咗！等我去划返佢返原位～🚣🎀',
+            '水上整理時間！大B 2 號幫手送隻艇返屋企！✨🌊',
+            '邊個泊到隻艇咁遠呀？睇大B 2 號去接佢返嚟！🚤🎀',
+          ],
+          rowingLines: [
+            '一二、一二～粉紅帽船長大B 2 號送艇返原位！🚣🎀',
+            '划呀划～好快就返到原本個泊位啦！🌊✨',
+            '大B 2 號划船一樣咁穩陣！就嚟到啦～🚤',
+          ],
+          doneLines: [
+            '大B 2 號泊船任務完成！靚靚返到原位啦！🚣🎀',
+            '搞掂晒！今次係大B 2 號幫手收返隻艇㗎～✨🌟',
+            '停好啦～大家玩完船記得放返好呀！💧🎀',
           ],
         },
       },
@@ -1939,6 +2086,29 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     founderLeung: {
       name: '梁敏嬋',
+      complimentBtn: '讚佢靚 💖',
+      complimentBtnWithKey: '按 T 讚佢靚 💖',
+      playerComplimentLines: [
+        '梁敏嬋今日超靚呀！！氣質滿分！✨💖',
+        '嘩～梁敏嬋好靚女呀，成個仙女咁！🌸💕',
+        '全個兔兔王國最靚就係梁敏嬋！👑✨',
+        '梁敏嬋你笑起上嚟好甜好靚呀～🥰💐',
+        '呢套衫著喺梁敏嬋身上靚到發光呀！✨👗',
+        '梁敏嬋越睇越靚，簡直係女神級數！💖🌟',
+      ],
+      complimentReplyLines: [
+        '哎呀～你把口咁甜嘅！多謝你呀小兔仔～🥰💖',
+        '嘻嘻～真係㗎？你咁識讚人，今日心情即刻靚晒！✨💕',
+        '嘩～聽到你咁講我會怕醜㗎嘛！多謝你呀～☺️🌸',
+        '兔仔你眼光真係好！比王柏然識講嘢一百倍呀～😆💖',
+        '多謝讚美呀～你都好得意好可愛呀小兔兔！🥰🐰✨',
+        '哼哼～我今日特登打扮過㗎，多謝你留意到呀！💃💖',
+      ],
+      complimentWangChimeLines: [
+        '係咪好靚呢！我老婆嚟㗎，我揀得有眼光嘛～😎💕',
+        '梗係靚啦！全個兔兔王國最靚就係敏嬋！🌼✨',
+        '兔仔好有眼光！幫我多啲讚下佢，佢開心我就安全啦～😅💖',
+      ],
       waitBalloonLines: [
         '熱氣球幾時先降落呀⋯⋯等咗好耐啦～🎈👀',
         '喺氣球場徘徊咗三個圈，有冇汽球空位呀？🎈✨',
@@ -1986,6 +2156,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '上咗嚟啦！準備點火升空～🔥🎈',
         '捉實個藤籃呀，我哋起飛啦！🎈😎',
       ],
+      waitNextBalloonLines: [
+        '呢架冇同一邊相鄰嘅位一齊企喎，我哋等下一架啦！🎈',
+        '王柏然我要同你企埋同一邊睇風景㗎，唔啱位就等下隻汽球！💕🎈',
+        '呢隻汽球冇相鄰空位啦，等下一架落嚟先上～☁️🎈',
+      ],
       rideHappyLines: [
         '哇～喺半空望落兔兔王國真係好靚呀！☁️✨🎈',
         '吹住微風坐熱氣球好舒服～早知早啲上嚟啦！🎈💕',
@@ -2011,6 +2186,105 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           leung: '叫你幫我同風景影張相，你點解又影咗你自己大頭呀王柏然！！💢📸',
           wang: '哎呀開錯咗前置鏡頭咋！我即刻幫你重新影過十張！😂🙏',
+        },
+      ],
+      fireworkSweetPairs: [
+        {
+          wang: '梁敏嬋你睇啲煙花幾靚⋯⋯不過喺我眼中，你永遠比煙花更耀眼！🎆💕',
+          leung: '哼～王柏然你今日把口咁甜嘅⋯⋯好啦，同你一齊睇煙花係幾幸福嘅！🥰✨',
+        },
+        {
+          wang: '漫天煙花之下有你企喺我身邊，成個兔兔王國最浪漫就係呢一刻！🎇❤️',
+          leung: '傻佬⋯⋯唔准講埋啲咁肉麻嘅嘢啦，不過下年都要陪我一齊睇呀！💕🎆',
+        },
+        {
+          wang: '老婆，多謝你一直陪住我，呢場煙花我想同你睇一世！✨💖',
+          leung: '好啦原諒你平時咁多甩漏啦王柏然，捉實我隻手睇煙花啦～💞🎇',
+        },
+        {
+          wang: '連個天都放緊心形煙花賀我哋呀，敏嬋我真係好愛你！❤️🎆',
+          leung: '我都好鍾意同你坐熱氣球睇煙花呀，王柏然～🥰🎈✨',
+        },
+      ],
+      morningShopLines: [
+        '朝早嚟兔兔服飾店行下，睇下有咩新靚衫買先～👗✨',
+        '呢件款好斯文呀，唔知著上身靚唔靚呢？🪞💕',
+        '趁朝早王柏然仲未煩住我，慢慢揀件靚衫先！🛍️😊',
+        '多謝咁多位兔仔顧問呀～你哋真係識讚人！🥰✨',
+        '呢套色調好柔和，下晝著去坐熱氣球打卡一流～👗🎈',
+      ],
+      morningTryOnLines: [
+        '試下呢套「{name}」先～著上身幾有氣質喎！👗✨',
+        '換套「{name}」照下鏡！呢個款好似幾襯我～🪞💕',
+        '哇～「{name}」好靚呀！再試多幾套睇下！🎀✨',
+      ],
+      morningDiscountFrenzyLines: [
+        '咩話？！買一送一？！！😍😍 咁我要試晒全場「{name}」同其他靚衫！！👗✨',
+        '買一送一？！😍😍 唔好阻我！呢套「{name}」都要試埋！！🛍️💖',
+        '有折仲要買一送一！！😍😍「{name}」正呀，下套下套快啲攞過嚟試！✨💃',
+        '心心眼啦！！😍😍「{name}」超抵買，再試多一套先！！💖👗',
+      ],
+      morningNotEnoughMoneyLines: [
+        '咦賣衫嘅走咗去⋯⋯其實我今日好似唔太夠錢買晒咁多套添😅💸',
+        '哎呀老闆你行咗去邊呀？⋯⋯好啦其實我銀包都唔太夠錢，下次先買啦～👛💦',
+        '賣衫兔走咗⋯⋯算啦我睇下銀包都好似唔太夠錢，返去問王柏然拎先！😅💰',
+      ],
+      morningShopFinishLines: [
+        '買完心頭好啦～遲啲下晝再去熱氣球場玩！🛍️✨',
+        '今日揀到好靚嘅衫，心情超好～走先啦各位兔仔！💕👋',
+      ],
+      nightIglooPairs: [
+        {
+          leung: '哇～瞓喺北極光玻璃屋放極光，成個天都發光好靚呀！🌌✨',
+          wang: '係呀～為咗你今晚特登喺小屋放一場最靚嘅北極光！💚💜',
+        },
+        {
+          leung: '王柏然唔准喺度撳電話呀！同我一齊望住個天睇極光啦～🌌💕',
+          wang: '收埋咗部電話啦！今晚專心陪老婆瞓喺度放極光睇星星！✨🥰',
+        },
+        {
+          leung: '綠色紫色嘅極光喺頭頂飄下飄下，好似去咗芬蘭旅行咁呀！❄️🌌',
+          wang: '只要同你一齊瞓喺北極小屋，每晚都係最浪漫嘅芬蘭之旅！💖✨',
+        },
+        {
+          leung: '王柏然你睇！我哋一齊許個願啦，極光好似越嚟越光呀～🌟💚',
+          wang: '我嘅願望好簡單，就係日日都陪住你周圍玩！🥰🌌',
+        },
+      ],
+      nightBoatPairs: [
+        {
+          leung: '夜晚喺大湖划船吹住微風好舒服呀～王柏然你划穩啲喎！🚣‍♀️🌙',
+          wang: '放心交俾我！今晚月光咁靚，我慢慢划帶你遊勻成個大湖～✨🚣‍♂️',
+        },
+        {
+          leung: '喂王柏然唔好猛咁轉圈呀！隻船搖下搖下我會暈㗎！💢🚣‍♀️',
+          wang: '哎呀唔係轉圈，我係想你三百六十度欣賞湖面嘅星空倒影啫！😅🌟',
+        },
+        {
+          leung: '湖面映住啲星光同燈火真係好浪漫呀～多謝你陪我划船！🌙💕',
+          wang: '老婆鍾意就得啦！我雙手仲有力，想划幾多個圈都奉陪！💪🚣‍♂️',
+        },
+        {
+          leung: '王柏然你划船仲戴住副花花太陽眼鏡，夜晚睇唔睇到前面㗎？！🌼😂',
+          wang: '睇到睇到！前面有隻發光小燈籠同你喺度，點會睇唔到呀～😎✨',
+        },
+      ],
+      nightShopPairs: [
+        {
+          leung: '王柏然你睇我著呢套靚唔靚呀？夜晚行兔兔服飾店都咁好買！👗✨',
+          wang: '超靚！！呢件買！嗰件都買！今晚全部我埋單！🛍️💖',
+        },
+        {
+          leung: '哼～你唔好淨係企喺度講好靚，認真幫我揀下邊隻色襯啲啦！🪞💕',
+          wang: '我好認真㗎！你皮膚白，著呢套襯到發光，兔仔顧問都點頭讚好！🥰👗',
+        },
+        {
+          leung: '夜晚燈光下照鏡覺得呢套仲靚喎，不如兩套一齊帶返屋企？🛍️✨',
+          wang: '無問題！我幫你拎晒啲袋，老婆買得開心最緊要！💪💳',
+        },
+        {
+          leung: '王柏然你個銀包仲頂唔頂得住呀？我仲想再試多兩套喎～🤭👗',
+          wang: '頂得住頂得住！就算要食多幾日自己煮嘅黑暗料理都照買俾你！😂💖',
         },
       ],
       disembarkScoldLines: [
@@ -2159,6 +2433,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           '明明係創意融合料理嚟㗎！再俾多次機會我試多一煲啦哈哈！😂🍲',
         ],
       },
+    },
+    boat: {
+      enterPrompt: '按 E 上船 🚣',
+      exitPrompt: '按 E 落船',
+      underBridgeBtn: '橋底未能落船 🌉',
+      underBridgeHint: '離開橋底即可按 E 落船 🚣',
+      ridingHint: 'W / S 前進後退 · A / D 轉向 · Shift 加速',
+      touchHint: '推搖桿划船 · 按住加速',
     },
     bike: {
       enterPrompt: '按 E 踩單車 🚲',
@@ -3625,6 +3907,20 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Yes! So glad we helped you choose that one~ 👜😆',
         'Let’s all wear our new outfits for a group photo next time! 📸💖',
       ],
+      advisorPraiseLeungLines: [
+        'Whoa~ Man Sim, you look SO gorgeous in that!! 10/10 elegance! 👗✨',
+        'What amazing taste, Man Sim—that outfit makes you glow! 💖🪞',
+        'So pretty, Man Sim! It looks tailor-made just for you! 👏💕',
+        'Stunning!! Man Sim looks like a total movie star in this! ✨👗',
+        'That color is so flattering on you, Man Sim—Pak Yin is going to be speechless~ 😆💖',
+        'Prettiest look in the whole boutique! Definitely get this one, Man Sim! 🛍️✨',
+      ],
+      sellerDiscountPromoLines: [
+        'Man Sim! Buy 1 Get 1 Free on EVERYTHING today—try on more!! 🏷️✨',
+        'Flash Sale! Buy 1 Get 1 Free plus 20% off today, Man Sim! 🎉🛍️',
+        'VIP Buy-One-Get-One-Free deal just for you, Man Sim! Try them all! 💖🏷️',
+        'Special boutique promo! Buy 1 Get 1 Free all morning, Man Sim! 🎊👗',
+      ],
     },
     pond: {
       promptFishStart: 'Press H to Fish 🎣',
@@ -3764,6 +4060,28 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Wait for me! I want a hot air balloon ride too! 🎈💨',
         'Balloon festival time—here I come! ✨',
         'Yay! Let’s float above the village together! 🎈',
+      ],
+      fireworkSleepyLines: [
+        'Hehe~ Lighting fireworks down here for your balloon! 🎆✨',
+        'No napping right now—town center firework show!! 🎇🎈',
+        'Boom! Boom! How do the fireworks look from up there~ 🎆',
+        'Launching even more! Private balloon firework finale! ✨🎆',
+      ],
+      fireworkHelperLines: [
+        'Balloon overhead! Lighting fireworks in the town center! 🎆🎈',
+        'Look down! Town center firework show is starting! 🎇✨',
+        'Boom! Celebrating your flight over the plaza! 🎆',
+        'Sending sparkling fireworks right up to your basket! ✨🎈',
+      ],
+      fireworkRiderLines: [
+        'Whoa!! It’s {name} setting off fireworks right below us! 🎆✨',
+        '{name} is launching fireworks down there—watching from a balloon is magical! 🎇🎈',
+        'So pretty!! Thank you {name} for lighting up the whole sky! 🎆',
+      ],
+      fireworkSpectatorLines: [
+        'Look! {name} is setting off fireworks for the hot air balloon! 🎆🎈',
+        'It’s {name} launching the fireworks in the plaza! So pretty! 🎇✨',
+        'Hey, that’s {name} putting on a firework show for the balloon! 🎆💕',
       ],
     },
     ferris: {
@@ -4046,6 +4364,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Wait for me! I wanna sunbathe too~ ☀️',
       ],
     },
+    auroraBed: {
+      liePrompt: 'Press E to Lie Down & Watch Aurora 🌌',
+      standPrompt: 'Press E to Get Up ✨',
+      watchingStatus: 'Gazing up at the dancing Northern Lights~ 🌌💚💜',
+      watchLines: [
+        'Whoa! The Northern Lights are dancing right above us! 🌌✨',
+        'Stargazing under the open aurora sky is pure magic~ 💚💜',
+        'Feels just like Lapland under the Northern Lights~ ❄️🌌',
+      ],
+    },
     seesaw: {
       enterPrompt: 'Press E to Ride Seesaw ⚖️',
       exitPrompt: 'Press E to Get Off',
@@ -4163,6 +4491,59 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
             'Big B #2 mission complete! Shiny and upright again! 💡🎀',
             'All done! Give credit to Big B #2 this time~ ✨🌟',
             'Good as new! Drive carefully around the lamps! 👍🔧',
+          ],
+        },
+      },
+    },
+    boatReturn: {
+      dispatchLines: [
+        'A stray boat left out on the water? Big B will row it back! 🚣',
+        'Someone left a boat away from its berth~ Big B on boat-tidy duty! 🚤✨',
+        'Spotted a wandering boat—time to bring it safely back home! 🌊',
+      ],
+      rowingLines: [
+        'Stroke, stroke~ Rowing this boat right back to its spot! 🚣✨',
+        'Gliding smoothly along the water back to the berth~ 🌊',
+        'Big B river express! Almost back in place! 🚤',
+      ],
+      doneLines: [
+        'All moored! Safely back in its home spot~ 🚣✨',
+        'Done! Tidy and ready for the next bunny to row! 🌟',
+        'Boat returned! Enjoy the lake and pond everyone~ 💧',
+      ],
+      byRabbit: {
+        clover: {
+          dispatchLines: [
+            'Another stray boat? Tiny Muzui will row it back… 🚣😐',
+            'Muzui boat-tidy patrol rolling out! 🌊',
+            'Found a wandering boat—bringing it back to its spot! 😐✨',
+          ],
+          rowingLines: [
+            'Tiny strokes… heave, ho… (deadpan focus) 🚣😐',
+            'Short paws, steady rowing—heading back to the berth! 🌊',
+            'Guiding this boat gently back home along the water~ 😐✨',
+          ],
+          doneLines: [
+            'Deadpan-grade docking! Back in its home spot! 😐✨',
+            'All tidy! The boat is right where it belongs~ 🚣🌟',
+            'Try not to leave boats drifting everywhere next time! 😐💧',
+          ],
+        },
+        peachy: {
+          dispatchLines: [
+            'Big B #2 spotted a stray boat! Going to row it back home~ 🚣🎀',
+            'Waterway tidy time! Big B #2 to the rescue! ✨🌊',
+            'Left a boat way out there? Leave it to Big B #2! 🚤🎀',
+          ],
+          rowingLines: [
+            'Stroke, stroke~ Captain Big B #2 returning the boat! 🚣🎀',
+            'Rowing right along~ Almost back at the home berth! 🌊✨',
+            'Smooth sailing with Big B #2 at the oars! 🚤',
+          ],
+          doneLines: [
+            'Big B #2 docking complete! Back in its cozy spot! 🚣🎀',
+            'All done! Credit goes to Big B #2 for tidying the boat~ ✨🌟',
+            'Nicely moored! Ready for the next adventure~ 💧🎀',
           ],
         },
       },
@@ -4461,6 +4842,29 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     },
     founderLeung: {
       name: 'Man Sim',
+      complimentBtn: 'Compliment Her 💖',
+      complimentBtnWithKey: 'Press T: Compliment Her 💖',
+      playerComplimentLines: [
+        'Man Sim, you look absolutely gorgeous today!! ✨💖',
+        'Whoa~ Man Sim is so pretty, like a fairytale princess! 🌸💕',
+        'The prettiest person in all of Rabbit Kingdom is Man Sim! 👑✨',
+        'Your smile is so sweet and radiant, Man Sim~ 🥰💐',
+        'You are literally glowing in that outfit! ✨👗',
+        'Stunning as always, Man Sim—total goddess vibes! 💖🌟',
+      ],
+      complimentReplyLines: [
+        'Aww~ You are so sweet! Thank you, little bunny~ 🥰💖',
+        'Hehe~ Really? You just made my whole day! ✨💕',
+        'Oh stop, you are making me blush! Thank you so much~ ☺️🌸',
+        'What great taste! You are a hundred times smoother than Pak Yin~ 😆💖',
+        'Thank you for the compliment~ You are adorable too, little bunny! 🥰🐰✨',
+        'Hehe~ I dressed up specially today, so glad you noticed! 💃💖',
+      ],
+      complimentWangChimeLines: [
+        'Gorgeous, right? That is my wife—great taste on my part~ 😎💕',
+        'Of course she is! Man Sim is the prettiest in all of Rabbit Kingdom! 🌼✨',
+        'Smart bunny! Keep complimenting her—happy wife, safe Pak Yin~ 😅💖',
+      ],
       waitBalloonLines: [
         'When is a hot air balloon landing? I have been waiting here forever~ 🎈👀',
         'Pacing around the balloon field again... any free basket soon? 🎈✨',
@@ -4508,6 +4912,11 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'I am in! Firing up the burner for liftoff~ 🔥🎈',
         'Hold onto the wicker rail—up, up, and away! 🎈😎',
       ],
+      waitNextBalloonLines: [
+        'No side-by-side spots left on this balloon—let us wait for the next one! 🎈',
+        'I want to stand right next to you on the same side, Pak Yin! Waiting for the next balloon~ 💕🎈',
+        'No adjacent seats here, let us catch the next balloon coming down! ☁️🎈',
+      ],
       rideHappyLines: [
         'Wow~ Rabbit Kingdom looks so cozy and magical from up here! ☁️✨🎈',
         'The breeze up in the sky is so relaxing~ I love hot air balloons! 🎈💕',
@@ -4533,6 +4942,105 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           leung: 'I asked for a scenic photo of me—why is it another selfie of your giant face, Pak Yin?! 💢📸',
           wang: 'Oops, front camera was on! Taking ten proper ones right now! 😂🙏',
+        },
+      ],
+      fireworkSweetPairs: [
+        {
+          wang: 'Look at those fireworks, Man Sim... yet in my eyes, you shine even brighter than the sky! 🎆💕',
+          leung: 'Hmph~ So smooth today, Pak Yin... okay, watching fireworks with you is pretty wonderful! 🥰✨',
+        },
+        {
+          wang: 'Standing beside you under a sky full of fireworks—this is the most romantic moment in Rabbit Kingdom! 🎇❤️',
+          leung: 'Silly... stop being so cheesy, though you have to watch them with me every year! 💕🎆',
+        },
+        {
+          wang: 'Thank you for always being by my side, sweetheart—I want to watch fireworks with you forever! ✨💖',
+          leung: 'Fine, I forgive all your goofy moments today—hold my hand and enjoy the show~ 💞🎇',
+        },
+        {
+          wang: 'Even the sky is bursting with hearts for us—I love you so much, Man Sim! ❤️🎆',
+          leung: 'I love riding balloons and watching fireworks with you too, Pak Yin~ 🥰🎈✨',
+        },
+      ],
+      morningShopLines: [
+        'Morning boutique stroll~ Let us see what pretty new outfits arrived! 👗✨',
+        'This cut is so chic—wonder how it looks on me? 🪞💕',
+        'Enjoying a peaceful morning shopping spree before Pak Yin starts bugging me! 🛍️😊',
+        'Aww, thank you bunny fashion advisors—you are all so sweet! 🥰✨',
+        'Such a lovely color—perfect to wear to the balloon field this afternoon~ 👗🎈',
+      ],
+      morningTryOnLines: [
+        'Trying on the “{name}”~ Oh, this looks so classy! 👗✨',
+        'Swapping into “{name}” to check the mirror~ So pretty! 🪞💕',
+        'Ooh, “{name}” is gorgeous! Let me try a few more! 🎀✨',
+      ],
+      morningDiscountFrenzyLines: [
+        'WAIT—Buy 1 Get 1 Free?!! 😍😍 I am trying on “{name}” and EVERYTHING in the shop!! 👗✨',
+        'BOGO discount?! 😍😍 Do not stop me—trying on “{name}” right now!! 🛍️💖',
+        'A sale AND buy-one-get-one-free!! 😍😍 Loving “{name}”—bring me the next outfit!! ✨💃',
+        'Heart eyes!! 😍😍 “{name}” is such a steal—one more, one more!! 💖👗',
+      ],
+      morningNotEnoughMoneyLines: [
+        'Wait, the shopkeeper walked off... actually I do not quite have enough money on me anyway! 😅💸',
+        'Hey, where did the seller go? ...Well, my purse is a little short on cash today—maybe next time~ 👛💦',
+        'The seller left... honestly I might not have enough money for all these outfits anyway! 😅💰',
+      ],
+      morningShopFinishLines: [
+        'Found my favorite outfit~ Heading off for now, see you at the balloon field later! 🛍️✨',
+        'Such a fun morning shopping! Bye-bye little fashion advisors~ 💕👋',
+      ],
+      nightIglooPairs: [
+        {
+          leung: 'Whoa~ Lying in the Aurora Igloo releasing the Northern Lights—the whole sky is glowing! 🌌✨',
+          wang: 'Just for you tonight—blooming the brightest aurora right above our cozy dome! 💚💜',
+        },
+        {
+          leung: 'Hey Pak Yin, put the phone away! Lie back and watch the aurora with me~ 🌌💕',
+          wang: 'Phone is away! All eyes on the Northern Lights and my favorite person tonight! ✨🥰',
+        },
+        {
+          leung: 'Green and violet ribbons dancing overhead—it feels just like a Lapland getaway! ❄️🌌',
+          wang: 'Every night with you in this glass igloo is our own magical Finland trip! 💖✨',
+        },
+        {
+          leung: 'Look, Pak Yin! The aurora is getting even brighter—let us make a wish together~ 🌟💚',
+          wang: 'Easy wish: exploring Rabbit Kingdom together every single day! 🥰🌌',
+        },
+      ],
+      nightBoatPairs: [
+        {
+          leung: 'Nighttime rowing on the Big Lake with this breeze is so lovely~ Row steady, Pak Yin! 🚣‍♀️🌙',
+          wang: 'Leave it to me! Moonlight on the water—I will row you all around the lake~ ✨🚣‍♂️',
+        },
+        {
+          leung: 'Hey Pak Yin, stop rowing in circles! You are making the boat wobble! 💢🚣‍♀️',
+          wang: 'Not circles—I am giving you a 360-degree view of the starry reflection! 😅🌟',
+        },
+        {
+          leung: 'The stars reflecting on the Big Lake are so romantic~ Thanks for rowing me out here! 🌙💕',
+          wang: 'Anything for you! My arms are warmed up—as many laps as you want! 💪🚣‍♂️',
+        },
+        {
+          leung: 'Pak Yin, you are still wearing flower sunglasses while rowing at night—can you even see?! 🌼😂',
+          wang: 'Totally! With our bow lantern and you glowing right in front, crystal clear~ 😎✨',
+        },
+      ],
+      nightShopPairs: [
+        {
+          leung: 'Pak Yin, how does this outfit look on me? Night boutique shopping is the best! 👗✨',
+          wang: 'Gorgeous!! Get this one AND that one—tonight is all on me! 🛍️💖',
+        },
+        {
+          leung: 'Hmph~ Do not just say everything looks good—help me pick which color suits me best! 🪞💕',
+          wang: 'I am serious! That shade makes you glow—even the bunny advisors agree! 🥰👗',
+        },
+        {
+          leung: 'Under the warm boutique lights this looks even prettier—should we take both? 🛍️✨',
+          wang: 'Say less! I will carry every single shopping bag for you! 💪💳',
+        },
+        {
+          leung: 'Is your wallet holding up, Pak Yin? I still want to try on two more outfits~ 🤭👗',
+          wang: 'Holding strong! Worth every coin to see you this happy! 😂💖',
         },
       ],
       disembarkScoldLines: [
@@ -4681,6 +5189,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
           'It’s avant-garde fusion cuisine! Give my next glowing stew a chance haha! 😂🍲',
         ],
       },
+    },
+    boat: {
+      enterPrompt: 'Press E to Row 🚣',
+      exitPrompt: 'Press E to Disembark',
+      underBridgeBtn: 'Cannot Exit Under Bridge 🌉',
+      underBridgeHint: 'Row clear of the bridge to disembark 🚣',
+      ridingHint: 'W / S Row · A / D Turn · Shift Boost',
+      touchHint: 'Steer with joystick · Hold boost',
     },
     bike: {
       enterPrompt: 'Press E to Ride Bike 🚲',

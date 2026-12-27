@@ -372,7 +372,7 @@ export class FounderPatrolEvent {
         a.isNpcDriving ||
         a.isNpcBiking ||
         a.isOnBus ||
-        a.isOnFerrisWheel ||
+        a.isOnOutdoorRide ||
         a.indoorRoom !== null ||
         a.vehicleTransition !== null ||
         a.isInStallEvent ||
@@ -814,7 +814,7 @@ export class FounderPatrolEvent {
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnOutdoorRide ||
         r.isInDojoRaidEvent ||
         r.knockedDownTimer > 0
       ) {
@@ -877,7 +877,7 @@ export class FounderPatrolEvent {
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnOutdoorRide ||
         r.vehicleTransition !== null ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||

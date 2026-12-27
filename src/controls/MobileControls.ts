@@ -1,4 +1,4 @@
-export type MobileControlMode = 'foot' | 'indoor' | 'car' | 'bike' | 'bus';
+export type MobileControlMode = 'foot' | 'indoor' | 'car' | 'bike' | 'boat' | 'bus';
 
 export type SelfActionId = 'hop' | 'sprint' | 'fly' | 'kungfu' | 'shove';
 export type ActionPadSlotId = 'main' | 'toe1' | 'toe2' | 'toe3';
@@ -165,7 +165,7 @@ export class MobileControls {
     disabled: boolean;
     active: boolean;
   } {
-    const onVehicle = this.mode === 'car' || this.mode === 'bike' || this.mode === 'bus';
+    const onVehicle = this.mode === 'boat' || this.mode === 'car' || this.mode === 'bike' || this.mode === 'bus';
     const isFoot = this.mode === 'foot';
 
     switch (action) {
@@ -192,7 +192,7 @@ export class MobileControls {
           icon: '⬆️',
           label: this.labels.hop,
           key: ACTION_HOTKEYS.hop,
-          disabled: false,
+          disabled: this.mode === 'boat',
           active: false,
         };
 

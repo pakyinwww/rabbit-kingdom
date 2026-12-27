@@ -550,7 +550,7 @@ export class IndoorOccupancySystem {
           actor.isNpcDriving ||
           actor.isNpcBiking ||
           actor.isOnBus ||
-          actor.isOnFerrisWheel ||
+          actor.isOnOutdoorRide ||
           actor.isRepairingLamp ||
           actor.isReplacingBbqFood ||
           actor.isInStallEvent ||

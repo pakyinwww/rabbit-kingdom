@@ -461,6 +461,7 @@ export interface RabbitActor {
   clothingStallLineTimer: number;
   clothingStallCooldown: number;
   clothingStallServingPlayer: boolean;
+  clothingStallServingLeung: boolean;
   clothingTryOnOutfitId: string | null;
   clothingTryOnSwapTimer: number;
   clothingTryOnCount: number;
@@ -504,7 +505,10 @@ export interface RabbitActor {
   isOnBus: boolean;
   isOnFerrisWheel: boolean;
   isOnHotAirBalloon: boolean;
+  isOnBoatTrip: boolean;
+  readonly isOnOutdoorRide: boolean;
   isRepairingLamp: boolean;
+  isLaunchingFireworks: boolean;
   isReplacingBbqFood: boolean;
   isInStallEvent: boolean;
   isInCatwalkEvent: boolean;
@@ -665,6 +669,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       clothingStallLineTimer: staysAtClothingStall ? 2.8 : 0,
       clothingStallCooldown: 6 + idx * 1.6,
       clothingStallServingPlayer: false,
+      clothingStallServingLeung: false,
       clothingTryOnOutfitId: null,
       clothingTryOnSwapTimer: 0,
       clothingTryOnCount: 0,
@@ -710,7 +715,12 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isOnBus: false,
       isOnFerrisWheel: false,
       isOnHotAirBalloon: false,
+      isOnBoatTrip: false,
+      get isOnOutdoorRide() {
+        return this.isOnFerrisWheel || this.isOnHotAirBalloon || this.isOnBoatTrip;
+      },
       isRepairingLamp: false,
+      isLaunchingFireworks: false,
       isReplacingBbqFood: false,
       isInStallEvent: false,
       isInCatwalkEvent: false,
@@ -1093,6 +1103,7 @@ export function cancelNpcClothingStall(actor: RabbitActor): void {
     actor.clothingStallLineTimer = 0;
     actor.clothingStallCooldown = 14 + Math.random() * 14;
     actor.clothingStallServingPlayer = false;
+    actor.clothingStallServingLeung = false;
   }
 }
 
@@ -1216,7 +1227,7 @@ export function setOnBluebellHit(cb: (actor: RabbitActor) => void): void {
 
 /** Triggers a playful shove from `pusher` knocking `victim` flat onto the grass! */
 export function triggerBunnyShove(pusher: RabbitActor, victim: RabbitActor): void {
-  if (victim.clothingStallServingPlayer) return;
+  if (victim.clothingStallServingPlayer || victim.clothingStallServingLeung) return;
   if (victim.homeRoutine !== 'out') return;
   cancelNpcBbq(victim);
   cancelNpcPond(victim);
@@ -1268,7 +1279,7 @@ export function resolveRabbitCollisions(
       a.isNpcDriving ||
       a.isNpcBiking ||
       a.isOnBus ||
-      a.isOnFerrisWheel || a.isOnHotAirBalloon ||
+      a.isOnOutdoorRide ||
       a.vehicleTransition?.phase === 'boarding' ||
       a.vehicleTransition?.phase === 'dismounting' ||
       (i === activeIndex && playerInVehicle);
@@ -1292,7 +1303,7 @@ export function resolveRabbitCollisions(
         b.isNpcDriving ||
         b.isNpcBiking ||
         b.isOnBus ||
-        b.isOnFerrisWheel || b.isOnHotAirBalloon ||
+        b.isOnOutdoorRide ||
         b.vehicleTransition?.phase === 'boarding' ||
         b.vehicleTransition?.phase === 'dismounting' ||
         (j === activeIndex && playerInVehicle);
@@ -1453,7 +1464,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+        r.isOnOutdoorRide ||
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.inRingMatch ||
@@ -1516,7 +1527,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+        r.isOnOutdoorRide ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -1544,7 +1555,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+        r.isOnOutdoorRide ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -1583,7 +1594,7 @@ export function updateRabbitInteractions(
       r.isNpcDriving ||
       r.isNpcBiking ||
       r.isOnBus ||
-      r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+      r.isOnOutdoorRide ||
       r.isRepairingLamp ||
       r.isReplacingBbqFood ||
       r.isInStallEvent ||
@@ -1592,7 +1603,8 @@ export function updateRabbitInteractions(
       r.isInDojoRaidEvent ||
       r.vehicleTransition !== null ||
       r.inRingMatch ||
-      r.clothingStallServingPlayer;
+      r.clothingStallServingPlayer ||
+      r.clothingStallServingLeung;
 
     if (r.homeRoutine === 'out') {
       if (busyWithSpecial || r.indoorRoom !== null || r.isWalkingToIndoorDoor) continue;
@@ -1604,7 +1616,7 @@ export function updateRabbitInteractions(
       // she only pops home briefly when nobody is browsing or shopping at the stall.
       if (
         r.doll.config.id === 'chloe' &&
-        (activeClothingBrowserCount > 0 || r.clothingStallServingPlayer)
+        (activeClothingBrowserCount > 0 || r.clothingStallServingPlayer || r.clothingStallServingLeung)
       ) {
         continue;
       }
@@ -1805,13 +1817,13 @@ export function updateRabbitInteractions(
           !a.isNpcDriving &&
           !a.isNpcBiking &&
           !a.isOnBus &&
-          !a.isOnFerrisWheel && !a.isOnHotAirBalloon &&
+          !a.isOnOutdoorRide &&
           !a.vehicleTransition &&
           !a.clothingStallServingPlayer &&
           !b.isNpcDriving &&
           !b.isNpcBiking &&
           !b.isOnBus &&
-          !b.isOnFerrisWheel && !b.isOnHotAirBalloon &&
+          !b.isOnOutdoorRide &&
           !b.vehicleTransition &&
           !b.clothingStallServingPlayer
         ) {
@@ -1882,7 +1894,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+        r.isOnOutdoorRide ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -1959,7 +1971,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+        r.isOnOutdoorRide ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -2033,7 +2045,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+        r.isOnOutdoorRide ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -2102,7 +2114,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+        r.isOnOutdoorRide ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -2173,7 +2185,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+        r.isOnOutdoorRide ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -2232,7 +2244,7 @@ export function updateRabbitInteractions(
     !noelActor.isNpcDriving &&
     !noelActor.isNpcBiking &&
     !noelActor.isOnBus &&
-    !noelActor.isOnFerrisWheel && !noelActor.isOnHotAirBalloon &&
+    !noelActor.isOnOutdoorRide &&
     noelActor.knockedDownTimer <= 0
   ) {
     noelActor.noelPourTimer = Math.max(1.35, waitingMulledWineNpc.mulledWineTimer);
@@ -2265,7 +2277,7 @@ export function updateRabbitInteractions(
       !chloeActor.isNpcDriving &&
       !chloeActor.isNpcBiking &&
       !chloeActor.isOnBus &&
-      !chloeActor.isOnFerrisWheel && !chloeActor.isOnHotAirBalloon &&
+      !chloeActor.isOnOutdoorRide &&
       !chloeActor.isInStallEvent &&
       !chloeActor.isInCatwalkEvent &&
       !chloeActor.isInFounderPatrolEvent &&
@@ -2276,7 +2288,8 @@ export function updateRabbitInteractions(
       chloeOnDuty &&
       activeClothingSeller &&
       activeClothingSeller !== chloeActor &&
-      !activeClothingSeller.clothingStallServingPlayer
+      !activeClothingSeller.clothingStallServingPlayer &&
+      !activeClothingSeller.clothingStallServingLeung
     ) {
       cancelNpcClothingStall(activeClothingSeller);
       activeClothingSeller = null;
@@ -2300,7 +2313,7 @@ export function updateRabbitInteractions(
             r.isNpcDriving ||
             r.isNpcBiking ||
             r.isOnBus ||
-            r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+            r.isOnOutdoorRide ||
             r.isRepairingLamp ||
             r.isReplacingBbqFood ||
             r.isInStallEvent ||
@@ -2376,7 +2389,7 @@ export function updateRabbitInteractions(
           r.isNpcDriving ||
           r.isNpcBiking ||
           r.isOnBus ||
-          r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+          r.isOnOutdoorRide ||
           r.isRepairingLamp ||
           r.isReplacingBbqFood ||
           r.isInStallEvent ||
@@ -2473,7 +2486,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+        r.isOnOutdoorRide ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -2521,7 +2534,7 @@ export function updateRabbitInteractions(
           r.isNpcDriving ||
           r.isNpcBiking ||
           r.isOnBus ||
-          r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+          r.isOnOutdoorRide ||
           r.isRepairingLamp ||
           r.isReplacingBbqFood ||
           r.isInStallEvent ||
@@ -2629,7 +2642,7 @@ export function updateRabbitInteractions(
       !a.isNpcDriving &&
       !a.isNpcBiking &&
       !a.isOnBus &&
-      !a.isOnFerrisWheel && !a.isOnHotAirBalloon &&
+      !a.isOnOutdoorRide &&
       !a.vehicleTransition &&
       !a.inRingMatch &&
       a.ringState === 'none' &&
@@ -2653,7 +2666,7 @@ export function updateRabbitInteractions(
           other.isNpcDriving ||
           other.isNpcBiking ||
           other.isOnBus ||
-          other.isOnFerrisWheel || other.isOnHotAirBalloon ||
+          other.isOnOutdoorRide ||
           other.inRingMatch
         )
           continue;
@@ -2690,7 +2703,7 @@ export function updateRabbitInteractions(
       a.isNpcDriving ||
       a.isNpcBiking ||
       a.isOnBus ||
-      a.isOnFerrisWheel || a.isOnHotAirBalloon ||
+      a.isOnOutdoorRide ||
       a.isRepairingLamp ||
       a.isReplacingBbqFood ||
       a.isInStallEvent ||
@@ -2727,7 +2740,7 @@ export function updateRabbitInteractions(
         b.isNpcDriving ||
         b.isNpcBiking ||
         b.isOnBus ||
-        b.isOnFerrisWheel || b.isOnHotAirBalloon ||
+        b.isOnOutdoorRide ||
         b.isRepairingLamp ||
         b.isReplacingBbqFood ||
         b.isInStallEvent ||
@@ -4247,7 +4260,7 @@ export function updateAutonomousRabbit(
         4.5
       );
     }
-    if (!actor.clothingStallServingPlayer) {
+    if (!actor.clothingStallServingPlayer && !actor.clothingStallServingLeung) {
       actor.clothingStallTimer -= dt;
       if (actor.clothingStallTimer <= 0) {
         cancelNpcClothingStall(actor);

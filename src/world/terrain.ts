@@ -6,23 +6,63 @@ export const POND_RADIUS = 3.6;
 export const WATER_SURFACE_Y = -0.14;
 
 /**
- * Big scenic lake near the Hot Air Balloon Launch Field, fed by the river from the village pond.
+ * Big scenic lake nestled directly behind 木咀兔花房小屋 (Clover's Greenhouse),
+ * fed by the winding river from the village pond.
  */
 export const BIG_LAKE_CENTER = {
-  x: 70.0,
-  z: 39.5,
+  x: 80,
+  z: 11,
   radiusX: 14.5,
   radiusZ: 10.2,
 };
+
+/**
+ * Two Finnish Aurora-viewing Glass Igloos (芬蘭北極光玻璃屋) built on the original Big Lake site,
+ * facing west toward the village & Giant B with open views of the relocated Big Lake and Northern Lights.
+ */
+export const AURORA_IGLOOS_CENTER = {
+  x: 82.2,
+  z: 36.8,
+  halfWidth: 9.8,
+  halfDepth: 13.5,
+};
+
+export interface AuroraIglooSpot {
+  id: 'aurora-west' | 'aurora-east';
+  x: number;
+  z: number;
+  rotY: number;
+  floorRadius: number;
+  floorY: number;
+}
+
+export const AURORA_IGLOO_SPOTS: readonly AuroraIglooSpot[] = [
+  {
+    id: 'aurora-west',
+    x: 83.2,
+    z: 30.2,
+    rotY: -Math.PI / 2 - 0.1,
+    floorRadius: 4.35,
+    floorY: 0.2,
+  },
+  {
+    id: 'aurora-east',
+    x: 83.2,
+    z: 43.4,
+    rotY: -Math.PI / 2 + 0.1,
+    floorRadius: 4.35,
+    floorY: 0.2,
+  },
+];
 
 /**
  * Ring road bridge span where the river crosses between 巨B (theta=0.70) and 木咀兔 (theta=0.3973).
  */
 export const RIVER_BRIDGE = {
   centerTheta: 0.5487,
-  halfAngle: 0.088,
+  halfAngle: 0.128,
   /** Maximum arch rise above the flat ring road (0.04) at the crown of the bridge. */
-  archRise: 0.56,
+  archRise: 2.45,
 };
 
 export interface RiverSample {
@@ -38,15 +78,16 @@ export interface RiverSample {
 
 const RIVER_CONTROL_POINTS: Array<[number, number, number]> = [
   // [x, z, halfWidth]
-  [12.4, 12.2, 1.18], // Inside east-northeast edge of the village pond
-  [17.4, 9.8, 1.0], // Slim stream curving north of the SE cottage
-  [26.2, 10.5, 1.05], // Flows through the sunny meadow south of the Wedding Chapel
-  [33.8, 14.2, 1.1], // Turns SE to approach the Ring Road perpendicularly
-  [39.25, 17.16, 1.15], // Crosses directly under the Ring Road bridge
-  [47.5, 21.4, 1.2], // Passes squarely between 巨B's Cabin and 木咀兔's Greenhouse
-  [54.8, 26.8, 1.45], // Gently widens as it leaves the residential belt
-  [61.2, 33.4, 2.15], // River mouth widening into the NW bay of the Big Lake
-  [66.8, 38.2, 3.2], // Blends seamlessly into the Big Lake basin
+  [12.4, 12.2, 1.85], // Wide flared mouth inside east-northeast edge of the village pond
+  [17.4, 9.8, 1.42], // Smooth navigable stream curving north of the SE cottage
+  [26.2, 10.5, 1.38], // Flows through the sunny meadow south of the Wedding Chapel
+  [33.8, 14.2, 1.32], // Turns SE to approach the Ring Road perpendicularly
+  [39.25, 17.16, 1.2], // Crosses directly under the Ring Road bridge
+  [47.5, 21.4, 1.28], // Passes squarely between 巨B's Cabin and 木咀兔's Greenhouse
+  [55.2, 22.4, 1.45], // Gently widens as it clears 木咀兔's back garden
+  [62.5, 20.6, 1.65], // Curves smoothly toward the SW shoreline of the Big Lake
+  [68.6, 18.2, 2.2], // SW inlet opening into the Big Lake, well south of the West dock
+  [BIG_LAKE_CENTER.x - 5, BIG_LAKE_CENTER.z + 3.5, 3.2],
 ];
 
 function buildRiverSamples(steps = 72): RiverSample[] {
@@ -150,6 +191,21 @@ export function getBigLakeEdgeRadiusScale(angle: number): number {
   );
 }
 
+// South bank (facing the Finnish Aurora Glass Igloos). First planks overlap dry land and the tip reaches deep water.
+const LAKE_DOCK_X = 78.0;
+const lakeDockShoreAng = Math.atan2(BIG_LAKE_CENTER.radiusZ, LAKE_DOCK_X - BIG_LAKE_CENTER.x);
+const southBankZ =
+  BIG_LAKE_CENTER.z +
+  Math.sin(lakeDockShoreAng) *
+    BIG_LAKE_CENTER.radiusZ *
+    getBigLakeEdgeRadiusScale(lakeDockShoreAng);
+export const LAKE_DOCK = {
+  x: LAKE_DOCK_X,
+  bankZ: southBankZ + 1.8,
+  tipZ: southBankZ - 3.9,
+  y: 0.145,
+};
+
 const LAKE_FAST_REJECT_R_SQ = 30 * 30;
 
 /**
@@ -205,10 +261,32 @@ export function getRiverSignedDistance(x: number, z: number): number {
 }
 
 /**
+ * Signed distance from (x, z) to the Village Pond water edge (< 0 inside pond, > 0 outside).
+ */
+export function getPondSignedDistance(x: number, z: number): number {
+  return Math.hypot(x - POND_CENTER.x, z - POND_CENTER.z) - POND_RADIUS;
+}
+
+/**
  * Combined signed distance to the river OR the Big Lake (< 0 inside water, > 0 outside).
  */
 export function getRiverOrLakeSignedDistance(x: number, z: number): number {
   return Math.min(getRiverSignedDistance(x, z), getBigLakeSignedDistance(x, z));
+}
+
+/**
+ * Smooth polynomial minimum used to round the pond-to-river junction into a gentle funnel.
+ */
+function smoothMin(a: number, b: number, k: number): number {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - h * h * k * 0.25;
+}
+
+/**
+ * Combined signed distance to all navigable waters: Village Pond, River, and Big Lake (< 0 inside water).
+ */
+export function getNavigableWaterSignedDistance(x: number, z: number): number {
+  return smoothMin(getPondSignedDistance(x, z), getRiverOrLakeSignedDistance(x, z), 0.9);
 }
 
 /**
@@ -252,12 +330,34 @@ export function getRiverBridgeHeight(x: number, z: number): number {
   if (bdx * bdx + bdz * bdz > 121) return -Infinity;
   const nx = (x - RING_ROAD.centerX) / RING_ROAD.radiusX;
   const nz = (z - RING_ROAD.centerZ) / RING_ROAD.radiusZ;
-  const theta = Math.atan2(nz, nx);
+  let theta = Math.atan2(nz, nx);
+  // The deck edges follow ellipse normals. Project back to the centreline
+  // so a vehicle samples the same slope in either lane.
+  for (let i = 0; i < 2; i++) {
+    const p = sampleRingRoadPoint(theta);
+    const tx = -RING_ROAD.radiusX * Math.sin(theta);
+    const tz = RING_ROAD.radiusZ * Math.cos(theta);
+    theta += ((x - p.x) * tx + (z - p.z) * tz) / (tx * tx + tz * tz);
+  }
   const u = getRingRoadBridgeParam(theta);
   if (u === null) return -Infinity;
   const roadDist = getRingRoadDistance(x, z);
   if (roadDist > RING_ROAD.width * 0.5 + 0.32) return -Infinity;
   return getRingRoadBridgeDeckY(u);
+}
+
+/**
+ * Returns true when (x, z) lies directly beneath the Ring Road river bridge span (with optional margin).
+ */
+export function isUnderRiverBridge(x: number, z: number, margin = 0.65): boolean {
+  const bdx = x - 39.25;
+  const bdz = z - 17.16;
+  if (bdx * bdx + bdz * bdz > 144) return false;
+  const nx = (x - RING_ROAD.centerX) / RING_ROAD.radiusX;
+  const nz = (z - RING_ROAD.centerZ) / RING_ROAD.radiusZ;
+  const theta = Math.atan2(nz, nx);
+  if (getRingRoadBridgeParam(theta) === null) return false;
+  return getRingRoadDistance(x, z) <= RING_ROAD.width * 0.5 + 0.34 + margin;
 }
 
 /**
@@ -301,13 +401,97 @@ export const LONDON_EYE_CENTER = {
 
 /**
  * Scenic Hot Air Balloon Launch Field ("兔兔熱氣球場") placed diagonally behind (SE of) the Ferris Wheel.
+ * Rotated +45° around Y so the entrance arch faces NW toward the village & Giant B.
  */
 export const BALLOON_FIELD_CENTER = {
   x: 63.5,
   z: 64.0,
   halfWidth: 12.6,
   halfDepth: 10.6,
+  rotY: Math.PI / 4,
 };
+
+/**
+ * Cozy small backyard parking lot behind Giant B's Timber Cabin (巨B屋背後小停車場),
+ * connected to the outer Ring Road by a narrow asphalt driveway (小馬路).
+ */
+export const GIANT_B_DRIVEWAY_THETA = 0.92;
+
+export const GIANT_B_PARKING_LOT = {
+  x: 48.0,
+  z: 39.2,
+  halfWidth: 4.1,
+  halfDepth: 3.4,
+  rotY: -Math.atan2(39.2 - 34.12, 48.0 - 29.8),
+};
+
+const GIANT_B_PARK_COS = Math.cos(GIANT_B_PARKING_LOT.rotY);
+const GIANT_B_PARK_SIN = Math.sin(GIANT_B_PARKING_LOT.rotY);
+
+/** Converts world (x, z) into Giant B's backyard parking lot local (lx, lz) coordinates. */
+export function worldToGiantBParkingLocalXZ(x: number, z: number): { lx: number; lz: number } {
+  const dx = x - GIANT_B_PARKING_LOT.x;
+  const dz = z - GIANT_B_PARKING_LOT.z;
+  return {
+    lx: dx * GIANT_B_PARK_COS - dz * GIANT_B_PARK_SIN,
+    lz: dx * GIANT_B_PARK_SIN + dz * GIANT_B_PARK_COS,
+  };
+}
+
+/** Converts Giant B's backyard parking lot local (lx, lz) into world (x, z) coordinates. */
+export function giantBParkingLocalToWorldXZ(lx: number, lz: number): { x: number; z: number } {
+  return {
+    x: GIANT_B_PARKING_LOT.x + lx * GIANT_B_PARK_COS + lz * GIANT_B_PARK_SIN,
+    z: GIANT_B_PARKING_LOT.z - lx * GIANT_B_PARK_SIN + lz * GIANT_B_PARK_COS,
+  };
+}
+
+export const GIANT_B_DRIVEWAY = (() => {
+  const roadEdge = sampleRingRoadPoint(GIANT_B_DRIVEWAY_THETA, RING_ROAD.width * 0.5);
+  const roadMerge = sampleRingRoadPoint(GIANT_B_DRIVEWAY_THETA, RING_ROAD.width * 0.5 - 0.55);
+  const lotEntry = giantBParkingLocalToWorldXZ(-GIANT_B_PARKING_LOT.halfWidth + 0.1, 0);
+  return {
+    roadEdgeX: roadEdge.x,
+    roadEdgeZ: roadEdge.z,
+    startX: roadMerge.x,
+    startZ: roadMerge.z,
+    endX: lotEntry.x,
+    endZ: lotEntry.z,
+    width: 3.3,
+  };
+})();
+
+/** Euclidean distance from (x, z) to the Giant B backyard driveway centerline. */
+export function getGiantBDrivewayDistance(x: number, z: number): number {
+  const vx = GIANT_B_DRIVEWAY.endX - GIANT_B_DRIVEWAY.startX;
+  const vz = GIANT_B_DRIVEWAY.endZ - GIANT_B_DRIVEWAY.startZ;
+  const wx = x - GIANT_B_DRIVEWAY.startX;
+  const wz = z - GIANT_B_DRIVEWAY.startZ;
+  const lenSq = vx * vx + vz * vz;
+  const t = lenSq > 0 ? THREE.MathUtils.clamp((wx * vx + wz * vz) / lenSq, 0, 1) : 0;
+  return Math.hypot(wx - t * vx, wz - t * vz);
+}
+
+const BALLOON_FIELD_COS = Math.cos(BALLOON_FIELD_CENTER.rotY);
+const BALLOON_FIELD_SIN = Math.sin(BALLOON_FIELD_CENTER.rotY);
+
+/** Converts world (x, z) into Hot Air Balloon Field local (lx, lz) coordinates. */
+export function worldToBalloonFieldLocalXZ(x: number, z: number): { lx: number; lz: number } {
+  const dx = x - BALLOON_FIELD_CENTER.x;
+  const dz = z - BALLOON_FIELD_CENTER.z;
+  return {
+    lx: dx * BALLOON_FIELD_COS - dz * BALLOON_FIELD_SIN,
+    lz: dx * BALLOON_FIELD_SIN + dz * BALLOON_FIELD_COS,
+  };
+}
+
+/** Converts Hot Air Balloon Field local (lx, lz) into world (x, z) coordinates. */
+export function balloonFieldLocalToWorldXZ(lx: number, lz: number): { x: number; z: number } {
+  return {
+    x: BALLOON_FIELD_CENTER.x + lx * BALLOON_FIELD_COS + lz * BALLOON_FIELD_SIN,
+    z: BALLOON_FIELD_CENTER.z - lx * BALLOON_FIELD_SIN + lz * BALLOON_FIELD_COS,
+  };
+}
 
 /**
  * Approximate Euclidean distance from (x, z) to the outer ring road centerline.
@@ -392,8 +576,12 @@ export function getRawTerrainHeight(x: number, z: number): number {
   const eyeDz = Math.max(0, Math.abs(z - LONDON_EYE_CENTER.z) - (LONDON_EYE_CENTER.halfDepth + 2.4));
   const eyeDist = Math.hypot(eyeDx, eyeDz);
   const eyeFlat = 1 - THREE.MathUtils.smoothstep(eyeDist, 0.5, 6.5);
-  const balloonDx = Math.max(0, Math.abs(x - BALLOON_FIELD_CENTER.x) - (BALLOON_FIELD_CENTER.halfWidth + 2.4));
-  const balloonDz = Math.max(0, Math.abs(z - BALLOON_FIELD_CENTER.z) - (BALLOON_FIELD_CENTER.halfDepth + 2.4));
+  const bRelX = x - BALLOON_FIELD_CENTER.x;
+  const bRelZ = z - BALLOON_FIELD_CENTER.z;
+  const bLocalX = bRelX * BALLOON_FIELD_COS - bRelZ * BALLOON_FIELD_SIN;
+  const bLocalZ = bRelX * BALLOON_FIELD_SIN + bRelZ * BALLOON_FIELD_COS;
+  const balloonDx = Math.max(0, Math.abs(bLocalX) - (BALLOON_FIELD_CENTER.halfWidth + 2.4));
+  const balloonDz = Math.max(0, Math.abs(bLocalZ) - (BALLOON_FIELD_CENTER.halfDepth + 2.4));
   const balloonDist = Math.hypot(balloonDx, balloonDz);
   const balloonFlat = 1 - THREE.MathUtils.smoothstep(balloonDist, 0.5, 6.5);
   // Level the ground under the oversized Boxing Ring & West Championship Terrace so grass never pokes through
@@ -402,11 +590,33 @@ export function getRawTerrainHeight(x: number, z: number): number {
   const arenaDist = Math.hypot(arenaDx, arenaDz);
   const arenaFlat = 1 - THREE.MathUtils.smoothstep(arenaDist, 0.5, 6.0);
 
+  // Level the ground under the two Finnish Aurora Glass Igloos (original Big Lake site)
+  const auroraDx = Math.max(0, Math.abs(x - AURORA_IGLOOS_CENTER.x) - (AURORA_IGLOOS_CENTER.halfWidth + 1.5));
+  const auroraDz = Math.max(0, Math.abs(z - AURORA_IGLOOS_CENTER.z) - (AURORA_IGLOOS_CENTER.halfDepth + 1.5));
+  const auroraDist = Math.hypot(auroraDx, auroraDz);
+  const auroraFlat = 1 - THREE.MathUtils.smoothstep(auroraDist, 0.5, 6.0);
+
   // Smoothly level the river corridor & big lake shoreline so water sits flush with meadow banks
   const riverSigned = getRiverSignedDistance(x, z);
   const lakeSigned = getBigLakeSignedDistance(x, z);
   const waterSigned = Math.min(riverSigned, lakeSigned);
   const waterFlat = waterSigned < 9.0 ? 1 - THREE.MathUtils.smoothstep(waterSigned, 1.8, 8.5) : 0;
+
+  // Smoothly level the scenic SE footpath linking Big Lake Pier, Aurora Igloos, Balloon Field & Ring Road
+  const scenicEastPathDist = getScenicEastPathDistance(x, z);
+  const scenicEastPathFlat =
+    scenicEastPathDist < 7.5 ? 1 - THREE.MathUtils.smoothstep(scenicEastPathDist, 1.8, 6.8) : 0;
+
+  // Smoothly level Giant B's backyard small parking lot and its connecting driveway to the Ring Road
+  const gbLocal = worldToGiantBParkingLocalXZ(x, z);
+  const gbDx = Math.max(0, Math.abs(gbLocal.lx) - (GIANT_B_PARKING_LOT.halfWidth + 1.2));
+  const gbDz = Math.max(0, Math.abs(gbLocal.lz) - (GIANT_B_PARKING_LOT.halfDepth + 1.2));
+  const gbParkFlat = 1 - THREE.MathUtils.smoothstep(Math.hypot(gbDx, gbDz), 0.5, 5.5);
+  const gbDriveDist = getGiantBDrivewayDistance(x, z);
+  const gbDriveFlat =
+    gbDriveDist < 7.5
+      ? 1 - THREE.MathUtils.smoothstep(gbDriveDist, GIANT_B_DRIVEWAY.width * 0.65, GIANT_B_DRIVEWAY.width * 0.65 + 4.8)
+      : 0;
 
   const flatBlend = Math.max(
     roadFlat,
@@ -416,7 +626,11 @@ export function getRawTerrainHeight(x: number, z: number): number {
     eyeFlat,
     balloonFlat,
     arenaFlat,
-    waterFlat
+    auroraFlat,
+    waterFlat,
+    scenicEastPathFlat,
+    gbParkFlat,
+    gbDriveFlat
   );
   h *= 1 - flatBlend;
 
@@ -437,9 +651,24 @@ export function getRawTerrainHeight(x: number, z: number): number {
  * carves basins for the village pond, river, and big lake, and elevates smoothly over the Ring Road river bridge.
  */
 export function getTerrainHeight(x: number, z: number): number {
+  const dockMinZ = Math.min(LAKE_DOCK.bankZ, LAKE_DOCK.tipZ);
+  const dockMaxZ = Math.max(LAKE_DOCK.bankZ, LAKE_DOCK.tipZ);
+  if (Math.abs(x - LAKE_DOCK.x) <= 1.05 && z >= dockMinZ && z <= dockMaxZ) {
+    return LAKE_DOCK.y;
+  }
   const rawY = getRawTerrainHeight(x, z);
   const bridgeY = getRiverBridgeHeight(x, z);
-  return bridgeY > rawY ? bridgeY : rawY;
+  let h = bridgeY > rawY ? bridgeY : rawY;
+  // Walkable raised wooden floor inside the two Finnish Aurora Glass Igloos
+  for (let i = 0; i < AURORA_IGLOO_SPOTS.length; i++) {
+    const spot = AURORA_IGLOO_SPOTS[i];
+    const dx = x - spot.x;
+    const dz = z - spot.z;
+    if (dx * dx + dz * dz <= spot.floorRadius * spot.floorRadius) {
+      if (spot.floorY > h) h = spot.floorY;
+    }
+  }
+  return h;
 }
 
 /**
@@ -457,6 +686,123 @@ interface PathSegment {
   bx: number;
   bz: number;
   width: number;
+}
+
+/**
+ * Scenic SE footpath splines connecting:
+ * 1) Big Lake Pier (south bank) -> Aurora Igloos West exit -> Hot Air Balloon Field exit
+ * 2) Short connector spur into the Aurora Igloos West boardwalk exit
+ * 3) Hot Air Balloon Field exit -> Ring Road between London Eye Ferris Wheel and Giant B's Cabin
+ */
+export const SCENIC_EAST_PATH_BRANCHES: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = [
+  [
+    [LAKE_DOCK.x, LAKE_DOCK.bankZ - 0.1],
+    [74.8, 25.2],
+    [71.0, 30.8],
+    [70.0, 36.8],
+    [66.8, 43.4],
+    [61.2, 49.8],
+    [55.2, 55.2],
+  ],
+  [
+    [70.0, 36.8],
+    [72.8, 36.8],
+  ],
+  [
+    [55.2, 55.2],
+    [47.5, 50.8],
+    [39.6, 46.2],
+    [32.4, 41.8],
+    [25.6, 37.5],
+  ],
+];
+
+interface ScenicPathSegFast {
+  ax: number;
+  az: number;
+  vx: number;
+  vz: number;
+  invLenSq: number;
+}
+
+const SCENIC_EAST_PATH_SEGS: readonly ScenicPathSegFast[] = (() => {
+  const segs: ScenicPathSegFast[] = [];
+  for (const branch of SCENIC_EAST_PATH_BRANCHES) {
+    const pts: Array<[number, number]> = [];
+    if (branch.length === 2) {
+      pts.push([branch[0][0], branch[0][1]], [branch[1][0], branch[1][1]]);
+    } else {
+      const curve = new THREE.CatmullRomCurve3(
+        branch.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+        false,
+        'centripetal',
+        0.5
+      );
+      const steps = Math.max(12, branch.length * 5);
+      const p = new THREE.Vector3();
+      for (let i = 0; i <= steps; i++) {
+        curve.getPoint(i / steps, p);
+        pts.push([p.x, p.z]);
+      }
+    }
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = pts[i];
+      const [bx, bz] = pts[i + 1];
+      const vx = bx - ax;
+      const vz = bz - az;
+      const lenSq = vx * vx + vz * vz;
+      segs.push({ ax, az, vx, vz, invLenSq: lenSq > 0 ? 1 / lenSq : 0 });
+    }
+  }
+  return segs;
+})();
+
+const SCENIC_EAST_PATH_BOUNDS = (() => {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const s of SCENIC_EAST_PATH_SEGS) {
+    const bx = s.ax + s.vx;
+    const bz = s.az + s.vz;
+    if (s.ax < minX) minX = s.ax;
+    if (bx < minX) minX = bx;
+    if (s.ax > maxX) maxX = s.ax;
+    if (bx > maxX) maxX = bx;
+    if (s.az < minZ) minZ = s.az;
+    if (bz < minZ) minZ = bz;
+    if (s.az > maxZ) maxZ = s.az;
+    if (bz > maxZ) maxZ = bz;
+  }
+  return { minX: minX - 10, maxX: maxX + 10, minZ: minZ - 10, maxZ: maxZ + 10 };
+})();
+
+/**
+ * Euclidean distance from (x, z) to the scenic SE footpath centerline.
+ */
+export function getScenicEastPathDistance(x: number, z: number): number {
+  if (
+    x < SCENIC_EAST_PATH_BOUNDS.minX ||
+    x > SCENIC_EAST_PATH_BOUNDS.maxX ||
+    z < SCENIC_EAST_PATH_BOUNDS.minZ ||
+    z > SCENIC_EAST_PATH_BOUNDS.maxZ
+  ) {
+    return 16;
+  }
+  let bestSq = Infinity;
+  for (let i = 0; i < SCENIC_EAST_PATH_SEGS.length; i++) {
+    const s = SCENIC_EAST_PATH_SEGS[i];
+    const wx = x - s.ax;
+    const wz = z - s.az;
+    let t = (wx * s.vx + wz * s.vz) * s.invLenSq;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+    const dx = wx - t * s.vx;
+    const dz = wz - t * s.vz;
+    const dSq = dx * dx + dz * dz;
+    if (dSq < bestSq) bestSq = dSq;
+  }
+  return Math.sqrt(bestSq);
 }
 
 const VILLAGE_PATHS: PathSegment[] = [
@@ -502,6 +848,10 @@ export function getPathFactor(x: number, z: number): number {
     const segFactor = 1 - THREE.MathUtils.smoothstep(d, seg.width * 0.55, seg.width * 1.15);
     if (segFactor > factor) factor = segFactor;
   }
+
+  const scenicDist = getScenicEastPathDistance(wx, wz);
+  const scenicFactor = 1 - THREE.MathUtils.smoothstep(scenicDist, 1.15, 2.35);
+  if (scenicFactor > factor) factor = scenicFactor;
 
   return factor;
 }

@@ -877,7 +877,7 @@ export class FounderIndoorManager {
         cand.isNpcDriving ||
         cand.isNpcBiking ||
         cand.isOnBus ||
-        cand.isOnFerrisWheel ||
+        cand.isOnOutdoorRide ||
         cand.indoorRoom !== null
       ) {
         continue;
@@ -957,7 +957,7 @@ export class FounderIndoorManager {
     for (const id of pool) {
       const candidate = this.rabbits.find((r) => r.doll.config.id === id);
       if (!candidate || busySet.has(candidate)) continue;
-      if (candidate.isNpcDriving || candidate.isNpcBiking || candidate.isOnBus || candidate.isOnFerrisWheel) {
+      if (candidate.isNpcDriving || candidate.isNpcBiking || candidate.isOnBus || candidate.isOnOutdoorRide) {
         continue;
       }
       chosen = candidate;

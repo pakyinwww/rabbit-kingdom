@@ -132,6 +132,9 @@ export interface RabbitAnimationInput {
   knockedDown?: boolean;
   sliding?: boolean;
   sitting?: boolean;
+  rowingPull?: number;
+  /** 0..1 turbo "motor-hands" (摩打手) rowing boost intensity. */
+  rowingBoost?: number;
   thorStrike?: boolean;
   /** True when 大B is actively tightening/hammering a broken lamppost with a wrench. */
   repairing?: boolean;
@@ -4821,6 +4824,8 @@ export class RabbitDoll {
       knockedDown = false,
       sliding = false,
       sitting = false,
+      rowingPull,
+      rowingBoost = 0,
       thorStrike = false,
       repairing = false,
       fishing = false,
@@ -5266,7 +5271,20 @@ export class RabbitDoll {
       // Cozy seated pose (swings / sofa / dining table / floor typing): legs bent forward!
       leftLegTarget = typing ? -1.55 : -1.46;
       rightLegTarget = typing ? -1.55 : -1.46;
-      if (eating) {
+      if (rowingPull !== undefined) {
+        const rb = THREE.MathUtils.clamp(rowingBoost, 0, 1);
+        const turboFlare = rb > 0.02 ? Math.cos(elapsed * 32) * 0.16 * rb : 0;
+        leftArmX = -1.15 + rowingPull * (0.47 + rb * 0.62);
+        rightArmX = -1.15 + rowingPull * (0.47 + rb * 0.62);
+        leftArmZ = 0.32 + rb * 0.24 + turboFlare;
+        rightArmZ = -0.32 - rb * 0.24 - turboFlare;
+        bodyPitch = rowingPull * (0.14 + rb * 0.16) + rb * 0.12;
+        headPitch = -bodyPitch * 0.55 - rb * 0.08;
+        if (rb > 0.02) {
+          headRoll = Math.sin(elapsed * 28) * 0.11 * rb;
+          bodyRoll = Math.cos(elapsed * 28) * 0.07 * rb;
+        }
+      } else if (eating) {
         // Happily scooping food from the bowl & munching at the kitchen dining table!
         const eatCycle = (elapsed * 0.95 + this.idleOffset * 0.23) % 1;
         const lift =
@@ -5700,12 +5718,14 @@ export class RabbitDoll {
     this.leftLegPivot.rotation.z = THREE.MathUtils.lerp(this.leftLegPivot.rotation.z, leftLegZ, legAlignLerp);
     this.rightLegPivot.rotation.z = THREE.MathUtils.lerp(this.rightLegPivot.rotation.z, rightLegZ, legAlignLerp);
 
-    const armLerp = 1 - Math.exp(-(18 + sprintBoost * 14) * dt);
+    const rowingBoostClamped = rowingPull !== undefined ? THREE.MathUtils.clamp(rowingBoost, 0, 1) : 0;
+    const armLerp = 1 - Math.exp(-(18 + sprintBoost * 14 + rowingBoostClamped * 46) * dt);
     this.leftArmPivot.rotation.x = THREE.MathUtils.lerp(this.leftArmPivot.rotation.x, leftArmX, armLerp);
     this.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rightArmPivot.rotation.x, rightArmX, armLerp);
 
-    this.leftArmPivot.rotation.z = THREE.MathUtils.lerp(this.leftArmPivot.rotation.z, leftArmZ, 1 - Math.exp(-14 * dt));
-    this.rightArmPivot.rotation.z = THREE.MathUtils.lerp(this.rightArmPivot.rotation.z, rightArmZ, 1 - Math.exp(-14 * dt));
+    const armZLerp = 1 - Math.exp(-(14 + rowingBoostClamped * 34) * dt);
+    this.leftArmPivot.rotation.z = THREE.MathUtils.lerp(this.leftArmPivot.rotation.z, leftArmZ, armZLerp);
+    this.rightArmPivot.rotation.z = THREE.MathUtils.lerp(this.rightArmPivot.rotation.z, rightArmZ, armZLerp);
 
     // Body bob & forward lean (bigger joyful bounding strides when sprinting!)
     const dizzyClamped = THREE.MathUtils.clamp(dizzy, 0, 1);
