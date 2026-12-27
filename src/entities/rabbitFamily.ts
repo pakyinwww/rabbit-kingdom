@@ -6,9 +6,11 @@ import {
   type RabbitInteractionMode,
 } from './RabbitDoll';
 import { DialogueCloud } from './DialogueCloud';
+import { BOUTIQUE_OUTFIT_IDS, getItemName } from '../data/items';
 import { getLocale, t, type BbqFoodId } from '../i18n/translations';
 import { getTerrainHeight, POND_CENTER } from '../world/terrain';
 import { getLondonEyeFloorHeight } from '../world/LondonEyeWheel';
+import { getBalloonFieldFloorHeight } from '../world/HotAirBalloonField';
 import {
   getRabbitHomeOwnerProfile,
   RABBIT_HOME_SPEC_BY_ID,
@@ -459,6 +461,14 @@ export interface RabbitActor {
   clothingStallLineTimer: number;
   clothingStallCooldown: number;
   clothingStallServingPlayer: boolean;
+  clothingTryOnOutfitId: string | null;
+  clothingTryOnSwapTimer: number;
+  clothingTryOnCount: number;
+  clothingShoppingBagTimer: number;
+  clothingStallRole: 'none' | 'tryOn' | 'advisor';
+  clothingAdvisorLineTimer: number;
+  clothingTryOnBuddy: RabbitActor | null;
+  clothingLastAdvisedOutfitId: string | null;
   seesawBounceY: number;
   seesawBounceVy: number;
   slidePhase: 'none' | 'climbing' | 'sliding';
@@ -493,6 +503,7 @@ export interface RabbitActor {
   isNpcBiking: boolean;
   isOnBus: boolean;
   isOnFerrisWheel: boolean;
+  isOnHotAirBalloon: boolean;
   isRepairingLamp: boolean;
   isReplacingBbqFood: boolean;
   isInStallEvent: boolean;
@@ -654,6 +665,14 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       clothingStallLineTimer: staysAtClothingStall ? 2.8 : 0,
       clothingStallCooldown: 6 + idx * 1.6,
       clothingStallServingPlayer: false,
+      clothingTryOnOutfitId: null,
+      clothingTryOnSwapTimer: 0,
+      clothingTryOnCount: 0,
+      clothingShoppingBagTimer: 0,
+      clothingStallRole: 'none',
+      clothingAdvisorLineTimer: 0,
+      clothingTryOnBuddy: null,
+      clothingLastAdvisedOutfitId: null,
       seesawBounceY: 0,
       seesawBounceVy: 0,
       slidePhase: 'none',
@@ -690,6 +709,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isNpcBiking: false,
       isOnBus: false,
       isOnFerrisWheel: false,
+      isOnHotAirBalloon: false,
       isRepairingLamp: false,
       isReplacingBbqFood: false,
       isInStallEvent: false,
@@ -1056,6 +1076,16 @@ export function cancelNpcMulledWine(actor: RabbitActor): void {
 }
 
 export function cancelNpcClothingStall(actor: RabbitActor): void {
+  if (actor.clothingTryOnOutfitId !== null) {
+    actor.clothingTryOnOutfitId = null;
+    actor.doll.setTryOnOutfit(null);
+  }
+  actor.clothingTryOnSwapTimer = 0;
+  actor.clothingTryOnCount = 0;
+  actor.clothingStallRole = 'none';
+  actor.clothingAdvisorLineTimer = 0;
+  actor.clothingTryOnBuddy = null;
+  actor.clothingLastAdvisedOutfitId = null;
   if (actor.clothingStallState !== 'none') {
     actor.clothingStallState = 'none';
     actor.clothingStallSpotIndex = -1;
@@ -1238,7 +1268,7 @@ export function resolveRabbitCollisions(
       a.isNpcDriving ||
       a.isNpcBiking ||
       a.isOnBus ||
-      a.isOnFerrisWheel ||
+      a.isOnFerrisWheel || a.isOnHotAirBalloon ||
       a.vehicleTransition?.phase === 'boarding' ||
       a.vehicleTransition?.phase === 'dismounting' ||
       (i === activeIndex && playerInVehicle);
@@ -1262,7 +1292,7 @@ export function resolveRabbitCollisions(
         b.isNpcDriving ||
         b.isNpcBiking ||
         b.isOnBus ||
-        b.isOnFerrisWheel ||
+        b.isOnFerrisWheel || b.isOnHotAirBalloon ||
         b.vehicleTransition?.phase === 'boarding' ||
         b.vehicleTransition?.phase === 'dismounting' ||
         (j === activeIndex && playerInVehicle);
@@ -1370,6 +1400,10 @@ export function updateRabbitInteractions(
     if (activeActor.clothingStallState !== 'none') {
       cancelNpcClothingStall(activeActor);
     }
+    if (activeActor.clothingShoppingBagTimer > 0) {
+      activeActor.clothingShoppingBagTimer = 0;
+      activeActor.doll.setShoppingBagVisible(false);
+    }
     if (activeActor.plazaBenchState !== 'none') {
       cancelNpcPlazaBench(activeActor);
     }
@@ -1411,6 +1445,23 @@ export function updateRabbitInteractions(
     }
     if (r.clothingStallCooldown > 0) {
       r.clothingStallCooldown = Math.max(0, r.clothingStallCooldown - dt);
+    }
+    if (r.clothingShoppingBagTimer > 0) {
+      r.clothingShoppingBagTimer = Math.max(0, r.clothingShoppingBagTimer - dt);
+      if (
+        r.clothingShoppingBagTimer <= 0 ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
+        r.isInStallEvent ||
+        r.isInCatwalkEvent ||
+        r.inRingMatch ||
+        r.knockedDownTimer > 0
+      ) {
+        r.clothingShoppingBagTimer = 0;
+        r.doll.setShoppingBagVisible(false);
+      }
     }
     if (r.plazaBenchCooldown > 0) {
       r.plazaBenchCooldown = Math.max(0, r.plazaBenchCooldown - dt);
@@ -1465,7 +1516,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -1493,7 +1544,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -1532,7 +1583,7 @@ export function updateRabbitInteractions(
       r.isNpcDriving ||
       r.isNpcBiking ||
       r.isOnBus ||
-      r.isOnFerrisWheel ||
+      r.isOnFerrisWheel || r.isOnHotAirBalloon ||
       r.isRepairingLamp ||
       r.isReplacingBbqFood ||
       r.isInStallEvent ||
@@ -1754,13 +1805,13 @@ export function updateRabbitInteractions(
           !a.isNpcDriving &&
           !a.isNpcBiking &&
           !a.isOnBus &&
-          !a.isOnFerrisWheel &&
+          !a.isOnFerrisWheel && !a.isOnHotAirBalloon &&
           !a.vehicleTransition &&
           !a.clothingStallServingPlayer &&
           !b.isNpcDriving &&
           !b.isNpcBiking &&
           !b.isOnBus &&
-          !b.isOnFerrisWheel &&
+          !b.isOnFerrisWheel && !b.isOnHotAirBalloon &&
           !b.vehicleTransition &&
           !b.clothingStallServingPlayer
         ) {
@@ -1831,7 +1882,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -1908,7 +1959,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -1982,7 +2033,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -2051,7 +2102,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -2122,7 +2173,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -2181,7 +2232,7 @@ export function updateRabbitInteractions(
     !noelActor.isNpcDriving &&
     !noelActor.isNpcBiking &&
     !noelActor.isOnBus &&
-    !noelActor.isOnFerrisWheel &&
+    !noelActor.isOnFerrisWheel && !noelActor.isOnHotAirBalloon &&
     noelActor.knockedDownTimer <= 0
   ) {
     noelActor.noelPourTimer = Math.max(1.35, waitingMulledWineNpc.mulledWineTimer);
@@ -2214,7 +2265,7 @@ export function updateRabbitInteractions(
       !chloeActor.isNpcDriving &&
       !chloeActor.isNpcBiking &&
       !chloeActor.isOnBus &&
-      !chloeActor.isOnFerrisWheel &&
+      !chloeActor.isOnFerrisWheel && !chloeActor.isOnHotAirBalloon &&
       !chloeActor.isInStallEvent &&
       !chloeActor.isInCatwalkEvent &&
       !chloeActor.isInFounderPatrolEvent &&
@@ -2249,7 +2300,7 @@ export function updateRabbitInteractions(
             r.isNpcDriving ||
             r.isNpcBiking ||
             r.isOnBus ||
-            r.isOnFerrisWheel ||
+            r.isOnFerrisWheel || r.isOnHotAirBalloon ||
             r.isRepairingLamp ||
             r.isReplacingBbqFood ||
             r.isInStallEvent ||
@@ -2287,23 +2338,29 @@ export function updateRabbitInteractions(
       }
     }
 
-    // While a fashionista bunny is actively selling clothes, let up to 2 idle bunnies browse the stall!
+    // While a fashionista bunny is actively selling clothes, let up to 4 idle bunnies gather at the stall
+    // (1 trying on new outfits + 2-3 friends standing beside them giving fashion opinions!).
     if (
       activeClothingSeller &&
       activeClothingSeller.clothingStallState === 'selling' &&
       clothingStallBrowseSpots &&
       clothingStallBrowseSpots.length > 0 &&
-      activeClothingBrowserCount < 2
+      activeClothingBrowserCount < 4
     ) {
       const usedBrowseSpots = new Set<number>();
+      let activeTryOnBunny: RabbitActor | null = null;
       for (const r of rabbits) {
         if (
           (r.clothingStallState === 'walkingToBrowse' || r.clothingStallState === 'browsing') &&
           r.clothingStallSpotIndex >= 0
         ) {
           usedBrowseSpots.add(r.clothingStallSpotIndex);
+          if (r.clothingStallRole === 'tryOn' && !activeTryOnBunny) {
+            activeTryOnBunny = r;
+          }
         }
       }
+      const maxGatherCount = Math.min(clothingStallBrowseSpots.length, 4);
       const startIdx = Math.floor(Math.random() * rabbits.length);
       for (let k = 0; k < rabbits.length; k++) {
         const i = (startIdx + k) % rabbits.length;
@@ -2319,7 +2376,7 @@ export function updateRabbitInteractions(
           r.isNpcDriving ||
           r.isNpcBiking ||
           r.isOnBus ||
-          r.isOnFerrisWheel ||
+          r.isOnFerrisWheel || r.isOnHotAirBalloon ||
           r.isRepairingLamp ||
           r.isReplacingBbqFood ||
           r.isInStallEvent ||
@@ -2355,8 +2412,38 @@ export function updateRabbitInteractions(
         r.clothingStallSpotTarget.copy(clothingStallBrowseSpots[openIdx]);
         r.clothingStallState = 'walkingToBrowse';
         r.clothingStallTimer = 0;
+        if (!activeTryOnBunny) {
+          r.clothingStallRole = 'tryOn';
+          r.clothingTryOnBuddy = null;
+          activeTryOnBunny = r;
+        } else {
+          r.clothingStallRole = 'advisor';
+          r.clothingTryOnBuddy = activeTryOnBunny;
+          r.clothingLastAdvisedOutfitId = null;
+        }
         activeClothingBrowserCount++;
-        if (activeClothingBrowserCount >= 2) break;
+        if (activeClothingBrowserCount >= maxGatherCount) break;
+      }
+
+      // Keep every advisor linked to the current try-on bunny & stagger their opinions
+      if (activeTryOnBunny) {
+        let advisorIdx = 0;
+        for (const r of rabbits) {
+          if (
+            (r.clothingStallState === 'walkingToBrowse' || r.clothingStallState === 'browsing') &&
+            r.clothingStallRole === 'advisor'
+          ) {
+            r.clothingTryOnBuddy = activeTryOnBunny;
+            if (
+              activeTryOnBunny.clothingTryOnOutfitId &&
+              r.clothingLastAdvisedOutfitId !== activeTryOnBunny.clothingTryOnOutfitId &&
+              r.clothingAdvisorLineTimer <= 0
+            ) {
+              r.clothingAdvisorLineTimer = 1.1 + advisorIdx * 1.75 + Math.random() * 0.45;
+            }
+            advisorIdx++;
+          }
+        }
       }
     } else if (!activeClothingSeller && activeClothingBrowserCount > 0) {
       for (const r of rabbits) {
@@ -2386,7 +2473,7 @@ export function updateRabbitInteractions(
         r.isNpcDriving ||
         r.isNpcBiking ||
         r.isOnBus ||
-        r.isOnFerrisWheel ||
+        r.isOnFerrisWheel || r.isOnHotAirBalloon ||
         r.isRepairingLamp ||
         r.isReplacingBbqFood ||
         r.isInStallEvent ||
@@ -2434,7 +2521,7 @@ export function updateRabbitInteractions(
           r.isNpcDriving ||
           r.isNpcBiking ||
           r.isOnBus ||
-          r.isOnFerrisWheel ||
+          r.isOnFerrisWheel || r.isOnHotAirBalloon ||
           r.isRepairingLamp ||
           r.isReplacingBbqFood ||
           r.isInStallEvent ||
@@ -2542,7 +2629,7 @@ export function updateRabbitInteractions(
       !a.isNpcDriving &&
       !a.isNpcBiking &&
       !a.isOnBus &&
-      !a.isOnFerrisWheel &&
+      !a.isOnFerrisWheel && !a.isOnHotAirBalloon &&
       !a.vehicleTransition &&
       !a.inRingMatch &&
       a.ringState === 'none' &&
@@ -2566,7 +2653,7 @@ export function updateRabbitInteractions(
           other.isNpcDriving ||
           other.isNpcBiking ||
           other.isOnBus ||
-          other.isOnFerrisWheel ||
+          other.isOnFerrisWheel || other.isOnHotAirBalloon ||
           other.inRingMatch
         )
           continue;
@@ -2603,7 +2690,7 @@ export function updateRabbitInteractions(
       a.isNpcDriving ||
       a.isNpcBiking ||
       a.isOnBus ||
-      a.isOnFerrisWheel ||
+      a.isOnFerrisWheel || a.isOnHotAirBalloon ||
       a.isRepairingLamp ||
       a.isReplacingBbqFood ||
       a.isInStallEvent ||
@@ -2640,7 +2727,7 @@ export function updateRabbitInteractions(
         b.isNpcDriving ||
         b.isNpcBiking ||
         b.isOnBus ||
-        b.isOnFerrisWheel ||
+        b.isOnFerrisWheel || b.isOnHotAirBalloon ||
         b.isRepairingLamp ||
         b.isReplacingBbqFood ||
         b.isInStallEvent ||
@@ -4157,12 +4244,18 @@ export function updateAutonomousRabbit(
     const dist = Math.hypot(dx, dz);
     if (dist < 0.6) {
       actor.clothingStallState = 'browsing';
-      actor.clothingStallTimer = 10.0 + Math.random() * 6.0;
-      const browseLines = t().clothingStall.customerBrowseLines;
-      actor.dialogueCloud.showTemporaryLine(
-        browseLines[Math.floor(Math.random() * browseLines.length)],
-        4.2
-      );
+      actor.clothingStallTimer = 13.0 + Math.random() * 6.0;
+      actor.clothingTryOnOutfitId = null;
+      actor.clothingTryOnCount = 0;
+      actor.clothingTryOnSwapTimer = 1.6 + Math.random() * 1.0;
+      actor.clothingAdvisorLineTimer = 1.5 + Math.random() * 2.2;
+      if (actor.clothingStallRole !== 'advisor') {
+        const browseLines = t().clothingStall.customerBrowseLines;
+        actor.dialogueCloud.showTemporaryLine(
+          browseLines[Math.floor(Math.random() * browseLines.length)],
+          3.6
+        );
+      }
     } else {
       const speed = 2.6;
       horizontalSpeed = speed;
@@ -4179,15 +4272,115 @@ export function updateAutonomousRabbit(
   } else if (actor.clothingStallState === 'browsing') {
     pos.x = THREE.MathUtils.lerp(pos.x, actor.clothingStallSpotTarget.x, 1 - Math.exp(-8 * dt));
     pos.z = THREE.MathUtils.lerp(pos.z, actor.clothingStallSpotTarget.z, 1 - Math.exp(-8 * dt));
-    const targetYaw = Math.atan2(CLOTHING_STALL.x - pos.x, CLOTHING_STALL.z - pos.z);
+
+    const buddy =
+      actor.clothingStallRole === 'advisor' &&
+      actor.clothingTryOnBuddy &&
+      actor.clothingTryOnBuddy.clothingStallState === 'browsing'
+        ? actor.clothingTryOnBuddy
+        : null;
+
+    let baseYaw = Math.atan2(CLOTHING_STALL.x - pos.x, CLOTHING_STALL.z - pos.z);
+    if (buddy && buddy.clothingTryOnOutfitId) {
+      // Turn toward the friend who is trying on clothes to inspect & give advice!
+      baseYaw = Math.atan2(
+        buddy.doll.root.position.x - pos.x,
+        buddy.doll.root.position.z - pos.z
+      );
+    }
+    // Gently turn/admire in the mirror while trying on an outfit!
+    const admireSway = actor.clothingTryOnOutfitId
+      ? Math.sin(elapsed * 2.2 + (actor.doll.config.seed ?? 1)) * 0.55
+      : 0;
+    const targetYaw = baseYaw + admireSway;
     const diff = Math.atan2(
       Math.sin(targetYaw - actor.doll.root.rotation.y),
       Math.cos(targetYaw - actor.doll.root.rotation.y)
     );
     actor.doll.root.rotation.y += diff * (1 - Math.exp(-7 * dt));
+
     if (!actor.clothingStallServingPlayer) {
+      if (actor.clothingStallRole === 'advisor') {
+        if (buddy && buddy.clothingTryOnOutfitId) {
+          if (actor.clothingLastAdvisedOutfitId !== buddy.clothingTryOnOutfitId) {
+            actor.clothingAdvisorLineTimer -= dt;
+            if (actor.clothingAdvisorLineTimer <= 0) {
+              const locale = getLocale();
+              const tr = t();
+              const targetName = tr.rabbitNames[buddy.doll.config.id] ?? buddy.doll.config.name;
+              const outfitName = getItemName(buddy.clothingTryOnOutfitId, locale);
+              const lines = tr.clothingStall.advisorOpinionLines;
+              const line = lines[Math.floor(Math.random() * lines.length)]
+                .replace('{target}', targetName)
+                .replace('{name}', outfitName);
+              actor.dialogueCloud.showTemporaryLine(line, 4.2);
+              actor.clothingLastAdvisedOutfitId = buddy.clothingTryOnOutfitId;
+              actor.clothingAdvisorLineTimer = 3.5 + Math.random() * 2.5;
+            }
+          }
+        } else if (actor.clothingTryOnBuddy && actor.clothingTryOnBuddy.clothingStallState === 'none') {
+          // The friend finished shopping; cheer if they bought a bag and wrap up shortly!
+          if (actor.clothingTryOnBuddy.clothingShoppingBagTimer > 0 && actor.clothingStallTimer > 2.4) {
+            const encLines = t().clothingStall.advisorEncourageBuyLines;
+            actor.dialogueCloud.showTemporaryLine(
+              encLines[Math.floor(Math.random() * encLines.length)],
+              3.8
+            );
+            actor.clothingStallTimer = 2.2;
+          }
+          actor.clothingTryOnBuddy = null;
+        }
+      } else {
+        // Try-on bunny tries 1–2 boutique / world outfits while standing in front of the stall!
+        if (actor.clothingTryOnCount < 2 && BOUTIQUE_OUTFIT_IDS.length > 0) {
+          actor.clothingTryOnSwapTimer -= dt;
+          if (actor.clothingTryOnSwapTimer <= 0) {
+            let picked = BOUTIQUE_OUTFIT_IDS[Math.floor(Math.random() * BOUTIQUE_OUTFIT_IDS.length)];
+            if (picked === actor.clothingTryOnOutfitId && BOUTIQUE_OUTFIT_IDS.length > 1) {
+              picked =
+                BOUTIQUE_OUTFIT_IDS[
+                  (BOUTIQUE_OUTFIT_IDS.indexOf(picked) + 1) % BOUTIQUE_OUTFIT_IDS.length
+                ];
+            }
+            actor.clothingTryOnOutfitId = picked;
+            actor.doll.setTryOnOutfit(picked);
+            actor.clothingTryOnCount++;
+            actor.clothingTryOnSwapTimer = 5.5 + Math.random() * 2.2;
+            const tryLines = t().clothingStall.customerTryOnLines;
+            const line = tryLines[Math.floor(Math.random() * tryLines.length)].replace(
+              '{name}',
+              getItemName(picked, getLocale())
+            );
+            actor.dialogueCloud.showTemporaryLine(line, 4.2);
+          }
+        }
+      }
+
       actor.clothingStallTimer -= dt;
       if (actor.clothingStallTimer <= 0) {
+        const triedId = actor.clothingTryOnOutfitId;
+        // Always revert back to their original outfit before walking away!
+        if (triedId) {
+          actor.clothingTryOnOutfitId = null;
+          actor.doll.setTryOnOutfit(null);
+          const outfitName = getItemName(triedId, getLocale());
+          const cs = t().clothingStall;
+          if (Math.random() < 0.65) {
+            const buyLines = cs.customerBuyCarryBagLines;
+            actor.dialogueCloud.showTemporaryLine(
+              buyLines[Math.floor(Math.random() * buyLines.length)].replace('{name}', outfitName),
+              4.6
+            );
+            actor.doll.setShoppingBagVisible(true);
+            actor.clothingShoppingBagTimer = 15.0 + Math.random() * 8.0;
+          } else {
+            const noBuyLines = cs.customerFinishNoBuyLines;
+            actor.dialogueCloud.showTemporaryLine(
+              noBuyLines[Math.floor(Math.random() * noBuyLines.length)].replace('{name}', outfitName),
+              4.0
+            );
+          }
+        }
         cancelNpcClothingStall(actor);
       }
     }
@@ -4357,7 +4550,11 @@ export function updateAutonomousRabbit(
           ? actor.pondSpotTarget.y
           : actor.parkState === 'playing' && actor.parkSpotKind === 'trampoline'
             ? actor.parkSpotTarget.y
-            : Math.max(getTerrainHeight(pos.x, pos.z), getLondonEyeFloorHeight(pos.x, pos.z));
+            : Math.max(
+                getTerrainHeight(pos.x, pos.z),
+                getLondonEyeFloorHeight(pos.x, pos.z),
+                getBalloonFieldFloorHeight(pos.x, pos.z)
+              );
   let justLanded = false;
 
   // Occasionally spin ears like a helicopter and hover-glide for a few seconds!

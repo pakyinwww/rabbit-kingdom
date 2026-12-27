@@ -215,6 +215,11 @@ export interface Translations {
     velvetOpenLines: string[];
     velvetSellLines: string[];
     customerBrowseLines: string[];
+    customerTryOnLines: string[];
+    customerBuyCarryBagLines: string[];
+    customerFinishNoBuyLines: string[];
+    advisorOpinionLines: string[];
+    advisorEncourageBuyLines: string[];
   };
   pond: {
     promptFishStart: string;
@@ -253,6 +258,27 @@ export interface Translations {
     dizzyLines2: string[];
     flingLines: string[];
     npcBoostLines: string[];
+  };
+  balloon: {
+    enterPrompt: string;
+    exitPrompt: string;
+    waitPadPrompt: string;
+    ascendBtn: string;
+    descendBtn: string;
+    recallAllBtn: string;
+    boardAllBtn: string;
+    allAboardBtn: string;
+    heightLabel: string;
+    phaseDocked: string;
+    phaseAscending: string;
+    phaseCruising: string;
+    phaseDescending: string;
+    fieldHint: string;
+    boardLines: string[];
+    launchLines: string[];
+    cruiseLines: string[];
+    exitLines: string[];
+    callLines: string[];
   };
   ferris: {
     enterPrompt: string;
@@ -1025,6 +1051,38 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '呢件又靚、嗰件又想買，好難揀呀～👗💭',
         '老闆！呢件有冇我個碼呀？🛍️✨',
       ],
+      customerTryOnLines: [
+        '試下呢件「{name}」先～嘩，好似幾襯我喎！🪞✨',
+        '換上「{name}」照下鏡～成隻兔仔即刻唔同晒！👗💖',
+        '嘩！「{name}」著上身真係好睇呀！轉個圈睇下先～✨🎀',
+        '借件「{name}」試著下！咦，好有異國風情喎！🌍👗',
+        '試緊「{name}」～大家覺得我著得靚唔靚呀？🪞😆',
+      ],
+      customerBuyCarryBagLines: [
+        '「{name}」超靚我買啦！換返原本件衫，放落手袋拎返去先～🛍️✨',
+        '決定買呢件「{name}」！幫我包起入袋，我用手袋拎走呀！🛍️💖',
+        '好鍾意「{name}」！先換返自己套衫，拎住手袋返屋企慢慢襯～👜🎀',
+        '多謝老闆！「{name}」放入手袋拎走啦，行街舒服啲～🛍️😆',
+      ],
+      customerFinishNoBuyLines: [
+        '試完「{name}」過下癮～換返原本套衫繼續行街先！👗✨',
+        '「{name}」好得意，不過換返自己件衫舒服啲～下次再嚟買！🪞💫',
+        '多謝試身～換返原本件衫，遲啲再過嚟睇下！🎀👋',
+      ],
+      advisorOpinionLines: [
+        '{target}！呢件「{name}」超襯你呀，買得過！👗✨',
+        '嘩～{target} 著起「{name}」即刻型咗十倍喎！😆👍',
+        '我覺得「{name}」隻色好夾你毛色呀，好睇！💖🪞',
+        '嗯…唔錯唔錯！{target} 轉多半個圈睇埋側面先～👀✨',
+        '哇！{target} 著「{name}」好似環遊世界咁有氣勢！🌍🎉',
+        '試埋另一件比較下好唔好？不過「{name}」已經好正！🤔👗',
+        '全場一致通過！「{name}」呢套滿分呀 {target}！👏💖',
+      ],
+      advisorEncourageBuyLines: [
+        '正呀！放落手袋拎返去，下晝行街實好搶眼！🛍️✨',
+        '好決定！買返去慢慢襯，幫你揀啱晒啦～👜😆',
+        '下次一齊著新衫去影大合照呀！📸💖',
+      ],
     },
     pond: {
       promptFishStart: '按 H 釣魚 🎣',
@@ -1123,6 +1181,47 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '嘻嘻！我轉快啲呀！💨',
         '坐穩啦！加速中！！🌀',
         '再快啲再快啲！好好玩呀！✨',
+      ],
+    },
+    balloon: {
+      enterPrompt: '按 E 搭熱氣球 🎈',
+      exitPrompt: '按 E 落熱氣球',
+      waitPadPrompt: '等氣球降落中… 🎈',
+      ascendBtn: '按 R 點火升空 🔥',
+      descendBtn: '按 R 慢慢降落 🪂',
+      recallAllBtn: '召回全部氣球',
+      boardAllBtn: '叫兔仔一齊升空 (G)',
+      allAboardBtn: '氣球已滿座 🎈',
+      heightLabel: '高度',
+      phaseDocked: '停泊起降坪',
+      phaseAscending: '點火升空中 🔥',
+      phaseCruising: '高空漂浮觀光 ✨',
+      phaseDescending: '緩緩降落中',
+      fieldHint: '兔兔熱氣球場 · 4 個彩色熱氣球 🎈',
+      boardLines: [
+        '上咗熱氣球吊籃啦！準備升空！🎈✨',
+        '哇～個藤籃好穩陣，快啲點火啦！🔥',
+        '喺摩天輪隔離搭熱氣球超浪漫呀！🎈',
+      ],
+      launchLines: [
+        '點火！！慢慢升上天空啦！🔥🎈',
+        '起飛囉～成個兔兔王國越變越細！✨',
+        '呼呼～暖笠笠嘅火焰帶我哋飛高高！🔥',
+      ],
+      cruiseLines: [
+        '喺高空望住摩天輪同全村好靚呀！🎈🎡',
+        '微風吹過嚟好舒服，好似喺雲入面漂浮～ ☁️',
+        '呢個高度影相一流！成條村一覽無遺！✨',
+      ],
+      exitLines: [
+        '安全降落啦！搭熱氣球好好玩！🎈',
+        '落返草地啦～頭先高空風景超正！✨',
+        '下次夜晚再上嚟睇點燈熱氣球！🌙🎈',
+      ],
+      callLines: [
+        '等埋我！我都要搭熱氣球升空！🎈💨',
+        '熱氣球嘉年華開始啦！衝呀！✨',
+        '好呀！一齊飛上天睇兔兔王國！🎈',
       ],
     },
     ferris: {
@@ -3393,6 +3492,38 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'I love this one AND that one… how do I even choose?! 👗💭',
         'Excuse me! Do you have this outfit in my size? 🛍️✨',
       ],
+      customerTryOnLines: [
+        'Trying on “{name}”~ Whoa, it actually suits me so well! 🪞✨',
+        'Ooh! Putting on “{name}” gives me a totally fresh vibe! 👗💖',
+        'Look at me in “{name}”! Let me do a quick twirl by the mirror~ ✨🎀',
+        'Testing out “{name}”~ Such an awesome style! 🌍👗',
+        'Trying “{name}” on for size—how do I look, everyone? 🪞😆',
+      ],
+      customerBuyCarryBagLines: [
+        'I’ll take “{name}”! Changing back and carrying it home in my bag~ 🛍️✨',
+        'Sold on “{name}”! Please pack it up—I’ll carry it in a shopping bag! 🛍️💖',
+        'Love “{name}”! Swapping back to my usual outfit and taking it in my tote~ 👜🎀',
+        'Thanks! I’ll carry “{name}” home in this cute bag so I can stroll comfortably~ 🛍️😆',
+      ],
+      customerFinishNoBuyLines: [
+        'Fun trying on “{name}”~ Changing back to my own outfit for now! 👗✨',
+        '“{name}” was super cute, but I’ll change back and maybe buy it next time! 🪞💫',
+        'Thanks for letting me try it on~ Back to my usual look! 🎀👋',
+      ],
+      advisorOpinionLines: [
+        '{target}! “{name}” looks AMAZING on you—you gotta get it! 👗✨',
+        'Whoa~ {target}, you look ten times cooler in “{name}”! 😆👍',
+        'The colors of “{name}” match your fur so well! 💖🪞',
+        'Hmm, super cute! Do a little spin so we can see the back, {target}~ 👀✨',
+        'Ooh! {target} looks ready for a world tour in “{name}”! 🌍🎉',
+        'Try one more to compare—though “{name}” is already a 10/10! 🤔👗',
+        'Unanimous vote from the fashion squad! “{name}” is a winner, {target}! 👏💖',
+      ],
+      advisorEncourageBuyLines: [
+        'Great pick! Carry it home in your bag—you’ll rock it later! 🛍️✨',
+        'Yes! So glad we helped you choose that one~ 👜😆',
+        'Let’s all wear our new outfits for a group photo next time! 📸💖',
+      ],
     },
     pond: {
       promptFishStart: 'Press H to Fish 🎣',
@@ -3491,6 +3622,47 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Hehe! Spinning it faster!! 💨',
         'Hold on tight! Speeding up!! 🌀',
         'Faster, faster! So much fun! ✨',
+      ],
+    },
+    balloon: {
+      enterPrompt: 'Press E — Board Balloon 🎈',
+      exitPrompt: 'Press E — Step Off',
+      waitPadPrompt: 'Waiting for Balloon to Land… 🎈',
+      ascendBtn: 'Press R — Ignite & Ascend 🔥',
+      descendBtn: 'Press R — Gentle Descent 🪂',
+      recallAllBtn: 'Recall All Balloons',
+      boardAllBtn: 'Invite Bunnies Aboard (G)',
+      allAboardBtn: 'Balloons Full 🎈',
+      heightLabel: 'Alt',
+      phaseDocked: 'Docked on Pad',
+      phaseAscending: 'Ascending 🔥',
+      phaseCruising: 'Cruising in the Sky ✨',
+      phaseDescending: 'Descending',
+      fieldHint: 'Bunny Balloon Field · 4 Hot Air Balloons 🎈',
+      boardLines: [
+        'Hopped into the wicker basket! Ready for liftoff! 🎈✨',
+        'So cozy in here—fire up the burner! 🔥',
+        'Hot air balloons right beside the Ferris wheel! 🎈',
+      ],
+      launchLines: [
+        'Burner on!! Floating up into the sky! 🔥🎈',
+        'Liftoff! Rabbit Kingdom looks like a storybook miniature! ✨',
+        'Up, up, and away on warm golden air! 🔥',
+      ],
+      cruiseLines: [
+        'What a dreamy view of the Ferris wheel and village! 🎈🎡',
+        'Drifting gently on the breeze feels magical~ ☁️',
+        'Best panoramic seat in Rabbit Kingdom! ✨',
+      ],
+      exitLines: [
+        'Soft landing! That balloon flight was unforgettable! 🎈',
+        'Back on solid ground—what a view up there! ✨',
+        'Let’s come back at night to see the glowing balloons! 🌙🎈',
+      ],
+      callLines: [
+        'Wait for me! I want a hot air balloon ride too! 🎈💨',
+        'Balloon festival time—here I come! ✨',
+        'Yay! Let’s float above the village together! 🎈',
       ],
     },
     ferris: {

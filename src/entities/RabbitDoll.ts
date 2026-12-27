@@ -388,6 +388,8 @@ export class RabbitDoll {
   private readonly defaultBagAccessories: THREE.Object3D[] = [];
   private builtInScarfMesh: THREE.Object3D | null = null;
   private equippedOutfitId: string | null | undefined = undefined;
+  private tryOnOutfitId: string | null = null;
+  private shoppingBagGroup: THREE.Group | null = null;
   private equippedHeadId: string | null = null;
   private equippedNeckFaceId: string | null = null;
   private equippedBagId: string | null = null;
@@ -1514,7 +1516,9 @@ export class RabbitDoll {
 
     if (outfitId !== this.equippedOutfitId) {
       this.equippedOutfitId = outfitId;
-      this.rebuildOutfitEquipment(outfitId);
+      if (!this.tryOnOutfitId) {
+        this.rebuildOutfitEquipment(outfitId);
+      }
     }
     if (headId !== this.equippedHeadId) {
       this.equippedHeadId = headId;
@@ -1537,6 +1541,76 @@ export class RabbitDoll {
   private rebuildOutfitEquipment(outfitId: string | null): void {
     const spec = outfitId ? getItemDef(outfitId)?.outfitSpec ?? null : null;
     this.buildOutfitFromSpec(spec);
+  }
+
+  /**
+   * Temporarily previews an outfit on the doll (e.g. NPC trying on clothes at the boutique stall)
+   * without changing the rabbit's real saved equipment. Passing null restores the original outfit.
+   */
+  public setTryOnOutfit(outfitId: string | null): void {
+    if (this.tryOnOutfitId === outfitId) return;
+    this.tryOnOutfitId = outfitId;
+    if (outfitId) {
+      this.rebuildOutfitEquipment(outfitId);
+    } else if (this.equippedOutfitId === undefined) {
+      this.buildOutfitFromSpec(this.config);
+    } else {
+      this.rebuildOutfitEquipment(this.equippedOutfitId);
+    }
+  }
+
+  /** Shows or hides a cute boutique shopping bag held in the right paw after buying clothes. */
+  public setShoppingBagVisible(visible: boolean): void {
+    if (!visible) {
+      if (this.shoppingBagGroup) this.shoppingBagGroup.visible = false;
+      return;
+    }
+    if (!this.shoppingBagGroup) {
+      const bag = new THREE.Group();
+      bag.position.set(0.08, -0.56, 0.08);
+      bag.rotation.set(0.1, 0.25, -0.08);
+
+      const bagMat = new THREE.MeshStandardMaterial({
+        color: '#f5b8cc',
+        roughness: 0.62,
+      });
+      const trimMat = new THREE.MeshStandardMaterial({
+        color: '#fff4e6',
+        roughness: 0.55,
+      });
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: '#e8c05a',
+        roughness: 0.35,
+        metalness: 0.4,
+      });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, 0.12), bagMat);
+      body.position.y = -0.14;
+      body.castShadow = true;
+      const topCuff = new THREE.Mesh(new THREE.BoxGeometry(0.248, 0.038, 0.126), trimMat);
+      topCuff.position.y = -0.025;
+      const tissue = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.11, 6), trimMat);
+      tissue.position.set(0, 0.03, 0);
+      tissue.rotation.z = 0.12;
+      const emblem = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), goldMat);
+      emblem.position.set(0, -0.13, 0.064);
+      emblem.scale.set(1.2, 0.8, 0.4);
+
+      for (const hz of [-0.04, 0.04]) {
+        const handle = new THREE.Mesh(
+          new THREE.TorusGeometry(0.068, 0.011, 8, 16, Math.PI),
+          goldMat
+        );
+        handle.position.set(0, -0.01, hz);
+        bag.add(handle);
+      }
+
+      bag.add(body, topCuff, tissue, emblem);
+      this.tagEquippedGroup(bag);
+      this.rightArmPivot.add(bag);
+      this.shoppingBagGroup = bag;
+    }
+    this.shoppingBagGroup.visible = true;
   }
 
   private buildOutfitFromSpec(spec: OutfitSpec | null): void {
