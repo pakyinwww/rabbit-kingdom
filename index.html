@@ -274,101 +274,211 @@
             <h2 class="settings-title" id="settings-title">⚙️ 設定</h2>
             <button type="button" class="settings-close-btn" id="settings-close-btn" aria-label="Close">✕</button>
           </div>
-          <div class="settings-section">
-            <p class="settings-label" id="settings-time-label">天色 / 時間</p>
-            <button type="button" class="time-option-btn time-option-auto active" data-time-mode="auto" id="time-opt-auto">
-              🕒 跟隨電腦時間
-            </button>
-            <div class="time-option-grid">
-              <button type="button" class="time-option-btn" data-time-mode="morning" id="time-opt-morning">🌅 早上</button>
-              <button type="button" class="time-option-btn" data-time-mode="afternoon" id="time-opt-afternoon">☀️ 下午</button>
-              <button type="button" class="time-option-btn" data-time-mode="dusk" id="time-opt-dusk">🌇 黃昏</button>
-              <button type="button" class="time-option-btn" data-time-mode="night" id="time-opt-night">🌙 夜晚</button>
-            </div>
-            <p class="settings-hint" id="settings-time-hint"></p>
-          </div>
-          <div class="settings-section settings-section-divider">
-            <p class="settings-label" id="settings-quality-label">畫質 / 效能</p>
-            <div class="quality-option-grid">
-              <button type="button" class="time-option-btn" data-quality-preset="low" id="quality-opt-low">🔋 省電</button>
-              <button type="button" class="time-option-btn" data-quality-preset="medium" id="quality-opt-medium">⚖️ 中</button>
-              <button type="button" class="time-option-btn" data-quality-preset="high" id="quality-opt-high">✨ 高</button>
-            </div>
-            <p class="settings-hint" id="settings-quality-hint"></p>
-          </div>
-          <div class="settings-section settings-section-divider">
-            <p class="settings-label" id="settings-bgm-label">🎵 背景音樂</p>
+          <div class="settings-tabs" role="tablist" aria-label="Settings sections">
             <button
               type="button"
-              class="time-option-btn action-pad-toggle-btn active"
-              id="bgm-toggle-btn"
-              aria-pressed="true"
-            >🎵 背景音樂：開啟</button>
+              class="settings-tab-btn active"
+              id="settings-tab-display"
+              data-settings-tab="display"
+              role="tab"
+              aria-selected="true"
+              aria-controls="settings-panel-display"
+            >🎨 畫面</button>
             <button
               type="button"
-              class="time-option-btn action-pad-toggle-btn active"
-              id="voice-tts-toggle-btn"
-              aria-pressed="true"
-              style="margin-top: 8px;"
-            >🗣️ 兔仔配音：開啟</button>
+              class="settings-tab-btn"
+              id="settings-tab-audio"
+              data-settings-tab="audio"
+              role="tab"
+              aria-selected="false"
+              aria-controls="settings-panel-audio"
+            >🔊 聲音</button>
             <button
               type="button"
-              class="time-option-btn action-pad-toggle-btn active"
-              id="sfx-toggle-btn"
-              aria-pressed="true"
-              style="margin-top: 8px;"
-            >🔊 遊戲音效：開啟</button>
+              class="settings-tab-btn"
+              id="settings-tab-controls"
+              data-settings-tab="controls"
+              role="tab"
+              aria-selected="false"
+              aria-controls="settings-panel-controls"
+            >🐾 操作</button>
+            <button
+              type="button"
+              class="settings-tab-btn"
+              id="settings-tab-data"
+              data-settings-tab="data"
+              role="tab"
+              aria-selected="false"
+              aria-controls="settings-panel-data"
+            >💾 資料</button>
           </div>
-          <div class="settings-section settings-section-divider">
-            <div class="settings-section-head">
-              <p class="settings-label" id="settings-action-pad-label">🐾 肉球動作按鍵</p>
-              <button type="button" class="settings-reset-btn" id="action-pad-reset-btn">↺ 恢復預設</button>
-            </div>
-            <button
-              type="button"
-              class="time-option-btn action-pad-toggle-btn active"
-              id="action-pad-visible-btn"
-              aria-pressed="true"
-            >🐾 顯示肉球按鍵：開啟</button>
-            <div class="action-pad-slot-list" id="action-pad-slot-list">
-              <label class="action-pad-slot-row" for="action-slot-main">
-                <span class="action-pad-slot-name" id="action-slot-label-main">🐾 掌心主鍵</span>
-                <select class="action-pad-select" id="action-slot-main" data-slot="main"></select>
-              </label>
-              <label class="action-pad-slot-row" for="action-slot-toe1">
-                <span class="action-pad-slot-name" id="action-slot-label-toe1">🐾 左趾鍵</span>
-                <select class="action-pad-select" id="action-slot-toe1" data-slot="toe1"></select>
-              </label>
-              <label class="action-pad-slot-row" for="action-slot-toe2">
-                <span class="action-pad-slot-name" id="action-slot-label-toe2">🐾 中趾鍵</span>
-                <select class="action-pad-select" id="action-slot-toe2" data-slot="toe2"></select>
-              </label>
-              <label class="action-pad-slot-row" for="action-slot-toe3">
-                <span class="action-pad-slot-name" id="action-slot-label-toe3">🐾 右趾鍵</span>
-                <select class="action-pad-select" id="action-slot-toe3" data-slot="toe3"></select>
-              </label>
-            </div>
-            <p class="settings-hint" id="settings-action-pad-hint">揀選已使用嘅動作會自動同該鍵互換</p>
-          </div>
-          <div class="settings-section settings-section-divider">
-            <p class="settings-label" id="settings-reset-all-label">🗑️ 重設資料</p>
-            <button type="button" class="settings-danger-btn" id="settings-reset-all-btn">
-              🗑️ 重設所有資料（清除 Cookie）
-            </button>
-            <div class="settings-reset-confirm hidden" id="settings-reset-confirm">
-              <p class="settings-reset-confirm-text" id="settings-reset-confirm-text">
-                確定要清除所有 Cookie、設定同背包紀錄並重頭開始？
-              </p>
-              <div class="settings-reset-confirm-actions">
-                <button type="button" class="settings-danger-btn settings-danger-confirm-btn" id="settings-reset-confirm-btn">
-                  確定重設
+          <div class="settings-body">
+            <div class="settings-tab-panel" id="settings-panel-display" data-settings-panel="display" role="tabpanel" aria-labelledby="settings-tab-display">
+              <div class="settings-section">
+                <p class="settings-label" id="settings-time-label">天色 / 時間</p>
+                <button type="button" class="time-option-btn time-option-auto active" data-time-mode="auto" id="time-opt-auto">
+                  🕒 跟隨電腦時間
                 </button>
-                <button type="button" class="time-option-btn" id="settings-reset-cancel-btn">
-                  取消
-                </button>
+                <div class="time-option-grid">
+                  <button type="button" class="time-option-btn" data-time-mode="morning" id="time-opt-morning">🌅 早上</button>
+                  <button type="button" class="time-option-btn" data-time-mode="afternoon" id="time-opt-afternoon">☀️ 下午</button>
+                  <button type="button" class="time-option-btn" data-time-mode="dusk" id="time-opt-dusk">🌇 黃昏</button>
+                  <button type="button" class="time-option-btn" data-time-mode="night" id="time-opt-night">🌙 夜晚</button>
+                </div>
+                <p class="settings-hint" id="settings-time-hint"></p>
+              </div>
+              <div class="settings-section settings-section-divider">
+                <p class="settings-label" id="settings-quality-label">畫質 / 效能</p>
+                <div class="quality-option-grid">
+                  <button type="button" class="time-option-btn" data-quality-preset="low" id="quality-opt-low">🔋 省電</button>
+                  <button type="button" class="time-option-btn" data-quality-preset="medium" id="quality-opt-medium">⚖️ 中</button>
+                  <button type="button" class="time-option-btn" data-quality-preset="high" id="quality-opt-high">✨ 高</button>
+                </div>
+                <p class="settings-hint" id="settings-quality-hint"></p>
               </div>
             </div>
-            <p class="settings-hint" id="settings-reset-all-hint">清除所有 Cookie、設定、背包同裝備紀錄並重新載入</p>
+
+            <div class="settings-tab-panel hidden" id="settings-panel-audio" data-settings-panel="audio" role="tabpanel" aria-labelledby="settings-tab-audio">
+              <div class="settings-section">
+                <p class="settings-label" id="settings-bgm-label">🔊 音量與音效</p>
+                <div class="settings-audio-list">
+                  <div class="settings-audio-item" id="bgm-audio-item">
+                    <div class="settings-audio-head">
+                      <button
+                        type="button"
+                        class="time-option-btn settings-audio-toggle active"
+                        id="bgm-toggle-btn"
+                        aria-pressed="true"
+                      >🎵 背景音樂：開啟</button>
+                      <span class="settings-volume-value" id="bgm-volume-value">100%</span>
+                    </div>
+                    <div class="settings-volume-row" id="bgm-volume-row">
+                      <span class="settings-volume-icon" aria-hidden="true">🔈</span>
+                      <input
+                        type="range"
+                        class="settings-volume-slider"
+                        id="bgm-volume-slider"
+                        min="0"
+                        max="100"
+                        step="1"
+                        value="100"
+                        aria-label="背景音樂音量"
+                      />
+                      <span class="settings-volume-icon" aria-hidden="true">🔊</span>
+                    </div>
+                  </div>
+
+                  <div class="settings-audio-item" id="voice-tts-audio-item">
+                    <div class="settings-audio-head">
+                      <button
+                        type="button"
+                        class="time-option-btn settings-audio-toggle active"
+                        id="voice-tts-toggle-btn"
+                        aria-pressed="true"
+                      >🗣️ 兔仔配音：開啟</button>
+                      <span class="settings-volume-value" id="voice-tts-volume-value">100%</span>
+                    </div>
+                    <div class="settings-volume-row" id="voice-tts-volume-row">
+                      <span class="settings-volume-icon" aria-hidden="true">🔈</span>
+                      <input
+                        type="range"
+                        class="settings-volume-slider"
+                        id="voice-tts-volume-slider"
+                        min="0"
+                        max="100"
+                        step="1"
+                        value="100"
+                        aria-label="兔仔配音音量"
+                      />
+                      <span class="settings-volume-icon" aria-hidden="true">🔊</span>
+                    </div>
+                  </div>
+
+                  <div class="settings-audio-item" id="sfx-audio-item">
+                    <div class="settings-audio-head">
+                      <button
+                        type="button"
+                        class="time-option-btn settings-audio-toggle active"
+                        id="sfx-toggle-btn"
+                        aria-pressed="true"
+                      >🔊 遊戲音效：開啟</button>
+                      <span class="settings-volume-value" id="sfx-volume-value">100%</span>
+                    </div>
+                    <div class="settings-volume-row" id="sfx-volume-row">
+                      <span class="settings-volume-icon" aria-hidden="true">🔈</span>
+                      <input
+                        type="range"
+                        class="settings-volume-slider"
+                        id="sfx-volume-slider"
+                        min="0"
+                        max="100"
+                        step="1"
+                        value="100"
+                        aria-label="遊戲音效音量"
+                      />
+                      <span class="settings-volume-icon" aria-hidden="true">🔊</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-tab-panel hidden" id="settings-panel-controls" data-settings-panel="controls" role="tabpanel" aria-labelledby="settings-tab-controls">
+              <div class="settings-section">
+                <div class="settings-section-head">
+                  <p class="settings-label" id="settings-action-pad-label">🐾 肉球動作按鍵</p>
+                  <button type="button" class="settings-reset-btn" id="action-pad-reset-btn">↺ 恢復預設</button>
+                </div>
+                <button
+                  type="button"
+                  class="time-option-btn action-pad-toggle-btn active"
+                  id="action-pad-visible-btn"
+                  aria-pressed="true"
+                >🐾 顯示肉球按鍵：開啟</button>
+                <div class="action-pad-slot-list" id="action-pad-slot-list">
+                  <label class="action-pad-slot-row" for="action-slot-main">
+                    <span class="action-pad-slot-name" id="action-slot-label-main">🐾 掌心主鍵</span>
+                    <select class="action-pad-select" id="action-slot-main" data-slot="main"></select>
+                  </label>
+                  <label class="action-pad-slot-row" for="action-slot-toe1">
+                    <span class="action-pad-slot-name" id="action-slot-label-toe1">🐾 左趾鍵</span>
+                    <select class="action-pad-select" id="action-slot-toe1" data-slot="toe1"></select>
+                  </label>
+                  <label class="action-pad-slot-row" for="action-slot-toe2">
+                    <span class="action-pad-slot-name" id="action-slot-label-toe2">🐾 中趾鍵</span>
+                    <select class="action-pad-select" id="action-slot-toe2" data-slot="toe2"></select>
+                  </label>
+                  <label class="action-pad-slot-row" for="action-slot-toe3">
+                    <span class="action-pad-slot-name" id="action-slot-label-toe3">🐾 右趾鍵</span>
+                    <select class="action-pad-select" id="action-slot-toe3" data-slot="toe3"></select>
+                  </label>
+                </div>
+                <p class="settings-hint" id="settings-action-pad-hint">揀選已使用嘅動作會自動同該鍵互換</p>
+              </div>
+            </div>
+
+            <div class="settings-tab-panel hidden" id="settings-panel-data" data-settings-panel="data" role="tabpanel" aria-labelledby="settings-tab-data">
+              <div class="settings-section">
+                <p class="settings-label" id="settings-reset-all-label">🗑️ 重設資料</p>
+                <button type="button" class="settings-danger-btn" id="settings-reset-all-btn">
+                  🗑️ 重設所有資料（清除 Cookie）
+                </button>
+                <div class="settings-reset-confirm hidden" id="settings-reset-confirm">
+                  <p class="settings-reset-confirm-text" id="settings-reset-confirm-text">
+                    確定要清除所有 Cookie、設定同背包紀錄並重頭開始？
+                  </p>
+                  <div class="settings-reset-confirm-actions">
+                    <button type="button" class="settings-danger-btn settings-danger-confirm-btn" id="settings-reset-confirm-btn">
+                      確定重設
+                    </button>
+                    <button type="button" class="time-option-btn" id="settings-reset-cancel-btn">
+                      取消
+                    </button>
+                  </div>
+                </div>
+                <p class="settings-hint" id="settings-reset-all-hint">清除所有 Cookie、設定、背包同裝備紀錄並重新載入</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>

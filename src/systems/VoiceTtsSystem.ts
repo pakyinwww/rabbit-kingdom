@@ -2,6 +2,7 @@ import type { Locale } from '../i18n/translations';
 import { TTS_MANIFEST } from '../data/ttsManifest';
 
 const VOICE_TTS_ENABLED_STORAGE_KEY = 'rabbit-kingdom:voice-tts-enabled';
+const VOICE_TTS_VOLUME_STORAGE_KEY = 'rabbit-kingdom:voice-tts-volume';
 const VOICE_TTS_VOLUME = 0.92;
 const CLOUD_TTS_MAX_VOLUME = 0.88;
 const CLOUD_TTS_MIN_VOLUME = 0.32;
@@ -18,15 +19,33 @@ function loadInitialVoiceTtsEnabled(): boolean {
   return true;
 }
 
+function loadInitialVoiceTtsVolume(): number {
+  try {
+    const raw = window.localStorage.getItem(VOICE_TTS_VOLUME_STORAGE_KEY);
+    if (raw !== null) {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed)) {
+        return Math.max(0, Math.min(1, parsed));
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 1.0;
+}
+
 export class VoiceTtsSystem {
   private enabled: boolean;
+  private volume: number;
   private currentAudio: HTMLAudioElement | null = null;
+  private currentBaseVolume = VOICE_TTS_VOLUME;
   private currentSpeakerId: string | null = null;
   private currentIsDialogue = false;
   private readonly audioCache = new Map<string, HTMLAudioElement>();
 
   constructor() {
     this.enabled = loadInitialVoiceTtsEnabled();
+    this.volume = loadInitialVoiceTtsVolume();
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -37,6 +56,23 @@ export class VoiceTtsSystem {
 
   public isEnabled(): boolean {
     return this.enabled;
+  }
+
+  public getVolume(): number {
+    return this.volume;
+  }
+
+  public setVolume(next: number): void {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(next) ? next : 1));
+    this.volume = clamped;
+    try {
+      window.localStorage.setItem(VOICE_TTS_VOLUME_STORAGE_KEY, clamped.toFixed(2));
+    } catch {
+      // ignore storage errors
+    }
+    if (this.currentAudio) {
+      this.currentAudio.volume = Math.max(0, Math.min(1, this.currentBaseVolume * this.volume));
+    }
   }
 
   public setEnabled(next: boolean): void {
@@ -95,9 +131,11 @@ export class VoiceTtsSystem {
     } else {
       audio.currentTime = 0;
     }
-    audio.volume = Math.max(0, Math.min(1, volume));
+    const scaledVolume = Math.max(0, Math.min(1, volume * this.volume));
+    audio.volume = scaledVolume;
 
     this.currentAudio = audio;
+    this.currentBaseVolume = volume;
     this.currentSpeakerId = rabbitId;
     this.currentIsDialogue = isDialogue;
 

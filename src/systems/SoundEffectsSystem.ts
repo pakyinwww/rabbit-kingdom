@@ -47,6 +47,7 @@ interface SfxPool {
  */
 export class SoundEffectsSystem {
   private readonly isEnabledFn: () => boolean;
+  private readonly getVolumeFn: () => number;
   private unlocked = false;
   private readonly pools: Record<string, SfxPool> = {};
 
@@ -54,8 +55,9 @@ export class SoundEffectsSystem {
   private showerVolume = 0;
   private showerAttemptingPlay = false;
 
-  constructor(isEnabledFn: () => boolean) {
+  constructor(isEnabledFn: () => boolean, getVolumeFn: () => number = () => 1) {
     this.isEnabledFn = isEnabledFn;
+    this.getVolumeFn = getVolumeFn;
 
     this.registerPool('uiClick', uiClickUrl, 2);
     this.registerPool('uiOpen', uiOpenUrl, 2);
@@ -116,7 +118,7 @@ export class SoundEffectsSystem {
     pitchMax = 1.0
   ): void {
     if (!this.isEnabledFn() || !this.unlocked || document.hidden) return;
-    const clampedVol = Math.max(0, Math.min(1, volume));
+    const clampedVol = Math.max(0, Math.min(1, volume * this.getVolumeFn()));
     if (clampedVol < 0.015) return;
 
     const pool = this.pools[id];
@@ -157,7 +159,7 @@ export class SoundEffectsSystem {
 
   public updateShowerLoop(dt: number, active: boolean): void {
     const enabled = this.isEnabledFn() && this.unlocked && !document.hidden;
-    const targetVol = enabled && active ? 0.32 : 0;
+    const targetVol = enabled && active ? 0.32 * this.getVolumeFn() : 0;
     const smooth = Math.min(1, dt * 5.0);
     this.showerVolume += (targetVol - this.showerVolume) * smooth;
 

@@ -49,6 +49,10 @@ export interface Translations {
   settings: {
     btnLabel: string;
     title: string;
+    tabDisplay: string;
+    tabAudio: string;
+    tabControls: string;
+    tabData: string;
     timeLabel: string;
     auto: string;
     morning: string;
@@ -66,10 +70,13 @@ export interface Translations {
     bgmLabel: string;
     bgmOn: string;
     bgmOff: string;
+    bgmVolumeLabel: string;
     voiceTtsOn: string;
     voiceTtsOff: string;
+    voiceTtsVolumeLabel: string;
     sfxOn: string;
     sfxOff: string;
+    sfxVolumeLabel: string;
     actionPadLabel: string;
     actionPadReset: string;
     actionPadShowOn: string;
@@ -711,6 +718,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     settings: {
       btnLabel: '設定',
       title: '⚙️ 設定',
+      tabDisplay: '🎨 畫面',
+      tabAudio: '🔊 聲音',
+      tabControls: '🐾 操作',
+      tabData: '💾 資料',
       timeLabel: '天色 / 時間',
       auto: '🕒 跟隨電腦時間',
       morning: '🌅 早上',
@@ -725,13 +736,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       qualityHintLow: '關閉即時陰影與動態路燈光源，最省電最流暢',
       qualityHintMedium: '平衡畫質與流暢度，適合手機日常遊玩',
       qualityHintHigh: '高解析度與柔和陰影，適合電腦或高階裝置',
-      bgmLabel: '🎵 背景音樂',
+      bgmLabel: '🔊 音量與音效',
       bgmOn: '🎵 背景音樂：開啟',
       bgmOff: '🔇 背景音樂：關閉',
+      bgmVolumeLabel: '背景音樂音量',
       voiceTtsOn: '🗣️ 兔仔配音：開啟',
       voiceTtsOff: '🔇 兔仔配音：關閉',
+      voiceTtsVolumeLabel: '兔仔配音音量',
       sfxOn: '🔊 遊戲音效：開啟',
       sfxOff: '🔇 遊戲音效：關閉',
+      sfxVolumeLabel: '遊戲音效音量',
       actionPadLabel: '🐾 肉球動作按鍵',
       actionPadReset: '↺ 恢復預設',
       actionPadShowOn: '🐾 顯示肉球按鍵：開啟',
@@ -3060,6 +3074,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
     settings: {
       btnLabel: 'Settings',
       title: '⚙️ Settings',
+      tabDisplay: '🎨 Display',
+      tabAudio: '🔊 Audio',
+      tabControls: '🐾 Controls',
+      tabData: '💾 Data',
       timeLabel: 'Time of Day',
       auto: '🕒 Match System Time',
       morning: '🌅 Morning',
@@ -3074,13 +3092,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       qualityHintLow: 'Shadows & dynamic lamp lights off — smoothest on phones',
       qualityHintMedium: 'Balanced visuals & frame rate for mobile devices',
       qualityHintHigh: 'Sharp resolution & soft shadows for desktop / flagship devices',
-      bgmLabel: '🎵 Background Music',
+      bgmLabel: '🔊 Audio & Volume',
       bgmOn: '🎵 Background Music: ON',
       bgmOff: '🔇 Background Music: OFF',
+      bgmVolumeLabel: 'Background music volume',
       voiceTtsOn: '🗣️ Rabbit Voices: ON',
       voiceTtsOff: '🔇 Rabbit Voices: OFF',
+      voiceTtsVolumeLabel: 'Rabbit voices volume',
       sfxOn: '🔊 Game SFX: ON',
       sfxOff: '🔇 Game SFX: OFF',
+      sfxVolumeLabel: 'Game SFX volume',
       actionPadLabel: '🐾 Paw Action Buttons',
       actionPadReset: '↺ Reset',
       actionPadShowOn: '🐾 Show Paw Pad: ON',

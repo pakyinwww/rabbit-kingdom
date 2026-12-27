@@ -6,6 +6,7 @@ import bikeFreewheelUrl from '../assets/audio/sfx/bike-freewheel.mp3?url';
 import bikeBellUrl from '../assets/audio/sfx/bike-bell.wav?url';
 
 const SFX_ENABLED_STORAGE_KEY = 'rabbit-kingdom:sfx-enabled';
+const SFX_VOLUME_STORAGE_KEY = 'rabbit-kingdom:sfx-volume';
 
 const PROXIMITY_FULL_DIST = 7.0;
 const PROXIMITY_MAX_DIST = 32.0;
@@ -50,6 +51,21 @@ function loadInitialSfxEnabled(): boolean {
   return true;
 }
 
+function loadInitialSfxVolume(): number {
+  try {
+    const raw = window.localStorage.getItem(SFX_VOLUME_STORAGE_KEY);
+    if (raw !== null) {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed)) {
+        return Math.max(0, Math.min(1, parsed));
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 1.0;
+}
+
 function disablePitchPreservation(audio: HTMLAudioElement): void {
   const pitchable = audio as PitchableAudio;
   try {
@@ -63,6 +79,7 @@ function disablePitchPreservation(audio: HTMLAudioElement): void {
 
 export class VehicleAudioSystem {
   private enabled: boolean;
+  private volume: number;
   private unlocked = false;
 
   private readonly carLoop: LoopChannel;
@@ -79,6 +96,7 @@ export class VehicleAudioSystem {
 
   constructor() {
     this.enabled = loadInitialSfxEnabled();
+    this.volume = loadInitialSfxVolume();
 
     this.carLoop = this.createLoop(carEngineUrl);
     this.busLoop = this.createLoop(busEngineUrl);
@@ -127,6 +145,23 @@ export class VehicleAudioSystem {
     return this.enabled;
   }
 
+  public getVolume(): number {
+    return this.volume;
+  }
+
+  public setVolume(next: number): void {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(next) ? next : 1));
+    this.volume = clamped;
+    try {
+      window.localStorage.setItem(SFX_VOLUME_STORAGE_KEY, clamped.toFixed(2));
+    } catch {
+      // ignore storage errors
+    }
+    if (clamped <= 0.001) {
+      this.pauseAllLoops();
+    }
+  }
+
   public setEnabled(next: boolean): void {
     this.enabled = next;
     try {
@@ -170,7 +205,8 @@ export class VehicleAudioSystem {
   }
 
   public update(dt: number, state: VehicleAudioFrameState): void {
-    const muted = !this.enabled || !this.unlocked || document.hidden || state.isIndoors;
+    const muted = !this.enabled || this.volume <= 0.001 || !this.unlocked || document.hidden || state.isIndoors;
+    const volScale = this.volume;
 
     // 1. CozyCar (Toyota Aygo) engine loop
     {
@@ -187,7 +223,7 @@ export class VehicleAudioSystem {
       const hasEngineOn = state.car.active || absSpeed > 0.35;
       const speedNorm = Math.min(1, absSpeed / 19.0);
       const baseVol = hasEngineOn ? 0.11 + speedNorm * 0.22 : 0;
-      const targetVol = baseVol * prox * (state.car.isPlayer ? 1.0 : NPC_LOOP_VOLUME_SCALE);
+      const targetVol = baseVol * prox * (state.car.isPlayer ? 1.0 : NPC_LOOP_VOLUME_SCALE) * volScale;
       const targetRate = 0.86 + speedNorm * 0.84;
       this.stepLoop(this.carLoop, dt, targetVol, targetRate);
     }
@@ -207,7 +243,7 @@ export class VehicleAudioSystem {
       const hasEngineOn = state.bus.active || absSpeed > 0.35;
       const speedNorm = Math.min(1, absSpeed / 15.5);
       const baseVol = hasEngineOn ? 0.13 + speedNorm * 0.24 : 0;
-      const targetVol = baseVol * prox * (state.bus.isPlayer ? 1.0 : NPC_LOOP_VOLUME_SCALE);
+      const targetVol = baseVol * prox * (state.bus.isPlayer ? 1.0 : NPC_LOOP_VOLUME_SCALE) * volScale;
       const targetRate = 0.78 + speedNorm * 0.56;
       this.stepLoop(this.busLoop, dt, targetVol, targetRate);
     }
@@ -226,7 +262,7 @@ export class VehicleAudioSystem {
           );
       const movingNorm = absSpeed > 0.45 ? Math.min(1, (absSpeed - 0.45) / 13.5) : 0;
       const baseVol = movingNorm > 0 ? 0.06 + movingNorm * 0.22 : 0;
-      const targetVol = baseVol * prox * (state.bike.isPlayer ? 1.0 : NPC_LOOP_VOLUME_SCALE);
+      const targetVol = baseVol * prox * (state.bike.isPlayer ? 1.0 : NPC_LOOP_VOLUME_SCALE) * volScale;
       const targetRate = 0.82 + movingNorm * 0.68;
       this.stepLoop(this.bikeLoop, dt, targetVol, targetRate);
     }
@@ -279,7 +315,7 @@ export class VehicleAudioSystem {
 
   private playOneShot(audio: HTMLAudioElement, volume: number): void {
     if (!this.enabled || !this.unlocked || document.hidden) return;
-    const clamped = Math.max(0, Math.min(1, volume));
+    const clamped = Math.max(0, Math.min(1, volume * this.volume));
     if (clamped < 0.015) return;
     try {
       audio.pause();

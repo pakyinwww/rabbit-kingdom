@@ -18,6 +18,7 @@ export type BgmTrackId =
   | 'office';
 
 const BGM_ENABLED_STORAGE_KEY = 'rabbit-kingdom:bgm-enabled';
+const BGM_VOLUME_STORAGE_KEY = 'rabbit-kingdom:bgm-volume';
 const MAX_BGM_VOLUME = 0.45;
 const FADE_IN_DURATION = 1.4;
 const FADE_OUT_DURATION = 0.8;
@@ -49,13 +50,30 @@ function loadInitialBgmEnabled(): boolean {
   return true;
 }
 
+function loadInitialBgmVolume(): number {
+  try {
+    const raw = window.localStorage.getItem(BGM_VOLUME_STORAGE_KEY);
+    if (raw !== null) {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed)) {
+        return Math.max(0, Math.min(1, parsed));
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 1.0;
+}
+
 export class BackgroundMusicSystem {
   private readonly tracks: Record<BgmTrackId, TrackState>;
   private enabled: boolean;
+  private volume: number;
   private desiredTrack: BgmTrackId | null = null;
 
   constructor() {
     this.enabled = loadInitialBgmEnabled();
+    this.volume = loadInitialBgmVolume();
     this.tracks = {
       dayOutdoor: this.createTrack(TRACK_URLS.dayOutdoor, 'auto'),
       nightOutdoor: this.createTrack(TRACK_URLS.nightOutdoor, 'auto'),
@@ -111,6 +129,37 @@ export class BackgroundMusicSystem {
     return this.enabled;
   }
 
+  getVolume(): number {
+    return this.volume;
+  }
+
+  setVolume(next: number): void {
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(next) ? next : 1));
+    this.volume = clamped;
+    try {
+      window.localStorage.setItem(BGM_VOLUME_STORAGE_KEY, clamped.toFixed(2));
+    } catch {
+      // ignore storage errors
+    }
+
+    const targetMax = MAX_BGM_VOLUME * this.volume;
+    if (this.enabled && this.desiredTrack && !document.hidden) {
+      const active = this.tracks[this.desiredTrack];
+      if (!active.audio.paused) {
+        active.volume = targetMax;
+        active.audio.volume = Math.max(0, Math.min(1, targetMax));
+      }
+    }
+    for (const id of Object.keys(this.tracks) as BgmTrackId[]) {
+      if (id === this.desiredTrack) continue;
+      const track = this.tracks[id];
+      if (track.volume > targetMax) {
+        track.volume = targetMax;
+        track.audio.volume = Math.max(0, Math.min(1, targetMax));
+      }
+    }
+  }
+
   setEnabled(next: boolean): void {
     this.enabled = next;
     try {
@@ -159,6 +208,7 @@ export class BackgroundMusicSystem {
     }
 
     const activeId = this.enabled && !document.hidden ? desiredTrack : null;
+    const targetMax = MAX_BGM_VOLUME * this.volume;
 
     for (const id of Object.keys(this.tracks) as BgmTrackId[]) {
       const track = this.tracks[id];
@@ -167,10 +217,14 @@ export class BackgroundMusicSystem {
           this.tryPlay(track);
         }
         if (!track.audio.paused) {
-          track.volume = Math.min(
-            MAX_BGM_VOLUME,
-            track.volume + (MAX_BGM_VOLUME / FADE_IN_DURATION) * dt
-          );
+          if (track.volume < targetMax) {
+            track.volume = Math.min(
+              targetMax,
+              track.volume + (MAX_BGM_VOLUME / FADE_IN_DURATION) * dt
+            );
+          } else if (track.volume > targetMax) {
+            track.volume = targetMax;
+          }
           track.audio.volume = Math.max(0, Math.min(1, track.volume));
         }
       } else if (!track.audio.paused) {

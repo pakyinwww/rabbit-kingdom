@@ -606,12 +606,32 @@ function init(): void {
   );
   const settingsBgmLabelEl = document.getElementById('settings-bgm-label') as HTMLElement;
   const bgmToggleBtn = document.getElementById('bgm-toggle-btn') as HTMLButtonElement;
+  const bgmVolumeSlider = document.getElementById('bgm-volume-slider') as HTMLInputElement;
+  const bgmVolumeValueEl = document.getElementById('bgm-volume-value') as HTMLElement;
+  const bgmVolumeRowEl = document.getElementById('bgm-volume-row') as HTMLElement;
   const voiceTtsToggleBtn = document.getElementById('voice-tts-toggle-btn') as HTMLButtonElement;
+  const voiceTtsVolumeSlider = document.getElementById('voice-tts-volume-slider') as HTMLInputElement;
+  const voiceTtsVolumeValueEl = document.getElementById('voice-tts-volume-value') as HTMLElement;
+  const voiceTtsVolumeRowEl = document.getElementById('voice-tts-volume-row') as HTMLElement;
   const sfxToggleBtn = document.getElementById('sfx-toggle-btn') as HTMLButtonElement;
+  const sfxVolumeSlider = document.getElementById('sfx-volume-slider') as HTMLInputElement;
+  const sfxVolumeValueEl = document.getElementById('sfx-volume-value') as HTMLElement;
+  const sfxVolumeRowEl = document.getElementById('sfx-volume-row') as HTMLElement;
+  type SettingsTabId = 'display' | 'audio' | 'controls' | 'data';
+  const settingsTabButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-settings-tab]')
+  );
+  const settingsTabPanels = Array.from(
+    document.querySelectorAll<HTMLElement>('[data-settings-panel]')
+  );
+  let activeSettingsTab: SettingsTabId = 'display';
   const bgmSystem = new BackgroundMusicSystem();
   const voiceTtsSystem = new VoiceTtsSystem();
   const vehicleAudioSystem = new VehicleAudioSystem();
-  const sfxSystem = new SoundEffectsSystem(() => vehicleAudioSystem.isEnabled());
+  const sfxSystem = new SoundEffectsSystem(
+    () => vehicleAudioSystem.isEnabled(),
+    () => vehicleAudioSystem.getVolume()
+  );
 
   playerController.onHop = () => sfxSystem.playHop();
   playerController.onFootstep = (indoor, sprinting) => sfxSystem.playFootstep(indoor, sprinting);
@@ -8952,6 +8972,27 @@ function init(): void {
     settingsBtn.setAttribute('aria-label', tr.settings.btnLabel);
     settingsBtn.title = tr.settings.btnLabel;
     settingsTitleEl.textContent = tr.settings.title;
+
+    const settingsTabLabelMap: Record<SettingsTabId, string> = {
+      display: tr.settings.tabDisplay,
+      audio: tr.settings.tabAudio,
+      controls: tr.settings.tabControls,
+      data: tr.settings.tabData,
+    };
+    for (const btn of settingsTabButtons) {
+      const tabId = btn.dataset.settingsTab as SettingsTabId | undefined;
+      if (!tabId) continue;
+      btn.textContent = settingsTabLabelMap[tabId];
+      const isSelected = tabId === activeSettingsTab;
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-selected', String(isSelected));
+    }
+    for (const panel of settingsTabPanels) {
+      const panelId = panel.dataset.settingsPanel as SettingsTabId | undefined;
+      if (!panelId) continue;
+      panel.classList.toggle('hidden', panelId !== activeSettingsTab);
+    }
+
     settingsTimeLabelEl.textContent = tr.settings.timeLabel;
 
     const labelMap: Record<TimeOfDayMode, string> = {
@@ -8995,21 +9036,39 @@ function init(): void {
 
     settingsBgmLabelEl.textContent = tr.settings.bgmLabel;
     const bgmEnabled = bgmSystem.isEnabled();
+    const bgmPct = Math.round(bgmSystem.getVolume() * 100);
     bgmToggleBtn.textContent = bgmEnabled ? tr.settings.bgmOn : tr.settings.bgmOff;
     bgmToggleBtn.classList.toggle('active', bgmEnabled);
     bgmToggleBtn.setAttribute('aria-pressed', String(bgmEnabled));
+    bgmVolumeSlider.value = String(bgmPct);
+    bgmVolumeSlider.style.setProperty('--slider-pct', `${bgmPct}%`);
+    bgmVolumeSlider.setAttribute('aria-label', tr.settings.bgmVolumeLabel);
+    bgmVolumeValueEl.textContent = `${bgmPct}%`;
+    bgmVolumeRowEl.classList.toggle('is-dimmed', !bgmEnabled);
 
     const voiceTtsEnabled = voiceTtsSystem.isEnabled();
+    const voiceTtsPct = Math.round(voiceTtsSystem.getVolume() * 100);
     voiceTtsToggleBtn.textContent = voiceTtsEnabled
       ? tr.settings.voiceTtsOn
       : tr.settings.voiceTtsOff;
     voiceTtsToggleBtn.classList.toggle('active', voiceTtsEnabled);
     voiceTtsToggleBtn.setAttribute('aria-pressed', String(voiceTtsEnabled));
+    voiceTtsVolumeSlider.value = String(voiceTtsPct);
+    voiceTtsVolumeSlider.style.setProperty('--slider-pct', `${voiceTtsPct}%`);
+    voiceTtsVolumeSlider.setAttribute('aria-label', tr.settings.voiceTtsVolumeLabel);
+    voiceTtsVolumeValueEl.textContent = `${voiceTtsPct}%`;
+    voiceTtsVolumeRowEl.classList.toggle('is-dimmed', !voiceTtsEnabled);
 
     const sfxEnabled = vehicleAudioSystem.isEnabled();
+    const sfxPct = Math.round(vehicleAudioSystem.getVolume() * 100);
     sfxToggleBtn.textContent = sfxEnabled ? tr.settings.sfxOn : tr.settings.sfxOff;
     sfxToggleBtn.classList.toggle('active', sfxEnabled);
     sfxToggleBtn.setAttribute('aria-pressed', String(sfxEnabled));
+    sfxVolumeSlider.value = String(sfxPct);
+    sfxVolumeSlider.style.setProperty('--slider-pct', `${sfxPct}%`);
+    sfxVolumeSlider.setAttribute('aria-label', tr.settings.sfxVolumeLabel);
+    sfxVolumeValueEl.textContent = `${sfxPct}%`;
+    sfxVolumeRowEl.classList.toggle('is-dimmed', !sfxEnabled);
 
     settingsActionPadLabelEl.textContent = tr.settings.actionPadLabel;
     actionPadResetBtn.textContent = tr.settings.actionPadReset;
@@ -9206,17 +9265,58 @@ function init(): void {
       }
     });
   }
+  for (const btn of settingsTabButtons) {
+    btn.addEventListener('click', () => {
+      const tabId = btn.dataset.settingsTab as SettingsTabId | undefined;
+      if (!tabId || tabId === activeSettingsTab) return;
+      activeSettingsTab = tabId;
+      if (tabId !== 'data') {
+        setResetAllConfirmOpen(false);
+      }
+      sfxSystem.playUiClick();
+      updateSettingsHud();
+    });
+  }
   bgmToggleBtn.addEventListener('click', () => {
     bgmSystem.toggle();
+    updateSettingsHud();
+  });
+  bgmVolumeSlider.addEventListener('input', () => {
+    const vol = Number(bgmVolumeSlider.value) / 100;
+    if (vol > 0 && !bgmSystem.isEnabled()) {
+      bgmSystem.setEnabled(true);
+    }
+    bgmSystem.setVolume(vol);
     updateSettingsHud();
   });
   voiceTtsToggleBtn.addEventListener('click', () => {
     voiceTtsSystem.toggle();
     updateSettingsHud();
   });
+  voiceTtsVolumeSlider.addEventListener('input', () => {
+    const vol = Number(voiceTtsVolumeSlider.value) / 100;
+    if (vol > 0 && !voiceTtsSystem.isEnabled()) {
+      voiceTtsSystem.setEnabled(true);
+    }
+    voiceTtsSystem.setVolume(vol);
+    updateSettingsHud();
+  });
   sfxToggleBtn.addEventListener('click', () => {
     vehicleAudioSystem.toggle();
     updateSettingsHud();
+  });
+  sfxVolumeSlider.addEventListener('input', () => {
+    const vol = Number(sfxVolumeSlider.value) / 100;
+    if (vol > 0 && !vehicleAudioSystem.isEnabled()) {
+      vehicleAudioSystem.setEnabled(true);
+    }
+    vehicleAudioSystem.setVolume(vol);
+    updateSettingsHud();
+  });
+  sfxVolumeSlider.addEventListener('change', () => {
+    if (vehicleAudioSystem.isEnabled() && vehicleAudioSystem.getVolume() > 0) {
+      sfxSystem.playUiClick();
+    }
   });
 
   // --- Customizable 4-Button Bunny Paw Action Pad ---
