@@ -958,7 +958,9 @@ export function buildRabbitHomesExterior(
     const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), spec.rotY);
     const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), spec.rotY);
 
-    const doorDist = 3.55 * spec.exteriorScale;
+    // Keep door & yard spots cleanly outside (colliderRadius + agentRadius 0.45 + clearance 0.08)
+    // so autonomous rabbits walk straight up instead of orbiting their own house collider.
+    const doorDist = Math.max(3.55 * spec.exteriorScale, spec.colliderRadius + 0.72);
     const dx = spec.x + forward.x * doorDist;
     const dz = spec.z + forward.z * doorDist;
     const doorPos = new THREE.Vector3(dx, getTerrainHeight(dx, dz), dz);
@@ -975,13 +977,18 @@ export function buildRabbitHomesExterior(
     cottageDoors.push(doorSpot);
 
     // Cozy front-yard resting spots (left & right of the garden walkway so roommates sit side-by-side!)
-    const yx0 = spec.x + forward.x * (3.75 * spec.exteriorScale) - right.x * (1.25 * spec.exteriorScale);
-    const yz0 = spec.z + forward.z * (3.75 * spec.exteriorScale) - right.z * (1.25 * spec.exteriorScale);
+    const yardSide = 1.25 * spec.exteriorScale;
+    const minYardRadius = spec.colliderRadius + 0.85;
+    const minYardForward = Math.sqrt(Math.max(0, minYardRadius * minYardRadius - yardSide * yardSide));
+    const yardForward = Math.max(3.75 * spec.exteriorScale, minYardForward);
+
+    const yx0 = spec.x + forward.x * yardForward - right.x * yardSide;
+    const yz0 = spec.z + forward.z * yardForward - right.z * yardSide;
     const yardRestPos = new THREE.Vector3(yx0, getTerrainHeight(yx0, yz0), yz0);
     const yardRestYaw = spec.rotY + 0.24;
 
-    const yx1 = spec.x + forward.x * (3.75 * spec.exteriorScale) + right.x * (1.25 * spec.exteriorScale);
-    const yz1 = spec.z + forward.z * (3.75 * spec.exteriorScale) + right.z * (1.25 * spec.exteriorScale);
+    const yx1 = spec.x + forward.x * yardForward + right.x * yardSide;
+    const yz1 = spec.z + forward.z * yardForward + right.z * yardSide;
     const yardRestPos2 = new THREE.Vector3(yx1, getTerrainHeight(yx1, yz1), yz1);
     const yardRestYaw2 = spec.rotY - 0.24;
     const yardRestSpots = [
