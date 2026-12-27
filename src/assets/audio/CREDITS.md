@@ -98,12 +98,12 @@ All gameplay sound effects in `sfx/` are licensed under **CC0 1.0 Universal (Pub
   Source: https://freesound.org/people/CastIronCarousel/sounds/216879/  
   License: CC0 1.0
 
-- `sfx/footstep-grass.mp3` — **Footstep_Grass_5.wav** by *GiocoSound*  
-  Source: https://freesound.org/people/GiocoSound/sounds/421135/  
+- `sfx/footstep-grass.mp3` — **step.wav** by *SGAK*  
+  Source: https://freesound.org/people/SGAK/sounds/467784/  
   License: CC0 1.0
 
-- `sfx/footstep-wood.mp3` — **Footstep on wood** by *SoundsAreGr8*  
-  Source: https://freesound.org/people/SoundsAreGr8/sounds/340983/  
+- `sfx/footstep-wood.mp3` — **step.wav** by *SGAK*  
+  Source: https://freesound.org/people/SGAK/sounds/467784/  
   License: CC0 1.0
 
 - `sfx/hop.mp3` — **Rubber Band Twang** by *Qvantor*  
