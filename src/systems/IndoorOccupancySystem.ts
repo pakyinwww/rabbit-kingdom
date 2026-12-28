@@ -143,7 +143,16 @@ const SCHEDULE_CONFIGS: IndoorScheduleConfig[] = [
     minOutSec: 65,
     maxOutSec: 110,
   },
-  // 256 Residence Luxury Lobby — up to 1 bunny lounging on the opposite cream sofa
+  // 256 Residence Luxury Lobby — lounging on the cream sofa (and 訓覺兔 napping!)
+  {
+    rabbitId: 'bluebell',
+    room: 'lobby256',
+    role: 'lobby',
+    minStaySec: 65,
+    maxStaySec: 110,
+    minOutSec: 55,
+    maxOutSec: 95,
+  },
   {
     rabbitId: 'poppy',
     room: 'lobby256',

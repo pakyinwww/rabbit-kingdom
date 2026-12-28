@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { addIndoorShadowSpotLight, createFabricMaterial } from '../config/performance';
 import type { OutfitSpec } from '../data/items';
 import { DialogueCloud } from '../entities/DialogueCloud';
+import { FounderLeungDoll } from '../entities/FounderLeungDoll';
 import { RabbitDoll, type RabbitDollConfig, type RabbitExpression } from '../entities/RabbitDoll';
+import { getLocale } from '../i18n/translations';
 import type { CircleCollider } from './CottageVillage';
 
 export type ReceptionistSeason = 'winter' | 'summer';
@@ -52,11 +54,14 @@ export interface Apartment256LobbyInterior {
   doorPos: THREE.Vector3;
   isOnExitMat: (pos: THREE.Vector3) => boolean;
   receptionSpot: THREE.Vector3;
+  elevatorSpot: THREE.Vector3;
   loungeSofaSpot: THREE.Vector3;
   loungeSeatSurface: THREE.Vector3;
   loungeSeatYaw: number;
   loungeNpcSeatSurface: THREE.Vector3;
   loungeNpcSeatYaw: number;
+  loungeNpcSleepSurface: THREE.Vector3;
+  loungeNpcSleepYaw: number;
   roomHalfW: number;
   roomHalfD: number;
   colliders: CircleCollider[];
@@ -67,6 +72,8 @@ export interface Apartment256LobbyInterior {
   triggerReceptionistReact: (hop?: boolean, expression?: RabbitExpression) => void;
   showReceptionistLine: (text: string, duration?: number) => void;
   triggerConciergeBell: () => void;
+  onEnterLobby: () => void;
+  isLeungVisitingReception: () => boolean;
   update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
 }
 
@@ -731,6 +738,53 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   receptionistCloud.setAutoChatter(false);
   receptionistDoll.root.add(receptionistCloud.sprite);
 
+  // 梁敏嬋 (Founder Leung) occasionally visits 256 reception to chat with 皓皓兔 & pick up a parcel!
+  const leungVisitor = new FounderLeungDoll();
+  leungVisitor.root.position.set(-1.12, 0, -1.52);
+  leungVisitor.root.rotation.set(0, Math.PI * 0.82, 0); // Facing 皓皓兔 behind the desk
+  leungVisitor.root.visible = false;
+  root.add(leungVisitor.root);
+
+  // Cute cardboard parcel box placed on the reception counter when 梁敏嬋 is picking up her parcel
+  const parcelGroup = new THREE.Group();
+  parcelGroup.position.set(1.02, 1.32, 0.08);
+  const parcelBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.32, 0.24, 0.26),
+    new THREE.MeshStandardMaterial({ color: '#c89b65', roughness: 0.86 })
+  );
+  parcelBox.castShadow = true;
+  const parcelTape = new THREE.Mesh(
+    new THREE.BoxGeometry(0.328, 0.246, 0.055),
+    new THREE.MeshStandardMaterial({ color: '#e6cf9f', roughness: 0.62 })
+  );
+  const parcelLabel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.11, 0.07, 0.008),
+    new THREE.MeshStandardMaterial({ color: '#fffdf8', roughness: 0.5 })
+  );
+  parcelLabel.position.set(-0.04, 0.03, 0.132);
+  parcelGroup.add(parcelBox, parcelTape, parcelLabel);
+  parcelGroup.visible = false;
+  deskGroup.add(parcelGroup);
+
+  const LEUNG_PARCEL_CHAT: Record<'zh-TW' | 'en', Array<{ speaker: 'leung' | 'haohao'; text: string }>> = {
+    'zh-TW': [
+      { speaker: 'leung', text: '皓皓兔～唔該幫我拎返個 256 包裹呀！📦✨' },
+      { speaker: 'haohao', text: '敏嬋姐姐嚟啦！幫你留好咗喺櫃檯最安全嘅位～ 🐰📦' },
+      { speaker: 'leung', text: '多謝你呀皓皓兔！你媽咪同哥哥最近好唔好呀？💛' },
+      { speaker: 'haohao', text: '全部都好好呀！返去記得同表親創村大佬問好呀～ 👑✨' },
+      { speaker: 'leung', text: '哈哈好呀，話說你兼職真係次次都見到你咁勤力～ 😂💼' },
+      { speaker: 'haohao', text: '守好 256 Residence 前台係我嘅使命嘛！🔔🐰' },
+    ],
+    en: [
+      { speaker: 'leung', text: 'Hi HaoHao~ Could I pick up my 256 parcel please? 📦✨' },
+      { speaker: 'haohao', text: 'Welcome Man Sim! I kept your parcel super safe right at the desk~ 🐰📦' },
+      { speaker: 'leung', text: 'Thank you HaoHao! How are your mom and brother doing lately? 💛' },
+      { speaker: 'haohao', text: 'They’re all great! Please say hi to Founder Wang for us~ 👑✨' },
+      { speaker: 'leung', text: 'Haha will do! For a part-timer you’re truly always here working hard~ 😂💼' },
+      { speaker: 'haohao', text: 'Guarding 256 Residence Reception is my proud mission! 🔔🐰' },
+    ],
+  };
+
   // Sleek concierge computer monitor + floral orchid pot on desk
   const monitorStand = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.12), darkMetalMat);
   monitorStand.position.set(-0.55, 1.28, -0.18);
@@ -1224,6 +1278,7 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
 
   // Interaction spots
   const receptionSpot = new THREE.Vector3(-2.15, 0, -1.25);
+  const elevatorSpot = new THREE.Vector3(-roomW / 2 + 1.35, 0, 0.85);
   const loungeSofaSpot = new THREE.Vector3(2.85, 0, 0.15);
   const loungeSeatSurface = new THREE.Vector3(primarySofaX + 0.12, 0.45, primarySofaZ + 0.05);
   const loungeSeatYaw = primarySofaRotY;
@@ -1233,11 +1288,21 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
     secondSofaZ + Math.cos(secondSofaRotY) * 0.12
   );
   const loungeNpcSeatYaw = secondSofaRotY;
+  // Lying-down sleep surface along the second cream sofa (for 訓覺兔!)
+  const loungeNpcSleepSurface = new THREE.Vector3(
+    secondSofaX + Math.sin(secondSofaRotY) * 0.06,
+    0.52,
+    secondSofaZ + Math.cos(secondSofaRotY) * 0.06
+  );
+  const loungeNpcSleepYaw = secondSofaRotY;
 
   let bellRingTimer = 0;
   let receptionistHopTimer = 0;
   let receptionistExprTimer = 0;
   let receptionistExpr: RabbitExpression = 'neutral';
+  let leungVisiting = false;
+  let leungChatTimer = 0;
+  let leungChatStep = 0;
 
   return {
     root,
@@ -1250,11 +1315,14 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
       );
     },
     receptionSpot,
+    elevatorSpot,
     loungeSofaSpot,
     loungeSeatSurface,
     loungeSeatYaw,
     loungeNpcSeatSurface,
     loungeNpcSeatYaw,
+    loungeNpcSleepSurface,
+    loungeNpcSleepYaw,
     roomHalfW: roomW / 2 - 0.72,
     roomHalfD: roomD / 2 - 0.72,
     colliders,
@@ -1285,6 +1353,17 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
       receptionistHopTimer = 0.45;
       receptionistExpr = 'happy';
       receptionistExprTimer = 2.8;
+    },
+    onEnterLobby() {
+      // ~55% chance 梁敏嬋 is visiting 256 reception to chat with 皓皓兔 & pick up a parcel!
+      leungVisiting = Math.random() < 0.55;
+      leungVisitor.root.visible = leungVisiting;
+      parcelGroup.visible = leungVisiting;
+      leungChatTimer = 1.4;
+      leungChatStep = 0;
+    },
+    isLeungVisitingReception() {
+      return leungVisiting;
     },
     update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
       // Camera-aware cutaway walls & ceiling so orbiting never obstructs the view
@@ -1348,6 +1427,31 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
         expression: receptionistExpr,
       });
       receptionistCloud.update(dt, elapsed, false, 0, false, false);
+
+      // 梁敏嬋 parcel-pickup chat with 皓皓兔 at 256 reception!
+      if (leungVisiting) {
+        leungVisitor.update({
+          dt,
+          elapsed,
+          pose: 'photoSmile',
+        });
+        leungChatTimer -= dt;
+        if (leungChatTimer <= 0) {
+          const script = LEUNG_PARCEL_CHAT[getLocale()];
+          const entry = script[leungChatStep % script.length];
+          leungChatStep = (leungChatStep + 1) % script.length;
+          if (entry.speaker === 'leung') {
+            leungVisitor.dialogueCloud.showTemporaryLine(entry.text, 4.2);
+          } else {
+            receptionistCloud.showTemporaryLine(entry.text, 4.2);
+            receptionistHopTimer = 0.35;
+            receptionistExpr = 'happy';
+            receptionistExprTimer = 2.6;
+          }
+          leungChatTimer = 4.8;
+        }
+        leungVisitor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+      }
     },
   };
 }

@@ -15,6 +15,12 @@ import { buildChapelInterior } from './world/ChapelInterior';
 import { buildBoxingGymInterior } from './world/BoxingGymInterior';
 import { buildChiefOfficeInterior } from './world/ChiefOfficeInterior';
 import { buildApartment256LobbyInterior } from './world/Apartment256LobbyInterior';
+import {
+  buildApartment256Floor11Interior,
+  buildApartment256Floor10Interior,
+  buildApartment256Floor9Interior,
+  type Apartment256FloorId,
+} from './world/Apartment256Floors';
 import { LOBBY_RECEPTION_DIALOGUES } from './i18n/lobbyReceptionDialogues';
 import {
   createRabbitHomeInteriorManager,
@@ -297,6 +303,12 @@ function init(): void {
   const officeInterior = officeInteriorLazy.proxy;
   const lobby256InteriorLazy = createLazyInterior(buildApartment256LobbyInterior);
   const lobby256Interior = lobby256InteriorLazy.proxy;
+  const floor11InteriorLazy = createLazyInterior(buildApartment256Floor11Interior);
+  const floor11Interior = floor11InteriorLazy.proxy;
+  const floor10InteriorLazy = createLazyInterior(buildApartment256Floor10Interior);
+  const floor10Interior = floor10InteriorLazy.proxy;
+  const floor9InteriorLazy = createLazyInterior(buildApartment256Floor9Interior);
+  const floor9Interior = floor9InteriorLazy.proxy;
   const rabbitHomeInteriors = createRabbitHomeInteriorManager();
   scene.add(rabbitHomeInteriors.root);
   const rabbits: RabbitActor[] = createRabbitFamily(scene);
@@ -2352,8 +2364,16 @@ function init(): void {
   talkSwitchBtn.addEventListener('click', switchToNearestRabbit);
 
   let isIndoors = false;
-  let currentIndoorKind: 'cottage' | 'chapel' | 'gym' | 'office' | 'lobby256' | 'rabbitHome' =
-    'cottage';
+  let currentIndoorKind:
+    | 'cottage'
+    | 'chapel'
+    | 'gym'
+    | 'office'
+    | 'lobby256'
+    | 'floor11'
+    | 'floor10'
+    | 'floor9'
+    | 'rabbitHome' = 'cottage';
   let currentRabbitHomeId: string | null = null;
   let currentRabbitHomeRoom: RabbitHomeRoomInstance | null = null;
   let isDoingRabbitHomeHobby = false;
@@ -2389,6 +2409,258 @@ function init(): void {
   let isUsingMacbook = false;
   let isSittingInChiefChair = false;
   let isSittingInLobbySofa = false;
+  let nearLobbyElevator = false;
+  let nearFloor11Desk = false;
+  let nearFloor10Dine = false;
+  let nearFloor9Dine = false;
+  let isSittingFloor10 = false;
+  let isSittingFloor9 = false;
+  let lobbyNpcSleeping = false;
+  let lobbyNpcSleepLineTimer = 0;
+  let elevator256Open = false;
+
+  const elevator256ModalEl = document.getElementById('elevator-256-modal') as HTMLElement | null;
+  const elevator256TitleEl = document.getElementById('elevator-256-title') as HTMLElement | null;
+  const elevator256SubtitleEl = document.getElementById('elevator-256-subtitle') as HTMLElement | null;
+  const elevator256FloorsEl = document.getElementById('elevator-256-floors') as HTMLElement | null;
+  const elevator256CloseBtn = document.getElementById('elevator-256-close-btn') as HTMLButtonElement | null;
+
+  function closeElevator256Modal(): void {
+    elevator256Open = false;
+    elevator256ModalEl?.classList.add('hidden');
+  }
+
+  elevator256CloseBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeElevator256Modal();
+  });
+  elevator256ModalEl?.addEventListener('click', (e) => {
+    if (e.target === elevator256ModalEl) {
+      closeElevator256Modal();
+    }
+  });
+
+  function openElevator256Modal(): void {
+    if (!isIndoors || !elevator256ModalEl || !elevator256FloorsEl) return;
+    const tr = t().cottage;
+    if (elevator256TitleEl) elevator256TitleEl.textContent = tr.elevator256Title;
+    if (elevator256SubtitleEl) elevator256SubtitleEl.textContent = tr.elevator256Subtitle;
+    elevator256FloorsEl.innerHTML = '';
+
+    const floors: Array<{ id: Apartment256FloorId; label: string }> = [
+      { id: 'floor11', label: tr.elevatorFloor11Label },
+      { id: 'floor10', label: tr.elevatorFloor10Label },
+      { id: 'floor9', label: tr.elevatorFloor9Label },
+    ];
+    if (currentIndoorKind !== 'lobby256') {
+      floors.push({ id: 'lobby256', label: tr.elevatorFloorGLabel });
+    }
+
+    for (const fl of floors) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'elevator-floor-btn';
+      const isCurrent = currentIndoorKind === fl.id;
+      btn.disabled = isCurrent;
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = fl.label;
+      btn.appendChild(labelSpan);
+      if (isCurrent) {
+        const badge = document.createElement('span');
+        badge.className = 'elevator-floor-badge';
+        badge.textContent = tr.elevator256CurrentBadge;
+        btn.appendChild(badge);
+      } else {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          rideElevator256To(fl.id);
+        });
+      }
+      elevator256FloorsEl.appendChild(btn);
+    }
+
+    elevator256Open = true;
+    rabbits[activeIndex]?.velocity.set(0, 0, 0);
+    playerController.clearQueuedActions();
+    elevator256ModalEl.classList.remove('hidden');
+    cottagePromptEl.classList.add('hidden');
+  }
+
+  function populateLobby256Visitors(roomOccupants: ReturnType<typeof indoorOccupancy.getOccupants>): void {
+    lobbyNpcIndex = -1;
+    lobbyNpcSitting = false;
+    lobbyNpcSleeping = false;
+    lobbyNpcSleepLineTimer = 1.8;
+    lobbyReceptionIdleTimer = 1.8;
+    lobby256Interior.onEnterLobby();
+
+    let loungerIdx = -1;
+    const loungerOcc = roomOccupants.find((o) => o.role === 'lobby');
+    if (loungerOcc) {
+      loungerIdx = loungerOcc.rabbitIndex;
+    } else if (Math.random() < 0.72) {
+      // Frequently let a village bunny sit on the 256 sofa (or 訓覺兔 nap on it!)
+      const candidates = ['bluebell', 'poppy', 'velvet', 'plum', 'clover', 'barnaby']
+        .map((id) => rabbits.findIndex((r) => r.doll.config.id === id))
+        .filter((idx) => idx >= 0 && idx !== activeIndex);
+      if (candidates.length > 0) {
+        loungerIdx = candidates[Math.floor(Math.random() * candidates.length)];
+      }
+    }
+
+    if (loungerIdx >= 0) {
+      const lounger = rabbits[loungerIdx];
+      lobbyNpcIndex = loungerIdx;
+      lounger.doll.root.visible = true;
+      lounger.doll.setSelected(false);
+      if (lounger.doll.config.id === 'bluebell') {
+        // 訓覺兔 lies down sleeping on the 256 lobby cream sofa!
+        lobbyNpcSleeping = true;
+        lobbyNpcSitting = false;
+        const sleepPos = lobby256Interior.loungeNpcSleepSurface;
+        lounger.doll.root.position.set(sleepPos.x, sleepPos.y, sleepPos.z);
+        lounger.doll.root.rotation.set(
+          -Math.PI / 2,
+          lobby256Interior.loungeNpcSleepYaw + Math.PI / 2,
+          0
+        );
+      } else {
+        lobbyNpcSitting = true;
+        lobbyNpcSleeping = false;
+        const npcSeat = lobby256Interior.loungeNpcSeatSurface;
+        lounger.doll.root.position.set(
+          npcSeat.x,
+          npcSeat.y - lounger.doll.getSeatedRootOffset(),
+          npcSeat.z
+        );
+        lounger.doll.root.rotation.set(0, lobby256Interior.loungeNpcSeatYaw, 0);
+      }
+    }
+  }
+
+  function rideElevator256To(targetFloor: Apartment256FloorId): void {
+    closeElevator256Modal();
+    if (!isIndoors) return;
+    sfxSystem.playUiChime();
+
+    // Clear any seated state & previous lobby sofa NPC visibility
+    isSittingInLobbySofa = false;
+    isSittingFloor10 = false;
+    isSittingFloor9 = false;
+    if (lobbyNpcIndex >= 0 && lobbyNpcIndex !== activeIndex) {
+      rabbits[lobbyNpcIndex].doll.root.visible = false;
+      rabbits[lobbyNpcIndex].doll.root.rotation.set(0, 0, 0);
+    }
+    lobbyNpcIndex = -1;
+    lobbyNpcSitting = false;
+    lobbyNpcSleeping = false;
+
+    lobby256InteriorLazy.setVisibleIfBuilt(false);
+    floor11InteriorLazy.setVisibleIfBuilt(false);
+    floor10InteriorLazy.setVisibleIfBuilt(false);
+    floor9InteriorLazy.setVisibleIfBuilt(false);
+
+    currentIndoorKind = targetFloor;
+    const actor = rabbits[activeIndex];
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.setSelected(true);
+
+    if (targetFloor === 'lobby256') {
+      lobby256Interior.root.visible = true;
+      const roomOccupants = indoorOccupancy.getOccupants('lobby256', activeIndex);
+      populateLobby256Visitors(roomOccupants);
+      actor.doll.root.position.set(
+        lobby256Interior.elevatorSpot.x + 0.55,
+        0,
+        lobby256Interior.elevatorSpot.z
+      );
+      actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+    } else if (targetFloor === 'floor11') {
+      floor11Interior.root.visible = true;
+      actor.doll.root.position.copy(floor11Interior.spawnPos);
+      actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+    } else if (targetFloor === 'floor10') {
+      floor10Interior.root.visible = true;
+      floor10Interior.onEnter(actor.doll.config.id);
+      actor.doll.root.position.copy(floor10Interior.spawnPos);
+      actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+    } else if (targetFloor === 'floor9') {
+      floor9Interior.root.visible = true;
+      actor.doll.root.position.copy(floor9Interior.spawnPos);
+      actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+    }
+
+    nearLobbyReception = false;
+    nearLobbySofa = false;
+    nearLobbyElevator = false;
+    nearFloor11Desk = false;
+    nearFloor10Dine = false;
+    nearFloor9Dine = false;
+    nearIndoorExit = false;
+    updateCottageHudText();
+  }
+
+  function toggleFloor11Desk(): void {
+    if (!isIndoors || currentIndoorKind !== 'floor11') return;
+    const raised = floor11Interior.toggleDeskHeight();
+    sfxSystem.playUiChime();
+    const tr = t().cottage;
+    rabbits[activeIndex].dialogueCloud.showTemporaryLine(
+      raised ? tr.desk11RaisedLine : tr.desk11LoweredLine,
+      4.0
+    );
+    updateCottageHudText();
+  }
+
+  function sitFloor10(): void {
+    if (!isIndoors || currentIndoorKind !== 'floor10' || isSittingFloor10) return;
+    isSittingFloor10 = true;
+    const actor = rabbits[activeIndex];
+    const seat = floor10Interior.dineSeatSurface;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.root.position.set(seat.x, seat.y - actor.doll.getSeatedRootOffset(), seat.z);
+    actor.doll.root.rotation.set(0, floor10Interior.dineSeatYaw, 0);
+    actor.doll.setSelected(false);
+    updateCottageHudText();
+  }
+
+  function standFloor10(): void {
+    if (!isSittingFloor10) return;
+    isSittingFloor10 = false;
+    const actor = rabbits[activeIndex];
+    actor.doll.root.position.copy(floor10Interior.dineSpot);
+    actor.doll.root.rotation.set(0, Math.PI, 0);
+    actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
+
+  function sitFloor9(): void {
+    if (!isIndoors || currentIndoorKind !== 'floor9' || isSittingFloor9) return;
+    isSittingFloor9 = true;
+    const actor = rabbits[activeIndex];
+    const seat = floor9Interior.dineSeatSurface;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.root.position.set(seat.x, seat.y - actor.doll.getSeatedRootOffset(), seat.z);
+    actor.doll.root.rotation.set(0, floor9Interior.dineSeatYaw, 0);
+    actor.doll.setSelected(false);
+    updateCottageHudText();
+  }
+
+  function standFloor9(): void {
+    if (!isSittingFloor9) return;
+    isSittingFloor9 = false;
+    const actor = rabbits[activeIndex];
+    actor.doll.root.position.copy(floor9Interior.dineSpot);
+    actor.doll.root.rotation.set(0, 0, 0);
+    actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
   let isUsingToilet = false;
   let isTakingBath = false;
   let playerDiningSeatIndex = -1;
@@ -2539,6 +2811,10 @@ function init(): void {
   function standFromLobbySofa(): void {
     if (!isSittingInLobbySofa) return;
     isSittingInLobbySofa = false;
+    isSittingFloor10 = false;
+    isSittingFloor9 = false;
+    lobbyNpcSleeping = false;
+    closeElevator256Modal();
     const actor = rabbits[activeIndex];
     actor.doll.root.position.copy(lobby256Interior.loungeSofaSpot);
     actor.doll.root.rotation.set(0, -Math.PI * 0.5, 0);
@@ -3173,6 +3449,10 @@ function init(): void {
     isUsingMacbook = false;
     isSittingInChiefChair = false;
     isSittingInLobbySofa = false;
+    isSittingFloor10 = false;
+    isSittingFloor9 = false;
+    lobbyNpcSleeping = false;
+    closeElevator256Modal();
     isUsingToilet = false;
     isTakingBath = false;
     playerDiningSeatIndex = -1;
@@ -3232,6 +3512,9 @@ function init(): void {
     else officeInteriorLazy.setVisibleIfBuilt(false);
     if (isLobby256) lobby256Interior.root.visible = true;
     else lobby256InteriorLazy.setVisibleIfBuilt(false);
+    floor11InteriorLazy.setVisibleIfBuilt(false);
+    floor10InteriorLazy.setVisibleIfBuilt(false);
+    floor9InteriorLazy.setVisibleIfBuilt(false);
     if (isRabbitHome && currentRabbitHomeId) {
       currentRabbitHomeRoom = rabbitHomeInteriors.showHome(currentRabbitHomeId);
     } else {
@@ -3328,23 +3611,8 @@ function init(): void {
       }
     } else if (isLobby256) {
       // 皓皓兔 is always stationed at the 256 Residence reception desk!
-      lobbyReceptionIdleTimer = 1.6;
-      // Bright luxury lobby interior — show whoever is genuinely lounging inside right now!
-      const loungerOcc = roomOccupants.find((o) => o.role === 'lobby');
-      if (loungerOcc) {
-        const lounger = loungerOcc.actor;
-        lobbyNpcIndex = loungerOcc.rabbitIndex;
-        lobbyNpcSitting = true;
-        lounger.doll.root.visible = true;
-        const npcSeat = lobby256Interior.loungeNpcSeatSurface;
-        lounger.doll.root.position.set(
-          npcSeat.x,
-          npcSeat.y - lounger.doll.getSeatedRootOffset(),
-          npcSeat.z
-        );
-        lounger.doll.root.rotation.set(0, lobby256Interior.loungeNpcSeatYaw, 0);
-        lounger.doll.setSelected(false);
-      }
+      // 梁敏嬋 sometimes visits reception for her parcel, and rabbits sit / 訓覺兔 naps on the sofa!
+      populateLobby256Visitors(roomOccupants);
     } else if (isOffice) {
       // Check if Village Chief 吊頸兔 is currently lecturing naughty 訓覺兔 inside the office!
       const lectureInOffice = chiefLecture.onEnterOffice(
@@ -3626,6 +3894,16 @@ function init(): void {
     gymInteriorLazy.setVisibleIfBuilt(false);
     officeInteriorLazy.setVisibleIfBuilt(false);
     lobby256InteriorLazy.setVisibleIfBuilt(false);
+    floor11InteriorLazy.setVisibleIfBuilt(false);
+    floor10InteriorLazy.setVisibleIfBuilt(false);
+    floor9InteriorLazy.setVisibleIfBuilt(false);
+    closeElevator256Modal();
+    isSittingFloor10 = false;
+    isSittingFloor9 = false;
+    if (lobbyNpcIndex >= 0 && lobbyNpcSleeping) {
+      rabbits[lobbyNpcIndex].doll.root.rotation.set(0, 0, 0);
+    }
+    lobbyNpcSleeping = false;
     village.root.visible = true;
     car.root.visible = true;
     lambo.root.visible = true;
@@ -3694,14 +3972,46 @@ function init(): void {
           exitCottage();
         }
       } else if (currentIndoorKind === 'lobby256') {
-        if (isSittingInLobbySofa) {
+        if (elevator256Open) {
+          closeElevator256Modal();
+        } else if (isSittingInLobbySofa) {
           standFromLobbySofa();
+        } else if (nearLobbyElevator) {
+          openElevator256Modal();
         } else if (nearLobbyReception) {
           ringLobbyConciergeBell();
         } else if (nearLobbySofa) {
           sitOnLobbySofa();
         } else if (nearIndoorExit) {
           exitCottage();
+        }
+      } else if (currentIndoorKind === 'floor11') {
+        if (elevator256Open) {
+          closeElevator256Modal();
+        } else if (nearLobbyElevator) {
+          openElevator256Modal();
+        } else if (nearFloor11Desk) {
+          toggleFloor11Desk();
+        }
+      } else if (currentIndoorKind === 'floor10') {
+        if (elevator256Open) {
+          closeElevator256Modal();
+        } else if (isSittingFloor10) {
+          standFloor10();
+        } else if (nearLobbyElevator) {
+          openElevator256Modal();
+        } else if (nearFloor10Dine) {
+          sitFloor10();
+        }
+      } else if (currentIndoorKind === 'floor9') {
+        if (elevator256Open) {
+          closeElevator256Modal();
+        } else if (isSittingFloor9) {
+          standFloor9();
+        } else if (nearLobbyElevator) {
+          openElevator256Modal();
+        } else if (nearFloor9Dine) {
+          sitFloor9();
         }
       } else if (currentIndoorKind === 'office') {
         if (isSittingInChiefChair) {
@@ -3836,6 +4146,9 @@ function init(): void {
         if (isSittingInLobbySofa) {
           cottageActionBtn.textContent = tr.cottage.standLobbySofaPrompt;
           cottageStatusEl.textContent = tr.cottage.lobbySofaStatus;
+        } else if (nearLobbyElevator) {
+          cottageActionBtn.textContent = tr.cottage.useElevator256Prompt;
+          cottageStatusEl.textContent = '';
         } else if (nearLobbyReception) {
           cottageActionBtn.textContent = tr.cottage.ringConciergePrompt;
           cottageStatusEl.textContent = '';
@@ -3844,6 +4157,38 @@ function init(): void {
           cottageStatusEl.textContent = '';
         } else if (nearIndoorExit) {
           cottageActionBtn.textContent = tr.cottage.exitLobby256Prompt;
+          cottageStatusEl.textContent = '';
+        }
+      } else if (currentIndoorKind === 'floor11') {
+        if (nearLobbyElevator) {
+          cottageActionBtn.textContent = tr.cottage.useElevator256Prompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearFloor11Desk) {
+          cottageActionBtn.textContent = floor11Interior.isDeskRaised()
+            ? tr.cottage.lowerDesk11Prompt
+            : tr.cottage.raiseDesk11Prompt;
+          cottageStatusEl.textContent = '';
+        }
+      } else if (currentIndoorKind === 'floor10') {
+        if (isSittingFloor10) {
+          cottageActionBtn.textContent = tr.cottage.standFloor10Prompt;
+          cottageStatusEl.textContent = tr.cottage.floor10DineStatus;
+        } else if (nearLobbyElevator) {
+          cottageActionBtn.textContent = tr.cottage.useElevator256Prompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearFloor10Dine) {
+          cottageActionBtn.textContent = tr.cottage.sitFloor10Prompt;
+          cottageStatusEl.textContent = '';
+        }
+      } else if (currentIndoorKind === 'floor9') {
+        if (isSittingFloor9) {
+          cottageActionBtn.textContent = tr.cottage.standFloor9Prompt;
+          cottageStatusEl.textContent = tr.cottage.floor9DineStatus;
+        } else if (nearLobbyElevator) {
+          cottageActionBtn.textContent = tr.cottage.useElevator256Prompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearFloor9Dine) {
+          cottageActionBtn.textContent = tr.cottage.sitFloor9Prompt;
           cottageStatusEl.textContent = '';
         }
       } else if (currentIndoorKind === 'office') {
@@ -12968,7 +13313,13 @@ function init(): void {
           isGrounded: true,
           justLanded: false,
         });
-      } else if (isSittingOnSofa || isSittingInChiefChair || isSittingInLobbySofa) {
+      } else if (
+        isSittingOnSofa ||
+        isSittingInChiefChair ||
+        isSittingInLobbySofa ||
+        isSittingFloor10 ||
+        isSittingFloor9
+      ) {
         activeActor.doll.updateAnimation({
           dt,
           elapsed,
@@ -13076,15 +13427,53 @@ function init(): void {
           { halfW: chapelInterior.roomHalfW, halfD: chapelInterior.roomHalfD }
         );
       } else if (currentIndoorKind === 'lobby256') {
-        playerController.update(
-          activeActor,
-          followCamera.yaw,
-          dt,
-          elapsed,
-          lobby256Interior.colliders,
-          false,
-          { halfW: lobby256Interior.roomHalfW, halfD: lobby256Interior.roomHalfD }
-        );
+        if (!elevator256Open) {
+          playerController.update(
+            activeActor,
+            followCamera.yaw,
+            dt,
+            elapsed,
+            lobby256Interior.colliders,
+            false,
+            { halfW: lobby256Interior.roomHalfW, halfD: lobby256Interior.roomHalfD }
+          );
+        }
+      } else if (currentIndoorKind === 'floor11') {
+        if (!elevator256Open) {
+          playerController.update(
+            activeActor,
+            followCamera.yaw,
+            dt,
+            elapsed,
+            floor11Interior.colliders,
+            false,
+            { halfW: floor11Interior.roomHalfW, halfD: floor11Interior.roomHalfD }
+          );
+        }
+      } else if (currentIndoorKind === 'floor10') {
+        if (!elevator256Open) {
+          playerController.update(
+            activeActor,
+            followCamera.yaw,
+            dt,
+            elapsed,
+            floor10Interior.colliders,
+            false,
+            { halfW: floor10Interior.roomHalfW, halfD: floor10Interior.roomHalfD }
+          );
+        }
+      } else if (currentIndoorKind === 'floor9') {
+        if (!elevator256Open) {
+          playerController.update(
+            activeActor,
+            followCamera.yaw,
+            dt,
+            elapsed,
+            floor9Interior.colliders,
+            false,
+            { halfW: floor9Interior.roomHalfW, halfD: floor9Interior.roomHalfD }
+          );
+        }
       } else if (currentIndoorKind === 'office') {
         playerController.update(
           activeActor,
@@ -13535,23 +13924,31 @@ function init(): void {
         activeActor.dialogueCloud.update(dt, elapsed, angelBlessingTimer <= 0, 0, false, false);
         chapelInterior.update(dt, elapsed, camera.position);
       } else if (currentIndoorKind === 'lobby256') {
+        const prevNearElev = nearLobbyElevator;
         const prevNearRec = nearLobbyReception;
         const prevNearSofa = nearLobbySofa;
         const prevNearExit = nearIndoorExit;
         nearBed = false;
         nearAngelStatue = false;
+        nearLobbyElevator =
+          !isSittingInLobbySofa && p.distanceTo(lobby256Interior.elevatorSpot) < 1.95;
         nearLobbyReception =
-          !isSittingInLobbySofa && p.distanceTo(lobby256Interior.receptionSpot) < 2.25;
+          !isSittingInLobbySofa &&
+          !nearLobbyElevator &&
+          p.distanceTo(lobby256Interior.receptionSpot) < 2.25;
         nearLobbySofa =
           !isSittingInLobbySofa &&
+          !nearLobbyElevator &&
           !nearLobbyReception &&
           p.distanceTo(lobby256Interior.loungeSofaSpot) < 1.95;
         nearIndoorExit =
           !isSittingInLobbySofa &&
+          !nearLobbyElevator &&
           !nearLobbyReception &&
           !nearLobbySofa &&
           lobby256Interior.isOnExitMat(p);
         if (
+          prevNearElev !== nearLobbyElevator ||
           prevNearRec !== nearLobbyReception ||
           prevNearSofa !== nearLobbySofa ||
           prevNearExit !== nearIndoorExit
@@ -13561,12 +13958,19 @@ function init(): void {
         cottagePromptEl.classList.toggle(
           'hidden',
           isIndoorTalking ||
-            !(isSittingInLobbySofa || nearLobbyReception || nearLobbySofa || nearIndoorExit)
+            elevator256Open ||
+            !(
+              isSittingInLobbySofa ||
+              nearLobbyElevator ||
+              nearLobbyReception ||
+              nearLobbySofa ||
+              nearIndoorExit
+            )
         );
         if (lobbyBellTimer > 0) {
           lobbyBellTimer = Math.max(0, lobbyBellTimer - dt);
         }
-        if (!isIndoorTalking) {
+        if (!isIndoorTalking && !lobby256Interior.isLeungVisitingReception()) {
           lobbyReceptionIdleTimer -= dt;
           if (lobbyReceptionIdleTimer <= 0) {
             const idleLines = LOBBY_RECEPTION_DIALOGUES[getLocale()].idleLines;
@@ -13587,7 +13991,7 @@ function init(): void {
           });
         }
         seatedChatter.update(dt, lobbyGroups, activeActor, isIndoorTalking);
-        if (lobbyNpcSitting && lobbyNpcIndex >= 0) {
+        if (lobbyNpcIndex >= 0 && (lobbyNpcSitting || lobbyNpcSleeping)) {
           const lounger = rabbits[lobbyNpcIndex];
           lounger.doll.updateAnimation({
             dt,
@@ -13597,8 +14001,20 @@ function init(): void {
             verticalVelocity: 0,
             isGrounded: true,
             justLanded: false,
-            sitting: true,
+            sitting: lobbyNpcSitting,
+            sleeping: lobbyNpcSleeping,
           });
+          if (lobbyNpcSleeping) {
+            lobbyNpcSleepLineTimer -= dt;
+            if (lobbyNpcSleepLineTimer <= 0) {
+              const sleepMsg =
+                getLocale() === 'zh-TW'
+                  ? 'zZz… 256 大堂張梳化好軟好好瞓呀… 💤🛋️'
+                  : 'zZz… 256 Lobby sofa is so soft and cozy… 💤🛋️';
+              lounger.dialogueCloud.showTemporaryLine(sleepMsg, 4.2);
+              lobbyNpcSleepLineTimer = 6.5 + Math.random() * 2.5;
+            }
+          }
           lounger.dialogueCloud.update(dt, elapsed, false, 0, false, false);
         }
         activeActor.dialogueCloud.update(
@@ -13610,6 +14026,56 @@ function init(): void {
           false
         );
         lobby256Interior.update(dt, elapsed, camera.position);
+      } else if (currentIndoorKind === 'floor11') {
+        const prevNearElev = nearLobbyElevator;
+        const prevNearDesk = nearFloor11Desk;
+        nearLobbyElevator = p.distanceTo(floor11Interior.elevatorSpot) < 1.95;
+        nearFloor11Desk = !nearLobbyElevator && p.distanceTo(floor11Interior.deskSpot) < 2.0;
+        if (prevNearElev !== nearLobbyElevator || prevNearDesk !== nearFloor11Desk) {
+          updateCottageHudText();
+        }
+        cottagePromptEl.classList.toggle(
+          'hidden',
+          elevator256Open || !(nearLobbyElevator || nearFloor11Desk)
+        );
+        activeActor.dialogueCloud.update(dt, elapsed, true, 0, false, false);
+        floor11Interior.update(dt, elapsed, camera.position);
+      } else if (currentIndoorKind === 'floor10') {
+        const prevNearElev = nearLobbyElevator;
+        const prevNearDine = nearFloor10Dine;
+        nearLobbyElevator =
+          !isSittingFloor10 && p.distanceTo(floor10Interior.elevatorSpot) < 1.95;
+        nearFloor10Dine =
+          !isSittingFloor10 &&
+          !nearLobbyElevator &&
+          p.distanceTo(floor10Interior.dineSpot) < 2.0;
+        if (prevNearElev !== nearLobbyElevator || prevNearDine !== nearFloor10Dine) {
+          updateCottageHudText();
+        }
+        cottagePromptEl.classList.toggle(
+          'hidden',
+          elevator256Open || !(isSittingFloor10 || nearLobbyElevator || nearFloor10Dine)
+        );
+        activeActor.dialogueCloud.update(dt, elapsed, true, 0, false, false);
+        floor10Interior.update(dt, elapsed, camera.position);
+      } else if (currentIndoorKind === 'floor9') {
+        const prevNearElev = nearLobbyElevator;
+        const prevNearDine = nearFloor9Dine;
+        nearLobbyElevator =
+          !isSittingFloor9 && p.distanceTo(floor9Interior.elevatorSpot) < 1.95;
+        nearFloor9Dine =
+          !isSittingFloor9 &&
+          !nearLobbyElevator &&
+          p.distanceTo(floor9Interior.dineSpot) < 2.1;
+        if (prevNearElev !== nearLobbyElevator || prevNearDine !== nearFloor9Dine) {
+          updateCottageHudText();
+        }
+        cottagePromptEl.classList.toggle(
+          'hidden',
+          elevator256Open || !(isSittingFloor9 || nearLobbyElevator || nearFloor9Dine)
+        );
+        activeActor.dialogueCloud.update(dt, elapsed, true, 0, false, false);
+        floor9Interior.update(dt, elapsed, camera.position);
       } else if (currentIndoorKind === 'office') {
         const prevNearDesk = nearChiefDesk;
         const prevNearExit = nearIndoorExit;

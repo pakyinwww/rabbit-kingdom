@@ -1,0 +1,1200 @@
+import * as THREE from 'three';
+import { addIndoorShadowSpotLight, createFabricMaterial } from '../config/performance';
+import { DialogueCloud } from '../entities/DialogueCloud';
+import { RabbitDoll } from '../entities/RabbitDoll';
+import { RABBIT_FAMILY_CONFIGS } from '../entities/rabbitFamily';
+import { getLocale } from '../i18n/translations';
+import type { CircleCollider } from './CottageVillage';
+
+export type Apartment256FloorId = 'lobby256' | 'floor11' | 'floor10' | 'floor9';
+
+export interface Apartment256Floor11Interior {
+  root: THREE.Group;
+  spawnPos: THREE.Vector3;
+  elevatorSpot: THREE.Vector3;
+  deskSpot: THREE.Vector3;
+  roomHalfW: number;
+  roomHalfD: number;
+  colliders: CircleCollider[];
+  isDeskRaised: () => boolean;
+  toggleDeskHeight: () => boolean;
+  update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
+}
+
+export interface Apartment256Floor10Interior {
+  root: THREE.Group;
+  spawnPos: THREE.Vector3;
+  elevatorSpot: THREE.Vector3;
+  dineSpot: THREE.Vector3;
+  dineSeatSurface: THREE.Vector3;
+  dineSeatYaw: number;
+  roomHalfW: number;
+  roomHalfD: number;
+  colliders: CircleCollider[];
+  onEnter: (excludeRabbitId: string) => void;
+  update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
+}
+
+export interface Apartment256Floor9Interior {
+  root: THREE.Group;
+  spawnPos: THREE.Vector3;
+  elevatorSpot: THREE.Vector3;
+  dineSpot: THREE.Vector3;
+  dineSeatSurface: THREE.Vector3;
+  dineSeatYaw: number;
+  roomHalfW: number;
+  roomHalfD: number;
+  colliders: CircleCollider[];
+  update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
+}
+
+/** Shared helper to build the 256 Residence brushed-bronze elevator door bay on the left wall. */
+function buildElevatorDoorBay(
+  parent: THREE.Group,
+  roomW: number,
+  floorLabel: string,
+  zPos = 0.6
+): THREE.Vector3 {
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: '#d8b464',
+    metalness: 0.72,
+    roughness: 0.25,
+  });
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: '#cfd4dc',
+    metalness: 0.68,
+    roughness: 0.28,
+  });
+  const darkMetalMat = new THREE.MeshStandardMaterial({
+    color: '#2a2e35',
+    metalness: 0.55,
+    roughness: 0.35,
+  });
+
+  const elevGroup = new THREE.Group();
+  elevGroup.position.set(-roomW / 2 + 0.18, 0, zPos);
+  elevGroup.rotation.y = Math.PI / 2;
+  parent.add(elevGroup);
+
+  const surround = new THREE.Mesh(new THREE.BoxGeometry(2.25, 2.6, 0.14), brassMat);
+  surround.position.set(0, 1.3, 0);
+  elevGroup.add(surround);
+
+  for (const dx of [-0.49, 0.49]) {
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.94, 2.38, 0.08), steelMat);
+    door.position.set(dx, 1.19, 0.06);
+    elevGroup.add(door);
+  }
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.38, 0.09), darkMetalMat);
+  seam.position.set(0, 1.19, 0.065);
+  elevGroup.add(seam);
+
+  // Illuminated floor indicator ("11", "10", "9")
+  const indCanvas = document.createElement('canvas');
+  indCanvas.width = 128;
+  indCanvas.height = 64;
+  const ctx = indCanvas.getContext('2d')!;
+  ctx.fillStyle = '#191d24';
+  ctx.fillRect(0, 0, 128, 64);
+  ctx.strokeStyle = '#d8b464';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(3, 3, 122, 58);
+  ctx.fillStyle = '#ffe29a';
+  ctx.font = 'bold 34px "Helvetica Neue", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(floorLabel, 64, 34);
+  const indTex = new THREE.CanvasTexture(indCanvas);
+  indTex.colorSpace = THREE.SRGBColorSpace;
+
+  const indPanel = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46, 0.22, 0.06),
+    new THREE.MeshStandardMaterial({
+      map: indTex,
+      emissive: new THREE.Color('#ffda88'),
+      emissiveMap: indTex,
+      emissiveIntensity: 0.75,
+      roughness: 0.3,
+    })
+  );
+  indPanel.position.set(0, 2.82, 0.05);
+  elevGroup.add(indPanel);
+
+  // Call button panel beside the door
+  const callPlate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.04), brassMat);
+  callPlate.position.set(1.26, 1.15, 0.04);
+  const callBtn = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.025, 0.025, 0.03, 12),
+    new THREE.MeshStandardMaterial({
+      color: '#fff6d8',
+      emissive: '#ffd27a',
+      emissiveIntensity: 1.1,
+    })
+  );
+  callBtn.rotation.x = Math.PI / 2;
+  callBtn.position.set(1.26, 1.15, 0.065);
+  elevGroup.add(callPlate, callBtn);
+
+  return new THREE.Vector3(-roomW / 2 + 1.35, 0, zPos);
+}
+
+function createWoodPlankTexture(baseHex: string, grainHex: string): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+  const rows = 8;
+  const rowH = size / rows;
+  for (let r = 0; r < rows; r++) {
+    ctx.fillStyle = r % 2 === 0 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)';
+    ctx.fillRect(0, r * rowH, size, rowH);
+    ctx.strokeStyle = grainHex;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(0, r * rowH, size, rowH);
+    ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+    ctx.lineWidth = 1;
+    for (let g = 0; g < 4; g++) {
+      const y = r * rowH + 8 + g * 14;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(size, y + Math.sin(r + g) * 3);
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  return tex;
+}
+
+// ============================================================================
+// 11/F — MODERN ROOM WITH HEIGHT-ADJUSTABLE DESK & DUAL MONITORS
+// ============================================================================
+function createMonitorScreenTexture(variant: 'left' | 'right'): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 320;
+  const ctx = canvas.getContext('2d')!;
+
+  if (variant === 'left') {
+    // Sleek dark IDE / Rabbit Kingdom dashboard
+    ctx.fillStyle = '#141926';
+    ctx.fillRect(0, 0, 512, 320);
+    ctx.fillStyle = '#1e2638';
+    ctx.fillRect(0, 0, 512, 34);
+    for (const [i, col] of ['#ff5f56', '#ffbd2e', '#27c93f'].entries()) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(22 + i * 20, 17, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#8ec5ff';
+    ctx.font = 'bold 16px monospace';
+    ctx.fillText('256_RESIDENCE_11F.ts', 95, 22);
+    const codeColors = ['#7dd3fc', '#c4b5fd', '#86efac', '#fcd34d', '#f9a8d4'];
+    for (let line = 0; line < 11; line++) {
+      const y = 60 + line * 22;
+      const indent = (line % 3) * 18;
+      ctx.fillStyle = codeColors[line % codeColors.length];
+      ctx.fillRect(28 + indent, y, 75 + ((line * 37) % 120), 9);
+      ctx.fillStyle = 'rgba(226,232,240,0.45)';
+      ctx.fillRect(118 + indent + ((line * 29) % 80), y, 90 + ((line * 19) % 110), 9);
+    }
+  } else {
+    // Cozy pastel sky & analytics chart screen
+    const grad = ctx.createLinearGradient(0, 0, 512, 320);
+    grad.addColorStop(0, '#1b2b44');
+    grad.addColorStop(1, '#2d466b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 320);
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 22px "Helvetica Neue", Arial, sans-serif';
+    ctx.fillText('RABBIT KINGDOM · 11/F STUDIO', 34, 48);
+    // Cute bar chart
+    const bars = [120, 175, 145, 210, 190, 235, 165];
+    bars.forEach((h, i) => {
+      ctx.fillStyle = i % 2 === 0 ? '#60a5fa' : '#f472b6';
+      ctx.fillRect(46 + i * 62, 275 - h * 0.85, 38, h * 0.85);
+    });
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function buildApartment256Floor11Interior(): Apartment256Floor11Interior {
+  const root = new THREE.Group();
+  root.visible = false;
+
+  const roomW = 10.4;
+  const roomD = 8.6;
+  const roomH = 3.8;
+
+  const leftWallGroup = new THREE.Group();
+  const rightWallGroup = new THREE.Group();
+  const backWallGroup = new THREE.Group();
+  const frontWallGroup = new THREE.Group();
+  const ceilingGroup = new THREE.Group();
+  root.add(leftWallGroup, rightWallGroup, backWallGroup, frontWallGroup, ceilingGroup);
+
+  const floorMat = new THREE.MeshStandardMaterial({
+    map: createWoodPlankTexture('#c9a882', '#a8845c'),
+    roughness: 0.62,
+  });
+  const wallMat = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.86 });
+  const accentWallMat = new THREE.MeshStandardMaterial({ color: '#dce4ec', roughness: 0.84 });
+  const darkMetalMat = new THREE.MeshStandardMaterial({
+    color: '#262930',
+    metalness: 0.62,
+    roughness: 0.32,
+  });
+  const deskWoodMat = new THREE.MeshStandardMaterial({
+    color: '#d8b48a',
+    roughness: 0.45,
+  });
+
+  // Floor & Ceiling
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  root.add(floor);
+
+  const ceiling = new THREE.Mesh(
+    new THREE.BoxGeometry(roomW + 0.2, 0.16, roomD + 0.2),
+    new THREE.MeshStandardMaterial({ color: '#fbfaf7', roughness: 0.9 })
+  );
+  ceiling.position.y = roomH + 0.08;
+  ceilingGroup.add(ceiling);
+
+  // Walls
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.22), accentWallMat);
+  backWall.position.set(0, roomH / 2, -roomD / 2);
+  backWallGroup.add(backWall);
+
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, roomH, roomD), wallMat);
+  leftWall.position.set(-roomW / 2, roomH / 2, 0);
+  leftWallGroup.add(leftWall);
+
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, roomH, roomD), wallMat);
+  rightWall.position.set(roomW / 2, roomH / 2, 0);
+  rightWallGroup.add(rightWall);
+
+  const frontWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.22), wallMat);
+  frontWall.position.set(0, roomH / 2, roomD / 2);
+  frontWallGroup.add(frontWall);
+
+  // Large panoramic window on the back wall
+  const windowFrame = new THREE.Mesh(new THREE.BoxGeometry(4.8, 2.2, 0.12), darkMetalMat);
+  windowFrame.position.set(0.7, 2.05, -roomD / 2 + 0.14);
+  const windowSky = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.56, 1.98),
+    new THREE.MeshBasicMaterial({ color: '#b7dcff' })
+  );
+  windowSky.position.set(0.7, 2.05, -roomD / 2 + 0.21);
+  backWallGroup.add(windowFrame, windowSky);
+
+  // Elevator bay on the left wall
+  const elevatorSpot = buildElevatorDoorBay(leftWallGroup, roomW, '11', 0.6);
+
+  // Cozy area rug under the standing desk
+  const rug = new THREE.Mesh(
+    new THREE.BoxGeometry(4.4, 0.03, 3.2),
+    createFabricMaterial({ color: '#e5dfd4', roughness: 0.94 })
+  );
+  rug.position.set(0.9, 0.015, -0.4);
+  rug.receiveShadow = true;
+  root.add(rug);
+
+  // =========================================================================
+  // HEIGHT-ADJUSTABLE STANDING DESK WITH TWO MONITORS ON TOP!
+  // =========================================================================
+  const deskX = 0.9;
+  const deskZ = -1.15;
+  const deskBaseGroup = new THREE.Group();
+  deskBaseGroup.position.set(deskX, 0, deskZ);
+  root.add(deskBaseGroup);
+
+  // Static lower feet & outer leg sleeves
+  for (const lx of [-1.08, 1.08]) {
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.88), darkMetalMat);
+    foot.position.set(lx, 0.025, 0);
+    foot.castShadow = true;
+    const outerLeg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.72, 0.11), darkMetalMat);
+    outerLeg.position.set(lx, 0.38, 0);
+    outerLeg.castShadow = true;
+    deskBaseGroup.add(foot, outerLeg);
+  }
+  // Crossbar between lower legs
+  const lowerBar = new THREE.Mesh(new THREE.BoxGeometry(2.12, 0.07, 0.07), darkMetalMat);
+  lowerBar.position.set(0, 0.56, -0.1);
+  deskBaseGroup.add(lowerBar);
+
+  // Moving upper assembly (telescoping inner legs + tabletop + controller + 2 monitors + peripherals)
+  const DESK_LOW_Y = 0.82;
+  const DESK_HIGH_Y = 1.38;
+  let deskRaised = false;
+  let currentDeskY = DESK_LOW_Y;
+
+  const deskLiftGroup = new THREE.Group();
+  deskLiftGroup.position.set(0, currentDeskY, 0);
+  deskBaseGroup.add(deskLiftGroup);
+
+  // Inner telescoping steel columns hanging down into the outer sleeves
+  for (const lx of [-1.08, 1.08]) {
+    const innerLeg = new THREE.Mesh(
+      new THREE.BoxGeometry(0.082, 0.76, 0.082),
+      new THREE.MeshStandardMaterial({ color: '#58606d', metalness: 0.7, roughness: 0.25 })
+    );
+    innerLeg.position.set(lx, -0.38, 0);
+    deskLiftGroup.add(innerLeg);
+  }
+
+  // Wide oak tabletop
+  const tabletop = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.07, 1.15), deskWoodMat);
+  tabletop.position.set(0, 0.035, 0);
+  tabletop.castShadow = true;
+  tabletop.receiveShadow = true;
+  deskLiftGroup.add(tabletop);
+
+  // Electric height controller keypad on right front edge (with glowing green LED)
+  const keypad = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.045, 0.12), darkMetalMat);
+  keypad.position.set(1.06, -0.01, 0.58);
+  const keypadLedMat = new THREE.MeshStandardMaterial({
+    color: '#6effa8',
+    emissive: '#34e87e',
+    emissiveIntensity: 1.2,
+  });
+  const keypadLed = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.02), keypadLedMat);
+  keypadLed.position.set(1.06, -0.008, 0.642);
+  deskLiftGroup.add(keypad, keypadLed);
+
+  // TWO WIDESCREEN MONITORS ON THE TABLE!
+  const addMonitor = (xOffset: number, rotY: number, variant: 'left' | 'right'): void => {
+    const monGroup = new THREE.Group();
+    monGroup.position.set(xOffset, 0.07, -0.26);
+    monGroup.rotation.y = rotY;
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.22), darkMetalMat);
+    base.position.y = 0.012;
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.06), darkMetalMat);
+    stand.position.set(0, 0.18, -0.05);
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.62, 0.045), darkMetalMat);
+    bezel.position.set(0, 0.48, 0);
+    bezel.castShadow = true;
+
+    const screenTex = createMonitorScreenTexture(variant);
+    const screen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.95, 0.55),
+      new THREE.MeshStandardMaterial({
+        map: screenTex,
+        emissive: new THREE.Color('#ffffff'),
+        emissiveMap: screenTex,
+        emissiveIntensity: 0.42,
+        roughness: 0.2,
+      })
+    );
+    screen.position.set(0, 0.48, 0.025);
+    monGroup.add(base, stand, bezel, screen);
+    deskLiftGroup.add(monGroup);
+  };
+
+  addMonitor(-0.56, 0.12, 'left');
+  addMonitor(0.56, -0.12, 'right');
+
+  // Desk mat, mechanical keyboard, mouse & ceramic mug on tabletop
+  const deskMat = new THREE.Mesh(
+    new THREE.BoxGeometry(1.15, 0.01, 0.46),
+    new THREE.MeshStandardMaterial({ color: '#2b313c', roughness: 0.9 })
+  );
+  deskMat.position.set(-0.05, 0.075, 0.22);
+  const keyboard = new THREE.Mesh(
+    new THREE.BoxGeometry(0.56, 0.024, 0.2),
+    new THREE.MeshStandardMaterial({ color: '#eceff4', roughness: 0.5 })
+  );
+  keyboard.position.set(-0.14, 0.09, 0.22);
+  const mouse = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.032, 0.045, 6, 10),
+    new THREE.MeshStandardMaterial({ color: '#eceff4', roughness: 0.45 })
+  );
+  mouse.rotation.x = Math.PI / 2;
+  mouse.position.set(0.34, 0.095, 0.24);
+  const mug = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.05, 0.12, 14),
+    new THREE.MeshStandardMaterial({ color: '#f5b878', roughness: 0.4 })
+  );
+  mug.position.set(0.95, 0.13, 0.26);
+  deskLiftGroup.add(deskMat, keyboard, mouse, mug);
+
+  // Decorative potted plant & wooden bookshelf on right wall
+  const pot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.18, 0.36, 16),
+    new THREE.MeshStandardMaterial({ color: '#d9c9b4', roughness: 0.72 })
+  );
+  pot.position.set(4.1, 0.18, -3.1);
+  root.add(pot);
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#3b7349', roughness: 0.7 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), leafMat);
+    leaf.scale.set(0.65, 1.4, 0.22);
+    leaf.position.set(4.1 + Math.cos(a) * 0.22, 0.62 + (i % 2) * 0.15, -3.1 + Math.sin(a) * 0.22);
+    leaf.rotation.z = Math.cos(a) * 0.45;
+    root.add(leaf);
+  }
+
+  const shelf = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 2.2, 1.85),
+    new THREE.MeshStandardMaterial({ color: '#9c7856', roughness: 0.65 })
+  );
+  shelf.position.set(roomW / 2 - 0.38, 1.1, 1.1);
+  shelf.castShadow = true;
+  rightWallGroup.add(shelf);
+
+  // Lighting
+  root.add(new THREE.HemisphereLight('#fffdf8', '#d5c7b4', 1.15));
+  addIndoorShadowSpotLight(root, '#fff3dc', 2.4, 14, 1.25, [0.9, 3.5, -0.4], [0.9, 0.8, -1.15]);
+
+  const colliders: CircleCollider[] = [
+    { x: deskX - 0.8, z: deskZ, radius: 0.68 },
+    { x: deskX, z: deskZ, radius: 0.72 },
+    { x: deskX + 0.8, z: deskZ, radius: 0.68 },
+    { x: 4.1, z: -3.1, radius: 0.42 },
+    { x: roomW / 2 - 0.4, z: 1.1, radius: 0.65 },
+  ];
+
+  return {
+    root,
+    spawnPos: new THREE.Vector3(-roomW / 2 + 1.85, 0, 0.6),
+    elevatorSpot,
+    deskSpot: new THREE.Vector3(deskX, 0, deskZ + 1.25),
+    roomHalfW: roomW / 2 - 0.65,
+    roomHalfD: roomD / 2 - 0.65,
+    colliders,
+    isDeskRaised() {
+      return deskRaised;
+    },
+    toggleDeskHeight() {
+      deskRaised = !deskRaised;
+      return deskRaised;
+    },
+    update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
+      if (cameraPos) {
+        leftWallGroup.visible = cameraPos.x >= -roomW / 2 + 1.0;
+        rightWallGroup.visible = cameraPos.x <= roomW / 2 - 1.0;
+        backWallGroup.visible = cameraPos.z >= -roomD / 2 + 1.0;
+        frontWallGroup.visible = cameraPos.z <= roomD / 2 - 1.0;
+        ceilingGroup.visible = cameraPos.y <= roomH - 0.25;
+      } else {
+        leftWallGroup.visible = true;
+        rightWallGroup.visible = true;
+        backWallGroup.visible = true;
+        frontWallGroup.visible = false;
+        ceilingGroup.visible = true;
+      }
+
+      // Smooth electric motor lift up/down!
+      const targetY = deskRaised ? DESK_HIGH_Y : DESK_LOW_Y;
+      const diff = targetY - currentDeskY;
+      if (Math.abs(diff) > 0.002) {
+        currentDeskY += Math.sign(diff) * Math.min(Math.abs(diff), dt * 0.58);
+        deskLiftGroup.position.y = currentDeskY;
+        keypadLedMat.emissiveIntensity = 1.6 + Math.sin(elapsed * 18) * 0.45;
+      } else {
+        currentDeskY = targetY;
+        deskLiftGroup.position.y = currentDeskY;
+        keypadLedMat.emissiveIntensity = 1.0;
+      }
+    },
+  };
+}
+
+// ============================================================================
+// 10/F — JAPANESE RESTAURANT (日式餐廳 · 壽司 & 壽喜燒 + DINING RABBITS!)
+// ============================================================================
+interface Floor10Diner {
+  rabbitId: string;
+  doll: RabbitDoll;
+  cloud: DialogueCloud;
+  dish: 'sushi' | 'sukiyaki';
+  lineTimer: number;
+  lineIndex: number;
+}
+
+const FLOOR10_CANDIDATE_IDS = [
+  'barnaby',
+  'clover',
+  'maple',
+  'plum',
+  'willow',
+  'peachy',
+  'heartie',
+  'velvet',
+  'poppy',
+  'noel',
+];
+
+const FLOOR10_SUSHI_LINES = {
+  'zh-TW': [
+    '呢件三文魚壽司入口即溶呀！🍣✨',
+    '十樓日式餐廳啲壽司好新鮮呀～ 🍣💛',
+    '再嚟多件玉子燒同甜蝦壽司！🍤😋',
+    '沾少少芥末同豉油，正到暈呀～ 🍣🥢',
+  ],
+  en: [
+    'This salmon sushi literally melts in my mouth! 🍣✨',
+    '10/F Japanese restaurant has the freshest sushi~ 🍣💛',
+    'One more tamago and sweet shrimp nigiri please! 🍤😋',
+    'A tiny dab of wasabi and soy sauce—perfection! 🍣🥢',
+  ],
+};
+
+const FLOOR10_SUKIYAKI_LINES = {
+  'zh-TW': [
+    '壽喜燒鍋滾起啦！好香甜呀～ 🍲✨',
+    '肥牛片點埋蛋汁，十樓壽喜燒一流！🥢😋',
+    '豆腐同金針菇吸晒壽喜燒汁好好味！🍲💛',
+    '喺 256 十樓食熱辣辣壽喜燒最幸福啦～ 🔥🐰',
+  ],
+  en: [
+    'The sukiyaki pot is bubbling—smells so sweet and savory! 🍲✨',
+    'Tender sukiyaki beef dipped in egg—10/F is heavenly! 🥢😋',
+    'The tofu and enoki soaked up all that sukiyaki broth! 🍲💛',
+    'Hot sukiyaki on the 10th floor of 256 is pure bliss~ 🔥🐰',
+  ],
+};
+
+function addSushiPlatter(parent: THREE.Group, x: number, y: number, z: number): void {
+  const board = new THREE.Mesh(
+    new THREE.BoxGeometry(0.56, 0.04, 0.34),
+    new THREE.MeshStandardMaterial({ color: '#d7b282', roughness: 0.58 })
+  );
+  board.position.set(x, y + 0.02, z);
+  board.castShadow = true;
+  parent.add(board);
+
+  const riceMat = new THREE.MeshStandardMaterial({ color: '#faf8f2', roughness: 0.78 });
+  const toppings = ['#f27957', '#d13d42', '#f7cf60', '#f59272'];
+  for (let i = 0; i < 4; i++) {
+    const sx = x - 0.18 + i * 0.12;
+    const rice = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.045, 0.14), riceMat);
+    rice.position.set(sx, y + 0.06, z - 0.03);
+    const fish = new THREE.Mesh(
+      new THREE.BoxGeometry(0.086, 0.024, 0.16),
+      new THREE.MeshStandardMaterial({ color: toppings[i], roughness: 0.35 })
+    );
+    fish.position.set(sx, y + 0.09, z - 0.03);
+    parent.add(rice, fish);
+  }
+  // Soy sauce dish
+  const soyDish = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.045, 0.02, 12),
+    new THREE.MeshStandardMaterial({ color: '#262322', roughness: 0.4 })
+  );
+  soyDish.position.set(x + 0.2, y + 0.05, z + 0.09);
+  parent.add(soyDish);
+}
+
+function addSukiyakiPot(parent: THREE.Group, x: number, y: number, z: number): THREE.Group {
+  const potGroup = new THREE.Group();
+  potGroup.position.set(x, y, z);
+
+  const ironMat = new THREE.MeshStandardMaterial({
+    color: '#222226',
+    metalness: 0.45,
+    roughness: 0.55,
+  });
+  const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.05, 18), ironMat);
+  burner.position.y = 0.025;
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.13, 20), ironMat);
+  pot.position.y = 0.11;
+  pot.castShadow = true;
+  const broth = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.23, 0.23, 0.02, 18),
+    new THREE.MeshStandardMaterial({ color: '#6b3b1e', roughness: 0.25 })
+  );
+  broth.position.y = 0.165;
+  potGroup.add(burner, pot, broth);
+
+  // Sukiyaki ingredients (beef slices, tofu cubes, green onion)
+  const beefMat = new THREE.MeshStandardMaterial({ color: '#9c4338', roughness: 0.6 });
+  const tofuMat = new THREE.MeshStandardMaterial({ color: '#f7f0dc', roughness: 0.55 });
+  const negiMat = new THREE.MeshStandardMaterial({ color: '#4f8f47', roughness: 0.65 });
+  for (let i = 0; i < 3; i++) {
+    const beef = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.08), beefMat);
+    beef.position.set(-0.08 + i * 0.05, 0.185, -0.04 + (i % 2) * 0.07);
+    beef.rotation.y = i * 0.6;
+    potGroup.add(beef);
+  }
+  const tofu = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.08), tofuMat);
+  tofu.position.set(0.09, 0.19, 0.06);
+  const negi = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.14, 8), negiMat);
+  negi.rotation.z = Math.PI / 2;
+  negi.position.set(-0.02, 0.195, 0.09);
+  potGroup.add(tofu, negi);
+
+  parent.add(potGroup);
+  return potGroup;
+}
+
+export function buildApartment256Floor10Interior(): Apartment256Floor10Interior {
+  const root = new THREE.Group();
+  root.visible = false;
+
+  const roomW = 12.0;
+  const roomD = 9.4;
+  const roomH = 4.0;
+
+  const leftWallGroup = new THREE.Group();
+  const rightWallGroup = new THREE.Group();
+  const backWallGroup = new THREE.Group();
+  const frontWallGroup = new THREE.Group();
+  const ceilingGroup = new THREE.Group();
+  root.add(leftWallGroup, rightWallGroup, backWallGroup, frontWallGroup, ceilingGroup);
+
+  const floorMat = new THREE.MeshStandardMaterial({
+    map: createWoodPlankTexture('#b68b5e', '#8b623c'),
+    roughness: 0.65,
+  });
+  const plasterMat = new THREE.MeshStandardMaterial({ color: '#f2eadb', roughness: 0.88 });
+  const cedarMat = new THREE.MeshStandardMaterial({ color: '#8f5f38', roughness: 0.62 });
+  const darkWoodMat = new THREE.MeshStandardMaterial({ color: '#4f321e', roughness: 0.6 });
+  const norenMat = createFabricMaterial({ color: '#243c5e', roughness: 0.82 });
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  root.add(floor);
+
+  const ceiling = new THREE.Mesh(
+    new THREE.BoxGeometry(roomW + 0.2, 0.16, roomD + 0.2),
+    darkWoodMat
+  );
+  ceiling.position.y = roomH + 0.08;
+  ceilingGroup.add(ceiling);
+
+  // Walls
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.22), plasterMat);
+  backWall.position.set(0, roomH / 2, -roomD / 2);
+  backWallGroup.add(backWall);
+
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, roomH, roomD), plasterMat);
+  leftWall.position.set(-roomW / 2, roomH / 2, 0);
+  leftWallGroup.add(leftWall);
+
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, roomH, roomD), plasterMat);
+  rightWall.position.set(roomW / 2, roomH / 2, 0);
+  rightWallGroup.add(rightWall);
+
+  const frontWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.22), plasterMat);
+  frontWall.position.set(0, roomH / 2, roomD / 2);
+  frontWallGroup.add(frontWall);
+
+  // Elevator on left wall ("10")
+  const elevatorSpot = buildElevatorDoorBay(leftWallGroup, roomW, '10', 0.8);
+
+  // Back sushi bar counter + hanging indigo Noren curtains + warm lanterns
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.05, 0.92), cedarMat);
+  counter.position.set(1.2, 0.525, -3.0);
+  counter.castShadow = true;
+  counter.receiveShadow = true;
+  root.add(counter);
+
+  // Glass sushi display case on counter
+  const sushiCase = new THREE.Mesh(
+    new THREE.BoxGeometry(2.1, 0.36, 0.42),
+    new THREE.MeshStandardMaterial({
+      color: '#e8f6ff',
+      transparent: true,
+      opacity: 0.45,
+      roughness: 0.12,
+    })
+  );
+  sushiCase.position.set(1.2, 1.23, -3.12);
+  root.add(sushiCase);
+  addSushiPlatter(root, 0.75, 1.05, -3.12);
+  addSushiPlatter(root, 1.65, 1.05, -3.12);
+
+  // Hanging Noren curtains above sushi bar
+  for (let i = 0; i < 5; i++) {
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.72, 0.04), norenMat);
+    panel.position.set(-1.3 + i * 1.24, 3.05, -3.0);
+    backWallGroup.add(panel);
+  }
+
+  // Glowing Japanese paper chochin lanterns
+  const lanternMats: THREE.MeshStandardMaterial[] = [];
+  for (const [lx, lz, col] of [
+    [-1.4, -1.6, '#ff684a'],
+    [1.2, -1.6, '#fff0c8'],
+    [3.8, -1.6, '#ff684a'],
+    [2.6, 1.8, '#fff0c8'],
+  ] as Array<[number, number, string]>) {
+    const lMat = new THREE.MeshStandardMaterial({
+      color: col,
+      emissive: new THREE.Color(col),
+      emissiveIntensity: 0.95,
+      roughness: 0.5,
+    });
+    lanternMats.push(lMat);
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), lMat);
+    lantern.scale.set(1, 1.25, 1);
+    lantern.position.set(lx, 3.15, lz);
+    ceilingGroup.add(lantern);
+  }
+
+  // Two cozy wooden dining tables:
+  // Table A (left-center): Sukiyaki hotpot table (NPC diner seat!)
+  const tableA = new THREE.Group();
+  tableA.position.set(-0.6, 0, 1.35);
+  const topA = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 1.25), darkWoodMat);
+  topA.position.y = 0.72;
+  topA.castShadow = true;
+  tableA.add(topA);
+  for (const lx of [-0.78, 0.78]) {
+    for (const lz of [-0.46, 0.46]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.08), darkWoodMat);
+      leg.position.set(lx, 0.36, lz);
+      tableA.add(leg);
+    }
+  }
+  addSukiyakiPot(tableA, -0.25, 0.76, 0);
+  addSushiPlatter(tableA, 0.45, 0.76, 0.05);
+  root.add(tableA);
+
+  // Table B (right-center): Player + NPC Sushi & Sukiyaki table!
+  const tableB = new THREE.Group();
+  tableB.position.set(3.15, 0, 1.35);
+  const topB = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 1.25), darkWoodMat);
+  topB.position.y = 0.72;
+  topB.castShadow = true;
+  tableB.add(topB);
+  for (const lx of [-0.78, 0.78]) {
+    for (const lz of [-0.46, 0.46]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.08), darkWoodMat);
+      leg.position.set(lx, 0.36, lz);
+      tableB.add(leg);
+    }
+  }
+  addSushiPlatter(tableB, -0.35, 0.76, -0.05);
+  addSukiyakiPot(tableB, 0.38, 0.76, 0.04);
+  root.add(tableB);
+
+  // Wooden dining stools/chairs around tables
+  const stoolMat = new THREE.MeshStandardMaterial({ color: '#a8764a', roughness: 0.6 });
+  const addChair = (cx: number, cz: number): void => {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.07, 0.56), stoolMat);
+    seat.position.set(cx, 0.44, cz);
+    seat.castShadow = true;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), darkWoodMat);
+    base.position.set(cx, 0.21, cz);
+    root.add(seat, base);
+  };
+  addChair(-0.6, 0.35); // NPC seat 1 (facing +Z toward Sukiyaki)
+  addChair(-0.6, 2.35);
+  addChair(3.15, 0.35); // NPC seat 2 (facing +Z toward Sushi)
+  addChair(3.15, 2.35); // Player dining seat (facing -Z toward Table B)
+
+  // Warm Japanese restaurant lighting
+  root.add(new THREE.HemisphereLight('#fff4df', '#b8946e', 1.1));
+  addIndoorShadowSpotLight(root, '#ffdfad', 2.4, 15, 1.25, [1.2, 3.6, 0.2], [1.2, 0.5, 0.2]);
+
+  // Dynamic NPC rabbit diners (0, 1, or 2 rabbits eating sushi / sukiyaki!)
+  const dinerGroup = new THREE.Group();
+  root.add(dinerGroup);
+  const activeDiners: Floor10Diner[] = [];
+
+  const seatConfigs: Array<{ x: number; y: number; z: number; yaw: number; dish: 'sushi' | 'sukiyaki' }> = [
+    { x: -0.6, y: 0.47, z: 0.35, yaw: 0, dish: 'sukiyaki' },
+    { x: 3.15, y: 0.47, z: 0.35, yaw: 0, dish: 'sushi' },
+  ];
+
+  const rebuildDiners = (excludeRabbitId: string): void => {
+    dinerGroup.clear();
+    activeDiners.length = 0;
+
+    // 85% chance to have 1–2 rabbits enjoying sushi or sukiyaki inside!
+    const roll = Math.random();
+    const count = roll < 0.15 ? 0 : roll < 0.55 ? 1 : 2;
+    if (count === 0) return;
+
+    const pool = FLOOR10_CANDIDATE_IDS.filter((id) => id !== excludeRabbitId);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+
+    for (let i = 0; i < count && i < seatConfigs.length; i++) {
+      const cfg = RABBIT_FAMILY_CONFIGS.find((c) => c.id === pool[i]);
+      if (!cfg) continue;
+      const seat = seatConfigs[i];
+      const doll = new RabbitDoll(cfg);
+      doll.root.position.set(seat.x, seat.y - doll.getSeatedRootOffset(), seat.z);
+      doll.root.rotation.set(0, seat.yaw, 0);
+      doll.setSelected(false);
+      dinerGroup.add(doll.root);
+
+      const cloud = new DialogueCloud(cfg.id, cfg.bowColor, cfg.scale ?? 1, 1000 + i);
+      cloud.setAutoChatter(false);
+      doll.root.add(cloud.sprite);
+
+      activeDiners.push({
+        rabbitId: cfg.id,
+        doll,
+        cloud,
+        dish: seat.dish,
+        lineTimer: 1.5 + i * 2.8,
+        lineIndex: Math.floor(Math.random() * 4),
+      });
+    }
+  };
+
+  const colliders: CircleCollider[] = [
+    { x: -0.5, z: -3.0, radius: 0.72 },
+    { x: 1.2, z: -3.0, radius: 0.78 },
+    { x: 2.9, z: -3.0, radius: 0.72 },
+    { x: -0.6, z: 1.35, radius: 0.92 },
+    { x: 3.15, z: 1.35, radius: 0.92 },
+    { x: -0.6, z: 0.35, radius: 0.42 },
+    { x: 3.15, z: 0.35, radius: 0.42 },
+  ];
+
+  return {
+    root,
+    spawnPos: new THREE.Vector3(-roomW / 2 + 1.85, 0, 0.8),
+    elevatorSpot,
+    dineSpot: new THREE.Vector3(3.15, 0, 3.05),
+    dineSeatSurface: new THREE.Vector3(3.15, 0.47, 2.35),
+    dineSeatYaw: Math.PI,
+    roomHalfW: roomW / 2 - 0.65,
+    roomHalfD: roomD / 2 - 0.65,
+    colliders,
+    onEnter(excludeRabbitId: string) {
+      rebuildDiners(excludeRabbitId);
+    },
+    update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
+      if (cameraPos) {
+        leftWallGroup.visible = cameraPos.x >= -roomW / 2 + 1.0;
+        rightWallGroup.visible = cameraPos.x <= roomW / 2 - 1.0;
+        backWallGroup.visible = cameraPos.z >= -roomD / 2 + 1.0;
+        frontWallGroup.visible = cameraPos.z <= roomD / 2 - 1.0;
+        ceilingGroup.visible = cameraPos.y <= roomH - 0.25;
+      } else {
+        leftWallGroup.visible = true;
+        rightWallGroup.visible = true;
+        backWallGroup.visible = true;
+        frontWallGroup.visible = false;
+        ceilingGroup.visible = true;
+      }
+
+      for (let i = 0; i < lanternMats.length; i++) {
+        lanternMats[i].emissiveIntensity = 0.92 + Math.sin(elapsed * 2.1 + i * 1.1) * 0.1;
+      }
+
+      const loc = getLocale();
+      for (const diner of activeDiners) {
+        diner.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+          expression: 'happy',
+        });
+        diner.lineTimer -= dt;
+        if (diner.lineTimer <= 0) {
+          const pool =
+            diner.dish === 'sushi' ? FLOOR10_SUSHI_LINES[loc] : FLOOR10_SUKIYAKI_LINES[loc];
+          const text = pool[diner.lineIndex % pool.length];
+          diner.lineIndex = (diner.lineIndex + 1) % pool.length;
+          diner.cloud.showTemporaryLine(text, 4.4);
+          diner.lineTimer = 6.2 + Math.random() * 2.8;
+        }
+        diner.cloud.update(dt, elapsed, false, 0, false, false);
+      }
+    },
+  };
+}
+
+// ============================================================================
+// 9/F — MIDDLE EASTERN RESTAURANT (中東餐廳)
+// ============================================================================
+function createPersianCarpetTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#8b242c';
+  ctx.fillRect(0, 0, size, size);
+  ctx.strokeStyle = '#d9a441';
+  ctx.lineWidth = 18;
+  ctx.strokeRect(22, 22, size - 44, size - 44);
+  ctx.strokeStyle = '#1e3c5c';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(48, 48, size - 96, size - 96);
+  // Central geometric medallion
+  ctx.fillStyle = '#d9a441';
+  ctx.beginPath();
+  ctx.moveTo(size / 2, 110);
+  ctx.lineTo(size - 110, size / 2);
+  ctx.lineTo(size / 2, size - 110);
+  ctx.lineTo(110, size / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#1e3c5c';
+  ctx.beginPath();
+  ctx.moveTo(size / 2, 165);
+  ctx.lineTo(size - 165, size / 2);
+  ctx.lineTo(size / 2, size - 165);
+  ctx.lineTo(165, size / 2);
+  ctx.closePath();
+  ctx.fill();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function addMezzeAndTea(parent: THREE.Group, x: number, y: number, z: number): void {
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: '#d8ae52',
+    metalness: 0.78,
+    roughness: 0.24,
+  });
+  const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.34, 0.025, 22), brassMat);
+  tray.position.set(x, y + 0.015, z);
+  parent.add(tray);
+
+  // Hummus bowl
+  const bowl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.08, 0.05, 14),
+    new THREE.MeshStandardMaterial({ color: '#e9d8a6', roughness: 0.5 })
+  );
+  bowl.position.set(x - 0.14, y + 0.05, z - 0.06);
+  parent.add(bowl);
+
+  // Kebab skewer platter
+  const plate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.12, 0.02, 16),
+    new THREE.MeshStandardMaterial({ color: '#f5efe6', roughness: 0.4 })
+  );
+  plate.position.set(x + 0.13, y + 0.035, z - 0.05);
+  parent.add(plate);
+  const meatMat = new THREE.MeshStandardMaterial({ color: '#8f4324', roughness: 0.65 });
+  for (let i = -1; i <= 1; i++) {
+    const chunk = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.04, 0.055), meatMat);
+    chunk.position.set(x + 0.13 + i * 0.055, y + 0.065, z - 0.05);
+    parent.add(chunk);
+  }
+
+  // Ornate Moroccan brass teapot + mint tea glass
+  const potBody = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), brassMat);
+  potBody.position.set(x - 0.02, y + 0.095, z + 0.14);
+  const potLid = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.09, 12), brassMat);
+  potLid.position.set(x - 0.02, y + 0.18, z + 0.14);
+  const teaGlass = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.028, 0.022, 0.08, 12),
+    new THREE.MeshStandardMaterial({
+      color: '#d99a36',
+      transparent: true,
+      opacity: 0.82,
+      roughness: 0.2,
+    })
+  );
+  teaGlass.position.set(x + 0.12, y + 0.065, z + 0.15);
+  parent.add(potBody, potLid, teaGlass);
+}
+
+export function buildApartment256Floor9Interior(): Apartment256Floor9Interior {
+  const root = new THREE.Group();
+  root.visible = false;
+
+  const roomW = 12.0;
+  const roomD = 9.4;
+  const roomH = 4.2;
+
+  const leftWallGroup = new THREE.Group();
+  const rightWallGroup = new THREE.Group();
+  const backWallGroup = new THREE.Group();
+  const frontWallGroup = new THREE.Group();
+  const ceilingGroup = new THREE.Group();
+  root.add(leftWallGroup, rightWallGroup, backWallGroup, frontWallGroup, ceilingGroup);
+
+  const sandstoneMat = new THREE.MeshStandardMaterial({ color: '#e6cfa8', roughness: 0.85 });
+  const terracottaMat = new THREE.MeshStandardMaterial({ color: '#b5563b', roughness: 0.82 });
+  const tileFloorMat = new THREE.MeshStandardMaterial({ color: '#d7b98e', roughness: 0.58 });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: '#d8b464',
+    metalness: 0.74,
+    roughness: 0.26,
+  });
+  const velvetMat = createFabricMaterial({ color: '#7a1f2b', roughness: 0.86 });
+  const tealPillowMat = createFabricMaterial({ color: '#1f6c78', roughness: 0.84 });
+  const goldPillowMat = createFabricMaterial({ color: '#d9a13b', roughness: 0.84 });
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), tileFloorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  root.add(floor);
+
+  const ceiling = new THREE.Mesh(
+    new THREE.BoxGeometry(roomW + 0.2, 0.16, roomD + 0.2),
+    new THREE.MeshStandardMaterial({ color: '#5c2c24', roughness: 0.84 })
+  );
+  ceiling.position.y = roomH + 0.08;
+  ceilingGroup.add(ceiling);
+
+  // Walls
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.22), sandstoneMat);
+  backWall.position.set(0, roomH / 2, -roomD / 2);
+  backWallGroup.add(backWall);
+
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, roomH, roomD), sandstoneMat);
+  leftWall.position.set(-roomW / 2, roomH / 2, 0);
+  leftWallGroup.add(leftWall);
+
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, roomH, roomD), sandstoneMat);
+  rightWall.position.set(roomW / 2, roomH / 2, 0);
+  rightWallGroup.add(rightWall);
+
+  const frontWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.22), sandstoneMat);
+  frontWall.position.set(0, roomH / 2, roomD / 2);
+  frontWallGroup.add(frontWall);
+
+  // Elevator on left wall ("9")
+  const elevatorSpot = buildElevatorDoorBay(leftWallGroup, roomW, '9', 0.8);
+
+  // Decorative Middle Eastern arched alcoves along the back wall
+  for (const ax of [-2.4, 0.8, 4.0]) {
+    const alcove = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.75, 0.14), terracottaMat);
+    alcove.position.set(ax, 1.55, -roomD / 2 + 0.15);
+    const archTop = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.12, 10, 22, Math.PI),
+      brassMat
+    );
+    archTop.position.set(ax, 2.4, -roomD / 2 + 0.22);
+    backWallGroup.add(alcove, archTop);
+  }
+
+  // Persian woven carpet in the center
+  const carpet = new THREE.Mesh(
+    new THREE.BoxGeometry(6.6, 0.03, 5.2),
+    new THREE.MeshStandardMaterial({ map: createPersianCarpetTexture(), roughness: 0.92 })
+  );
+  carpet.position.set(1.2, 0.015, 0.2);
+  carpet.receiveShadow = true;
+  root.add(carpet);
+
+  // Hanging brass Moroccan lanterns
+  const moroccanGlowMats: THREE.MeshStandardMaterial[] = [];
+  for (const [lx, lz] of [
+    [-0.8, -1.0],
+    [1.4, 0.3],
+    [3.6, -1.0],
+    [1.4, 2.2],
+  ]) {
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1.1, 6), brassMat);
+    wire.position.set(lx, roomH - 0.55, lz);
+    const gMat = new THREE.MeshStandardMaterial({
+      color: '#ffcf78',
+      emissive: '#ff9d3b',
+      emissiveIntensity: 1.25,
+      roughness: 0.3,
+    });
+    moroccanGlowMats.push(gMat);
+    const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 1), gMat);
+    lamp.scale.set(0.85, 1.35, 0.85);
+    lamp.position.set(lx, roomH - 1.18, lz);
+    ceilingGroup.add(wire, lamp);
+  }
+
+  // Velvet Middle Eastern Majlis banquette seating + brass dining tables
+  const addMajlisBooth = (bx: number, bz: number, rotY: number): void => {
+    const booth = new THREE.Group();
+    booth.position.set(bx, 0, bz);
+    booth.rotation.y = rotY;
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.42, 0.9), velvetMat);
+    seat.position.set(0, 0.21, 0);
+    seat.castShadow = true;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.78, 0.22), velvetMat);
+    back.position.set(0, 0.52, -0.36);
+    booth.add(seat, back);
+    for (const [px, mat] of [
+      [-0.75, goldPillowMat],
+      [0, tealPillowMat],
+      [0.75, goldPillowMat],
+    ] as Array<[number, THREE.Material]>) {
+      const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.14), mat);
+      pillow.position.set(px, 0.56, -0.18);
+      pillow.rotation.x = -0.2;
+      booth.add(pillow);
+    }
+    root.add(booth);
+  };
+
+  addMajlisBooth(1.2, -2.55, 0);
+  addMajlisBooth(4.15, 0.65, -Math.PI / 2);
+
+  // Brass dining tables with mezze platters, kebabs & Moroccan mint tea
+  const addBrassTable = (tx: number, tz: number): void => {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.58, 16), brassMat);
+    base.position.set(tx, 0.29, tz);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.05, 24), brassMat);
+    top.position.set(tx, 0.6, tz);
+    top.castShadow = true;
+    root.add(base, top);
+    addMezzeAndTea(root, tx, 0.625, tz);
+  };
+
+  addBrassTable(1.2, -1.15);
+  addBrassTable(2.75, 0.65);
+
+  // Warm amber lighting
+  root.add(new THREE.HemisphereLight('#ffe9c2', '#8f5938', 1.05));
+  addIndoorShadowSpotLight(root, '#ffc978', 2.5, 15, 1.25, [1.4, 3.6, 0.2], [1.4, 0.4, 0.2]);
+
+  const colliders: CircleCollider[] = [
+    { x: 1.2, z: -2.55, radius: 0.95 },
+    { x: 4.15, z: 0.65, radius: 0.95 },
+    { x: 1.2, z: -1.15, radius: 0.72 },
+    { x: 2.75, z: 0.65, radius: 0.72 },
+  ];
+
+  return {
+    root,
+    spawnPos: new THREE.Vector3(-roomW / 2 + 1.85, 0, 0.8),
+    elevatorSpot,
+    dineSpot: new THREE.Vector3(1.2, 0, -0.05),
+    dineSeatSurface: new THREE.Vector3(1.2, 0.44, -2.35),
+    dineSeatYaw: 0,
+    roomHalfW: roomW / 2 - 0.65,
+    roomHalfD: roomD / 2 - 0.65,
+    colliders,
+    update(_dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
+      if (cameraPos) {
+        leftWallGroup.visible = cameraPos.x >= -roomW / 2 + 1.0;
+        rightWallGroup.visible = cameraPos.x <= roomW / 2 - 1.0;
+        backWallGroup.visible = cameraPos.z >= -roomD / 2 + 1.0;
+        frontWallGroup.visible = cameraPos.z <= roomD / 2 - 1.0;
+        ceilingGroup.visible = cameraPos.y <= roomH - 0.25;
+      } else {
+        leftWallGroup.visible = true;
+        rightWallGroup.visible = true;
+        backWallGroup.visible = true;
+        frontWallGroup.visible = false;
+        ceilingGroup.visible = true;
+      }
+      for (let i = 0; i < moroccanGlowMats.length; i++) {
+        moroccanGlowMats[i].emissiveIntensity = 1.2 + Math.sin(elapsed * 2.4 + i * 0.9) * 0.14;
+      }
+    },
+  };
+}

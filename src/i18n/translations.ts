@@ -556,6 +556,24 @@ export interface Translations {
     standLobbySofaPrompt: string;
     lobbySofaStatus: string;
     lobbyConciergeLines: string[];
+    useElevator256Prompt: string;
+    elevator256Title: string;
+    elevator256Subtitle: string;
+    elevator256CurrentBadge: string;
+    elevatorFloor11Label: string;
+    elevatorFloor10Label: string;
+    elevatorFloor9Label: string;
+    elevatorFloorGLabel: string;
+    raiseDesk11Prompt: string;
+    lowerDesk11Prompt: string;
+    desk11RaisedLine: string;
+    desk11LoweredLine: string;
+    sitFloor10Prompt: string;
+    standFloor10Prompt: string;
+    floor10DineStatus: string;
+    sitFloor9Prompt: string;
+    standFloor9Prompt: string;
+    floor9DineStatus: string;
     enterRabbitHomePrefix: string;
     enterRabbitHomeSuffix: string;
     exitRabbitHomePrompt: string;
@@ -3083,6 +3101,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '叮噹！今日 256 Residence 有冇快遞包裹呀？📦😄',
         '坐喺大堂梳化飲杯茶、望住幅抽象畫，真係好寫意！🛋️🎨',
       ],
+      useElevator256Prompt: '按 E 進入 256 Residence 電梯 🛗',
+      elevator256Title: '🛗 256 Residence 電梯',
+      elevator256Subtitle: '請選擇要前往嘅樓層：',
+      elevator256CurrentBadge: '目前樓層',
+      elevatorFloor11Label: '11/F · 升降枱雙螢幕房 🖥️⬆️⬇️',
+      elevatorFloor10Label: '10/F · 日式餐廳（壽司・壽喜燒）🍣🍲',
+      elevatorFloor9Label: '9/F · 中東餐廳 🥙🫖',
+      elevatorFloorGLabel: 'G/F · 256 Residence 大堂 🏢',
+      raiseDesk11Prompt: '按 E 升起電動升降枱 ⬆️🖥️',
+      lowerDesk11Prompt: '按 E 降返低電動升降枱 ⬇️🖥️',
+      desk11RaisedLine: '電動升降枱升起啦！企喺度望住兩個大螢幕好有型～ ⬆️🖥️✨',
+      desk11LoweredLine: '電動升降枱降返低啦！坐住做嘢啱啱好～ ⬇️🖥️💛',
+      sitFloor10Prompt: '按 E 坐低食壽司同壽喜燒 🍣🍲',
+      standFloor10Prompt: '按 E 起身離開餐枱 🍣',
+      floor10DineStatus: '喺 10/F 日式餐廳歎緊壽司同熱辣辣壽喜燒～ 🍣🍲✨',
+      sitFloor9Prompt: '按 E 坐低歎中東烤肉同薄荷茶 🥙🫖',
+      standFloor9Prompt: '按 E 起身離開卡座 🥙',
+      floor9DineStatus: '喺 9/F 中東餐廳歎緊烤肉、鷹嘴豆泥同摩洛哥薄荷茶～ 🥙🫖✨',
       greetChiefPrompt: '按 E 向吊頸兔村長匯報 📋🐰',
       sitChiefChairPrompt: '按 E 坐上村長寶座 🪑👑',
       standChiefChairPrompt: '按 E 離開村長寶座 🪑',
@@ -6254,6 +6290,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Ding! Any bunny parcels waiting at the 256 Residence front desk today? 📦😄',
         'Nothing beats relaxing on the velvet lounge sofa by the orchids! 🛋️🌸',
       ],
+      useElevator256Prompt: 'Press E to Enter 256 Residence Elevator 🛗',
+      elevator256Title: '🛗 256 Residence Elevator',
+      elevator256Subtitle: 'Select a floor to visit:',
+      elevator256CurrentBadge: 'Current',
+      elevatorFloor11Label: '11/F · Adjustable Desk & Dual Screens 🖥️⬆️⬇️',
+      elevatorFloor10Label: '10/F · Japanese Restaurant (Sushi & Sukiyaki) 🍣🍲',
+      elevatorFloor9Label: '9/F · Middle Eastern Restaurant 🥙🫖',
+      elevatorFloorGLabel: 'G/F · 256 Residence Lobby 🏢',
+      raiseDesk11Prompt: 'Press E to Raise Standing Desk ⬆️🖥️',
+      lowerDesk11Prompt: 'Press E to Lower Standing Desk ⬇️🖥️',
+      desk11RaisedLine: 'Desk raised to standing height! Dual screens look super sleek~ ⬆️🖥️✨',
+      desk11LoweredLine: 'Desk lowered back down! Cozy seated setup ready~ ⬇️🖥️💛',
+      sitFloor10Prompt: 'Press E to Enjoy Sushi & Sukiyaki 🍣🍲',
+      standFloor10Prompt: 'Press E to Stand Up 🍣',
+      floor10DineStatus: 'Enjoying fresh sushi & sizzling sukiyaki on 10/F~ 🍣🍲✨',
+      sitFloor9Prompt: 'Press E to Enjoy Mezze & Mint Tea 🥙🫖',
+      standFloor9Prompt: 'Press E to Stand Up 🥙',
+      floor9DineStatus: 'Relaxing with kebabs, hummus & Moroccan mint tea on 9/F~ 🥙🫖✨',
       greetChiefPrompt: 'Press E to Report to Chief Bean 📋🐰',
       sitChiefChairPrompt: "Press E to Sit in Chief's Chair 🪑👑",
       standChiefChairPrompt: 'Press E to Stand Up 🪑',
