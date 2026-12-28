@@ -14,7 +14,11 @@ import { buildCottageInterior } from './world/CottageInterior';
 import { buildChapelInterior } from './world/ChapelInterior';
 import { buildBoxingGymInterior } from './world/BoxingGymInterior';
 import { buildChiefOfficeInterior } from './world/ChiefOfficeInterior';
-import { buildApartment256LobbyInterior } from './world/Apartment256LobbyInterior';
+import {
+  buildApartment256LobbyInterior,
+  HAOHAO_SUMMER_OUTFIT,
+  HAOHAO_WINTER_OUTFIT,
+} from './world/Apartment256LobbyInterior';
 import {
   buildApartment256Floor11Interior,
   buildApartment256Floor10Interior,
@@ -323,6 +327,12 @@ function init(): void {
     village.setRabbitHomeOccupied(spec.homeId, anyInside);
   }
   const indoorOccupancy = new IndoorOccupancySystem(rabbits, village.cottageDoors, 0);
+  // 皓皓兔 starts on duty at the 256 Residence reception desk (visible inside 256 Lobby, seamlessly playable when selected!)
+  const haohaoActor = rabbits.find((r) => r.doll.config.id === 'haohao') ?? null;
+  if (haohaoActor) {
+    haohaoActor.indoorRoom = 'lobby256';
+    haohaoActor.doll.root.visible = false;
+  }
   const car = new CozyCar(
     village.parkingSpots.car.x,
     village.parkingSpots.car.z,
@@ -2068,6 +2078,11 @@ function init(): void {
     onLobbyReceptionSwitchSeason: (season) => {
       if (isIndoors && currentIndoorKind === 'lobby256') {
         lobby256Interior.setReceptionistSeason(season);
+        if (haohaoActor) {
+          haohaoActor.doll.setCustomOutfitSpec(
+            season === 'winter' ? HAOHAO_WINTER_OUTFIT : HAOHAO_SUMMER_OUTFIT
+          );
+        }
         sfxSystem.playUiChime();
       }
     },
@@ -2497,7 +2512,7 @@ function init(): void {
     lobbyBluebellDisturbedTimer = 0;
     nearLobbySleepBluebell = false;
     lobbyReceptionIdleTimer = 1.8;
-    lobby256Interior.onEnterLobby();
+    lobby256Interior.onEnterLobby(rabbits[activeIndex].doll.config.id);
 
     let loungerIdx = -1;
     const loungerOcc = roomOccupants.find((o) => o.role === 'lobby');
@@ -11389,11 +11404,20 @@ function init(): void {
     rabbits[index].giftingWithPlayer = false;
     rabbits[index].giftReactionTimer = 0;
     rabbits[index].giftReactionHopTimer = 0;
+    const prevWasHaohaoInLobby =
+      isIndoors &&
+      currentIndoorKind === 'lobby256' &&
+      rabbits[activeIndex].doll.config.id === 'haohao' &&
+      index !== activeIndex;
     if (isIndoors) {
       exitCottage();
     }
     boats.release(rabbits[index]);
     const prevActor = rabbits[activeIndex];
+    if (prevWasHaohaoInLobby) {
+      prevActor.indoorRoom = 'lobby256';
+      prevActor.doll.root.visible = false;
+    }
     if (index !== activeIndex && ferrisProposal.bigB === prevActor) {
       cancelFerrisProposal(true);
     }
@@ -11503,6 +11527,30 @@ function init(): void {
         }
       } else {
         targetActor.doll.root.visible = true;
+      }
+      updateFerrisHudText();
+      updatePlazaBenchHudText();
+      updateInventoryHud();
+      backpackModal.refresh();
+      clothingShopModal.close();
+      return;
+    }
+    // If the user switches to 皓皓兔 while on duty at 256 Reception, seamlessly enter 256 Lobby as 皓皓兔!
+    if (targetActor.doll.config.id === 'haohao' && targetActor.indoorRoom === 'lobby256') {
+      targetActor.indoorRoom = null;
+      targetActor.doll.root.visible = true;
+      activeIndex = index;
+      rabbits.forEach((actor, idx) => {
+        actor.doll.setSelected(idx === activeIndex);
+      });
+      pillButtons.forEach((btn, idx) => {
+        btn.classList.toggle('active', idx === activeIndex);
+      });
+      const lobbyDoor = indoorOccupancy.getDoorForRoom('lobby256');
+      if (lobbyDoor) {
+        enterCottage(lobbyDoor);
+        targetActor.doll.root.position.copy(lobby256Interior.receptionSpot);
+        targetActor.doll.root.rotation.set(0, 0, 0);
       }
       updateFerrisHudText();
       updatePlazaBenchHudText();
@@ -14004,6 +14052,7 @@ function init(): void {
           !isSittingInLobbySofa &&
           !nearLobbyElevator &&
           !nearLobbySleepBluebell &&
+          !lobby256Interior.isReceptionistHidden() &&
           p.distanceTo(lobby256Interior.receptionSpot) < 2.25;
         nearLobbySofa =
           !isSittingInLobbySofa &&
@@ -14043,7 +14092,12 @@ function init(): void {
         if (lobbyBellTimer > 0) {
           lobbyBellTimer = Math.max(0, lobbyBellTimer - dt);
         }
-        if (!isIndoorTalking && !lobby256Interior.isLeungVisitingReception()) {
+        if (
+          !isIndoorTalking &&
+          !lobby256Interior.isReceptionistHidden() &&
+          !lobby256Interior.isLeungVisitingReception() &&
+          lobby256Interior.getGegeLobbyMode() === 'none'
+        ) {
           lobbyReceptionIdleTimer -= dt;
           if (lobbyReceptionIdleTimer <= 0) {
             const idleLines = LOBBY_RECEPTION_DIALOGUES[getLocale()].idleLines;

@@ -186,6 +186,54 @@ export const PAIR_DIALOGUES: Record<Locale, Record<string, DialogueScript>> = {
       ],
       farewellCloud: '大B 2號得閒一齊玩！❤️',
     },
+    'gege:haohao': {
+      opening: [
+        '嘩！係哥哥呀！你今日唔係去咗 10/F 兼職整壽司或者幫大堂掃地咩？🐰',
+        { speaker: 'player', text: '哈哈收工咪特登過嚟巡下細佬有冇偷懶囉～順便叮兩下你個鐘！😜🔔' },
+        '喂呀唔准再亂撳 256 前台個鐘啦！不過……哥哥你掃地同整壽司都辛苦啦～ 💛',
+      ],
+      choices: [
+        {
+          label: '請細佬食我啱啱握嘅三文魚壽司 🍣',
+          reply: [
+            '哇真係㗎？！哥哥握嘅三文魚壽司係全村最好食㗎！🍣✨',
+            '好啦原諒你頭先喺前台蝦我一次～嘻嘻！🐰💛',
+          ],
+        },
+        {
+          label: '一陣陪哥哥去公園散下步啦 🌳',
+          reply: [
+            '好呀！我好少機會離開 256 前台出嚟行，有哥哥帶我去公園玩最開心啦！🌳✨',
+            '不過唔准推我落滑梯太快呀！😆',
+          ],
+        },
+      ],
+      farewellCloud: '哥哥一陣記得返嚟搵我玩呀～ 🐰💛',
+    },
+    'haohao:gege': {
+      opening: [
+        '咦？皓皓你竟然走咗出 256 前台透氣呀？啲包裹點算呀細佬～ 😜📦',
+        { speaker: 'player', text: '我難得放假出嚟行下嘛！哥哥你今日唔好再喺大堂蝦我啦！😤' },
+        '哈哈講笑咋～哥哥其實係最錫你嘅！一陣我掃完 256 大堂再請你食 10/F 壽司！🍣🧹',
+      ],
+      choices: [
+        {
+          label: '哥哥你做兼職壽司師傅好叻呀！🍣',
+          reply: [
+            '梗係啦！我戴上壽司頭巾握飯團不知幾有型～ 🍣🔪',
+            '下次你上 10/F 搵我，哥哥免費請你食豪華三文魚拼盤！✨',
+          ],
+        },
+        {
+          label: '多謝你平時幫手打掃 256 Reception 🧹',
+          reply: [
+            '嘿嘿，幫細佬看住個靚靚大理石大堂，哥哥梗係落力掃到反光啦！🧹✨',
+            '不過返去前台之後我仲係會忍唔住叮你個鐘㗎哈哈！🔔😜',
+          ],
+        },
+      ],
+      farewellCloud: '細佬玩開心啲，有事嗌哥哥！💙',
+    },
     'ribbonWhite:ribbonTan': {
       opening: [
         '白色粗腳兔！你今日紮馬紮得夠唔夠穩呀？🥋',
@@ -475,6 +523,54 @@ export const PAIR_DIALOGUES: Record<Locale, Record<string, DialogueScript>> = {
         },
       ],
       farewellCloud: 'See ya around, Big B #2! ❤️',
+    },
+    'gege:haohao': {
+      opening: [
+        'Whoa, big bro! Aren’t you supposed to be making sushi on 10/F or sweeping 256 Lobby? 🐰',
+        { speaker: 'player', text: 'Just got off shift—came to check if little bro is slacking off and maybe ring your bell! 😜🔔' },
+        'Hey, no spamming the 256 reception bell! Still… thanks for working so hard, big bro~ 💛',
+      ],
+      choices: [
+        {
+          label: 'Treat HaoHao to fresh salmon sushi 🍣',
+          reply: [
+            'Ooh really?! Big bro’s handmade salmon nigiri is the best in the whole village! 🍣✨',
+            'Okay, I forgive you for teasing me at reception earlier~ hehe! 🐰💛',
+          ],
+        },
+        {
+          label: 'Let’s go stroll in the park together 🌳',
+          reply: [
+            'Yay! I rarely get to leave the 256 desk—strolling the park with big bro is the best! 🌳✨',
+            'Just don’t push me down the slide too fast! 😆',
+          ],
+        },
+      ],
+      farewellCloud: 'Come hang out again soon, big bro~ 🐰💛',
+    },
+    'haohao:gege': {
+      opening: [
+        'Whoa, HaoHao actually stepped outside 256 Reception! Who’s watching the parcels, little bro? 😜📦',
+        { speaker: 'player', text: 'I’m allowed a break too! And stop teasing me at the desk, big bro! 😤' },
+        'Haha just messing with you~ Big bro always looks out for you! Come to 10/F later for free sushi! 🍣🧹',
+      ],
+      choices: [
+        {
+          label: 'You’re an awesome part-time sushi chef! 🍣',
+          reply: [
+            'Right?! Once I tie on my hachimaki headband, my nigiri skills are unstoppable! 🍣🔪',
+            'Visit 10/F anytime and I’ll whip up a deluxe salmon platter on the house! ✨',
+          ],
+        },
+        {
+          label: 'Thanks for always sweeping 256 Reception 🧹',
+          reply: [
+            'Heh, gotta keep little bro’s marble lobby sparkling clean! 🧹✨',
+            'Fair warning though—I’m still gonna ding your reception bell next time! 🔔😜',
+          ],
+        },
+      ],
+      farewellCloud: 'Have fun, little bro—call big bro anytime! 💙',
     },
     'ribbonWhite:ribbonTan': {
       opening: [
@@ -1927,6 +2023,56 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         farewellCloud: '全村兔仔都係乖寶寶～🎄',
       },
     ],
+    haohao: [
+      {
+        opening: [
+          '哈囉！我係 256 Residence 嘅前台兼職皓皓兔～難得出嚟大堂外面行下！🐰🏢',
+          '平時我都係企喺櫃檯後面守門口，原來村入面嘅草地同公園咁舒服㗎！✨',
+        ],
+        choices: [
+          {
+            label: '你哥哥成日喺 256 前台蝦你喎 😂',
+            reply: [
+              '哎呀俾你見到添！哥哥成日走過嚟叮我個前台鐘又扯我耳仔！😤🔔',
+              '不過佢轉頭又會幫手掃乾淨成個大堂，仲請我食 10/F 壽司，其實好錫我㗎～ 💛',
+            ],
+          },
+          {
+            label: '一陣去公園玩定返 256 呀？',
+            reply: [
+              '我想喺村入面兜多陣風，再返 256 Residence 睇下有冇新包裹！📦✨',
+              '隨時歡迎你返 256 大堂撳鐘搵我傾偈呀～ 🔔',
+            ],
+          },
+        ],
+        farewellCloud: '有需要隨時返 256 前台搵皓皓兔！🔔🐰',
+      },
+    ],
+    gege: [
+      {
+        opening: [
+          '哈囉！我係哥哥兔，皓皓兔嘅哥哥！💙🐰',
+          '平時冇事我就鍾意喺公園行下散步，有時就落 256 Reception 掃下地……或者順便蝦下細佬皓皓！😜',
+        ],
+        choices: [
+          {
+            label: '聽講你有做兼職壽司師傅？🍣',
+            reply: [
+              '冇錯！256 大廈 10/F 間日式餐廳就係我兼職握壽司嘅主場！🍣🔪',
+              '戴上頭巾之後我啲三文魚同吞拿魚壽司超受歡迎㗎，下次坐電梯上 10/F 搵我啦！✨',
+            ],
+          },
+          {
+            label: '唔好成日喺 256 前台欺負皓皓兔呀！😠',
+            reply: [
+              '哈哈我都係輕輕叮兩下佢個鐘、開下玩笑啫～細佬緊張起上嚟好可愛嘛！😜🔔',
+              '我有幫佢打掃 256 大堂嘅雲石地補數㗎，掃到閃令令添！🧹✨',
+            ],
+          },
+        ],
+        farewellCloud: '去公園行多陣先，10/F 壽司檔見！🍣🌳',
+      },
+    ],
   },
   en: {
     barnaby: [
@@ -3226,6 +3372,56 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: 'Every bunny is on the nice list~ 🎄',
+      },
+    ],
+    haohao: [
+      {
+        opening: [
+          'Hi there! I’m HaoHao from 256 Residence Reception—taking a rare stroll outside! 🐰🏢',
+          'Usually I’m on duty behind the marble desk, so the sunny meadow and park feel amazing! ✨',
+        ],
+        choices: [
+          {
+            label: 'Your big bro loves teasing you at reception! 😂',
+            reply: [
+              'Aww you saw that?! GeGe keeps spamming my desk bell and tugging my ears! 😤🔔',
+              'Still, he sweeps the whole lobby spotless afterward and makes me 10/F sushi—he’s a good big bro~ 💛',
+            ],
+          },
+          {
+            label: 'Hanging out or heading back to 256?',
+            reply: [
+              'I’ll enjoy the breeze a bit longer, then check on 256 Residence parcels! 📦✨',
+              'Drop by the 256 desk and ring the bell anytime! 🔔',
+            ],
+          },
+        ],
+        farewellCloud: 'Visit HaoHao at 256 Reception anytime! 🔔🐰',
+      },
+    ],
+    gege: [
+      {
+        opening: [
+          'Hey! I’m GeGe, HaoHao’s older brother! 💙🐰',
+          'When I’m off duty I like strolling around the park, sweeping 256 Reception… or playfully teasing little bro! 😜',
+        ],
+        choices: [
+          {
+            label: 'Heard you’re a part-time sushi chef! 🍣',
+            reply: [
+              'You bet! The 10/F Japanese restaurant in 256 Residence is my part-time sushi stage! 🍣🔪',
+              'Take the elevator up to 10/F sometime and try my fresh salmon nigiri! ✨',
+            ],
+          },
+          {
+            label: 'Go easy on HaoHao at 256 Reception! 😠',
+            reply: [
+              'Haha I just ding his bell a couple times—he’s too funny when he gets flustered! 😜🔔',
+              'I make up for it by sweeping the 256 lobby marble floor until it shines! 🧹✨',
+            ],
+          },
+        ],
+        farewellCloud: 'Gonna stroll the park—catch you at 10/F sushi bar! 🍣🌳',
       },
     ],
   },

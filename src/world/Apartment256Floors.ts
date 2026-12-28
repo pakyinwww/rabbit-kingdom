@@ -3,6 +3,7 @@ import { addIndoorShadowSpotLight, createFabricMaterial } from '../config/perfor
 import { DialogueCloud } from '../entities/DialogueCloud';
 import { RabbitDoll } from '../entities/RabbitDoll';
 import { RABBIT_FAMILY_CONFIGS } from '../entities/rabbitFamily';
+import { GEGE_DOLL_CONFIG } from './Apartment256LobbyInterior';
 import { getLocale } from '../i18n/translations';
 import type { CircleCollider } from './CottageVillage';
 
@@ -727,6 +728,91 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
     backWallGroup.add(panel);
   }
 
+  // Wooden sushi chef step stool + hinoki cutting board & knife behind the sushi counter
+  const chefStoolY = 0.28;
+  const chefStool = new THREE.Mesh(new THREE.BoxGeometry(1.5, chefStoolY, 0.62), darkWoodMat);
+  chefStool.position.set(1.2, chefStoolY / 2, -3.96);
+  chefStool.receiveShadow = true;
+  root.add(chefStool);
+
+  const cuttingBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(0.56, 0.035, 0.34),
+    new THREE.MeshStandardMaterial({ color: '#e6c896', roughness: 0.72 })
+  );
+  cuttingBoard.position.set(-0.45, 1.07, -3.02);
+  root.add(cuttingBoard);
+  addSushiPlatter(root, -0.45, 1.09, -3.02);
+
+  // 哥哥兔 — Part-time Sushi Chef behind the 10/F Japanese restaurant counter!
+  const gegeChef = new RabbitDoll(GEGE_DOLL_CONFIG);
+  gegeChef.root.position.set(1.2, chefStoolY, -3.96);
+  gegeChef.root.rotation.set(0, 0, 0);
+  gegeChef.setSelected(false);
+  gegeChef.root.visible = false;
+  root.add(gegeChef.root);
+
+  // Cute Japanese sushi chef hachimaki (white headband + red knot)
+  const hachimakiGroup = new THREE.Group();
+  const hachimakiBand = new THREE.Mesh(
+    new THREE.TorusGeometry(0.245, 0.032, 8, 24),
+    new THREE.MeshStandardMaterial({ color: '#f8f6f0', roughness: 0.75 })
+  );
+  hachimakiBand.rotation.x = Math.PI / 2;
+  const hachimakiKnot = new THREE.Mesh(
+    new THREE.SphereGeometry(0.045, 10, 8),
+    new THREE.MeshStandardMaterial({ color: '#c83434', roughness: 0.65 })
+  );
+  hachimakiKnot.position.set(0.24, 0, 0.04);
+  hachimakiGroup.add(hachimakiBand, hachimakiKnot);
+  hachimakiGroup.position.set(0, 1.04, 0.02);
+  gegeChef.root.add(hachimakiGroup);
+
+  // Shiny chef sushi knife held while preparing nigiri
+  const chefKnifeGroup = new THREE.Group();
+  const knifeHandle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.018, 0.14, 8),
+    new THREE.MeshStandardMaterial({ color: '#5c3c22', roughness: 0.68 })
+  );
+  knifeHandle.rotation.x = Math.PI / 2;
+  const knifeBlade = new THREE.Mesh(
+    new THREE.BoxGeometry(0.012, 0.055, 0.24),
+    new THREE.MeshStandardMaterial({ color: '#e6ecf2', metalness: 0.78, roughness: 0.2 })
+  );
+  knifeBlade.position.set(0, 0.008, 0.19);
+  chefKnifeGroup.add(knifeHandle, knifeBlade);
+  chefKnifeGroup.position.set(0.26, 0.56, 0.22);
+  gegeChef.root.add(chefKnifeGroup);
+
+  const gegeChefCloud = new DialogueCloud(
+    'gege',
+    GEGE_DOLL_CONFIG.shirtColor,
+    GEGE_DOLL_CONFIG.scale ?? 0.98,
+    1056
+  );
+  gegeChefCloud.setAutoChatter(false);
+  gegeChef.root.add(gegeChefCloud.sprite);
+
+  const GEGE_SUSHI_CHEF_LINES: Record<'zh-TW' | 'en', string[]> = {
+    'zh-TW': [
+      'いらっしゃいませ！哥哥兔兼職壽司師傅為你握壽司～ 🍣🔪',
+      '新鮮三文魚壽司啱啱握好！唔好講俾皓皓知我偷食咗一舊呀～ 🍣😏',
+      '做兼職壽司師傅好過喺 256 前台掃地多啦，仲香噴噴添！✨🍣',
+      '今日嘅醋飯握得啱啱好，快啲坐低試下我嘅手藝啦～ 🍣💛',
+      '收完壽司更就要去公園行下散步，順便落大堂睇下細佬！🌳🐰',
+    ],
+    en: [
+      'Irasshaimase! Part-time sushi chef GeGe at your service~ 🍣🔪',
+      'Fresh salmon nigiri coming right up! Don’t tell HaoHao I snuck a piece~ 🍣😏',
+      'Part-time sushi chef beats sweeping 256 Reception any day—smells amazing too! ✨🍣',
+      'Today’s sushi rice is seasoned just right—have a seat and dig in! 🍣💛',
+      'After my sushi shift I’m strolling in the park, then checking on little bro! 🌳🐰',
+    ],
+  };
+
+  let gegeChefActive = false;
+  let gegeChefLineTimer = 1.6;
+  let gegeChefLineIndex = 0;
+
   // Glowing Japanese paper chochin lanterns
   const lanternMats: THREE.MeshStandardMaterial[] = [];
   for (const [lx, lz, col] of [
@@ -876,6 +962,11 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
     colliders,
     onEnter(excludeRabbitId: string) {
       rebuildDiners(excludeRabbitId);
+      // ~80% chance 哥哥兔 is working his part-time sushi chef shift behind the 10/F counter!
+      gegeChefActive = excludeRabbitId !== 'gege' && Math.random() < 0.8;
+      gegeChef.root.visible = gegeChefActive;
+      gegeChefLineTimer = 1.4;
+      gegeChefLineIndex = Math.floor(Math.random() * 5);
     },
     update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
       if (cameraPos) {
@@ -897,6 +988,32 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
       }
 
       const loc = getLocale();
+      if (gegeChefActive) {
+        // Gentle sushi-making sway along the counter + rhythmic knife prep motion
+        const swayX = 0.65 + Math.sin(elapsed * 0.65) * 0.95;
+        gegeChef.root.position.set(swayX, chefStoolY, -3.96);
+        gegeChef.root.rotation.y = Math.sin(elapsed * 0.65) * 0.18;
+        chefKnifeGroup.rotation.x = Math.sin(elapsed * 6.0) * 0.24;
+        gegeChef.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0.4,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          expression: 'happy',
+        });
+        gegeChefLineTimer -= dt;
+        if (gegeChefLineTimer <= 0) {
+          const pool = GEGE_SUSHI_CHEF_LINES[loc];
+          const text = pool[gegeChefLineIndex % pool.length];
+          gegeChefLineIndex = (gegeChefLineIndex + 1) % pool.length;
+          gegeChefCloud.showTemporaryLine(text, 4.6);
+          gegeChefLineTimer = 5.8 + Math.random() * 2.4;
+        }
+        gegeChefCloud.update(dt, elapsed, false, 0, false, false);
+      }
       for (const diner of activeDiners) {
         diner.doll.updateAnimation({
           dt,

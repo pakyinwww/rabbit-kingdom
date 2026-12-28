@@ -3407,6 +3407,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       founderWang: '王柏然',
       founderLeung: '梁敏嬋',
       haohao: '皓皓兔',
+      gege: '哥哥兔',
     },
     rabbitLines: {
       barnaby: [
@@ -3820,6 +3821,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '車泊好、大家開心就最安樂🅿️',
         '隨時過嚟靠住我充下電～',
         '兔兔王國每日都咁幸福✨',
+      ],
+      haohao: [
+        '平時喺 256 前台返兼職，出嚟透下氣好舒服～ 🏢✨',
+        '唔知哥哥又去咗邊度曳呢？希望唔好又走去撳我個鐘！🔔🐰',
+        '今日套季節制服係咪好精神呀？💛',
+        '256 Residence 嘅包裹全部都幫大家收得好穩陣！📦',
+        '見到公園咁多街坊兔仔玩，好開心呀～ 🌳',
+        '陣間買啲紅蘿蔔乾返去請哥哥食！🥕',
+      ],
+      gege: [
+        '喺公園行下散步先，陣間再去 256 搵細佬皓皓玩～ 🌳😜',
+        '今日兼職做壽司師傅握咗超多三文魚壽司！🍣🔪',
+        '頭先幫 256 Reception 掃完地，雲石地閃令令！🧹✨',
+        '我件深藍心心冷衫配牛仔短褲係咪好型先？💙',
+        '皓皓企喺前台矮凳仔上面真係好搞笑，忍唔住想蝦下佢！😏🔔',
+        '公園空氣好清新，散完步就返 10/F 開壽司檔！🌳🍣',
+        '雖然成日蝦皓皓，但其實我好錫呢個細佬㗎～ 💛',
+        '邊個想試下哥哥兔兼職握嘅招牌壽司？🍣✨',
       ],
     },
     nightRabbitLines: {
@@ -6608,6 +6627,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       founderWang: 'Pak Yin',
       founderLeung: 'Man Sim',
       haohao: 'HaoHao',
+      gege: 'GeGe',
     },
     rabbitLines: {
       barnaby: [
@@ -6963,6 +6983,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Cars parked, friends smiling—all good 🅿️',
         'Drop by anytime for a warm recharge~',
         'Every day in Rabbit Kingdom feels so sweet ✨',
+      ],
+      haohao: [
+        'Taking a cozy break outside from 256 Reception~ 🏢✨',
+        'Hope big bro isn’t spamming my reception bell again! 🔔🐰',
+        'How does my seasonal uniform look today? 💛',
+        'All 256 Residence parcels are safely sorted! 📦',
+        'So happy to see everyone playing in the village~ 🌳',
+        'Gonna grab some dried carrots for big bro later! 🥕',
+      ],
+      gege: [
+        'Strolling around the park before heading to 256 to tease HaoHao~ 🌳😜',
+        'Made so much fresh salmon sushi on my part-time chef shift! 🍣🔪',
+        'Just swept 256 Reception till the marble floor sparkled! 🧹✨',
+        'Navy heart knit hoodie + denim shorts = peak style! 💙',
+        'HaoHao looks hilarious on that little reception stool—gotta tease him! 😏🔔',
+        'Fresh park breeze before my 10/F sushi counter shift! 🌳🍣',
+        'I tease HaoHao a lot, but he’s still my favorite little bro~ 💛',
+        'Who wants to try Chef GeGe’s signature nigiri? 🍣✨',
       ],
     },
     nightRabbitLines: {

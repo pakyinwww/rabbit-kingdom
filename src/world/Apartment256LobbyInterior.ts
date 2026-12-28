@@ -48,6 +48,25 @@ export const HAOHAO_DOLL_CONFIG: RabbitDollConfig = {
   seed: 2560,
 };
 
+/** 哥哥兔 (皓皓兔's older brother): warm tan bouclé plush fur, cream inner ears, dark navy knit hoodie with cream hearts & drawstrings, blue denim shorts. */
+export const GEGE_DOLL_CONFIG: RabbitDollConfig = {
+  id: 'gege',
+  name: '哥哥兔',
+  furColor: '#d6be9c',
+  innerEarColor: '#f3ede2',
+  noseColor: '#191716',
+  shirtColor: '#1b3149',
+  shirtAccentColor: '#ede8db',
+  shirtPattern: 'knitHearts',
+  bowColor: '#16273c',
+  shortsColor: '#375470',
+  outfitStyle: 'knitHoodie',
+  scale: 0.98,
+  seed: 2561,
+};
+
+export type GegeLobbyMode = 'none' | 'bully' | 'clean';
+
 export interface Apartment256LobbyInterior {
   root: THREE.Group;
   spawnPos: THREE.Vector3;
@@ -70,11 +89,14 @@ export interface Apartment256LobbyInterior {
   receptionistCloud: DialogueCloud;
   getReceptionistSeason: () => ReceptionistSeason;
   setReceptionistSeason: (season: ReceptionistSeason) => void;
+  setReceptionistHidden: (hidden: boolean) => void;
+  isReceptionistHidden: () => boolean;
   triggerReceptionistReact: (hop?: boolean, expression?: RabbitExpression) => void;
   showReceptionistLine: (text: string, duration?: number) => void;
   triggerConciergeBell: () => void;
-  onEnterLobby: () => void;
+  onEnterLobby: (playerId?: string) => void;
   isLeungVisitingReception: () => boolean;
+  getGegeLobbyMode: () => GegeLobbyMode;
   update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
 }
 
@@ -746,6 +768,89 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   leungVisitor.root.visible = false;
   root.add(leungVisitor.root);
 
+  // 哥哥兔 (GeGe) — 皓皓兔's older brother: sometimes teases/bullies 皓皓兔 near 256 reception,
+  // or sweeps & cleans the 256 reception marble floor with a broom!
+  const gegeVisitor = new RabbitDoll(GEGE_DOLL_CONFIG);
+  gegeVisitor.root.position.set(-2.55, 0, -1.62);
+  gegeVisitor.root.rotation.set(0, Math.PI - 0.2, 0);
+  gegeVisitor.setSelected(false);
+  gegeVisitor.root.visible = false;
+  root.add(gegeVisitor.root);
+
+  const gegeCloud = new DialogueCloud(
+    'gege',
+    GEGE_DOLL_CONFIG.shirtColor,
+    GEGE_DOLL_CONFIG.scale ?? 0.98,
+    2561
+  );
+  gegeCloud.setAutoChatter(false);
+  gegeVisitor.root.add(gegeCloud.sprite);
+
+  // Cute wooden straw broom held by 哥哥兔 when cleaning 256 reception!
+  const gegeBroomGroup = new THREE.Group();
+  const broomHandle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.018, 1.08, 8),
+    new THREE.MeshStandardMaterial({ color: '#9e7247', roughness: 0.72 })
+  );
+  broomHandle.position.y = 0.56;
+  const broomCollar = new THREE.Mesh(
+    new THREE.BoxGeometry(0.11, 0.06, 0.06),
+    new THREE.MeshStandardMaterial({ color: '#4a3525', roughness: 0.78 })
+  );
+  broomCollar.position.y = 0.14;
+  const broomBristles = new THREE.Mesh(
+    new THREE.BoxGeometry(0.3, 0.17, 0.075),
+    new THREE.MeshStandardMaterial({ color: '#d8b464', roughness: 0.92 })
+  );
+  broomBristles.position.y = 0.05;
+  gegeBroomGroup.add(broomHandle, broomCollar, broomBristles);
+  gegeBroomGroup.position.set(0.24, 0.08, 0.28);
+  gegeBroomGroup.rotation.x = 0.34;
+  gegeBroomGroup.visible = false;
+  gegeVisitor.root.add(gegeBroomGroup);
+
+  const GEGE_BULLY_HAOHAO_CHAT: Record<
+    'zh-TW' | 'en',
+    Array<{ speaker: 'gege' | 'haohao'; text: string; ringBell?: boolean }>
+  > = {
+    'zh-TW': [
+      { speaker: 'gege', text: '叮叮叮叮叮！細佬你企喺張矮凳度返工好搞笑呀～ 😜🔔', ringBell: true },
+      { speaker: 'haohao', text: '哥哥唔好再亂撳個前台鐘啦！我返緊兼職呀！😤🔔' },
+      { speaker: 'gege', text: '借你件衫睇下啫～順便檢查下你有冇喺櫃檯偷藏紅蘿蔔乾！😏🥕' },
+      { speaker: 'haohao', text: '喂！唔好扯我耳仔呀！陣間我同媽咪同表親創村大佬告狀㗎！😫🐰' },
+      { speaker: 'gege', text: '哈哈好啦好啦唔蝦你啦……先怪！叮多最後一下！😜🔔', ringBell: true },
+      { speaker: 'haohao', text: '哼！哥哥最曳㗎啦！有訪客喺度唔好失禮 256 前台呀！😠🏢' },
+    ],
+    en: [
+      { speaker: 'gege', text: 'Ding-ding-ding! Little bro, you look so funny standing on that step stool~ 😜🔔', ringBell: true },
+      { speaker: 'haohao', text: 'Stop spamming the reception bell, big bro! I’m on duty here! 😤🔔' },
+      { speaker: 'gege', text: 'Let me check if you’re hiding dried carrots behind the counter~ 😏🥕' },
+      { speaker: 'haohao', text: 'Hey! Stop tugging my ears! I’m telling Mom and cousin Founder Wang! 😫🐰' },
+      { speaker: 'gege', text: 'Haha fine, I’ll behave… NOT! One last ding! 😜🔔', ringBell: true },
+      { speaker: 'haohao', text: 'Hmph! Big bro is such a tease! Don’t embarrass 256 Reception in front of guests! 😠🏢' },
+    ],
+  };
+
+  const GEGE_CLEAN_LOBBY_CHAT: Record<
+    'zh-TW' | 'en',
+    Array<{ speaker: 'gege' | 'haohao'; text: string }>
+  > = {
+    'zh-TW': [
+      { speaker: 'gege', text: '掃掃掃～今日輪到哥哥幫 256 Reception 打掃雲石地！🧹✨' },
+      { speaker: 'haohao', text: '多謝哥哥幫手打掃大堂～不過唔好掃到我隻鞋呀！🐰🧹' },
+      { speaker: 'gege', text: '邊個兔仔留低咁多紅蘿蔔碎喺大堂呀？哥哥幫你擦到反光！🧹💦' },
+      { speaker: 'haohao', text: '哥哥其實好錫我㗎，掃完一陣請你飲紅蘿蔔茶～ ☕💛' },
+      { speaker: 'gege', text: '打掃完 256 前台，一陣仲要去 10/F 兼職做壽司師傅添！🧹🍣' },
+    ],
+    en: [
+      { speaker: 'gege', text: 'Sweep, sweep~ Big bro is on 256 Reception cleaning duty today! 🧹✨' },
+      { speaker: 'haohao', text: 'Thanks for cleaning the lobby, big bro~ just don’t sweep my toes! 🐰🧹' },
+      { speaker: 'gege', text: 'Who dropped carrot crumbs on the marble floor? Gotta polish it till it shines! 🧹💦' },
+      { speaker: 'haohao', text: 'Big bro really cares about me~ I’ll treat you to carrot tea after! ☕💛' },
+      { speaker: 'gege', text: 'Right after sweeping 256 Reception, I’ve got my part-time sushi chef shift on 10/F! 🧹🍣' },
+    ],
+  };
+
   // Cute cardboard parcel box placed on the reception counter when 梁敏嬋 is picking up her parcel
   const parcelGroup = new THREE.Group();
   parcelGroup.position.set(1.02, 1.32, 0.08);
@@ -1307,9 +1412,15 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   let receptionistHopTimer = 0;
   let receptionistExprTimer = 0;
   let receptionistExpr: RabbitExpression = 'neutral';
+  let receptionistHidden = false;
   let leungVisiting = false;
   let leungChatTimer = 0;
   let leungChatStep = 0;
+  let gegeLobbyMode: GegeLobbyMode = 'none';
+  let gegeChatTimer = 0;
+  let gegeChatStep = 0;
+  let gegeHopTimer = 0;
+  let gegeSweepPhase = 0;
 
   return {
     root,
@@ -1348,12 +1459,20 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
       receptionistExpr = 'happy';
       receptionistExprTimer = 3.2;
     },
+    setReceptionistHidden(hidden: boolean) {
+      receptionistHidden = hidden;
+      receptionistDoll.root.visible = !hidden;
+    },
+    isReceptionistHidden() {
+      return receptionistHidden;
+    },
     triggerReceptionistReact(hop = true, expression: RabbitExpression = 'happy') {
       if (hop) receptionistHopTimer = 0.48;
       receptionistExpr = expression;
       receptionistExprTimer = 3.0;
     },
     showReceptionistLine(text: string, duration = 4.6) {
+      if (receptionistHidden) return;
       receptionistCloud.showTemporaryLine(text, duration);
     },
     triggerConciergeBell() {
@@ -1362,16 +1481,49 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
       receptionistExpr = 'happy';
       receptionistExprTimer = 2.8;
     },
-    onEnterLobby() {
-      // ~55% chance 梁敏嬋 is visiting 256 reception to chat with 皓皓兔 & pick up a parcel!
-      leungVisiting = Math.random() < 0.55;
+    onEnterLobby(playerId?: string) {
+      receptionistHidden = playerId === 'haohao';
+      receptionistDoll.root.visible = !receptionistHidden;
+
+      leungVisiting = false;
+      gegeLobbyMode = 'none';
+      const roll = Math.random();
+      if (playerId !== 'gege') {
+        if (!receptionistHidden && roll < 0.4) {
+          gegeLobbyMode = 'bully';
+        } else if (roll < 0.72) {
+          gegeLobbyMode = 'clean';
+        } else if (!receptionistHidden && roll < 0.94) {
+          leungVisiting = true;
+        }
+      } else if (!receptionistHidden && roll < 0.5) {
+        leungVisiting = true;
+      }
+
       leungVisitor.root.visible = leungVisiting;
       parcelGroup.visible = leungVisiting;
       leungChatTimer = 1.4;
       leungChatStep = 0;
+
+      gegeVisitor.root.visible = gegeLobbyMode !== 'none';
+      gegeBroomGroup.visible = gegeLobbyMode === 'clean';
+      gegeChatTimer = 1.2;
+      gegeChatStep = 0;
+      gegeHopTimer = 0;
+      gegeSweepPhase = 0;
+      if (gegeLobbyMode === 'bully') {
+        gegeVisitor.root.position.set(-2.65, 0, -1.62);
+        gegeVisitor.root.rotation.set(0, Math.PI - 0.24, 0);
+      } else if (gegeLobbyMode === 'clean') {
+        gegeVisitor.root.position.set(-3.1, 0, -0.95);
+        gegeVisitor.root.rotation.set(0, Math.PI * 0.5, 0);
+      }
     },
     isLeungVisitingReception() {
       return leungVisiting;
+    },
+    getGegeLobbyMode() {
+      return gegeLobbyMode;
     },
     update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
       // Camera-aware cutaway walls & ceiling so orbiting never obstructs the view
@@ -1408,33 +1560,136 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
       }
 
       // 皓皓兔 receptionist gentle idle animation & happy hop reaction
-      let hopY = 0;
-      let verticalVelocity = 0;
-      let isGrounded = true;
-      if (receptionistHopTimer > 0) {
-        receptionistHopTimer = Math.max(0, receptionistHopTimer - dt);
-        const phase = 1 - receptionistHopTimer / 0.55;
-        hopY = Math.max(0, Math.sin(phase * Math.PI) * 0.24);
-        verticalVelocity = Math.cos(phase * Math.PI) * 2.2;
-        isGrounded = hopY < 0.01;
+      if (!receptionistHidden) {
+        let hopY = 0;
+        let verticalVelocity = 0;
+        let isGrounded = true;
+        if (receptionistHopTimer > 0) {
+          receptionistHopTimer = Math.max(0, receptionistHopTimer - dt);
+          const phase = 1 - receptionistHopTimer / 0.55;
+          hopY = Math.max(0, Math.sin(phase * Math.PI) * 0.24);
+          verticalVelocity = Math.cos(phase * Math.PI) * 2.2;
+          isGrounded = hopY < 0.01;
+        }
+        if (receptionistExprTimer > 0) {
+          receptionistExprTimer = Math.max(0, receptionistExprTimer - dt);
+          if (receptionistExprTimer <= 0) receptionistExpr = 'neutral';
+        }
+        receptionistDoll.root.position.set(stoolX, stoolHeight + hopY, stoolZ);
+        receptionistDoll.root.rotation.y = Math.sin(elapsed * 0.55) * 0.12;
+        receptionistDoll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity,
+          isGrounded,
+          justLanded: false,
+          expression: receptionistExpr,
+        });
+        receptionistCloud.update(dt, elapsed, false, 0, false, false);
       }
-      if (receptionistExprTimer > 0) {
-        receptionistExprTimer = Math.max(0, receptionistExprTimer - dt);
-        if (receptionistExprTimer <= 0) receptionistExpr = 'neutral';
+
+      // 哥哥兔 in 256 Lobby: bullying/teasing 皓皓兔 OR sweeping/cleaning reception!
+      if (gegeLobbyMode === 'bully') {
+        let gHopY = 0;
+        let gVelY = 0;
+        let gGrounded = true;
+        if (gegeHopTimer > 0) {
+          gegeHopTimer = Math.max(0, gegeHopTimer - dt);
+          const phase = 1 - gegeHopTimer / 0.45;
+          gHopY = Math.max(0, Math.sin(phase * Math.PI) * 0.22);
+          gVelY = Math.cos(phase * Math.PI) * 2.0;
+          gGrounded = gHopY < 0.01;
+        }
+        // Mischievous side-to-side teasing sway right in front of 皓皓兔's reception desk
+        const swayX = Math.sin(elapsed * 2.2) * 0.18;
+        gegeVisitor.root.position.set(-2.55 + swayX, gHopY, -1.62);
+        gegeVisitor.root.rotation.y = Math.PI - 0.22 + Math.sin(elapsed * 2.6) * 0.18;
+        gegeVisitor.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0.45,
+          maxSpeed: 4.5,
+          verticalVelocity: gVelY,
+          isGrounded: gGrounded,
+          justLanded: false,
+          expression: 'happy',
+        });
+        gegeChatTimer -= dt;
+        if (gegeChatTimer <= 0) {
+          const script = GEGE_BULLY_HAOHAO_CHAT[getLocale()];
+          const entry = script[gegeChatStep % script.length];
+          gegeChatStep = (gegeChatStep + 1) % script.length;
+          if (entry.speaker === 'gege') {
+            gegeCloud.showTemporaryLine(entry.text, 4.3);
+            gegeHopTimer = 0.42;
+            if (entry.ringBell) {
+              bellRingTimer = 0.62;
+              receptionistHopTimer = 0.35;
+              receptionistExpr = 'surprised';
+              receptionistExprTimer = 2.6;
+            }
+          } else if (!receptionistHidden) {
+            receptionistCloud.showTemporaryLine(entry.text, 4.3);
+            receptionistHopTimer = 0.42;
+            receptionistExpr = 'angry';
+            receptionistExprTimer = 2.8;
+          }
+          gegeChatTimer = 4.9;
+        }
+        gegeCloud.update(dt, elapsed, false, 0, false, false);
+      } else if (gegeLobbyMode === 'clean') {
+        gegeSweepPhase += dt * 0.72;
+        const prevX = gegeVisitor.root.position.x;
+        const prevZ = gegeVisitor.root.position.z;
+        const sweepX = -2.1 + Math.sin(gegeSweepPhase) * 1.45;
+        const sweepZ = -0.88 + Math.sin(gegeSweepPhase * 2) * 0.32;
+        const dx = sweepX - prevX;
+        const dz = sweepZ - prevZ;
+        gegeVisitor.root.position.set(sweepX, 0, sweepZ);
+        if (Math.hypot(dx, dz) > 0.001) {
+          const targetYaw = Math.atan2(dx, dz);
+          const diff = Math.atan2(
+            Math.sin(targetYaw - gegeVisitor.root.rotation.y),
+            Math.cos(targetYaw - gegeVisitor.root.rotation.y)
+          );
+          gegeVisitor.root.rotation.y += diff * Math.min(1, dt * 6);
+        }
+        // Rhythmic broom sweeping motion!
+        gegeBroomGroup.rotation.z = Math.sin(elapsed * 6.5) * 0.38;
+        gegeBroomGroup.rotation.x = 0.32 + Math.cos(elapsed * 6.5) * 0.1;
+        gegeVisitor.updateAnimation({
+          dt,
+          elapsed,
+          speed: 1.25,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          expression: 'happy',
+        });
+        gegeChatTimer -= dt;
+        if (gegeChatTimer <= 0) {
+          const script = GEGE_CLEAN_LOBBY_CHAT[getLocale()];
+          let entry = script[gegeChatStep % script.length];
+          gegeChatStep = (gegeChatStep + 1) % script.length;
+          if (receptionistHidden && entry.speaker === 'haohao') {
+            entry = script[gegeChatStep % script.length];
+            gegeChatStep = (gegeChatStep + 1) % script.length;
+          }
+          if (entry.speaker === 'gege') {
+            gegeCloud.showTemporaryLine(entry.text, 4.4);
+          } else if (!receptionistHidden) {
+            receptionistCloud.showTemporaryLine(entry.text, 4.4);
+            receptionistHopTimer = 0.32;
+            receptionistExpr = 'happy';
+            receptionistExprTimer = 2.4;
+          }
+          gegeChatTimer = 5.1;
+        }
+        gegeCloud.update(dt, elapsed, false, 0, false, false);
       }
-      receptionistDoll.root.position.set(stoolX, stoolHeight + hopY, stoolZ);
-      receptionistDoll.root.rotation.y = Math.sin(elapsed * 0.55) * 0.12;
-      receptionistDoll.updateAnimation({
-        dt,
-        elapsed,
-        speed: 0,
-        maxSpeed: 4.5,
-        verticalVelocity,
-        isGrounded,
-        justLanded: false,
-        expression: receptionistExpr,
-      });
-      receptionistCloud.update(dt, elapsed, false, 0, false, false);
 
       // 梁敏嬋 parcel-pickup chat with 皓皓兔 at 256 reception!
       if (leungVisiting) {

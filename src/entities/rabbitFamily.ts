@@ -8,7 +8,14 @@ import {
 import { DialogueCloud } from './DialogueCloud';
 import { BOUTIQUE_OUTFIT_IDS, getItemName } from '../data/items';
 import { getLocale, t, type BbqFoodId } from '../i18n/translations';
-import { getTerrainHeight, POND_CENTER } from '../world/terrain';
+import { BUILDING_256_CENTER, getTerrainHeight, POND_CENTER } from '../world/terrain';
+import {
+  GEGE_DOLL_CONFIG,
+  HAOHAO_DOLL_CONFIG,
+  HAOHAO_SUMMER_OUTFIT,
+  HAOHAO_WINTER_OUTFIT,
+  getDefaultReceptionistSeason,
+} from '../world/Apartment256LobbyInterior';
 import { getLondonEyeFloorHeight } from '../world/LondonEyeWheel';
 import {
   BALLOON_PAD_EXCLUSION_CIRCLES,
@@ -347,6 +354,13 @@ export const RABBIT_FAMILY_CONFIGS: RabbitDollConfig[] = [
     scale: 0.9,
     seed: 2121,
   },
+  {
+    ...HAOHAO_DOLL_CONFIG,
+    ...(getDefaultReceptionistSeason() === 'winter' ? HAOHAO_WINTER_OUTFIT : HAOHAO_SUMMER_OUTFIT),
+  },
+  {
+    ...GEGE_DOLL_CONFIG,
+  },
 ];
 
 export type VehicleKind = 'car' | 'lambo' | 'bike' | 'bus';
@@ -595,7 +609,11 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
         ]
       : clothingSellerSpot
         ? [clothingSellerSpot.x, 0, clothingSellerSpot.z]
-        : SPAWN_POINTS[idx] ?? [idx * 2, 0, 0];
+        : config.id === 'haohao'
+          ? [BUILDING_256_CENTER.x + 4.96, 0, BUILDING_256_CENTER.z - 6.8]
+          : config.id === 'gege'
+            ? [2.2, 0, -37.2]
+            : SPAWN_POINTS[idx] ?? [idx * 2, 0, 0];
     const y = getTerrainHeight(x, z);
     doll.root.position.set(x, y, z);
     doll.root.rotation.y = staysAtChristmasStall
@@ -4544,12 +4562,22 @@ export function updateAutonomousRabbit(
     actor.pauseTimer -= dt;
     if (actor.pauseTimer <= 0) {
       const angle = Math.random() * Math.PI * 2;
-      const dist = 2.5 + Math.random() * 5.5;
-      actor.wanderTarget.set(
-        THREE.MathUtils.clamp(actor.homePos.x + Math.cos(angle) * dist, -34, 34),
-        0,
-        THREE.MathUtils.clamp(actor.homePos.z + Math.sin(angle) * dist, -52, 30)
-      );
+      if (actor.doll.config.id === 'gege') {
+        // 哥哥兔 loves strolling around the North Playground Park when outdoors!
+        const dist = 3.0 + Math.random() * 7.5;
+        actor.wanderTarget.set(
+          THREE.MathUtils.clamp(actor.homePos.x + Math.cos(angle) * dist, -11.5, 11.5),
+          0,
+          THREE.MathUtils.clamp(actor.homePos.z + Math.sin(angle) * dist, -47.5, -32.5)
+        );
+      } else {
+        const dist = 2.5 + Math.random() * 5.5;
+        actor.wanderTarget.set(
+          THREE.MathUtils.clamp(actor.homePos.x + Math.cos(angle) * dist, -34, 34),
+          0,
+          THREE.MathUtils.clamp(actor.homePos.z + Math.sin(angle) * dist, -52, 30)
+        );
+      }
       // Never pick a wander destination inside the Christmas stall or any building!
       resolveCircleCollisions(actor.wanderTarget, 0.75, colliders);
       resolveBalloonPadExclusion(actor.wanderTarget, 0.75);
