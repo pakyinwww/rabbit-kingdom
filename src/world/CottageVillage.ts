@@ -135,6 +135,7 @@ export interface VillageParkingSpots {
   car: ParkingSpot;
   bike: ParkingSpot;
   lambo: ParkingSpot;
+  iceCream: ParkingSpot;
 }
 
 export interface CircleCollider {
@@ -1309,8 +1310,12 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   // 12d. Scenic SE Footpath connecting Big Lake Pier, Aurora Igloos exit, Balloon Field exit & Ring Road
   buildScenicEastPath(root);
   const baseParkingSpots = buildParkingLot(root, colliders, lampGlowMats);
-  const lamboSpot = buildGiantBSideParkingLot(root, colliders, lampGlowMats);
-  const parkingSpots: VillageParkingSpots = { ...baseParkingSpots, lambo: lamboSpot };
+  const giantBSideSpots = buildGiantBSideParkingLot(root, colliders, lampGlowMats);
+  const parkingSpots: VillageParkingSpots = {
+    ...baseParkingSpots,
+    lambo: giantBSideSpots.lambo,
+    iceCream: giantBSideSpots.iceCream,
+  };
   buildApartment256(root, colliders, cottageDoors);
   const londonEye = buildLondonEyeWheel(root, colliders);
   const balloonField = buildHotAirBalloonField(root, colliders);
@@ -6272,7 +6277,7 @@ function buildParkingLot(
   parent: THREE.Object3D,
   colliders: CircleCollider[],
   lampGlowMats: THREE.MeshStandardMaterial[]
-): Omit<VillageParkingSpots, 'lambo'> {
+): Omit<VillageParkingSpots, 'lambo' | 'iceCream'> {
   const cx = PARKING_LOT_CENTER.x;
   const cz = PARKING_LOT_CENTER.z;
   const cy = getTerrainHeight(cx, cz);
@@ -6468,7 +6473,7 @@ function buildGiantBSideParkingLot(
   parent: THREE.Object3D,
   colliders: CircleCollider[],
   lampGlowMats: THREE.MeshStandardMaterial[]
-): ParkingSpot {
+): { lambo: ParkingSpot; iceCream: ParkingSpot } {
   const cx = GIANT_B_PARKING_LOT.x;
   const cz = GIANT_B_PARKING_LOT.z;
   const cy = getTerrainHeight(cx, cz);
@@ -6640,12 +6645,21 @@ function buildGiantBSideParkingLot(
   freezeStaticMatrices(lot);
   parent.add(lot);
 
-  // Return the world spawn pose for the drivable Open-Top Lamborghini in VIP Bay 1 (facing out onto the Ring Road!)
+  // Return the world spawn poses for Bay 1 (Lamborghini) & Bay 2 (Ice Cream Truck right beside it!)
   const lamboWorld = giantBParkingLocalToWorldXZ(bayCenterX + 0.1, bayCentersZ[0]);
+  const iceCreamWorld = giantBParkingLocalToWorldXZ(bayCenterX + 0.1, bayCentersZ[1]);
+  const lotExitYaw = GIANT_B_PARKING_LOT.rotY - Math.PI / 2;
   return {
-    x: lamboWorld.x,
-    z: lamboWorld.z,
-    yaw: GIANT_B_PARKING_LOT.rotY - Math.PI / 2,
+    lambo: {
+      x: lamboWorld.x,
+      z: lamboWorld.z,
+      yaw: lotExitYaw,
+    },
+    iceCream: {
+      x: iceCreamWorld.x,
+      z: iceCreamWorld.z,
+      yaw: lotExitYaw,
+    },
   };
 }
 

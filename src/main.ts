@@ -120,6 +120,7 @@ import {
 } from './data/items';
 import { CozyCar } from './entities/CozyCar';
 import { CozyLamborghini } from './entities/CozyLamborghini';
+import { IceCreamTruck } from './entities/IceCreamTruck';
 import { LakeBoats } from './entities/LakeBoats';
 import { CozyBike } from './entities/CozyBike';
 import { CozyBus } from './entities/CozyBus';
@@ -348,6 +349,12 @@ function init(): void {
     village.parkingSpots.lambo.yaw
   );
   scene.add(lambo.root);
+  const iceCreamTruck = new IceCreamTruck(
+    village.parkingSpots.iceCream.x,
+    village.parkingSpots.iceCream.z,
+    village.parkingSpots.iceCream.yaw
+  );
+  scene.add(iceCreamTruck.root);
   const bike = new CozyBike(
     village.parkingSpots.bike.x,
     village.parkingSpots.bike.z,
@@ -3651,6 +3658,7 @@ function init(): void {
     village.root.visible = false;
     car.root.visible = false;
     lambo.root.visible = false;
+    iceCreamTruck.root.visible = false;
     bike.root.visible = false;
     bus.root.visible = false;
     rabbits.forEach((r, idx) => {
@@ -4071,6 +4079,7 @@ function init(): void {
     village.root.visible = true;
     car.root.visible = true;
     lambo.root.visible = true;
+    iceCreamTruck.root.visible = true;
     bike.root.visible = true;
     bus.root.visible = true;
     rabbits.forEach((r, idx) => {
@@ -4608,6 +4617,8 @@ function init(): void {
   let nearNightMarketDart = false;
   let nearNightMarketBoba = false;
   let nearSnowPiano = false;
+  let nearIceCreamTruck = false;
+  const iceCreamServingPos = new THREE.Vector3();
 
   function triggerNightMarketAction(): void {
     const active = rabbits[activeIndex];
@@ -4674,6 +4685,35 @@ function init(): void {
           ? '喺雪地入面彈三角鋼琴，配住飄雪好浪漫呀～ 🎹❄️✨'
           : 'Playing the grand piano in the falling snow feels like a movie~ 🎹❄️✨',
         4.2
+      );
+    } else if (nearIceCreamTruck && iceCreamTruck.isSelling()) {
+      active.doll.root.rotation.y = iceCreamTruck.getFaceWindowYaw();
+      if (active.isGrounded) {
+        active.verticalVelocity = 3.0;
+        active.isGrounded = false;
+      }
+      sfxSystem.playUiChime();
+      const added = inventory.addItem(active.doll.config.id, 'food_ice_cream', 1);
+      updateInventoryHud();
+      backpackModal.refresh();
+      const seller = iceCreamTruck.getOperator();
+      if (seller) {
+        seller.dialogueCloud.showTemporaryLine(
+          isZh
+            ? '多謝幫襯！新鮮軟雪糕小心唔好溶呀～ 🍦💛'
+            : 'Thanks for stopping by! Enjoy your fresh soft-serve before it melts~ 🍦💛',
+          3.8
+        );
+      }
+      active.dialogueCloud.showTemporaryLine(
+        added
+          ? isZh
+            ? '買咗一杯雪糕車軟雪糕！又香又滑超好食～ 🍦✨'
+            : 'Got a fresh soft-serve cone from the Ice Cream Truck! So creamy~ 🍦✨'
+          : isZh
+            ? '背包滿咗，即場食返啖香滑軟雪糕先～ 🍦💛'
+            : 'Backpack’s full—enjoying this soft-serve right at the window~ 🍦💛',
+        4.0
       );
     }
   }
@@ -11749,6 +11789,9 @@ function init(): void {
     if (boatReturn.isActiveFor(targetActor)) {
       boatReturn.cancel(targetActor);
     }
+    if (iceCreamTruck.isActiveFor(targetActor)) {
+      iceCreamTruck.cancelForActor(targetActor, scene);
+    }
     if (lampRepair.isActiveFor(targetActor)) {
       lampRepair.cancel(targetActor);
     }
@@ -13210,7 +13253,7 @@ function init(): void {
         toggleMulledWine();
       } else if (nearClothingStall) {
         openClothingShop();
-      } else if (nearNightMarketDart || nearNightMarketBoba || nearSnowPiano) {
+      } else if (nearNightMarketDart || nearNightMarketBoba || nearSnowPiano || nearIceCreamTruck) {
         triggerNightMarketAction();
       } else if (playerSpinnerSeatIndex >= 0 || nearSpinner) {
         toggleSpinner();
@@ -16294,14 +16337,28 @@ function init(): void {
       !nearBbq &&
       !nearMulledWineStall &&
       !nearClothingStall;
+    iceCreamTruck.update(dt, elapsed, rabbits, activeIndex, scene);
     const distToSnowPiano = Math.hypot(
       activePos.x - village.snowPianoSpot.x,
       activePos.z - village.snowPianoSpot.z
     );
+    iceCreamTruck.getServingSpotWorld(iceCreamServingPos);
+    const distToIceCreamWindow = Math.hypot(
+      activePos.x - iceCreamServingPos.x,
+      activePos.z - iceCreamServingPos.z
+    );
     nearNightMarketDart = canUseNightMarket && distToDartStall < 2.85 && distToDartStall <= distToBobaStall;
     nearNightMarketBoba = canUseNightMarket && !nearNightMarketDart && distToBobaStall < 2.85;
     nearSnowPiano = canUseNightMarket && !nearNightMarketDart && !nearNightMarketBoba && distToSnowPiano < 2.9;
-    const showNightMarketPrompt = nearNightMarketDart || nearNightMarketBoba || nearSnowPiano;
+    nearIceCreamTruck =
+      canUseNightMarket &&
+      iceCreamTruck.isSelling() &&
+      !nearNightMarketDart &&
+      !nearNightMarketBoba &&
+      !nearSnowPiano &&
+      distToIceCreamWindow < 3.1;
+    const showNightMarketPrompt =
+      nearNightMarketDart || nearNightMarketBoba || nearSnowPiano || nearIceCreamTruck;
     nightMarketPromptEl.classList.toggle('hidden', !showNightMarketPrompt);
     if (showNightMarketPrompt) {
       const isZh = getLocale() === 'zh-TW';
@@ -16313,9 +16370,13 @@ function init(): void {
           ? isZh
             ? '按 E 買台式珍珠奶茶 🧋'
             : 'Press E to Buy Boba Milk Tea 🧋'
-          : isZh
-            ? '按 E 彈雪地三角鋼琴 🎹❄️'
-            : 'Press E to Play Snow Piano 🎹❄️';
+          : nearSnowPiano
+            ? isZh
+              ? '按 E 彈雪地三角鋼琴 🎹❄️'
+              : 'Press E to Play Snow Piano 🎹❄️'
+            : isZh
+              ? '按 E 買雪糕車軟雪糕 🍦'
+              : 'Press E to Buy Soft-Serve Ice Cream 🍦';
     }
 
     // Village pond proximity & fishing / duck-feeding prompt

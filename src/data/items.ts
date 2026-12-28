@@ -506,6 +506,25 @@ export const ITEMS: Record<string, ItemDefinition> = {
       en: 'Ooh, Taiwanese boba milk tea!! My favorite night market drink! 🧋💛',
     },
   },
+  food_ice_cream: {
+    id: 'food_ice_cream',
+    icon: '🍦',
+    category: 'consumable',
+    rarity: 'special',
+    name: { 'zh-TW': '雪糕車軟雪糕', en: 'Ice Cream Truck Soft-Serve' },
+    description: {
+      'zh-TW': '巨B同ROSE揸雪糕車擺檔賣嘅香滑雙色軟雪糕！',
+      en: 'Creamy swirled soft-serve cone freshly served from the village Ice Cream Truck!',
+    },
+    useLine: {
+      'zh-TW': '好滑好凍好香甜呀！軟雪糕係全村最治癒甜品～ 🍦✨',
+      en: 'So creamy, cold, and sweet! Soft-serve is pure happiness~ 🍦✨',
+    },
+    giftReaction: {
+      'zh-TW': '嘩係雪糕車軟雪糕呀！快啲未溶之前食咗佢！🍦💛',
+      en: 'Ooh, Ice Cream Truck soft-serve!! Gotta eat it before it melts! 🍦💛',
+    },
+  },
 
   // === OUTFITS (套裝／衣服 — 全部外化可除衫互穿) ===
   outfit_barnaby: {
