@@ -26,6 +26,7 @@ import {
 } from './terrain';
 import { buildRiverAndLake } from './RiverAndLake';
 import { buildAuroraIgloos, type AuroraIglooBedData } from './AuroraIgloos';
+import type { LobbyDialogueCloudEntry } from './Apartment256LobbyInterior';
 import {
   buildTaiwanNightMarketStalls,
   type TaiwanNightMarketController,
@@ -529,6 +530,7 @@ export interface VillageWorld {
   snowPianoSpot: THREE.Vector3;
   snowPianoYaw: number;
   triggerSnowPianoPlay: () => void;
+  getAuroraDialogueClouds: () => LobbyDialogueCloudEntry[];
   nightMarket: TaiwanNightMarketController;
   bbqSpot: THREE.Vector3;
   bbqSeats: THREE.Vector3[];
@@ -1495,6 +1497,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     snowPianoSpot: auroraIgloos.snowPianoSpot,
     snowPianoYaw: auroraIgloos.snowPianoYaw,
     triggerSnowPianoPlay: auroraIgloos.triggerPianoPlay,
+    getAuroraDialogueClouds: auroraIgloos.getDialogueClouds,
     nightMarket,
     bbqSpot: bbqResult.center,
     bbqSeats: bbqResult.seats,

@@ -1911,6 +1911,22 @@ function init(): void {
           }
         }
       }
+      for (const pianoCloud of village.getAuroraDialogueClouds()) {
+        if (!pianoCloud.visible || !pianoCloud.cloud.isVisiblyShowing()) continue;
+        pianoCloud.cloud.sprite.getWorldPosition(cloudWorldPos);
+        if (cloudWorldPos.distanceToSquared(camera.position) > 45 * 45) continue;
+        const line = pianoCloud.cloud.consumeUnloggedLine();
+        if (line) {
+          dialogueLog.addEntry({
+            rabbitId: pianoCloud.id,
+            fallbackName: pianoCloud.name,
+            furColor: pianoCloud.furColor,
+            shirtColor: pianoCloud.shirtColor,
+            text: line,
+            kind: 'cloud',
+          });
+        }
+      }
     }
     if (isIndoors && founderIndoor.isPlayerInSameRoom()) {
       const indoorFounderCloud = founderIndoor.getFounderDialogueCloud();

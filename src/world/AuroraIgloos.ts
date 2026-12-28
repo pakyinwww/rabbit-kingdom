@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { freezeStaticMatrices, IS_MOBILE } from '../config/performance';
+import { FounderLeungDoll } from '../entities/FounderLeungDoll';
+import { FounderWangDoll } from '../entities/FounderWangDoll';
+import { DialogueCloud } from '../entities/DialogueCloud';
+import { RabbitDoll, type RabbitDollConfig } from '../entities/RabbitDoll';
+import { getLocale } from '../i18n/translations';
+import type { LobbyDialogueCloudEntry } from './Apartment256LobbyInterior';
 import type { CircleCollider } from './CottageVillage';
 import {
   AURORA_IGLOOS_CENTER,
@@ -28,6 +34,7 @@ export interface AuroraIgloosController {
   snowPianoSpot: THREE.Vector3;
   snowPianoYaw: number;
   triggerPianoPlay: () => void;
+  getDialogueClouds: () => LobbyDialogueCloudEntry[];
   setLod: (visible: boolean) => void;
   update: (dt: number, elapsed: number) => void;
 }
@@ -475,6 +482,203 @@ export function buildAuroraIgloos(
     }
   };
 
+  // =========================================================================
+  // 5c. WINTER SONATA (裴勇俊彈琴劇場) AT THE SNOW PIANO!
+  // Sometimes a rabbit OR 王柏然 cosplays Bae Yong-joon playing the piano,
+  // and 梁敏嬋 sometimes watches them and drops weird commentary!
+  // =========================================================================
+  const buildBaeScarfAndGlasses = (neckY: number, eyeY: number, eyeZ: number): THREE.Group => {
+    const prop = new THREE.Group();
+    const whiteScarfMat = new THREE.MeshStandardMaterial({ color: '#f5f4ee', roughness: 0.92 });
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.068, 10, 20), whiteScarfMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(0, neckY, 0);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.54, 0.055), whiteScarfMat);
+    tail.position.set(0.15, neckY - 0.24, 0.18);
+    tail.rotation.z = -0.14;
+    prop.add(collar, tail);
+
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: '#cfd6e0',
+      metalness: 0.82,
+      roughness: 0.2,
+    });
+    for (const gx of [-0.095, 0.095]) {
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.011, 8, 18), frameMat);
+      rim.position.set(gx, eyeY, eyeZ);
+      prop.add(rim);
+    }
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.014, 0.014), frameMat);
+    bridge.position.set(0, eyeY, eyeZ);
+    prop.add(bridge);
+    return prop;
+  };
+
+  const wangPianist = new FounderWangDoll();
+  wangPianist.root.position.set(pianoX - 1.48, pianoY, pianoZ);
+  wangPianist.root.rotation.set(0, Math.PI / 2, 0);
+  wangPianist.root.visible = false;
+  wangPianist.root.add(buildBaeScarfAndGlasses(1.36, 1.66, 0.27));
+  group.add(wangPianist.root);
+
+  const PIANO_BUNNY_CONFIGS: RabbitDollConfig[] = [
+    {
+      id: 'barnaby',
+      name: '巨B',
+      furColor: '#dccbb3',
+      innerEarColor: '#f4efe4',
+      noseColor: '#1d1917',
+      shirtColor: '#275669',
+      shirtAccentColor: '#3d748a',
+      shirtPattern: 'wool',
+      bowColor: '#e3c066',
+      shortsColor: '#6d5037',
+      outfitStyle: 'coat',
+      underShirtColor: '#999c9c',
+      buttonColor: '#e3c066',
+      footPadColor: '#efe7d6',
+      scale: 1.05,
+      seed: 606,
+    },
+    {
+      id: 'heartie',
+      name: '大B',
+      furColor: '#f4f0e4',
+      innerEarColor: '#efc4cc',
+      noseColor: '#593822',
+      shirtColor: '#f3ece0',
+      shirtAccentColor: '#c96775',
+      shirtPattern: 'knitHearts',
+      bowColor: '#f3ece0',
+      shortsColor: '#2f4b6e',
+      outfitStyle: 'knitHoodie',
+      blindLeftEye: true,
+      scale: 1.0,
+      seed: 2020,
+    },
+    {
+      id: 'gege',
+      name: '哥哥兔',
+      furColor: '#d6be9c',
+      innerEarColor: '#f3ede2',
+      noseColor: '#191716',
+      shirtColor: '#1b3149',
+      shirtAccentColor: '#ede8db',
+      shirtPattern: 'knitHearts',
+      bowColor: '#16273c',
+      shortsColor: '#375470',
+      outfitStyle: 'knitHoodie',
+      scale: 0.98,
+      seed: 2561,
+    },
+  ];
+  const rabbitPianists = PIANO_BUNNY_CONFIGS.map((cfg, idx) => {
+    const doll = new RabbitDoll(cfg);
+    doll.setSelected(false);
+    doll.root.position.set(pianoX - 1.48, pianoY + 0.56 - doll.getSeatedRootOffset(), pianoZ);
+    doll.root.rotation.set(0, Math.PI / 2, 0);
+    doll.root.visible = false;
+    doll.root.add(buildBaeScarfAndGlasses(0.62, 0.96, 0.34));
+    const cloud = new DialogueCloud(cfg.id, cfg.shirtColor, cfg.scale ?? 1, 8800 + idx);
+    cloud.setAutoChatter(false);
+    doll.root.add(cloud.sprite);
+    group.add(doll.root);
+    return { cfg, doll, cloud };
+  });
+
+  const leungWatcher = new FounderLeungDoll();
+  leungWatcher.root.position.set(pianoX - 0.52, pianoY, pianoZ + 2.25);
+  leungWatcher.root.rotation.set(0, Math.atan2(-0.96, -2.25), 0);
+  leungWatcher.root.visible = false;
+  group.add(leungWatcher.root);
+
+  const WANG_BAE_PIANO_LINES: Record<'zh-TW' | 'en', string[]> = {
+    'zh-TW': [
+      '你嘅初戀……係咪喺雪地食緊凍冰冰嘅紅蘿蔔？我是王勇俊… 🎹❄️🧣',
+      '條白頸巾一定要圍夠三圈半，唔係彈《冬季戀歌》會走音㗎！🧣👓🎹',
+      '雪花飄落喺琴鍵上……其實我淨係識彈〈兩隻老虎〉慢速深情版！🎹😂',
+      '唔好問點解落雪室外鋼琴仲有聲，呢部係防雪核動力三角琴！❄️🎹✨',
+      '敏嬋，快啲睇我個四十五度角裴勇俊側臉——唔好理我按錯晒黑鍵！👓💔🎹',
+    ],
+    en: [
+      'Is your first love… eating a frozen carrot in the snow? Call me Wang Yong-joon… 🎹❄️🧣',
+      'This white scarf MUST wrap 3.5 times or Winter Sonata goes out of tune! 🧣👓🎹',
+      'Snowflakes on the keys… honestly I only know Twinkle Twinkle in dramatic slow-mo! 🎹😂',
+      'Don’t ask how this piano works in a blizzard—it’s waterproof snow-powered! ❄️🎹✨',
+      'Man Sim, behold my 45-degree Bae Yong-joon profile—ignore the wrong notes! 👓💔🎹',
+    ],
+  };
+
+  const RABBIT_BAE_PIANO_LINES: Record<'zh-TW' | 'en', string[]> = {
+    'zh-TW': [
+      '戴咗眼鏡同白頸巾我就係兔界裴勇俊！聽我彈《冬季紅蘿蔔戀歌》！🧣👓🎹',
+      '隻手仔太短按唔到高音區，唯有跳上去用兩隻腳踩琴鍵啦！🐰🎹❄️',
+      '落雪彈琴好有韓劇 Feel……但係我隻耳仔凍到變咗兩條雪條！❄️🥶🎹',
+      '彈琴最緊要唔係啱音，係要一邊憂鬱望住雪花一邊擺 Pose！✨🧣🎹',
+      '呢首曲叫〈我條頸巾卡住咗喺琴蓋入面〉，請大家靜靜欣賞！🎹😂🧣',
+    ],
+    en: [
+      'With this scarf and glasses I’m Bunny Bae Yong-joon! Enjoy Winter Carrot Sonata! 🧣👓🎹',
+      'My paws can’t reach the high notes, so I’m hopping on the keys with my feet! 🐰🎹❄️',
+      'Peak K-drama snow vibes… except my bunny ears just froze into popsicles! ❄️🥶🎹',
+      'Wrong notes don’t matter as long as you stare dramatically into the snow! ✨🧣🎹',
+      'This piece is titled “My Scarf Is Stuck Under the Piano Lid”—please applaud! 🎹😂🧣',
+    ],
+  };
+
+  const LEUNG_PIANO_WATCH_LINES: Record<'zh-TW' | 'en', string[]> = {
+    'zh-TW': [
+      '你係扮緊裴勇俊定扮緊企鵝孵蛋呀？條頸巾長過部鋼琴啦！😂🧣',
+      '你彈呢首係《冬季戀歌》定《冬季交響車禍》呀？連雪花都嚇到向上飄！❄️🤣',
+      '唔怪得頭先啲雲杉樹震咗兩下，原來係你個低音鍵震到小雪崩！🌲🎹',
+      '喂裴勇俊先生，你副眼鏡起晒霧，份譜係唔係外賣餐牌嚟㗎？！👓🍜',
+      '好啦好深情好有型……但可唔可以彈快啲，我對鞋已經俾雪埋咗一半！❄️👟😂',
+    ],
+    en: [
+      'Are you cosplaying Bae Yong-joon or a penguin on an egg? Your scarf is longer than the piano! 😂🧣',
+      'Is that Winter Sonata or Winter Traffic Jam? Even the snowflakes are fleeing upward! ❄️🤣',
+      'No wonder those spruce trees shook—your bass notes caused a mini avalanche! 🌲🎹',
+      'Hey Mr. Bae Yong-joon, your glasses are fogged—are you reading a takeout menu?! 👓🍜',
+      'Okay yes, very dramatic… now play faster before the snow buries my shoes! ❄️👟😂',
+    ],
+  };
+
+  let pianoShowMode: 'none' | 'wang' | 'rabbit' = 'none';
+  let activePianoRabbitIdx = 0;
+  let leungWatchingPiano = false;
+  let pianoShowTimer = 0;
+  let pianoNoteTimer = 1.6;
+  let pianoChatTimer = 1.5;
+  let pianoChatTurn = 0;
+  let wangLineIdx = 0;
+  let rabbitLineIdx = 0;
+  let leungLineIdx = 0;
+
+  const rollNextPianoShow = (forceActive = false): void => {
+    const r = Math.random();
+    if (!forceActive && r < 0.2) {
+      pianoShowMode = 'none';
+    } else if (r < 0.6) {
+      pianoShowMode = 'wang';
+    } else {
+      pianoShowMode = 'rabbit';
+      activePianoRabbitIdx = Math.floor(Math.random() * rabbitPianists.length);
+    }
+    leungWatchingPiano = pianoShowMode !== 'none' && Math.random() < 0.7;
+
+    wangPianist.root.visible = pianoShowMode === 'wang';
+    for (let i = 0; i < rabbitPianists.length; i++) {
+      rabbitPianists[i].doll.root.visible =
+        pianoShowMode === 'rabbit' && i === activePianoRabbitIdx;
+    }
+    leungWatcher.root.visible = leungWatchingPiano;
+    pianoShowTimer = 38 + Math.random() * 18;
+    pianoChatTimer = 1.8;
+    pianoChatTurn = 0;
+  };
+  // Start with a live Winter Sonata performance ready to discover!
+  rollNextPianoShow(true);
+
   // 6. Gentle Lapland snowfall drifting down over the expanded Glass Igloos & Snow Piano meadow!
   const snowCount = IS_MOBILE ? 340 : 820;
   const snowCenterX = 92.5;
@@ -532,6 +736,38 @@ export function buildAuroraIgloos(
     triggerPianoPlay() {
       spawnPianoNotes();
     },
+    getDialogueClouds(): LobbyDialogueCloudEntry[] {
+      const entries: LobbyDialogueCloudEntry[] = [
+        {
+          id: 'founderWang',
+          name: '王柏然',
+          furColor: '#f2d8c2',
+          shirtColor: '#1f232b',
+          visible: group.visible && pianoShowMode === 'wang',
+          cloud: wangPianist.dialogueCloud,
+        },
+        {
+          id: 'founderLeung',
+          name: '梁敏嬋',
+          furColor: '#f3d8c4',
+          shirtColor: '#4f7c9b',
+          visible: group.visible && leungWatchingPiano,
+          cloud: leungWatcher.dialogueCloud,
+        },
+      ];
+      for (let i = 0; i < rabbitPianists.length; i++) {
+        const rp = rabbitPianists[i];
+        entries.push({
+          id: rp.cfg.id,
+          name: rp.cfg.name,
+          furColor: rp.cfg.furColor,
+          shirtColor: rp.cfg.shirtColor,
+          visible: group.visible && pianoShowMode === 'rabbit' && i === activePianoRabbitIdx,
+          cloud: rp.cloud,
+        });
+      }
+      return entries;
+    },
     setLod(visible: boolean): void {
       group.visible = visible;
     },
@@ -554,6 +790,71 @@ export function buildAuroraIgloos(
         if (n.life <= 0) {
           group.remove(n.mesh);
           pianoNotes.splice(i, 1);
+        }
+      }
+
+      // Rotate & animate the Winter Sonata (裴勇俊彈琴) performance at the Snow Piano
+      pianoShowTimer -= dt;
+      if (pianoShowTimer <= 0) {
+        rollNextPianoShow(false);
+      }
+      if (pianoShowMode !== 'none') {
+        pianoNoteTimer -= dt;
+        if (pianoNoteTimer <= 0) {
+          spawnPianoNotes();
+          pianoNoteTimer = 2.4 + Math.random() * 1.4;
+        }
+        if (pianoShowMode === 'wang') {
+          wangPianist.root.rotation.y = Math.PI / 2 + Math.sin(elapsed * 1.9) * 0.14;
+          wangPianist.update({ dt, elapsed, pose: 'diningEat' });
+          wangPianist.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+        } else {
+          const rp = rabbitPianists[activePianoRabbitIdx];
+          rp.doll.root.rotation.y = Math.PI / 2 + Math.sin(elapsed * 2.4) * 0.16;
+          rp.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            sitting: true,
+            typing: true,
+            expression: 'happy',
+          });
+          rp.cloud.update(dt, elapsed, false, 0, false, false);
+        }
+        if (leungWatchingPiano) {
+          leungWatcher.update({
+            dt,
+            elapsed,
+            pose: pianoChatTurn % 2 === 1 ? 'scold' : 'photoSmile',
+          });
+          leungWatcher.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+        }
+        pianoChatTimer -= dt;
+        if (pianoChatTimer <= 0) {
+          const loc = getLocale();
+          const leungSpeaks = leungWatchingPiano && pianoChatTurn % 2 === 1;
+          pianoChatTurn++;
+          if (leungSpeaks) {
+            const lines = LEUNG_PIANO_WATCH_LINES[loc];
+            leungWatcher.dialogueCloud.showTemporaryLine(lines[leungLineIdx % lines.length], 4.8);
+            leungLineIdx++;
+          } else if (pianoShowMode === 'wang') {
+            const lines = WANG_BAE_PIANO_LINES[loc];
+            wangPianist.dialogueCloud.showTemporaryLine(lines[wangLineIdx % lines.length], 4.8);
+            wangLineIdx++;
+          } else {
+            const lines = RABBIT_BAE_PIANO_LINES[loc];
+            rabbitPianists[activePianoRabbitIdx].cloud.showTemporaryLine(
+              lines[rabbitLineIdx % lines.length],
+              4.8
+            );
+            rabbitLineIdx++;
+          }
+          pianoChatTimer = 5.4 + Math.random() * 1.4;
         }
       }
 
