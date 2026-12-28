@@ -12,7 +12,7 @@ import {
 import { getLocale } from '../i18n/translations';
 import type { CircleCollider } from './CottageVillage';
 
-export type Apartment256FloorId = 'lobby256' | 'floor11' | 'floor10' | 'floor9';
+export type Apartment256FloorId = 'lobby256' | 'floor11' | 'floor10' | 'floor9' | 'floor7';
 
 export interface Apartment256Floor11Interior {
   root: THREE.Group;
@@ -53,6 +53,21 @@ export interface Apartment256Floor9Interior {
   roomHalfD: number;
   colliders: CircleCollider[];
   onEnter: () => void;
+  getDialogueClouds: () => LobbyDialogueCloudEntry[];
+  update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
+}
+
+export interface Apartment256Floor7Interior {
+  root: THREE.Group;
+  spawnPos: THREE.Vector3;
+  elevatorSpot: THREE.Vector3;
+  dineSpot: THREE.Vector3;
+  dineSeatSurface: THREE.Vector3;
+  dineSeatYaw: number;
+  roomHalfW: number;
+  roomHalfD: number;
+  colliders: CircleCollider[];
+  onEnter: (excludeRabbitId: string) => void;
   getDialogueClouds: () => LobbyDialogueCloudEntry[];
   update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
 }
@@ -1468,6 +1483,446 @@ export function buildApartment256Floor9Interior(): Apartment256Floor9Interior {
         }
         canolaCloud.update(dt, elapsed, false, 0, false, false);
         peanutCloud.update(dt, elapsed, false, 0, false, false);
+      }
+    },
+  };
+}
+
+// ============================================================================
+// 7/F — HOTPOT RESTAURANT (256 滾滾火鍋店 🍲🔥)
+// ============================================================================
+const FLOOR7_HOTPOT_LINES: Record<'zh-TW' | 'en', string[]> = {
+  'zh-TW': [
+    '鴛鴦鍋滾起啦！麻辣紅湯涮肥牛三秒就食得～ 🍲🔥',
+    '我鍾意清甜白湯加手打魚蛋同鮮甜紅蘿蔔！🥕🍲',
+    '256 七樓打邊爐冷氣夠凍、湯底夠香，超正呀！❄️🔥',
+    '去醬料吧撈返碗沙茶醬＋蔥花＋蒜蓉先最正宗！🥣✨',
+    '呢碟手切肥牛同響鈴捲點解一落鍋就唔見晒嘅？！😂🍲',
+  ],
+  en: [
+    'The yin-yang hotpot is bubbling! Three seconds for sliced beef in mala broth~ 🍲🔥',
+    'I love the creamy white broth with bouncy fishballs and sweet carrots! 🥕🍲',
+    'Cold AC + sizzling hotpot on 7/F of 256 Residence is pure perfection! ❄️🔥',
+    'Mixing satay sauce, scallions & garlic at the condiment bar is a must! 🥣✨',
+    'Wait, who ate all the beef rolls the second I dropped them in?! 😂🍲',
+  ],
+};
+
+function addYinYangHotpotSet(
+  parent: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  steamPuffs: Array<{ mesh: THREE.Mesh; baseX: number; baseY: number; baseZ: number; phase: number }>
+): void {
+  // Glowing recessed induction burner ring
+  const burner = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.36, 0.38, 0.02, 24),
+    new THREE.MeshStandardMaterial({
+      color: '#25262b',
+      emissive: '#ff4b2b',
+      emissiveIntensity: 0.45,
+      roughness: 0.35,
+    })
+  );
+  burner.position.set(x, y + 0.01, z);
+  parent.add(burner);
+
+  // Gleaming stainless steel hotpot vessel + center S-divider
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: '#d8dee6',
+    metalness: 0.78,
+    roughness: 0.22,
+  });
+  const potWall = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.28, 0.16, 24, 1, true), steelMat);
+  potWall.position.set(x, y + 0.095, z);
+  const potRim = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.018, 8, 24), steelMat);
+  potRim.rotation.x = Math.PI / 2;
+  potRim.position.set(x, y + 0.175, z);
+  const divider = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.14, 0.62), steelMat);
+  divider.position.set(x, y + 0.095, z);
+  parent.add(potWall, potRim, divider);
+
+  // Spicy red mala broth half (left) & creamy golden bone broth half (right)
+  const malaHalf = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.31, 0.31, 0.02, 18, 1, false, Math.PI, Math.PI),
+    new THREE.MeshStandardMaterial({
+      color: '#b82114',
+      emissive: '#6e1108',
+      emissiveIntensity: 0.35,
+      roughness: 0.22,
+    })
+  );
+  malaHalf.position.set(x, y + 0.145, z);
+  const whiteHalf = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.31, 0.31, 0.02, 18, 1, false, 0, Math.PI),
+    new THREE.MeshStandardMaterial({
+      color: '#f2e3bc',
+      emissive: '#a68b52',
+      emissiveIntensity: 0.18,
+      roughness: 0.25,
+    })
+  );
+  whiteHalf.position.set(x, y + 0.145, z);
+  parent.add(malaHalf, whiteHalf);
+
+  // Side platters: marbled beef rolls, fishballs & fresh veggies
+  const plateMat = new THREE.MeshStandardMaterial({ color: '#f7f3eb', roughness: 0.35 });
+  const beefPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.02, 16), plateMat);
+  beefPlate.position.set(x - 0.56, y + 0.015, z - 0.12);
+  parent.add(beefPlate);
+  const beefMat = new THREE.MeshStandardMaterial({ color: '#b53a32', roughness: 0.55 });
+  for (let i = -1; i <= 1; i++) {
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.14, 8), beefMat);
+    roll.rotation.z = Math.PI / 2;
+    roll.position.set(x - 0.56, y + 0.045, z - 0.12 + i * 0.065);
+    parent.add(roll);
+  }
+
+  const vegPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.02, 16), plateMat);
+  vegPlate.position.set(x + 0.56, y + 0.015, z + 0.12);
+  parent.add(vegPlate);
+  const vegMat = new THREE.MeshStandardMaterial({ color: '#4d9c48', roughness: 0.72 });
+  const fishballMat = new THREE.MeshStandardMaterial({ color: '#f5e2ba', roughness: 0.45 });
+  for (let i = 0; i < 4; i++) {
+    const item = new THREE.Mesh(
+      new THREE.SphereGeometry(0.042, 10, 8),
+      i % 2 === 0 ? vegMat : fishballMat
+    );
+    item.position.set(
+      x + 0.56 + (i % 2 === 0 ? -0.05 : 0.05),
+      y + 0.05,
+      z + 0.12 + (i < 2 ? -0.05 : 0.05)
+    );
+    parent.add(item);
+  }
+
+  // Rising steam puffs above the bubbling hotpot
+  const steamMat = new THREE.MeshBasicMaterial({
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+  });
+  for (let s = 0; s < 3; s++) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), steamMat);
+    const sx = x + (s - 1) * 0.12;
+    const sy = y + 0.28 + s * 0.14;
+    const sz = z + (s % 2 === 0 ? -0.05 : 0.06);
+    puff.position.set(sx, sy, sz);
+    parent.add(puff);
+    steamPuffs.push({ mesh: puff, baseX: sx, baseY: y + 0.24, baseZ: sz, phase: s * 2.1 + x });
+  }
+}
+
+export function buildApartment256Floor7Interior(): Apartment256Floor7Interior {
+  const root = new THREE.Group();
+  root.visible = false;
+
+  const roomW = 12.0;
+  const roomD = 9.4;
+  const roomH = 4.0;
+
+  const leftWallGroup = new THREE.Group();
+  const rightWallGroup = new THREE.Group();
+  const backWallGroup = new THREE.Group();
+  const frontWallGroup = new THREE.Group();
+  const ceilingGroup = new THREE.Group();
+  root.add(leftWallGroup, rightWallGroup, backWallGroup, frontWallGroup, ceilingGroup);
+
+  const floorMat = new THREE.MeshStandardMaterial({ color: '#3b3330', roughness: 0.65 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: '#6b2321', roughness: 0.84 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: '#5c3621', roughness: 0.62 });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: '#e0b85c',
+    metalness: 0.72,
+    roughness: 0.26,
+  });
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  root.add(floor);
+
+  const ceiling = new THREE.Mesh(
+    new THREE.BoxGeometry(roomW + 0.2, 0.16, roomD + 0.2),
+    new THREE.MeshStandardMaterial({ color: '#2b1815', roughness: 0.85 })
+  );
+  ceiling.position.y = roomH + 0.08;
+  ceilingGroup.add(ceiling);
+
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.22), wallMat);
+  backWall.position.set(0, roomH / 2, -roomD / 2);
+  backWallGroup.add(backWall);
+
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, roomH, roomD), wallMat);
+  leftWall.position.set(-roomW / 2, roomH / 2, 0);
+  leftWallGroup.add(leftWall);
+
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, roomH, roomD), wallMat);
+  rightWall.position.set(roomW / 2, roomH / 2, 0);
+  rightWallGroup.add(rightWall);
+
+  const frontWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.22), wallMat);
+  frontWall.position.set(0, roomH / 2, roomD / 2);
+  frontWallGroup.add(frontWall);
+
+  // Elevator on left wall ("7")
+  const elevatorSpot = buildElevatorDoorBay(leftWallGroup, roomW, '7', 0.8);
+
+  // Illuminated bilingual Hotpot Restaurant signboard on the back wall
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = 512;
+  signCanvas.height = 144;
+  const sCtx = signCanvas.getContext('2d')!;
+  sCtx.fillStyle = '#3b0e0c';
+  sCtx.fillRect(0, 0, 512, 144);
+  sCtx.strokeStyle = '#e6bd63';
+  sCtx.lineWidth = 8;
+  sCtx.strokeRect(8, 8, 496, 128);
+  sCtx.textAlign = 'center';
+  sCtx.textBaseline = 'middle';
+  sCtx.fillStyle = '#ffe9b0';
+  sCtx.font = 'bold 46px "Noto Sans TC", "PingFang TC", sans-serif';
+  sCtx.fillText('🍲 256 滾滾火鍋店', 256, 58);
+  sCtx.fillStyle = '#ff9d66';
+  sCtx.font = 'bold 22px "Helvetica Neue", Arial, sans-serif';
+  sCtx.fillText('7/F · YIN-YANG HOTPOT RESTAURANT', 256, 108);
+  const signTex = new THREE.CanvasTexture(signCanvas);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  const signMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(3.8, 1.05, 0.09),
+    new THREE.MeshStandardMaterial({
+      map: signTex,
+      emissive: new THREE.Color('#ffcf86'),
+      emissiveMap: signTex,
+      emissiveIntensity: 0.6,
+      roughness: 0.35,
+    })
+  );
+  signMesh.position.set(1.2, 2.75, -roomD / 2 + 0.18);
+  backWallGroup.add(signMesh);
+
+  // Self-serve hotpot sauce & condiment bar along the back wall (醬料吧)
+  const sauceBar = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.96, 0.86), woodMat);
+  sauceBar.position.set(1.2, 0.48, -3.55);
+  sauceBar.castShadow = true;
+  sauceBar.receiveShadow = true;
+  root.add(sauceBar);
+  const sauceColors = ['#3d7a37', '#b5281c', '#6e4522', '#e8d7a5', '#362118', '#d97a29'];
+  for (let i = 0; i < sauceColors.length; i++) {
+    const bowl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.11, 0.1, 14),
+      new THREE.MeshStandardMaterial({ color: '#f4efe6', roughness: 0.35 })
+    );
+    bowl.position.set(-0.7 + i * 0.76, 1.01, -3.55);
+    const sauce = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.12, 0.12, 0.02, 12),
+      new THREE.MeshStandardMaterial({ color: sauceColors[i], roughness: 0.3 })
+    );
+    sauce.position.set(-0.7 + i * 0.76, 1.06, -3.55);
+    root.add(bowl, sauce);
+  }
+
+  // Glowing red Chinese hotpot lanterns overhead
+  const lanternMats: THREE.MeshStandardMaterial[] = [];
+  for (const [lx, lz] of [
+    [-0.9, -1.2],
+    [1.2, -1.2],
+    [3.3, -1.2],
+    [-0.6, 1.35],
+    [3.15, 1.35],
+  ]) {
+    const lMat = new THREE.MeshStandardMaterial({
+      color: '#ff4b33',
+      emissive: '#ff361c',
+      emissiveIntensity: 1.0,
+      roughness: 0.42,
+    });
+    lanternMats.push(lMat);
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 12), lMat);
+    lantern.scale.set(1.05, 1.22, 1.05);
+    lantern.position.set(lx, 3.15, lz);
+    const trim = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 10), goldMat);
+    trim.position.set(lx, 3.44, lz);
+    ceilingGroup.add(lantern, trim);
+  }
+
+  const steamPuffs: Array<{
+    mesh: THREE.Mesh;
+    baseX: number;
+    baseY: number;
+    baseZ: number;
+    phase: number;
+  }> = [];
+
+  // Two hotpot tables with Yin-Yang divided bubbling pots
+  const buildHotpotTable = (tx: number, tz: number): void => {
+    const tbl = new THREE.Group();
+    tbl.position.set(tx, 0, tz);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.09, 1.32), woodMat);
+    top.position.y = 0.72;
+    top.castShadow = true;
+    top.receiveShadow = true;
+    tbl.add(top);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.7, 0.65), woodMat);
+    base.position.y = 0.35;
+    tbl.add(base);
+    addYinYangHotpotSet(tbl, 0, 0.765, 0, steamPuffs);
+    root.add(tbl);
+  };
+
+  buildHotpotTable(-0.6, 1.35);
+  buildHotpotTable(3.15, 1.35);
+
+  const chairMat = new THREE.MeshStandardMaterial({ color: '#8f2922', roughness: 0.72 });
+  const addChair = (cx: number, cz: number): void => {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.09, 0.58), chairMat);
+    seat.position.set(cx, 0.44, cz);
+    seat.castShadow = true;
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.41, 0.42), woodMat);
+    base.position.set(cx, 0.205, cz);
+    root.add(seat, base);
+  };
+  addChair(-0.6, 0.32); // NPC seat 1
+  addChair(-0.6, 2.38);
+  addChair(3.15, 0.32); // NPC seat 2
+  addChair(3.15, 2.38); // Player dining seat
+
+  // Warm cozy hotpot restaurant lighting
+  root.add(new THREE.HemisphereLight('#ffe8cc', '#7a3428', 1.15));
+  addIndoorShadowSpotLight(root, '#ffd2a0', 2.5, 15, 1.25, [1.2, 3.6, 0.4], [1.2, 0.5, 0.4]);
+
+  // Dynamic NPC rabbit hotpot diners (1–2 rabbits eating hotpot!)
+  const dinerGroup = new THREE.Group();
+  root.add(dinerGroup);
+  const activeDiners: Array<{
+    doll: RabbitDoll;
+    cloud: DialogueCloud;
+    lineTimer: number;
+    lineIndex: number;
+  }> = [];
+
+  const seatConfigs = [
+    { x: -0.6, y: 0.47, z: 0.32, yaw: 0 },
+    { x: 3.15, y: 0.47, z: 0.32, yaw: 0 },
+  ];
+
+  const rebuildDiners = (excludeRabbitId: string): void => {
+    dinerGroup.clear();
+    activeDiners.length = 0;
+    const pool = FLOOR10_CANDIDATE_IDS.filter((id) => id !== excludeRabbitId);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const count = Math.random() < 0.35 ? 1 : 2;
+    for (let i = 0; i < count && i < seatConfigs.length; i++) {
+      const cfg = RABBIT_FAMILY_CONFIGS.find((c) => c.id === pool[i]);
+      if (!cfg) continue;
+      const seat = seatConfigs[i];
+      const doll = new RabbitDoll(cfg);
+      doll.root.position.set(seat.x, seat.y - doll.getSeatedRootOffset(), seat.z);
+      doll.root.rotation.set(0, seat.yaw, 0);
+      doll.setSelected(false);
+      dinerGroup.add(doll.root);
+
+      const cloud = new DialogueCloud(cfg.id, cfg.bowColor, cfg.scale ?? 1, 7000 + i);
+      cloud.setAutoChatter(false);
+      doll.root.add(cloud.sprite);
+
+      activeDiners.push({
+        doll,
+        cloud,
+        lineTimer: 1.5 + i * 2.8,
+        lineIndex: Math.floor(Math.random() * 5),
+      });
+    }
+  };
+
+  const colliders: CircleCollider[] = [
+    { x: -0.5, z: -3.55, radius: 0.72 },
+    { x: 1.2, z: -3.55, radius: 0.78 },
+    { x: 2.9, z: -3.55, radius: 0.72 },
+    { x: -0.6, z: 1.35, radius: 0.96 },
+    { x: 3.15, z: 1.35, radius: 0.96 },
+    { x: -0.6, z: 0.32, radius: 0.42 },
+    { x: 3.15, z: 0.32, radius: 0.42 },
+  ];
+
+  return {
+    root,
+    spawnPos: new THREE.Vector3(-roomW / 2 + 1.85, 0, 0.8),
+    elevatorSpot,
+    dineSpot: new THREE.Vector3(3.15, 0, 3.08),
+    dineSeatSurface: new THREE.Vector3(3.15, 0.47, 2.38),
+    dineSeatYaw: Math.PI,
+    roomHalfW: roomW / 2 - 0.65,
+    roomHalfD: roomD / 2 - 0.65,
+    colliders,
+    onEnter(excludeRabbitId: string) {
+      rebuildDiners(excludeRabbitId);
+    },
+    getDialogueClouds(): LobbyDialogueCloudEntry[] {
+      return activeDiners.map((d) => ({
+        id: d.doll.config.id,
+        name: d.doll.config.name,
+        furColor: d.doll.config.furColor,
+        shirtColor: d.doll.config.shirtColor,
+        visible: d.doll.root.visible,
+        cloud: d.cloud,
+      }));
+    },
+    update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
+      if (cameraPos) {
+        leftWallGroup.visible = cameraPos.x >= -roomW / 2 + 1.0;
+        rightWallGroup.visible = cameraPos.x <= roomW / 2 - 1.0;
+        backWallGroup.visible = cameraPos.z >= -roomD / 2 + 1.0;
+        frontWallGroup.visible = cameraPos.z <= roomD / 2 - 1.0;
+        ceilingGroup.visible = cameraPos.y <= roomH - 0.25;
+      } else {
+        leftWallGroup.visible = true;
+        rightWallGroup.visible = true;
+        backWallGroup.visible = true;
+        frontWallGroup.visible = false;
+        ceilingGroup.visible = true;
+      }
+
+      for (let i = 0; i < lanternMats.length; i++) {
+        lanternMats[i].emissiveIntensity = 0.96 + Math.sin(elapsed * 2.2 + i * 1.1) * 0.12;
+      }
+
+      // Gently animate rising hotpot steam puffs
+      for (const puff of steamPuffs) {
+        const cycle = ((elapsed * 0.55 + puff.phase) % 1 + 1) % 1;
+        puff.mesh.position.y = puff.baseY + cycle * 0.62;
+        puff.mesh.position.x = puff.baseX + Math.sin(elapsed * 2.1 + puff.phase) * 0.05;
+        const sc = 0.65 + cycle * 0.95;
+        puff.mesh.scale.setScalar(sc);
+      }
+
+      const loc = getLocale();
+      for (const diner of activeDiners) {
+        diner.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+          expression: 'happy',
+        });
+        diner.lineTimer -= dt;
+        if (diner.lineTimer <= 0) {
+          const pool = FLOOR7_HOTPOT_LINES[loc];
+          const text = pool[diner.lineIndex % pool.length];
+          diner.lineIndex = (diner.lineIndex + 1) % pool.length;
+          diner.cloud.showTemporaryLine(text, 4.5);
+          diner.lineTimer = 6.0 + Math.random() * 2.6;
+        }
+        diner.cloud.update(dt, elapsed, false, 0, false, false);
       }
     },
   };
