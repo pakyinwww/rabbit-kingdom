@@ -91,8 +91,8 @@ export function buildTaiwanNightMarketStalls(
   const staticGroup = new THREE.Group();
   root.add(staticGroup);
 
-  // Place both stalls behind Giant B's house along the Scenic East Footpath ([41.8, 51.4] -> [48.6, 54.0]),
-  // positioned on the inner (north) side of the footpath and facing directly onto the path!
+  // Place both stalls on the opposite (south/outer) side of the Scenic East Footpath ([41.8, 51.4] -> [48.6, 54.0]),
+  // facing directly north-northwest across the footpath toward Giant B's house!
   const pathAx = 41.8;
   const pathAz = 51.4;
   const pathBx = 48.6;
@@ -102,9 +102,9 @@ export function buildTaiwanNightMarketStalls(
   const segLen = Math.hypot(segDx, segDz);
   const tanX = segDx / segLen;
   const tanZ = segDz / segLen;
-  // Normal pointing from the north/house side toward the footpath (+Z / SSE)
-  const fwdX = -tanZ;
-  const fwdZ = tanX;
+  // Normal pointing from the south/outer side across the footpath toward Giant B's house (-Z / NNW)
+  const fwdX = tanZ;
+  const fwdZ = -tanX;
   const backX = -fwdX;
   const backZ = -fwdZ;
 
