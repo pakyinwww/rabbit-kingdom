@@ -2425,6 +2425,8 @@ function buildTerrainMesh(parent: THREE.Object3D): void {
   const dirtEdge = new THREE.Color('#cdb28a');
   const bankSand = new THREE.Color('#ccb894');
   const bedSand = new THREE.Color('#9e9c82');
+  const snowBright = new THREE.Color('#f4f9ff');
+  const snowShadow = new THREE.Color('#dce9f5');
   const temp = new THREE.Color();
 
   for (let i = 0; i < posAttr.count; i++) {
@@ -2448,6 +2450,18 @@ function buildTerrainMesh(parent: THREE.Object3D): void {
     if (waterBank > 0.01) {
       const riverColor = temp.clone().copy(bankSand).lerp(bedSand, THREE.MathUtils.clamp(-y * 1.15, 0, 1));
       temp.lerp(riverColor, THREE.MathUtils.smoothstep(waterBank, 0.05, 0.9));
+    }
+
+    // Lapland snow blanket around the Finnish Aurora Glass Igloos (fades organically into meadow)
+    const sdx = (x - AURORA_IGLOOS_CENTER.x) / 25.5;
+    const sdz = (z - AURORA_IGLOOS_CENTER.z) / 27.5;
+    const snowWave = Math.sin(x * 0.14) * Math.cos(z * 0.13) * 0.11;
+    const snowDist = Math.hypot(sdx, sdz) + snowWave;
+    if (snowDist < 1.25 && y > -0.18) {
+      const snowBlend = 1 - THREE.MathUtils.smoothstep(snowDist, 0.68, 1.22);
+      const dryMask = THREE.MathUtils.smoothstep(y, -0.18, 0.05);
+      const snowTone = temp.clone().copy(snowShadow).lerp(snowBright, 0.55 + patch * 0.45);
+      temp.lerp(snowTone, snowBlend * dryMask);
     }
 
     colors[i * 3] = temp.r;

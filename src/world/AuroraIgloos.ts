@@ -37,6 +37,29 @@ interface AnimatedFlame {
 }
 
 /**
+ * Generates a soft glowing circular snowflake sprite texture for the Lapland snowfall system.
+ */
+function createSnowflakeTexture(): THREE.CanvasTexture {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
+    grad.addColorStop(0.42, 'rgba(238, 248, 255, 0.85)');
+    grad.addColorStop(0.75, 'rgba(215, 236, 255, 0.25)');
+    grad.addColorStop(1, 'rgba(215, 236, 255, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
  * Builds a bilingual wooden Finnish Lapland signboard canvas texture.
  */
 function createAuroraSignTexture(): THREE.CanvasTexture {
@@ -281,6 +304,48 @@ export function buildAuroraIgloos(
   // 5. Snow-dusted Lapland spruce trees framing the south/east/west perimeter (keeping North lake/aurora view open!)
   buildLaplandSpruces(staticGroup, darkTimberMat, snowMat, colliders);
 
+  // 6. Gentle Lapland snowfall drifting down over the Aurora Glass Igloos snow zone!
+  const snowCount = IS_MOBILE ? 280 : 650;
+  const snowSpanX = 48;
+  const snowSpanZ = 52;
+  const snowMaxY = 18.5;
+  const snowPositions = new Float32Array(snowCount * 3);
+  const snowFallSpeeds = new Float32Array(snowCount);
+  const snowPhases = new Float32Array(snowCount);
+  const snowDriftAmp = new Float32Array(snowCount);
+  const snowBaseX = new Float32Array(snowCount);
+  const snowBaseZ = new Float32Array(snowCount);
+
+  for (let i = 0; i < snowCount; i++) {
+    const sx = AURORA_IGLOOS_CENTER.x + (Math.random() - 0.5) * snowSpanX;
+    const sz = AURORA_IGLOOS_CENTER.z + (Math.random() - 0.5) * snowSpanZ;
+    const sy = 0.2 + Math.random() * snowMaxY;
+    snowBaseX[i] = sx;
+    snowBaseZ[i] = sz;
+    snowPositions[i * 3] = sx;
+    snowPositions[i * 3 + 1] = sy;
+    snowPositions[i * 3 + 2] = sz;
+    snowFallSpeeds[i] = 1.05 + Math.random() * 1.25;
+    snowPhases[i] = Math.random() * Math.PI * 2;
+    snowDriftAmp[i] = 0.35 + Math.random() * 0.65;
+  }
+
+  const snowGeo = new THREE.BufferGeometry();
+  const snowPosAttr = new THREE.BufferAttribute(snowPositions, 3);
+  snowGeo.setAttribute('position', snowPosAttr);
+  const snowPointsMat = new THREE.PointsMaterial({
+    map: createSnowflakeTexture(),
+    color: '#f7fbff',
+    size: IS_MOBILE ? 0.34 : 0.28,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+  });
+  const snowPoints = new THREE.Points(snowGeo, snowPointsMat);
+  snowPoints.frustumCulled = false;
+  group.add(snowPoints);
+
   freezeStaticMatrices(staticGroup);
 
   const center = new THREE.Vector3(AURORA_IGLOOS_CENTER.x, 0, AURORA_IGLOOS_CENTER.z);
@@ -291,7 +356,7 @@ export function buildAuroraIgloos(
     setLod(visible: boolean): void {
       group.visible = visible;
     },
-    update(_dt: number, elapsed: number): void {
+    update(dt: number, elapsed: number): void {
       if (!group.visible) return;
       for (let i = 0; i < flames.length; i++) {
         const f = flames[i];
@@ -300,6 +365,37 @@ export function buildAuroraIgloos(
         f.mesh.position.y = f.baseY + (flicker - 1) * 0.08;
         f.mesh.rotation.y = elapsed * 1.2 + f.phase;
       }
+
+      // Animate falling snowflakes around the Glass Igloos (keep snowflakes outside the glass domes!)
+      const clampedDt = Math.min(dt, 0.1);
+      for (let i = 0; i < snowCount; i++) {
+        let y = snowPositions[i * 3 + 1] - snowFallSpeeds[i] * clampedDt;
+        const phase = snowPhases[i];
+        const amp = snowDriftAmp[i];
+        const x = snowBaseX[i] + Math.sin(elapsed * 0.85 + phase) * amp;
+        const z = snowBaseZ[i] + Math.cos(elapsed * 0.72 + phase * 1.3) * amp;
+
+        // If flake lands on ground or hits a glass igloo dome roof, respawn gently at top
+        let hitDome = false;
+        if (y < 4.7) {
+          for (let j = 0; j < AURORA_IGLOO_SPOTS.length; j++) {
+            const spot = AURORA_IGLOO_SPOTS[j];
+            const dx = x - spot.x;
+            const dz = z - spot.z;
+            if (dx * dx + dz * dz < 4.45 * 4.45) {
+              hitDome = true;
+              break;
+            }
+          }
+        }
+        if (y < 0.12 || hitDome) {
+          y = snowMaxY - Math.random() * 1.8;
+        }
+        snowPositions[i * 3] = x;
+        snowPositions[i * 3 + 1] = y;
+        snowPositions[i * 3 + 2] = z;
+      }
+      snowPosAttr.needsUpdate = true;
     },
   };
 }
@@ -314,12 +410,29 @@ function buildCourtyardBase(
   const cz = AURORA_IGLOOS_CENTER.z;
   const baseY = getRawTerrainHeight(cx, cz);
 
-  // Soft snow-dusted Nordic gravel oval clearing (longer North-South to frame both West-facing igloos)
+  // Soft snow-dusted Nordic clearing pad + fluffy snowdrifts around the perimeter
   const snowPad = new THREE.Mesh(new THREE.CylinderGeometry(12.2, 12.6, 0.06, 36), snowMat);
   snowPad.scale.set(0.76, 1, 1.12);
   snowPad.position.set(cx + 0.2, baseY + 0.015, cz);
   snowPad.receiveShadow = true;
   parent.add(snowPad);
+
+  const driftSpots: Array<[number, number, number, number]> = [
+    [cx - 11.5, cz - 11.2, 3.2, 0.45],
+    [cx - 13.0, cz + 8.5, 3.6, 0.52],
+    [cx + 8.4, cz - 12.8, 3.4, 0.48],
+    [cx + 9.8, cz + 11.5, 3.8, 0.55],
+    [cx - 4.2, cz + 14.2, 3.3, 0.44],
+    [cx + 4.8, cz + 13.6, 2.9, 0.42],
+  ];
+  for (const [dx, dz, r, h] of driftSpots) {
+    const dy = getRawTerrainHeight(dx, dz);
+    const drift = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), snowMat);
+    drift.scale.set(1.15, h / r, 0.9);
+    drift.position.set(dx, dy - 0.06, dz);
+    drift.receiveShadow = true;
+    parent.add(drift);
+  }
 
   // Cedar boardwalk running North-South connecting the two West-facing igloo entrances along x ~ 77.2
   // + Welcoming West entrance spur boardwalk — batched into a single InstancedMesh (32 planks -> 1 draw call)
