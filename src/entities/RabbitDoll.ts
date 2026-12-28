@@ -127,6 +127,8 @@ export interface RabbitAnimationInput {
   biking?: boolean;
   sleeping?: boolean;
   helicopter?: boolean;
+  /** True when zooming forward mid-air like Superman with golden-yellow aura! */
+  supermanFly?: boolean;
   kungfu?: KungFuPose;
   laisee?: boolean;
   pushing?: boolean;
@@ -357,6 +359,9 @@ export class RabbitDoll {
   private proposalRingDiamondMat: THREE.MeshStandardMaterial | null = null;
   private proposalRingSparkle: THREE.Mesh | null = null;
   private proposalRingProp = false;
+  // Lazily created golden-yellow Superman flight aura + speed rings around the body
+  private supermanAuraGroup: THREE.Group | null = null;
+  private supermanAuraRings: THREE.Mesh[] = [];
 
   // Lazily created 3D champagne bottle (with flying cork, foam spray & golden pour stream) + crystal flute
   private champagneBottleGroup: THREE.Group | null = null;
@@ -5354,6 +5359,7 @@ export class RabbitDoll {
       biking = false,
       sleeping = false,
       helicopter = false,
+      supermanFly = false,
       kungfu = 'none',
       laisee = false,
       pushing = false,
@@ -5525,6 +5531,7 @@ export class RabbitDoll {
       !pushing &&
       kungfu === 'none' &&
       !helicopter &&
+      !supermanFly &&
       interaction === 'none' &&
       catwalk === 'none';
 
@@ -5734,6 +5741,18 @@ export class RabbitDoll {
       bodyPitch = -0.22 * Math.abs(kickPhase);
       bodyRoll = -kickPhase * 0.22;
       headRoll = kickPhase * 0.1;
+    } else if (supermanFly) {
+      // Iconic Superman flight pose: tilted horizontal forward, right arm stretched straight ahead,
+      // left hand heroically on hip, legs streamlined back!
+      rightArmX = -2.95;
+      rightArmZ = 0.06;
+      leftArmX = 0.24;
+      leftArmZ = -0.72;
+      leftLegTarget = 0.16 + Math.sin(elapsed * 10) * 0.05;
+      rightLegTarget = -0.06 - Math.sin(elapsed * 10) * 0.05;
+      bodyPitch = 1.28;
+      bodyRoll = Math.sin(elapsed * 4.5) * 0.05;
+      headPitch = -0.82;
     } else if (helicopter) {
       // Helicopter bunny flight pose: arms out like wings, legs dangling happily!
       leftArmX = -0.25;
@@ -6868,6 +6887,62 @@ export class RabbitDoll {
       this.champagneFluteGroup.visible = false;
     }
 
+    // Golden-yellow glowing Superman aura surrounding the bunny while superman-flying!
+    if (supermanFly) {
+      if (!this.supermanAuraGroup) {
+        const aura = new THREE.Group();
+        aura.position.set(0, 0.35, 0);
+        const innerMat = new THREE.MeshBasicMaterial({
+          color: '#ffe44d',
+          transparent: true,
+          opacity: 0.34,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const innerShell = new THREE.Mesh(new THREE.SphereGeometry(0.66, 18, 14), innerMat);
+        innerShell.scale.set(0.92, 1.58, 0.92);
+        const outerMat = new THREE.MeshBasicMaterial({
+          color: '#ffb81c',
+          transparent: true,
+          opacity: 0.18,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const outerShell = new THREE.Mesh(new THREE.SphereGeometry(0.94, 18, 14), outerMat);
+        outerShell.scale.set(0.96, 1.72, 0.96);
+        aura.add(innerShell, outerShell);
+
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: '#fff27a',
+          transparent: true,
+          opacity: 0.62,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const ringGeo = new THREE.TorusGeometry(0.58, 0.032, 8, 24);
+        this.supermanAuraRings = [];
+        for (let r = 0; r < 2; r++) {
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          ring.rotation.x = Math.PI / 2;
+          aura.add(ring);
+          this.supermanAuraRings.push(ring);
+        }
+        this.bodyGroup.add(aura);
+        this.supermanAuraGroup = aura;
+      }
+      this.supermanAuraGroup.visible = true;
+      const pulse = 1.0 + Math.sin(elapsed * 14) * 0.07;
+      this.supermanAuraGroup.scale.setScalar(pulse);
+      for (let r = 0; r < this.supermanAuraRings.length; r++) {
+        const phase = (elapsed * 3.2 + r * 0.5) % 1;
+        const ring = this.supermanAuraRings[r];
+        ring.position.y = 0.75 - phase * 1.65;
+        ring.scale.setScalar(0.75 + Math.sin(phase * Math.PI) * 0.45);
+      }
+    } else if (this.supermanAuraGroup) {
+      this.supermanAuraGroup.visible = false;
+    }
+
     if (this.proposalRingGroup && this.proposalRingProp && !sleeping) {
       this.proposalRingGroup.visible = true;
       if (this.proposalRingDiamondMat) {
@@ -6979,6 +7054,13 @@ export class RabbitDoll {
       bodyPitch = -0.22 * Math.abs(kickPhase);
       bodyRoll = -kickPhase * 0.22;
       headRoll = kickPhase * 0.1;
+    } else if (supermanFly) {
+      // Streamlined ears swept back in the wind during Superman flight!
+      const sAlpha = 1 - Math.exp(-14 * dt);
+      this.leftEarPivot.rotation.x = THREE.MathUtils.lerp(this.leftEarPivot.rotation.x, -0.55, sAlpha);
+      this.rightEarPivot.rotation.x = THREE.MathUtils.lerp(this.rightEarPivot.rotation.x, -0.55, sAlpha);
+      this.leftEarPivot.rotation.z = THREE.MathUtils.lerp(this.leftEarPivot.rotation.z, 0.16, sAlpha);
+      this.rightEarPivot.rotation.z = THREE.MathUtils.lerp(this.rightEarPivot.rotation.z, -0.16, sAlpha);
     } else if (helicopter) {
       // Splay ears horizontally like propeller blades and spin rapidly!
       // Temporarily hide top-of-head hats & show right ear to prevent clipping with spinning ears

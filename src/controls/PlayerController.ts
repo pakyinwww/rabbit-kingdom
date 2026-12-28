@@ -189,7 +189,15 @@ export class PlayerController {
       (this.keys.has('KeyA') || (useArrowsForMove && this.keys.has('ArrowLeft')) ? 1 : 0);
     const sprinting =
       this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchSprint;
-    const sprintTopSpeed = indoorBounds ? INDOOR_SPRINT_SPEED : SPRINT_SPEED;
+    const forwardInput = THREE.MathUtils.clamp(kbForward + this.touchMoveY, -1, 1);
+    const wasAirborne = !actor.isGrounded || this.helicopterActive;
+    const isSupermanFly =
+      !indoorBounds && wasAirborne && sprinting && forwardInput > 0.25;
+    const sprintTopSpeed = indoorBounds
+      ? INDOOR_SPRINT_SPEED
+      : isSupermanFly
+        ? 16.5
+        : SPRINT_SPEED;
 
     if (this.lockBackMode) {
       // Locked-back mode (desktop & mobile): left/right rotates facing direction, up/down moves forward/backward
@@ -308,10 +316,24 @@ export class PlayerController {
     const isHelicopter =
       !indoorBounds &&
       (this.heliToggle || (!actor.isGrounded && holdingSpace && this.spaceHoldTime > 0.24));
-    this.helicopterActive = isHelicopter;
-    this.helicopterRising = isHelicopter && holdingSpace;
+    const supermanActive =
+      !indoorBounds && (!actor.isGrounded || isHelicopter) && sprinting && forwardInput > 0.25;
+    this.helicopterActive = isHelicopter && !supermanActive;
+    this.helicopterRising = isHelicopter && !supermanActive && holdingSpace;
 
-    if (isHelicopter) {
+    if (supermanActive) {
+      actor.isGrounded = false;
+      const targetRise = holdingSpace ? 7.2 : 0.0;
+      actor.verticalVelocity = THREE.MathUtils.lerp(
+        actor.verticalVelocity,
+        targetRise,
+        1 - Math.exp(-8 * dt)
+      );
+      pos.y = Math.min(30, pos.y + actor.verticalVelocity * dt);
+      if (pos.y <= groundY + 0.15 && !holdingSpace) {
+        pos.y = groundY + 0.15;
+      }
+    } else if (isHelicopter) {
       actor.isGrounded = false;
       const targetRise = holdingSpace ? 8.5 : this.heliToggle ? 0.6 : -2.2;
       actor.verticalVelocity = THREE.MathUtils.lerp(
@@ -403,7 +425,8 @@ export class PlayerController {
       roasting,
       eating: isSnackEating,
       eatProgress: snackEatProgress,
-      helicopter: isHelicopter,
+      helicopter: isHelicopter && !supermanActive,
+      supermanFly: supermanActive,
       kungfu: this.kungfuPose,
       pushing,
       feedingDuck,
