@@ -106,6 +106,15 @@ export const PEANUT_OIL_KING_CONFIG: RabbitDollConfig = {
 
 export type GegeLobbyMode = 'none' | 'bully' | 'clean';
 
+export interface LobbyDialogueCloudEntry {
+  id: string;
+  name: string;
+  furColor: string;
+  shirtColor: string;
+  visible: boolean;
+  cloud: DialogueCloud;
+}
+
 export interface Apartment256LobbyInterior {
   root: THREE.Group;
   spawnPos: THREE.Vector3;
@@ -137,6 +146,7 @@ export interface Apartment256LobbyInterior {
   isLeungVisitingReception: () => boolean;
   getGegeLobbyMode: () => GegeLobbyMode;
   areOilKingsOnSofa: () => boolean;
+  getDialogueClouds: () => LobbyDialogueCloudEntry[];
   update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
 }
 
@@ -1644,6 +1654,50 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
     },
     areOilKingsOnSofa() {
       return oilKingsOnSofa;
+    },
+    getDialogueClouds(): LobbyDialogueCloudEntry[] {
+      return [
+        {
+          id: 'haohao',
+          name: HAOHAO_DOLL_CONFIG.name,
+          furColor: HAOHAO_DOLL_CONFIG.furColor,
+          shirtColor: receptionistSeason === 'winter' ? '#b91d2b' : '#566472',
+          visible: !receptionistHidden,
+          cloud: receptionistCloud,
+        },
+        {
+          id: 'founderLeung',
+          name: '梁敏嬋',
+          furColor: '#f3d8c4',
+          shirtColor: '#4f7c9b',
+          visible: leungVisiting,
+          cloud: leungVisitor.dialogueCloud,
+        },
+        {
+          id: 'gege',
+          name: GEGE_DOLL_CONFIG.name,
+          furColor: GEGE_DOLL_CONFIG.furColor,
+          shirtColor: GEGE_DOLL_CONFIG.shirtColor,
+          visible: gegeLobbyMode !== 'none',
+          cloud: gegeCloud,
+        },
+        {
+          id: 'canolaOilKing',
+          name: CANOLA_OIL_KING_CONFIG.name,
+          furColor: CANOLA_OIL_KING_CONFIG.furColor,
+          shirtColor: CANOLA_OIL_KING_CONFIG.capeColor ?? '#c41e18',
+          visible: oilKingsOnSofa,
+          cloud: canolaSofaCloud,
+        },
+        {
+          id: 'peanutOilKing',
+          name: PEANUT_OIL_KING_CONFIG.name,
+          furColor: PEANUT_OIL_KING_CONFIG.furColor,
+          shirtColor: PEANUT_OIL_KING_CONFIG.capeColor ?? '#c81b1a',
+          visible: oilKingsOnSofa,
+          cloud: peanutSofaCloud,
+        },
+      ];
     },
     update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
       // Camera-aware cutaway walls & ceiling so orbiting never obstructs the view

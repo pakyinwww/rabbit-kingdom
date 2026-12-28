@@ -7,6 +7,7 @@ import {
   CANOLA_OIL_KING_CONFIG,
   GEGE_DOLL_CONFIG,
   PEANUT_OIL_KING_CONFIG,
+  type LobbyDialogueCloudEntry,
 } from './Apartment256LobbyInterior';
 import { getLocale } from '../i18n/translations';
 import type { CircleCollider } from './CottageVillage';
@@ -37,6 +38,7 @@ export interface Apartment256Floor10Interior {
   roomHalfD: number;
   colliders: CircleCollider[];
   onEnter: (excludeRabbitId: string) => void;
+  getDialogueClouds: () => LobbyDialogueCloudEntry[];
   update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
 }
 
@@ -51,6 +53,7 @@ export interface Apartment256Floor9Interior {
   roomHalfD: number;
   colliders: CircleCollider[];
   onEnter: () => void;
+  getDialogueClouds: () => LobbyDialogueCloudEntry[];
   update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
 }
 
@@ -973,6 +976,30 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
       gegeChefLineTimer = 1.4;
       gegeChefLineIndex = Math.floor(Math.random() * 5);
     },
+    getDialogueClouds(): LobbyDialogueCloudEntry[] {
+      const entries: LobbyDialogueCloudEntry[] = [
+        {
+          id: 'gege',
+          name: GEGE_DOLL_CONFIG.name,
+          furColor: GEGE_DOLL_CONFIG.furColor,
+          shirtColor: GEGE_DOLL_CONFIG.shirtColor,
+          visible: gegeChefActive,
+          cloud: gegeChefCloud,
+        },
+      ];
+      for (const diner of activeDiners) {
+        const cfg = diner.doll.config;
+        entries.push({
+          id: cfg.id,
+          name: cfg.name,
+          furColor: cfg.furColor,
+          shirtColor: cfg.shirtColor,
+          visible: diner.doll.root.visible,
+          cloud: diner.cloud,
+        });
+      }
+      return entries;
+    },
     update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
       if (cameraPos) {
         leftWallGroup.visible = cameraPos.x >= -roomW / 2 + 1.0;
@@ -1366,6 +1393,26 @@ export function buildApartment256Floor9Interior(): Apartment256Floor9Interior {
       peanutDiner.root.visible = oilKingsInFloor9;
       floor9OilChatTimer = 1.3;
       floor9OilChatStep = Math.floor(Math.random() * 6);
+    },
+    getDialogueClouds(): LobbyDialogueCloudEntry[] {
+      return [
+        {
+          id: 'canolaOilKing',
+          name: CANOLA_OIL_KING_CONFIG.name,
+          furColor: CANOLA_OIL_KING_CONFIG.furColor,
+          shirtColor: CANOLA_OIL_KING_CONFIG.capeColor ?? '#c41e18',
+          visible: oilKingsInFloor9,
+          cloud: canolaCloud,
+        },
+        {
+          id: 'peanutOilKing',
+          name: PEANUT_OIL_KING_CONFIG.name,
+          furColor: PEANUT_OIL_KING_CONFIG.furColor,
+          shirtColor: PEANUT_OIL_KING_CONFIG.capeColor ?? '#c81b1a',
+          visible: oilKingsInFloor9,
+          cloud: peanutCloud,
+        },
+      ];
     },
     update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
       if (cameraPos) {

@@ -1943,6 +1943,33 @@ function init(): void {
         }
       }
     }
+    if (
+      isIndoors &&
+      (currentIndoorKind === 'lobby256' ||
+        currentIndoorKind === 'floor10' ||
+        currentIndoorKind === 'floor9')
+    ) {
+      const indoorClouds =
+        currentIndoorKind === 'lobby256'
+          ? lobby256Interior.getDialogueClouds()
+          : currentIndoorKind === 'floor10'
+            ? floor10Interior.getDialogueClouds()
+            : floor9Interior.getDialogueClouds();
+      for (const entry of indoorClouds) {
+        if (!entry.visible || !entry.cloud.isVisiblyShowing()) continue;
+        const line = entry.cloud.consumeUnloggedLine();
+        if (line) {
+          dialogueLog.addEntry({
+            rabbitId: entry.id,
+            fallbackName: entry.name,
+            furColor: entry.furColor,
+            shirtColor: entry.shirtColor,
+            text: line,
+            kind: 'cloud',
+          });
+        }
+      }
+    }
     if (isIndoors && currentCottageIsBathroom) {
       const bather = bathroomShower.getActiveBather();
       if (bather && bather.doll.root.visible && bather.dialogueCloud.isVisiblyShowing()) {
