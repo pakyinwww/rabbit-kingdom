@@ -73,6 +73,26 @@ export const LOBBY_RECEPTION_DIALOGUES: Record<Locale, LobbyReceptionDialoguePac
           '耶！多謝你呀～有包裹或者訪客，隨時再嚟前台搵皓皓兔啦！📦🐰',
         ],
       },
+      {
+        id: 'bookRestaurant',
+        label: '幫我預約樓上嘅餐廳 🍽️',
+        reply: [
+          '冇問題！即刻喺 256 禮賓電腦幫你登記 VIP 訂座～💻✨',
+          '我哋樓上有兩間超人氣餐廳：10/F 日式餐廳（壽司・壽喜燒，有時我哥哥仲會喺度兼職握壽司㗎！🍣）同 9/F 中東餐廳（芥花籽油王同花生油王成日喺度歎薄荷茶！🫖）',
+          { speaker: 'player', text: '兩間我都想試呀！幫我留張靚位啦皓皓兔～' },
+          '搞掂！兩間餐廳嘅 VIP 靚位都幫你留好晒啦！行去左邊搭電梯直上 10/F 或者 9/F 就食得，祝你食得開心！🛎️🍽️',
+        ],
+      },
+      {
+        id: 'whyRestaurantWithResidence',
+        label: '點解 256 住宅大廈可以同餐廳起埋一齊㗎？🤔',
+        reply: [
+          '噓……呢個係 256 Residence 嘅最高機密，唔好講俾外人知呀！🤫🐰',
+          '其實當初起樓嗰陣，設計師本來想畫一個巨型公共廚房，點知畫畫下太肚餓，唔小心將成層畫咗做日式壽司店同中東餐廳！😳📐',
+          '而且因為住喺樓上嘅兔仔成日半夜發夢食宵夜，管理處索性批准「睡衣直落電梯食壽司烤肉」條例——咁就唔怕訓覺兔夢遊行出街凍親啦！🍣🍢💤',
+          '最神奇嘅係，大樓通風管會將 10/F 壽喜燒香同 9/F 烤肉味循環吹返落大堂當天然香薰……聽講咁樣樓價仲升咗三倍添！🤣🏢✨',
+        ],
+      },
     ],
     switchToSummerChoice: {
       id: 'switchSummer',
@@ -160,6 +180,26 @@ export const LOBBY_RECEPTION_DIALOGUES: Record<Locale, LobbyReceptionDialoguePac
           'Ooh, there’s a box of crispy dried carrots and marshmallows! The note says it’s meant to be shared on the lobby sofa~ 🥕🛋️',
           { speaker: 'player', text: 'Haha deal—I’ll save some for you at the desk!' },
           'Yay! Thank you~ Stop by HaoHao’s desk anytime you need help with parcels or visitors! 📦🐰',
+        ],
+      },
+      {
+        id: 'bookRestaurant',
+        label: 'Reserve an upstairs restaurant for me 🍽️',
+        reply: [
+          'Right away! Logging your VIP reservation on the 256 concierge computer~ 💻✨',
+          'We have two hit restaurants upstairs: 10/F Japanese Restaurant (Sushi & Sukiyaki—my big bro GeGe even works part-time as the sushi chef! 🍣) and 9/F Middle Eastern Restaurant (the Oil Kings’ favorite spot! 🫖)',
+          { speaker: 'player', text: 'I want to try both! Please hold a great table for me, HaoHao~' },
+          'All booked! Your VIP seats on both 10/F and 9/F are confirmed—just hop in the elevator on the left and enjoy your feast! 🛎️🍽️',
+        ],
+      },
+      {
+        id: 'whyRestaurantWithResidence',
+        label: 'Why are restaurants inside the 256 residential tower?! 🤔',
+        reply: [
+          'Shh… that’s 256 Residence’s top-secret blueprint lore—keep it quiet! 🤫🐰',
+          'Originally the architect meant to draw a normal communal kitchen, but got way too hungry mid-sketch and accidentally drew an entire sushi bar and a Middle Eastern majlis! 😳📐',
+          'Plus, upstairs bunnies kept sleepwalking for midnight snacks, so building management passed the "Pajama Elevator Dining Act"—so sleepy bunnies never catch a cold going outside! 🍣🍢💤',
+          'Best part? The AC ducts pipe sukiyaki and kebab aromas downstairs as natural lobby perfume… supposedly it tripled the building’s value! 🤣🏢✨',
         ],
       },
     ],

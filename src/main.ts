@@ -1093,6 +1093,8 @@ function init(): void {
   const mulledWineInviteBtn = document.getElementById('mulled-wine-invite-btn') as HTMLButtonElement;
   const mulledWineStatusEl = document.getElementById('mulled-wine-status') as HTMLElement;
   const clothingStallPromptEl = document.getElementById('clothing-stall-prompt') as HTMLElement;
+  const nightMarketPromptEl = document.getElementById('night-market-prompt') as HTMLElement;
+  const nightMarketActionBtn = document.getElementById('night-market-action-btn') as HTMLButtonElement;
   const clothingStallBuyBtn = document.getElementById('clothing-stall-buy-btn') as HTMLButtonElement;
   const clothingStallStatusEl = document.getElementById('clothing-stall-status') as HTMLElement;
   const pondPromptEl = document.getElementById('pond-prompt') as HTMLElement;
@@ -4519,6 +4521,68 @@ function init(): void {
 
   // Boutique clothing stall state (buy clothes when a rabbit is staffing the stall)
   let nearClothingStall = false;
+  let nearNightMarketDart = false;
+  let nearNightMarketBoba = false;
+
+  function triggerNightMarketAction(): void {
+    const active = rabbits[activeIndex];
+    const isZh = getLocale() === 'zh-TW';
+    if (nearNightMarketDart) {
+      active.doll.root.rotation.y = village.nightMarket.dartYaw;
+      if (active.isGrounded) {
+        active.verticalVelocity = 3.2;
+        active.isGrounded = false;
+      }
+      const res = village.nightMarket.throwDart();
+      if (res.hit) {
+        sfxSystem.playShove();
+        if (res.cleared) {
+          sfxSystem.playUiChime();
+          active.dialogueCloud.showTemporaryLine(
+            isZh
+              ? '全中大滿貫！台式夜市飛鏢王係我！🏆🎯🎈'
+              : 'FULL CLEAR!! Night Market Dart Champion! 🏆🎯🎈',
+            4.2
+          );
+        } else {
+          active.dialogueCloud.showTemporaryLine(
+            isZh
+              ? `中咗！射爆氣球！（${res.poppedCount}/${res.totalCount}）🎯🎈`
+              : `Bullseye! Popped a balloon! (${res.poppedCount}/${res.totalCount}) 🎯🎈`,
+            3.2
+          );
+        }
+      } else {
+        sfxSystem.playUiChime();
+        active.dialogueCloud.showTemporaryLine(
+          isZh ? '老闆換咗一板全新氣球，再嚟掟過！🎈🎯' : 'Fresh board of balloons ready—throw again! 🎈🎯',
+          3.0
+        );
+      }
+    } else if (nearNightMarketBoba) {
+      active.doll.root.rotation.y = village.nightMarket.bobaYaw;
+      if (active.isGrounded) {
+        active.verticalVelocity = 3.0;
+        active.isGrounded = false;
+      }
+      village.nightMarket.buyBoba();
+      sfxSystem.playUiChime();
+      const added = inventory.addItem(active.doll.config.id, 'food_bubble_tea', 1);
+      updateInventoryHud();
+      backpackModal.refresh();
+      active.dialogueCloud.showTemporaryLine(
+        added
+          ? isZh
+            ? '買咗一杯台式黑糖珍珠奶茶！半糖少冰超好飲～ 🧋✨'
+            : 'Bought Taiwanese brown-sugar boba milk tea! Half-sugar less-ice~ 🧋✨'
+          : isZh
+            ? '背包滿咗，即場飲啖黑糖珍珠奶茶先～ 🧋💛'
+            : 'Backpack’s full—sipping this fresh boba right here~ 🧋💛',
+        4.0
+      );
+    }
+  }
+  nightMarketActionBtn.addEventListener('click', () => triggerNightMarketAction());
   let activeClothingStallSeller: RabbitActor | null = null;
   let clothingStallHudRefreshTimer = 0;
 
@@ -13051,6 +13115,8 @@ function init(): void {
         toggleMulledWine();
       } else if (nearClothingStall) {
         openClothingShop();
+      } else if (nearNightMarketDart || nearNightMarketBoba) {
+        triggerNightMarketAction();
       } else if (playerSpinnerSeatIndex >= 0 || nearSpinner) {
         toggleSpinner();
       } else if (playerSwingSeatIndex >= 0 || nearSitSwingIndex >= 0 || nearPushSwingIndex >= 0) {
@@ -13414,6 +13480,7 @@ function init(): void {
       bbqPromptEl.classList.add('hidden');
       mulledWinePromptEl.classList.add('hidden');
       clothingStallPromptEl.classList.add('hidden');
+      nightMarketPromptEl.classList.add('hidden');
       clothingShopModal.close();
       pondPromptEl.classList.add('hidden');
       spinnerPromptEl.classList.add('hidden');
@@ -16076,6 +16143,44 @@ function init(): void {
         clothingStallHudRefreshTimer = 0.35;
         updateClothingStallHudText();
       }
+    }
+
+    // Taiwanese Night Market stalls behind Giant B's house (Balloon Darts & Boba Milk Tea)
+    const distToDartStall = Math.hypot(
+      activePos.x - village.nightMarket.dartSpot.x,
+      activePos.z - village.nightMarket.dartSpot.z
+    );
+    const distToBobaStall = Math.hypot(
+      activePos.x - village.nightMarket.bobaSpot.x,
+      activePos.z - village.nightMarket.bobaSpot.z
+    );
+    const canUseNightMarket =
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !onPlaygroundRide &&
+      !playerBusyTransition &&
+      !nearCar &&
+      !nearBike &&
+      !nearBus &&
+      !nearBbq &&
+      !nearMulledWineStall &&
+      !nearClothingStall;
+    nearNightMarketDart = canUseNightMarket && distToDartStall < 2.85 && distToDartStall <= distToBobaStall;
+    nearNightMarketBoba = canUseNightMarket && !nearNightMarketDart && distToBobaStall < 2.85;
+    const showNightMarketPrompt = nearNightMarketDart || nearNightMarketBoba;
+    nightMarketPromptEl.classList.toggle('hidden', !showNightMarketPrompt);
+    if (showNightMarketPrompt) {
+      const isZh = getLocale() === 'zh-TW';
+      nightMarketActionBtn.textContent = nearNightMarketDart
+        ? isZh
+          ? '按 E 掟飛鏢射氣球 🎯🎈'
+          : 'Press E to Throw Dart 🎯🎈'
+        : isZh
+          ? '按 E 買台式珍珠奶茶 🧋'
+          : 'Press E to Buy Boba Milk Tea 🧋';
     }
 
     // Village pond proximity & fishing / duck-feeding prompt

@@ -487,6 +487,25 @@ export const ITEMS: Record<string, ItemDefinition> = {
       en: 'Ooh, festive mulled wine! Cheers! 🍷🎄',
     },
   },
+  food_bubble_tea: {
+    id: 'food_bubble_tea',
+    icon: '🧋',
+    category: 'consumable',
+    rarity: 'special',
+    name: { 'zh-TW': '台式黑糖珍珠奶茶', en: 'Taiwanese Boba Milk Tea' },
+    description: {
+      'zh-TW': '巨B屋企後面台式夜市手搖黑糖珍珠奶茶，半糖少冰珍珠超Q彈！',
+      en: 'Hand-shaken brown sugar boba milk tea from the Taiwanese night market behind Giant B’s house!',
+    },
+    useLine: {
+      'zh-TW': '吸一大啖黑糖珍珠奶茶～珍珠超煙韌好幸福！🧋✨',
+      en: 'Slurp~ Chewy brown-sugar boba milk tea is pure happiness! 🧋✨',
+    },
+    giftReaction: {
+      'zh-TW': '嘩係台式珍珠奶茶呀！半糖少冰最啱我飲！🧋💛',
+      en: 'Ooh, Taiwanese boba milk tea!! My favorite night market drink! 🧋💛',
+    },
+  },
 
   // === OUTFITS (套裝／衣服 — 全部外化可除衫互穿) ===
   outfit_barnaby: {

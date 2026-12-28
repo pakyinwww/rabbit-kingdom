@@ -26,6 +26,10 @@ import {
 } from './terrain';
 import { buildRiverAndLake } from './RiverAndLake';
 import { buildAuroraIgloos, type AuroraIglooBedData } from './AuroraIgloos';
+import {
+  buildTaiwanNightMarketStalls,
+  type TaiwanNightMarketController,
+} from './TaiwanNightMarketStalls';
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
 import { buildApartment256 } from './Apartment256';
 import {
@@ -522,6 +526,7 @@ export interface VillageWorld {
   christmasStall: ChristmasStallController;
   plazaBench: PlazaBenchData;
   auroraIglooBeds: readonly AuroraIglooBedData[];
+  nightMarket: TaiwanNightMarketController;
   bbqSpot: THREE.Vector3;
   bbqSeats: THREE.Vector3[];
   bbqGrill: BbqGrillController;
@@ -1306,6 +1311,14 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   const balloonField = buildHotAirBalloonField(root, colliders);
   const rabbitHomes = buildRabbitHomesExterior(root, colliders, cottageDoors);
   const uniqueRabbitHomes = Array.from(new Set(rabbitHomes.values()));
+  // 12e. Two Taiwanese Night Market Stalls (掟飛鏢 & 珍珠奶茶) directly behind 巨B's house!
+  const nightMarket = buildTaiwanNightMarketStalls(
+    root,
+    colliders,
+    lampGlowMats,
+    lampHaloMats,
+    sharedLampGlowTexture
+  );
 
   // 13. Storybook Wrought-Iron Village Street Lamps (along plaza, lanes, cottages & landmarks)
   buildVillageStreetLamps(
@@ -1476,6 +1489,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     christmasStall,
     plazaBench,
     auroraIglooBeds: auroraIgloos.beds,
+    nightMarket,
     bbqSpot: bbqResult.center,
     bbqSeats: bbqResult.seats,
     bbqGrill,
@@ -1685,6 +1699,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       balloonField.update(dt, elapsed, Math.max(0, currentLampFactor));
       riverAndLake.update(dt, elapsed);
       auroraIgloos.update(dt, elapsed);
+      nightMarket.update(dt, elapsed);
       // Gentle shimmering pond water, bobbing lily pads & swimming duckies
       if (pondWaterMesh) {
         pondWaterMesh.position.y = -0.14 + Math.sin(elapsed * 1.8) * 0.018;
