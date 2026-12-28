@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { freezeStaticMatrices, IS_MOBILE } from '../config/performance';
 import type { CircleCollider } from './CottageVillage';
-import { RABBIT_HOME_SPEC_BY_ID } from './rabbitHomesData';
 import { getTerrainHeight } from './terrain';
 
 export interface TaiwanNightMarketController {
@@ -92,32 +91,37 @@ export function buildTaiwanNightMarketStalls(
   const staticGroup = new THREE.Group();
   root.add(staticGroup);
 
-  const barnabyHome = RABBIT_HOME_SPEC_BY_ID.barnaby;
-  const homeX = barnabyHome ? barnabyHome.x : -22;
-  const homeZ = barnabyHome ? barnabyHome.z : 26;
-  const homeRotY = barnabyHome ? barnabyHome.rotY : 0;
-
-  // Forward points toward the ring road; behind Giant B's house is -forward!
-  const fwdX = Math.sin(homeRotY);
-  const fwdZ = Math.cos(homeRotY);
+  // Place both stalls behind Giant B's house along the Scenic East Footpath ([41.8, 51.4] -> [48.6, 54.0]),
+  // positioned on the inner (north) side of the footpath and facing directly onto the path!
+  const pathAx = 41.8;
+  const pathAz = 51.4;
+  const pathBx = 48.6;
+  const pathBz = 54.0;
+  const segDx = pathBx - pathAx;
+  const segDz = pathBz - pathAz;
+  const segLen = Math.hypot(segDx, segDz);
+  const tanX = segDx / segLen;
+  const tanZ = segDz / segLen;
+  // Normal pointing from the north/house side toward the footpath (+Z / SSE)
+  const fwdX = -tanZ;
+  const fwdZ = tanX;
   const backX = -fwdX;
   const backZ = -fwdZ;
-  const rightX = Math.cos(homeRotY);
-  const rightZ = -Math.sin(homeRotY);
 
-  const stallBackDist = 8.4;
-  const stallSpread = 3.25;
+  const pathClearance = 3.55;
+  const dartT = 0.2;
+  const bobaT = 0.85;
 
-  const dartCenterX = homeX + backX * stallBackDist - rightX * stallSpread;
-  const dartCenterZ = homeZ + backZ * stallBackDist - rightZ * stallSpread;
+  const dartCenterX = pathAx + segDx * dartT + backX * pathClearance;
+  const dartCenterZ = pathAz + segDz * dartT + backZ * pathClearance;
   const dartCenterY = getTerrainHeight(dartCenterX, dartCenterZ);
 
-  const bobaCenterX = homeX + backX * stallBackDist + rightX * stallSpread;
-  const bobaCenterZ = homeZ + backZ * stallBackDist + rightZ * stallSpread;
+  const bobaCenterX = pathAx + segDx * bobaT + backX * pathClearance;
+  const bobaCenterZ = pathAz + segDz * bobaT + backZ * pathClearance;
   const bobaCenterY = getTerrainHeight(bobaCenterX, bobaCenterZ);
 
-  // Stalls face toward the back yard of Giant B's house (+forward)
-  const stallRotY = homeRotY;
+  // Stalls face directly toward the footpath (+fwd)
+  const stallRotY = Math.atan2(fwdX, fwdZ);
 
   // Shared night-market materials
   const woodMat = new THREE.MeshStandardMaterial({ color: '#8d5b34', roughness: 0.78 });
