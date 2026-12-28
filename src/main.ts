@@ -2512,13 +2512,13 @@ function init(): void {
     lobbyBluebellDisturbedTimer = 0;
     nearLobbySleepBluebell = false;
     lobbyReceptionIdleTimer = 1.8;
-    lobby256Interior.onEnterLobby(rabbits[activeIndex].doll.config.id);
+    const loungerOcc = roomOccupants.find((o) => o.role === 'lobby');
+    lobby256Interior.onEnterLobby(rabbits[activeIndex].doll.config.id, Boolean(loungerOcc));
 
     let loungerIdx = -1;
-    const loungerOcc = roomOccupants.find((o) => o.role === 'lobby');
     if (loungerOcc) {
       loungerIdx = loungerOcc.rabbitIndex;
-    } else if (Math.random() < 0.72) {
+    } else if (!lobby256Interior.areOilKingsOnSofa() && Math.random() < 0.72) {
       // Frequently let a village bunny sit on the 256 sofa (or 訓覺兔 nap on it!)
       const candidates = ['bluebell', 'poppy', 'velvet', 'plum', 'clover', 'barnaby']
         .map((id) => rabbits.findIndex((r) => r.doll.config.id === id))
@@ -2611,6 +2611,7 @@ function init(): void {
       actor.doll.root.rotation.set(0, Math.PI / 2, 0);
     } else if (targetFloor === 'floor9') {
       floor9Interior.root.visible = true;
+      floor9Interior.onEnter();
       actor.doll.root.position.copy(floor9Interior.spawnPos);
       actor.doll.root.rotation.set(0, Math.PI / 2, 0);
     }

@@ -3,7 +3,11 @@ import { addIndoorShadowSpotLight, createFabricMaterial } from '../config/perfor
 import { DialogueCloud } from '../entities/DialogueCloud';
 import { RabbitDoll } from '../entities/RabbitDoll';
 import { RABBIT_FAMILY_CONFIGS } from '../entities/rabbitFamily';
-import { GEGE_DOLL_CONFIG } from './Apartment256LobbyInterior';
+import {
+  CANOLA_OIL_KING_CONFIG,
+  GEGE_DOLL_CONFIG,
+  PEANUT_OIL_KING_CONFIG,
+} from './Apartment256LobbyInterior';
 import { getLocale } from '../i18n/translations';
 import type { CircleCollider } from './CottageVillage';
 
@@ -46,6 +50,7 @@ export interface Apartment256Floor9Interior {
   roomHalfW: number;
   roomHalfD: number;
   colliders: CircleCollider[];
+  onEnter: () => void;
   update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
 }
 
@@ -1274,6 +1279,65 @@ export function buildApartment256Floor9Interior(): Apartment256Floor9Interior {
   addBrassTable(1.2, -1.15);
   addBrassTable(2.75, 0.65);
 
+  // 中東油王兔 (芥花籽油王 & 花生油王) — VIP oil tycoons feasting on the right velvet Majlis booth!
+  const canolaDiner = new RabbitDoll(CANOLA_OIL_KING_CONFIG);
+  const peanutDiner = new RabbitDoll(PEANUT_OIL_KING_CONFIG);
+  canolaDiner.setSelected(false);
+  peanutDiner.setSelected(false);
+  canolaDiner.root.position.set(3.96, 0.44 - canolaDiner.getSeatedRootOffset(), 0.16);
+  canolaDiner.root.rotation.set(0, -Math.PI / 2 - 0.12, 0);
+  canolaDiner.root.visible = false;
+  root.add(canolaDiner.root);
+
+  peanutDiner.root.position.set(3.96, 0.44 - peanutDiner.getSeatedRootOffset(), 1.14);
+  peanutDiner.root.rotation.set(0, -Math.PI / 2 + 0.12, 0);
+  peanutDiner.root.visible = false;
+  root.add(peanutDiner.root);
+
+  const canolaCloud = new DialogueCloud(
+    'canolaOilKing',
+    CANOLA_OIL_KING_CONFIG.capeColor ?? '#c41e18',
+    CANOLA_OIL_KING_CONFIG.scale ?? 0.92,
+    9562
+  );
+  canolaCloud.setAutoChatter(false);
+  canolaDiner.root.add(canolaCloud.sprite);
+
+  const peanutCloud = new DialogueCloud(
+    'peanutOilKing',
+    PEANUT_OIL_KING_CONFIG.capeColor ?? '#c81b1a',
+    PEANUT_OIL_KING_CONFIG.scale ?? 0.94,
+    9563
+  );
+  peanutCloud.setAutoChatter(false);
+  peanutDiner.root.add(peanutCloud.sprite);
+
+  const OIL_KINGS_FLOOR9_CHAT: Record<
+    'zh-TW' | 'en',
+    Array<{ speaker: 'canola' | 'peanut'; text: string }>
+  > = {
+    'zh-TW': [
+      { speaker: 'canola', text: '阿薩拉姆～呢間 9/F 中東餐廳嘅鷹嘴豆泥淋多啲芥花籽油就最正！👑🛢️' },
+      { speaker: 'peanut', text: '哈比比！烤肉串一定要掃我嘅頂級花生油先至香到震！🍢🥜' },
+      { speaker: 'canola', text: '今日國際芥花籽油價又升咗！再加多兩壺摩洛哥薄荷茶！🫖💰' },
+      { speaker: 'peanut', text: '小意思～我剛簽完十億桶花生油合約，成張檯我埋單！💸👑' },
+      { speaker: 'canola', text: '食飽一陣落樓下 256 大堂張雲石梳化歎冷氣傾下石油大計～ 🛋️✨' },
+      { speaker: 'peanut', text: '好！記住戴好我哋頂紅絨毛帽斗篷，油王氣場唔可以輸！👑🔥' },
+    ],
+    en: [
+      { speaker: 'canola', text: 'Salaam~ This 9/F hummus tastes royal with extra golden canola oil! 👑🛢️' },
+      { speaker: 'peanut', text: 'Habibi! Brush these kebabs with my finest peanut oil for peak aroma! 🍢🥜' },
+      { speaker: 'canola', text: 'Canola oil futures are up again—bring two more pots of Moroccan mint tea! 🫖💰' },
+      { speaker: 'peanut', text: 'Pocket change~ Just closed a billion-barrel peanut oil deal—dinner is on me! 💸👑' },
+      { speaker: 'canola', text: 'After this feast, let’s lounge on the 256 Lobby sofa and talk oil empires~ 🛋️✨' },
+      { speaker: 'peanut', text: 'Agreed! Keep our red fur-trimmed capes spotless—oil royalty never slips! 👑🔥' },
+    ],
+  };
+
+  let oilKingsInFloor9 = false;
+  let floor9OilChatTimer = 1.4;
+  let floor9OilChatStep = 0;
+
   // Warm amber lighting
   root.add(new THREE.HemisphereLight('#ffe9c2', '#8f5938', 1.05));
   addIndoorShadowSpotLight(root, '#ffc978', 2.5, 15, 1.25, [1.4, 3.6, 0.2], [1.4, 0.4, 0.2]);
@@ -1295,7 +1359,15 @@ export function buildApartment256Floor9Interior(): Apartment256Floor9Interior {
     roomHalfW: roomW / 2 - 0.65,
     roomHalfD: roomD / 2 - 0.65,
     colliders,
-    update(_dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
+    onEnter() {
+      // ~85% chance both Middle Eastern Oil King rabbits are feasting on the 9/F Majlis booth!
+      oilKingsInFloor9 = Math.random() < 0.85;
+      canolaDiner.root.visible = oilKingsInFloor9;
+      peanutDiner.root.visible = oilKingsInFloor9;
+      floor9OilChatTimer = 1.3;
+      floor9OilChatStep = Math.floor(Math.random() * 6);
+    },
+    update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
       if (cameraPos) {
         leftWallGroup.visible = cameraPos.x >= -roomW / 2 + 1.0;
         rightWallGroup.visible = cameraPos.x <= roomW / 2 - 1.0;
@@ -1311,6 +1383,44 @@ export function buildApartment256Floor9Interior(): Apartment256Floor9Interior {
       }
       for (let i = 0; i < moroccanGlowMats.length; i++) {
         moroccanGlowMats[i].emissiveIntensity = 1.2 + Math.sin(elapsed * 2.4 + i * 0.9) * 0.14;
+      }
+      if (oilKingsInFloor9) {
+        canolaDiner.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+          expression: 'happy',
+        });
+        peanutDiner.updateAnimation({
+          dt,
+          elapsed: elapsed + 0.85,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+          expression: 'happy',
+        });
+        floor9OilChatTimer -= dt;
+        if (floor9OilChatTimer <= 0) {
+          const script = OIL_KINGS_FLOOR9_CHAT[getLocale()];
+          const entry = script[floor9OilChatStep % script.length];
+          floor9OilChatStep = (floor9OilChatStep + 1) % script.length;
+          if (entry.speaker === 'canola') {
+            canolaCloud.showTemporaryLine(entry.text, 4.6);
+          } else {
+            peanutCloud.showTemporaryLine(entry.text, 4.6);
+          }
+          floor9OilChatTimer = 5.2;
+        }
+        canolaCloud.update(dt, elapsed, false, 0, false, false);
+        peanutCloud.update(dt, elapsed, false, 0, false, false);
       }
     },
   };

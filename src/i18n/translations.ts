@@ -3408,6 +3408,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       founderLeung: '梁敏嬋',
       haohao: '皓皓兔',
       gege: '哥哥兔',
+      canolaOilKing: '芥花籽油王',
+      peanutOilKing: '花生油王',
     },
     rabbitLines: {
       barnaby: [
@@ -6628,6 +6630,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       founderLeung: 'Man Sim',
       haohao: 'HaoHao',
       gege: 'GeGe',
+      canolaOilKing: 'Canola Oil King',
+      peanutOilKing: 'Peanut Oil King',
     },
     rabbitLines: {
       barnaby: [

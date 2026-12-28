@@ -65,6 +65,45 @@ export const GEGE_DOLL_CONFIG: RabbitDollConfig = {
   seed: 2561,
 };
 
+/** 芥花籽油王 (Canola Oil Sheikh): cream plush bunny with pink inner ears, red fur-trimmed hooded cape, dark forest-green white-polka-dot top, brown corduroy shorts. */
+export const CANOLA_OIL_KING_CONFIG: RabbitDollConfig = {
+  id: 'canolaOilKing',
+  name: '芥花籽油王',
+  furColor: '#e7e1d4',
+  innerEarColor: '#ecc4cb',
+  noseColor: '#3a2117',
+  outfitStyle: 'winterCape',
+  capeColor: '#c41e18',
+  hoodColor: '#c41e18',
+  shirtColor: '#154132',
+  shirtAccentColor: '#f2efe6',
+  shirtPattern: 'polka',
+  bowColor: '#c41e18',
+  shortsColor: '#4d3124',
+  scale: 0.92,
+  seed: 2562,
+};
+
+/** 花生油王 (Peanut Oil Sheikh): warm golden-tan plush bunny with cream inner ears, red fur-trimmed hooded cape, burgundy white-polka-dot top, dark charcoal corduroy shorts. */
+export const PEANUT_OIL_KING_CONFIG: RabbitDollConfig = {
+  id: 'peanutOilKing',
+  name: '花生油王',
+  furColor: '#d4b48c',
+  innerEarColor: '#efe7d8',
+  noseColor: '#191716',
+  outfitStyle: 'winterCape',
+  capeColor: '#c81b1a',
+  hoodColor: '#c81b1a',
+  shirtColor: '#731d29',
+  shirtAccentColor: '#f2efe6',
+  shirtPattern: 'polka',
+  bowColor: '#c81b1a',
+  shortsColor: '#1d211d',
+  footPadColor: '#efe7d6',
+  scale: 0.94,
+  seed: 2563,
+};
+
 export type GegeLobbyMode = 'none' | 'bully' | 'clean';
 
 export interface Apartment256LobbyInterior {
@@ -94,9 +133,10 @@ export interface Apartment256LobbyInterior {
   triggerReceptionistReact: (hop?: boolean, expression?: RabbitExpression) => void;
   showReceptionistLine: (text: string, duration?: number) => void;
   triggerConciergeBell: () => void;
-  onEnterLobby: (playerId?: string) => void;
+  onEnterLobby: (playerId?: string, sofaTaken?: boolean) => void;
   isLeungVisitingReception: () => boolean;
   getGegeLobbyMode: () => GegeLobbyMode;
+  areOilKingsOnSofa: () => boolean;
   update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
 }
 
@@ -1195,6 +1235,73 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   const secondSofaRotY = -Math.PI * 0.72;
   addModernSofa(secondSofaX, secondSofaZ, secondSofaRotY, 2.15, false);
 
+  // 中東油王兔 (芥花籽油王 & 花生油王) — occasionally lounging side-by-side on the 256 lobby cream sofa!
+  const canolaSofaDoll = new RabbitDoll(CANOLA_OIL_KING_CONFIG);
+  const peanutSofaDoll = new RabbitDoll(PEANUT_OIL_KING_CONFIG);
+  canolaSofaDoll.setSelected(false);
+  peanutSofaDoll.setSelected(false);
+  const sofaRightX = Math.cos(secondSofaRotY);
+  const sofaRightZ = -Math.sin(secondSofaRotY);
+  const sofaFwdX = Math.sin(secondSofaRotY);
+  const sofaFwdZ = Math.cos(secondSofaRotY);
+  canolaSofaDoll.root.position.set(
+    secondSofaX + sofaFwdX * 0.12 - sofaRightX * 0.44,
+    0.45 - canolaSofaDoll.getSeatedRootOffset(),
+    secondSofaZ + sofaFwdZ * 0.12 - sofaRightZ * 0.44
+  );
+  canolaSofaDoll.root.rotation.set(0, secondSofaRotY + 0.12, 0);
+  canolaSofaDoll.root.visible = false;
+  root.add(canolaSofaDoll.root);
+
+  peanutSofaDoll.root.position.set(
+    secondSofaX + sofaFwdX * 0.12 + sofaRightX * 0.44,
+    0.45 - peanutSofaDoll.getSeatedRootOffset(),
+    secondSofaZ + sofaFwdZ * 0.12 + sofaRightZ * 0.44
+  );
+  peanutSofaDoll.root.rotation.set(0, secondSofaRotY - 0.12, 0);
+  peanutSofaDoll.root.visible = false;
+  root.add(peanutSofaDoll.root);
+
+  const canolaSofaCloud = new DialogueCloud(
+    'canolaOilKing',
+    CANOLA_OIL_KING_CONFIG.capeColor ?? '#c41e18',
+    CANOLA_OIL_KING_CONFIG.scale ?? 0.92,
+    2562
+  );
+  canolaSofaCloud.setAutoChatter(false);
+  canolaSofaDoll.root.add(canolaSofaCloud.sprite);
+
+  const peanutSofaCloud = new DialogueCloud(
+    'peanutOilKing',
+    PEANUT_OIL_KING_CONFIG.capeColor ?? '#c81b1a',
+    PEANUT_OIL_KING_CONFIG.scale ?? 0.94,
+    2563
+  );
+  peanutSofaCloud.setAutoChatter(false);
+  peanutSofaDoll.root.add(peanutSofaCloud.sprite);
+
+  const OIL_KINGS_LOBBY_CHAT: Record<
+    'zh-TW' | 'en',
+    Array<{ speaker: 'canola' | 'peanut'; text: string }>
+  > = {
+    'zh-TW': [
+      { speaker: 'canola', text: '256 大堂張雲石梳化幾氣派喎，不如我哋買起成棟大廈？👑🛢️' },
+      { speaker: 'peanut', text: '好提議！我出十萬桶特級花生油，你出十萬桶芥花籽油！💰🥜' },
+      { speaker: 'canola', text: '哈比比～芥花籽油清淡健康，炒菜炸紅蘿蔔都一流！✨🛢️' },
+      { speaker: 'peanut', text: '唓，梗係我啲古法壓榨花生油先夠香啦！聞下都流口水～ 🥜👑' },
+      { speaker: 'canola', text: '坐完大堂梳化一陣上 9/F 中東餐廳飲薄荷茶食烤肉啦！🫖🍢' },
+      { speaker: 'peanut', text: '包場！今日 9/F 中東餐廳所有薄荷茶我花生油王請晒！💸👑' },
+    ],
+    en: [
+      { speaker: 'canola', text: 'This 256 Lobby sofa is so plush—shall we buy the whole tower? 👑🛢️' },
+      { speaker: 'peanut', text: 'Deal! I’ll put up 100,000 barrels of premium peanut oil! 💰🥜' },
+      { speaker: 'canola', text: 'Habibi~ Canola oil is light, golden, and healthy for crispy carrots! ✨🛢️' },
+      { speaker: 'peanut', text: 'Please, nothing beats the rich aroma of my cold-pressed peanut oil! 🥜👑' },
+      { speaker: 'canola', text: 'After lounging here, let’s head up to 9/F Middle Eastern Restaurant for mint tea! 🫖🍢' },
+      { speaker: 'peanut', text: 'Book the whole floor! Mint tea and kebabs are on Peanut Oil King today! 💸👑' },
+    ],
+  };
+
   // Pair of Cream Swivel Armchairs near the back artwork (Photo 3)
   addModernSofa(2.45, -3.55, 0.18, 0.96, false);
   addModernSofa(5.35, -2.15, -Math.PI * 0.45, 0.96, true); // Navy accent armchair!
@@ -1421,6 +1528,9 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   let gegeChatStep = 0;
   let gegeHopTimer = 0;
   let gegeSweepPhase = 0;
+  let oilKingsOnSofa = false;
+  let oilKingsChatTimer = 0;
+  let oilKingsChatStep = 0;
 
   return {
     root,
@@ -1481,7 +1591,7 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
       receptionistExpr = 'happy';
       receptionistExprTimer = 2.8;
     },
-    onEnterLobby(playerId?: string) {
+    onEnterLobby(playerId?: string, sofaTaken = false) {
       receptionistHidden = playerId === 'haohao';
       receptionistDoll.root.visible = !receptionistHidden;
 
@@ -1499,6 +1609,13 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
       } else if (!receptionistHidden && roll < 0.5) {
         leungVisiting = true;
       }
+
+      // ~55% chance the two Middle Eastern Oil King rabbits lounge on the 256 cream sofa (when free!)
+      oilKingsOnSofa = !sofaTaken && Math.random() < 0.55;
+      canolaSofaDoll.root.visible = oilKingsOnSofa;
+      peanutSofaDoll.root.visible = oilKingsOnSofa;
+      oilKingsChatTimer = 1.6;
+      oilKingsChatStep = Math.floor(Math.random() * 6);
 
       leungVisitor.root.visible = leungVisiting;
       parcelGroup.visible = leungVisiting;
@@ -1524,6 +1641,9 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
     },
     getGegeLobbyMode() {
       return gegeLobbyMode;
+    },
+    areOilKingsOnSofa() {
+      return oilKingsOnSofa;
     },
     update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
       // Camera-aware cutaway walls & ceiling so orbiting never obstructs the view
@@ -1689,6 +1809,46 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
           gegeChatTimer = 5.1;
         }
         gegeCloud.update(dt, elapsed, false, 0, false, false);
+      }
+
+      // 中東油王兔 (芥花籽油王 & 花生油王) lounging & chatting on the 256 lobby cream sofa!
+      if (oilKingsOnSofa) {
+        canolaSofaDoll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+          expression: 'happy',
+        });
+        peanutSofaDoll.updateAnimation({
+          dt,
+          elapsed: elapsed + 0.9,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+          expression: 'happy',
+        });
+        oilKingsChatTimer -= dt;
+        if (oilKingsChatTimer <= 0) {
+          const script = OIL_KINGS_LOBBY_CHAT[getLocale()];
+          const entry = script[oilKingsChatStep % script.length];
+          oilKingsChatStep = (oilKingsChatStep + 1) % script.length;
+          if (entry.speaker === 'canola') {
+            canolaSofaCloud.showTemporaryLine(entry.text, 4.5);
+          } else {
+            peanutSofaCloud.showTemporaryLine(entry.text, 4.5);
+          }
+          oilKingsChatTimer = 5.2;
+        }
+        canolaSofaCloud.update(dt, elapsed, false, 0, false, false);
+        peanutSofaCloud.update(dt, elapsed, false, 0, false, false);
       }
 
       // 梁敏嬋 parcel-pickup chat with 皓皓兔 at 256 reception!

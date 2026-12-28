@@ -92,6 +92,7 @@ export interface RabbitDollConfig {
   bunnyBag?: { color: string; earColor: string };
   eyeRimColor?: string;
   hoodColor?: string;
+  capeColor?: string;
   scarfColor?: string;
   ribbonPattern?: 'polka' | 'gingham';
   ribbonAccentColor?: string;
@@ -2259,6 +2260,45 @@ export class RabbitDoll {
       rightPom.position.set(0.158, 0.365, 0.275);
       rightPom.castShadow = true;
       this.outfitBodySlot.add(leftPom, rightPom);
+
+      // Optional hooded fur-trimmed velvet cape (used by the Middle Eastern Oil King rabbits!)
+      if (spec.hoodColor) {
+        const hoodMat = createFabricMaterial({
+          color: spec.hoodColor,
+          bumpMap: fabricBump,
+          bumpScale: 0.012,
+          roughness: 0.84,
+          sheen: 0.48,
+          sheenColor: new THREE.Color('#ffccd2'),
+        });
+        // Fluffy white fur trim along the bottom hem of the red cape
+        const capeHemTrim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.495, 0.048, 10, 26, Math.PI * 1.54),
+          puffMat
+        );
+        capeHemTrim.rotation.x = Math.PI / 2;
+        capeHemTrim.rotation.z = -Math.PI * 0.77 + Math.PI / 2;
+        capeHemTrim.position.set(0, 0.07, -0.02);
+        capeHemTrim.scale.set(1.06, 0.94, 1);
+        capeHemTrim.castShadow = true;
+        this.outfitBodySlot.add(capeHemTrim);
+
+        // Red velvet hood wrapping the head with bunny ears poking out the top
+        const capeHood = new THREE.Mesh(new THREE.SphereGeometry(0.392, 26, 22), hoodMat);
+        capeHood.position.set(0, 0.35, -0.06);
+        capeHood.scale.set(0.97, 1.07, 0.94);
+        capeHood.castShadow = true;
+        capeHood.receiveShadow = true;
+        this.outfitHeadSlot.add(capeHood);
+
+        // Fluffy white fur face-framing hood trim ring
+        const hoodFaceTrim = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.056, 12, 26), puffMat);
+        hoodFaceTrim.position.set(0, 0.35, 0.13);
+        hoodFaceTrim.scale.set(0.94, 1.05, 0.85);
+        hoodFaceTrim.castShadow = true;
+        this.outfitHeadSlot.add(hoodFaceTrim);
+        this.tagEquippedGroup(this.outfitHeadSlot);
+      }
     } else if (isSummerTank) {
       // Sleeveless striped tank neckline trim & signature center wooden button
       const neckTrimMat = new THREE.MeshStandardMaterial({
