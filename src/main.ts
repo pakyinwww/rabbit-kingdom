@@ -15,6 +15,7 @@ import { buildChapelInterior } from './world/ChapelInterior';
 import { buildBoxingGymInterior } from './world/BoxingGymInterior';
 import { buildChiefOfficeInterior } from './world/ChiefOfficeInterior';
 import { buildApartment256LobbyInterior } from './world/Apartment256LobbyInterior';
+import { LOBBY_RECEPTION_DIALOGUES } from './i18n/lobbyReceptionDialogues';
 import {
   createRabbitHomeInteriorManager,
   type RabbitHomeRoomInstance,
@@ -2036,6 +2037,35 @@ function init(): void {
         balloonCouple.leung.dialogueCloud.showTemporaryLine(farewellCloud, 4.2);
       }
     },
+    onLobbyReceptionReact: () => {
+      if (isIndoors && currentIndoorKind === 'lobby256') {
+        lobby256Interior.triggerReceptionistReact(true, 'happy');
+      }
+    },
+    onLobbyReceptionLineShown: (text) => {
+      const season = lobby256Interior.getReceptionistSeason();
+      dialogueLog.addEntry({
+        rabbitId: 'haohao',
+        fallbackName: t().rabbitNames.haohao ?? '皓皓兔',
+        furColor: '#ece7da',
+        shirtColor: season === 'winter' ? '#b91d2b' : '#566472',
+        text,
+        kind: 'dialogue',
+      });
+    },
+    onLobbyReceptionSwitchSeason: (season) => {
+      if (isIndoors && currentIndoorKind === 'lobby256') {
+        lobby256Interior.setReceptionistSeason(season);
+        sfxSystem.playUiChime();
+      }
+    },
+    onLobbyReceptionClose: (farewellCloud) => {
+      playerController.clearQueuedActions();
+      lobbyReceptionIdleTimer = 6.5;
+      if (farewellCloud && isIndoors && currentIndoorKind === 'lobby256') {
+        lobby256Interior.showReceptionistLine(farewellCloud, 4.4);
+      }
+    },
   });
 
   function updateTalkHudText(): void {
@@ -2378,6 +2408,8 @@ function init(): void {
   let nearLobbySofa = false;
   let lobbyBellLineIndex = 0;
   let lobbyBellTimer = 0;
+  let lobbyReceptionIdleTimer = 0;
+  let lobbyReceptionIdleIndex = 0;
   let nearAngelStatue = false;
   let angelBlessingTimer = 0;
   let angelBlessingIndex = 0;
@@ -2515,13 +2547,18 @@ function init(): void {
   }
 
   function ringLobbyConciergeBell(): void {
-    if (!isIndoors || currentIndoorKind !== 'lobby256') return;
+    if (!isIndoors || currentIndoorKind !== 'lobby256' || dialogueBox.isOpen()) return;
     lobby256Interior.triggerConciergeBell();
-    const lines = t().cottage.lobbyConciergeLines;
-    const line = lines[lobbyBellLineIndex % lines.length];
-    lobbyBellLineIndex = (lobbyBellLineIndex + 1) % lines.length;
-    lobbyBellTimer = 4.5;
-    rabbits[activeIndex].dialogueCloud.showTemporaryLine(line, 4.4);
+    sfxSystem.playUiChime();
+    const player = rabbits[activeIndex];
+    if (!player) return;
+    player.velocity.set(0, 0, 0);
+    playerController.clearQueuedActions();
+    lobbyBellTimer = 0;
+    lobbyReceptionIdleTimer = 8.0;
+    // Reference lobbyBellLineIndex so the counter stays warm if needed
+    lobbyBellLineIndex = (lobbyBellLineIndex + 1) % Math.max(1, t().cottage.lobbyConciergeLines.length);
+    dialogueBox.startLobbyReceptionChat(player, lobby256Interior.getReceptionistSeason());
   }
 
   function standFromSofa(): void {
@@ -3290,6 +3327,8 @@ function init(): void {
         };
       }
     } else if (isLobby256) {
+      // 皓皓兔 is always stationed at the 256 Residence reception desk!
+      lobbyReceptionIdleTimer = 1.6;
       // Bright luxury lobby interior — show whoever is genuinely lounging inside right now!
       const loungerOcc = roomOccupants.find((o) => o.role === 'lobby');
       if (loungerOcc) {
@@ -13521,10 +13560,23 @@ function init(): void {
         }
         cottagePromptEl.classList.toggle(
           'hidden',
-          !(isSittingInLobbySofa || nearLobbyReception || nearLobbySofa || nearIndoorExit)
+          isIndoorTalking ||
+            !(isSittingInLobbySofa || nearLobbyReception || nearLobbySofa || nearIndoorExit)
         );
         if (lobbyBellTimer > 0) {
           lobbyBellTimer = Math.max(0, lobbyBellTimer - dt);
+        }
+        if (!isIndoorTalking) {
+          lobbyReceptionIdleTimer -= dt;
+          if (lobbyReceptionIdleTimer <= 0) {
+            const idleLines = LOBBY_RECEPTION_DIALOGUES[getLocale()].idleLines;
+            if (idleLines.length > 0) {
+              const line = idleLines[lobbyReceptionIdleIndex % idleLines.length];
+              lobbyReceptionIdleIndex = (lobbyReceptionIdleIndex + 1) % idleLines.length;
+              lobby256Interior.showReceptionistLine(line, 4.6);
+            }
+            lobbyReceptionIdleTimer = 7.2 + Math.random() * 3.0;
+          }
         }
         const lobbyGroups: SeatedGroup[] = [];
         if (isSittingInLobbySofa && lobbyNpcSitting && lobbyNpcIndex >= 0) {

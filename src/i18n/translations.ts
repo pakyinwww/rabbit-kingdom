@@ -3073,7 +3073,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       exitOfficePrompt: '按 E 離開村長辦公室 🌿',
       enterLobby256Prompt: '按 E 進入 256 Residence 大堂 🏢',
       exitLobby256Prompt: '按 E 離開 256 Residence 大堂 🌿',
-      ringConciergePrompt: '按 E 撳禮賓台服務鐘 🔔',
+      ringConciergePrompt: '按 E 撳鐘同前台皓皓兔傾偈 🔔🐰',
       sitLobbySofaPrompt: '按 E 坐喺大堂梳化休息 🛋️',
       standLobbySofaPrompt: '按 E 起身 🛋️',
       lobbySofaStatus: '喺 256 Residence 大堂梳化歎冷氣休息中～ ✨🛋️',
@@ -3353,6 +3353,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       noel: '聖誕兔',
       founderWang: '王柏然',
       founderLeung: '梁敏嬋',
+      haohao: '皓皓兔',
     },
     rabbitLines: {
       barnaby: [
@@ -6243,7 +6244,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       exitOfficePrompt: "Press E to Leave Chief's Office 🌿",
       enterLobby256Prompt: 'Press E to Enter 256 Residence Lobby 🏢',
       exitLobby256Prompt: 'Press E to Leave 256 Residence Lobby 🌿',
-      ringConciergePrompt: 'Press E to Ring Concierge Bell 🔔',
+      ringConciergePrompt: 'Press E to Ring Bell & Chat with HaoHao 🔔🐰',
       sitLobbySofaPrompt: 'Press E to Relax on Lobby Sofa 🛋️',
       standLobbySofaPrompt: 'Press E to Stand Up 🛋️',
       lobbySofaStatus: 'Lounging in the 256 Residence Lobby~ ✨🛋️',
@@ -6522,6 +6523,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       noel: 'Noel',
       founderWang: 'Pak Yin',
       founderLeung: 'Man Sim',
+      haohao: 'HaoHao',
     },
     rabbitLines: {
       barnaby: [

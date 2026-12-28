@@ -287,7 +287,12 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
         ],
         [
           '頭先前台個禮賓鈴「叮」一聲好清脆喎 🔔',
-          '係呀！呢度裝修咁靚，坐多陣都唔捨得走～ 🛋️💛',
+          '係呀！皓皓兔雖然返兼職，但次次入嚟都見到佢咁勤力駐守喺度～ 🐰💛',
+        ],
+        [
+          '{other}，你同皓皓兔爹哋媽咪同佢哥哥都好熟呀嘛？ 🐰',
+          '梗係啦！全村兔仔都識佢哋一家，佢媽咪仲係創村大佬嘅表親添～ 👑✨',
+          '怪不得皓皓兔喺 256 前台咁有禮貌又淡定！ 🏢💛',
         ],
         [
           '{other}，喺外面逛完返嚟坐低唞下好寫意～ 🌿',
@@ -296,6 +301,10 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
       ],
     },
     shared: [
+      [
+        '你頭先有冇去 256 大廈搵皓皓兔呀？佢件紅斗篷同間條背心都好可愛！ 🏢🐰',
+        '有呀！我順便仲問候咗佢爹哋媽咪同佢哥哥添，佢媽咪係創村大佬表親嘛～ 👑💛',
+      ],
       [
         '{other}，今日喺兔仔王國玩得開唔開心呀？ 🐰',
         '超開心呀！尤其是而家可以坐埋一齊傾偈～ 💛',
@@ -578,7 +587,12 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
         ],
         [
           'That concierge desk bell sounds so crisp when it rings 🔔',
-          'Right? It’s so comfy here I almost don’t want to leave~ 🛋️💛',
+          'Right? HaoHao is officially part-time, yet he’s always stationed right there working so hard~ 🐰💛',
+        ],
+        [
+          '{other}, you know HaoHao’s parents and brother too, right? 🐰',
+          'Of course! Every bunny in the village knows his family—and his mom is Founder Wang’s cousin! 👑✨',
+          'No wonder HaoHao runs the 256 front desk like a total pro! 🏢💛',
         ],
         [
           'Nice to take a quiet lounge break after exploring outside~ 🌿',
@@ -587,6 +601,10 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
       ],
     },
     shared: [
+      [
+        'Did you visit HaoHao at 256 Residence today? Both his red cape and striped tank are so cute! 🏢🐰',
+        'Yep! I asked after his parents and brother too—his mom is Founder Wang’s cousin after all~ 👑💛',
+      ],
       [
         'Having fun in Rabbit Kingdom today, {other}? 🐰',
         'So much fun! Especially sitting together and chatting~ 💛',

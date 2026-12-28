@@ -28,6 +28,12 @@ import {
   type FounderLeungDialogueScript,
   type FounderLeungReaction,
 } from '../i18n/founderLeungDialogues';
+import {
+  LOBBY_RECEPTION_DIALOGUES,
+  type LobbyReceptionChoice,
+  type LobbyReceptionDialoguePack,
+} from '../i18n/lobbyReceptionDialogues';
+import type { ReceptionistSeason } from '../world/Apartment256LobbyInterior';
 
 function shuffleArrayInPlace<T>(arr: T[]): T[] {
   for (let i = arr.length - 1; i > 0; i--) {
@@ -37,7 +43,7 @@ function shuffleArrayInPlace<T>(arr: T[]): T[] {
   return arr;
 }
 
-type DialogueMode = 'standard' | 'chiefOffice' | 'founderWang' | 'founderLeung';
+type DialogueMode = 'standard' | 'chiefOffice' | 'founderWang' | 'founderLeung' | 'lobbyReception';
 type DialoguePhase = 'opening' | 'choices' | 'reply' | 'followUpChoices' | 'followUpReply' | 'done';
 
 export interface DialogueBoxCallbacks {
@@ -52,6 +58,10 @@ export interface DialogueBoxCallbacks {
   onFounderLeungReact?: (reaction: FounderLeungReaction) => void;
   onFounderLeungLineShown?: (text: string) => void;
   onFounderLeungClose?: (farewellCloud?: string) => void;
+  onLobbyReceptionReact?: () => void;
+  onLobbyReceptionLineShown?: (text: string) => void;
+  onLobbyReceptionSwitchSeason?: (season: ReceptionistSeason) => void;
+  onLobbyReceptionClose?: (farewellCloud?: string) => void;
 }
 
 export class DialogueBox {
@@ -88,6 +98,12 @@ export class DialogueBox {
   private officeActiveChoiceId: string | null = null;
   private officeActiveFollowUpId: string | null = null;
   private officeFarewellIndex = 0;
+
+  // 256 Residence Lobby Reception (皓皓兔) state
+  private lobbyReceptionOpeningIndex = 0;
+  private lobbyReceptionSeason: ReceptionistSeason = 'winter';
+  private lobbyReceptionActiveChoiceId: string | null = null;
+  private lobbyReceptionFarewellIndex = 0;
 
   private fullText = '';
   private revealedChars = 0;
@@ -137,7 +153,10 @@ export class DialogueBox {
   public isOpen(): boolean {
     return (
       this.player !== null &&
-      (this.npc !== null || this.mode === 'founderWang' || this.mode === 'founderLeung')
+      (this.npc !== null ||
+        this.mode === 'founderWang' ||
+        this.mode === 'founderLeung' ||
+        this.mode === 'lobbyReception')
     );
   }
 
@@ -380,6 +399,41 @@ export class DialogueBox {
     this.showCurrentLine();
   }
 
+  private getLobbyReceptionPack(): LobbyReceptionDialoguePack {
+    return LOBBY_RECEPTION_DIALOGUES[getLocale()];
+  }
+
+  public startLobbyReceptionChat(player: RabbitActor, currentSeason: ReceptionistSeason): void {
+    this.mode = 'lobbyReception';
+    this.player = player;
+    this.npc = null;
+    this.script = null;
+    this.founderScript = null;
+    this.founderLeungScript = null;
+    this.isNight = false;
+    this.lobbyReceptionSeason = currentSeason;
+    this.lobbyReceptionActiveChoiceId = null;
+
+    const pack = this.getLobbyReceptionPack();
+    this.lobbyReceptionOpeningIndex = this.pickNextOpeningIndex(
+      'lobby_reception_openings',
+      pack.openings.length
+    );
+
+    this.phase = 'opening';
+    this.lines = pack.openings[this.lobbyReceptionOpeningIndex].map(normalizeLine);
+    this.lineIndex = 0;
+
+    this.pairBadgeEl.textContent = pack.badge;
+    this.pairBadgeEl.classList.remove('hidden');
+    this.closeBtn.title = t().talk.escHint;
+
+    this.showCurrentLine();
+    this.syncGiftBtnVisibility();
+    this.rootEl.classList.remove('hidden');
+    this.callbacks.onLobbyReceptionReact?.();
+  }
+
   private getOfficePack(): ChiefOfficeDialoguePack {
     return CHIEF_OFFICE_DIALOGUES[getLocale()];
   }
@@ -460,7 +514,14 @@ export class DialogueBox {
 
   private showCurrentLine(): void {
     if (!this.player) return;
-    if (this.mode !== 'founderWang' && this.mode !== 'founderLeung' && !this.npc) return;
+    if (
+      this.mode !== 'founderWang' &&
+      this.mode !== 'founderLeung' &&
+      this.mode !== 'lobbyReception' &&
+      !this.npc
+    ) {
+      return;
+    }
     const line = this.lines[this.lineIndex];
     if (!line) return;
 
@@ -474,6 +535,14 @@ export class DialogueBox {
       this.speakerNameEl.textContent = tr.founderLeung.name;
       this.swatchEl.style.background = '#f5f1ec';
       this.swatchEl.style.setProperty('--shirt-color', '#c8a97e');
+      this.cardEl.classList.remove('player-speaking');
+    } else if (this.mode === 'lobbyReception' && line.speaker !== 'player') {
+      this.speakerNameEl.textContent = tr.rabbitNames.haohao ?? '皓皓兔';
+      this.swatchEl.style.background = '#ece7da';
+      this.swatchEl.style.setProperty(
+        '--shirt-color',
+        this.lobbyReceptionSeason === 'winter' ? '#b91d2b' : '#566472'
+      );
       this.cardEl.classList.remove('player-speaking');
     } else {
       const speakerActor = line.speaker === 'player' ? this.player : this.npc!;
@@ -499,6 +568,8 @@ export class DialogueBox {
       this.callbacks.onFounderLineShown?.(line.text);
     } else if (this.mode === 'founderLeung' && line.speaker !== 'player') {
       this.callbacks.onFounderLeungLineShown?.(line.text);
+    } else if (this.mode === 'lobbyReception' && line.speaker !== 'player') {
+      this.callbacks.onLobbyReceptionLineShown?.(line.text);
     } else {
       const speakerActor = line.speaker === 'player' ? this.player : this.npc!;
       this.callbacks.onLineShown?.(speakerActor, line.text);
@@ -508,6 +579,10 @@ export class DialogueBox {
   private showChoices(): void {
     if (this.mode === 'chiefOffice') {
       this.showOfficeMainChoices();
+      return;
+    }
+    if (this.mode === 'lobbyReception') {
+      this.showLobbyReceptionChoices();
       return;
     }
     const choices =
@@ -680,7 +755,94 @@ export class DialogueBox {
     this.choicesEl.appendChild(byeBtn);
   }
 
+  private showLobbyReceptionChoices(): void {
+    const pack = this.getLobbyReceptionPack();
+    this.phase = 'choices';
+    this.hintEl.classList.add('hidden');
+    this.choicesEl.innerHTML = '';
+    this.choicesEl.classList.remove('hidden');
+
+    const switchChoice =
+      this.lobbyReceptionSeason === 'winter'
+        ? pack.switchToSummerChoice
+        : pack.switchToWinterChoice;
+    const allChoices: LobbyReceptionChoice[] = [...pack.choices, switchChoice];
+
+    for (const choice of allChoices) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dialogue-choice-btn';
+      btn.textContent = choice.label;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.pickLobbyReceptionChoice(choice);
+      });
+      this.choicesEl.appendChild(btn);
+    }
+
+    const byeBtn = document.createElement('button');
+    byeBtn.type = 'button';
+    byeBtn.className = 'dialogue-choice-btn primary';
+    byeBtn.textContent = pack.goodbyeLabel;
+    byeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.close();
+    });
+    this.choicesEl.appendChild(byeBtn);
+  }
+
+  private pickLobbyReceptionChoice(choice: LobbyReceptionChoice): void {
+    this.lobbyReceptionActiveChoiceId = choice.id;
+    if (choice.switchToSeason) {
+      this.lobbyReceptionSeason = choice.switchToSeason;
+      this.callbacks.onLobbyReceptionSwitchSeason?.(choice.switchToSeason);
+    } else {
+      this.callbacks.onLobbyReceptionReact?.();
+    }
+    this.phase = 'reply';
+    this.lines = choice.reply.map(normalizeLine);
+    this.lineIndex = 0;
+    if (this.player) {
+      this.callbacks.onChoicePicked?.(this.player, choice.label);
+    }
+    this.showCurrentLine();
+  }
+
+  private showLobbyReceptionEndOptions(): void {
+    const pack = this.getLobbyReceptionPack();
+    this.phase = 'done';
+    this.hintEl.classList.add('hidden');
+    this.choicesEl.innerHTML = '';
+    this.choicesEl.classList.remove('hidden');
+
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'dialogue-choice-btn secondary';
+    moreBtn.textContent = pack.moreLabel;
+    moreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.lobbyReceptionActiveChoiceId = null;
+      this.showLobbyReceptionChoices();
+    });
+
+    const byeBtn = document.createElement('button');
+    byeBtn.type = 'button';
+    byeBtn.className = 'dialogue-choice-btn primary';
+    byeBtn.textContent = pack.goodbyeLabel;
+    byeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.close();
+    });
+
+    this.choicesEl.appendChild(moreBtn);
+    this.choicesEl.appendChild(byeBtn);
+  }
+
   private showEndOptions(): void {
+    if (this.mode === 'lobbyReception') {
+      this.showLobbyReceptionEndOptions();
+      return;
+    }
     this.phase = 'done';
     const tr = t();
     this.hintEl.classList.add('hidden');
@@ -811,7 +973,9 @@ export class DialogueBox {
           ? Boolean(this.founderScript && this.founderScript.choices.length > 0)
           : this.mode === 'founderLeung'
             ? Boolean(this.founderLeungScript && this.founderLeungScript.choices.length > 0)
-            : Boolean(this.script && this.script.choices.length > 0);
+            : this.mode === 'lobbyReception'
+              ? true
+              : Boolean(this.script && this.script.choices.length > 0);
       if (hasChoices) {
         this.showChoices();
       } else {
@@ -849,7 +1013,9 @@ export class DialogueBox {
           ? Boolean(this.founderScript && this.founderScript.choices.length > 0)
           : this.mode === 'founderLeung'
             ? Boolean(this.founderLeungScript && this.founderLeungScript.choices.length > 0)
-            : Boolean(this.script && this.script.choices.length > 0);
+            : this.mode === 'lobbyReception'
+              ? true
+              : Boolean(this.script && this.script.choices.length > 0);
       if (this.phase === 'opening' && hasChoices) {
         this.showChoices();
       } else if (this.phase === 'reply') {
@@ -883,6 +1049,10 @@ export class DialogueBox {
     }
     if (this.mode === 'founderLeung') {
       this.refreshFounderLeungLocale();
+      return;
+    }
+    if (this.mode === 'lobbyReception') {
+      this.refreshLobbyReceptionLocale();
       return;
     }
     if (!this.npc) return;
@@ -1102,8 +1272,72 @@ export class DialogueBox {
     }
   }
 
+  private refreshLobbyReceptionLocale(): void {
+    if (!this.player) return;
+    const pack = this.getLobbyReceptionPack();
+    this.pairBadgeEl.textContent = pack.badge;
+    this.pairBadgeEl.classList.remove('hidden');
+    this.closeBtn.title = t().talk.escHint;
+
+    const applyLines = (rawLines: Array<string | DialogueLine>) => {
+      this.lines = rawLines.map(normalizeLine);
+      this.lineIndex = Math.min(this.lineIndex, Math.max(0, this.lines.length - 1));
+      const cur = this.lines[this.lineIndex];
+      if (cur && this.player) {
+        this.fullText = cur.text;
+        this.revealedChars = this.fullText.length;
+        this.textEl.textContent = this.fullText;
+        this.speakerNameEl.textContent =
+          cur.speaker === 'player'
+            ? (t().rabbitNames[this.player.doll.config.id] ?? this.player.doll.config.name)
+            : (t().rabbitNames.haohao ?? '皓皓兔');
+      }
+    };
+
+    if (this.phase === 'opening' || this.phase === 'choices') {
+      applyLines(
+        pack.openings[this.lobbyReceptionOpeningIndex % pack.openings.length] ?? pack.openings[0]
+      );
+      if (this.phase === 'choices') {
+        this.showLobbyReceptionChoices();
+      } else {
+        this.hintEl.textContent = t().talk.nextHint;
+      }
+    } else {
+      const all = [...pack.choices, pack.switchToSummerChoice, pack.switchToWinterChoice];
+      const active = all.find((c) => c.id === this.lobbyReceptionActiveChoiceId);
+      if (active) applyLines(active.reply);
+      if (this.phase === 'done') {
+        this.showLobbyReceptionEndOptions();
+      } else {
+        this.hintEl.textContent = t().talk.nextHint;
+      }
+    }
+  }
+
   public close(suppressFarewell = false): void {
     if (!this.isOpen()) return;
+    if (this.mode === 'lobbyReception') {
+      let farewell: string | undefined;
+      if (!suppressFarewell) {
+        const lines = this.getLobbyReceptionPack().farewells;
+        if (lines.length > 0) {
+          farewell = lines[this.lobbyReceptionFarewellIndex % lines.length];
+          this.lobbyReceptionFarewellIndex = (this.lobbyReceptionFarewellIndex + 1) % lines.length;
+        }
+      }
+      this.mode = 'standard';
+      this.player = null;
+      this.npc = null;
+      this.script = null;
+      this.lobbyReceptionActiveChoiceId = null;
+      this.lines = [];
+      this.rootEl.classList.add('hidden');
+      this.choicesEl.innerHTML = '';
+      this.syncGiftBtnVisibility();
+      this.callbacks.onLobbyReceptionClose?.(farewell);
+      return;
+    }
     if (this.mode === 'founderWang') {
       const farewell = suppressFarewell ? undefined : this.founderScript?.farewellCloud;
       this.mode = 'standard';

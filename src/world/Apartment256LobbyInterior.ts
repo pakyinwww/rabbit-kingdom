@@ -1,6 +1,50 @@
 import * as THREE from 'three';
 import { addIndoorShadowSpotLight, createFabricMaterial } from '../config/performance';
+import type { OutfitSpec } from '../data/items';
+import { DialogueCloud } from '../entities/DialogueCloud';
+import { RabbitDoll, type RabbitDollConfig, type RabbitExpression } from '../entities/RabbitDoll';
 import type { CircleCollider } from './CottageVillage';
+
+export type ReceptionistSeason = 'winter' | 'summer';
+
+/** 皓皓兔 Winter Costume: red cape with white plush collar puffs, red ties & white pom-poms, cream shirt, dark navy shorts. */
+export const HAOHAO_WINTER_OUTFIT: OutfitSpec = {
+  outfitStyle: 'winterCape',
+  shirtColor: '#e9e6dc',
+  shirtAccentColor: '#dcd7c9',
+  shirtPattern: 'wool',
+  bowColor: '#b91d2b',
+  shortsColor: '#1d2433',
+  capeColor: '#b91d2b',
+  buttonColor: '#b48a5b',
+};
+
+/** 皓皓兔 Summer Costume: sleeveless blue-grey & off-white striped tank with wooden neckline button, brown corduroy shorts. */
+export const HAOHAO_SUMMER_OUTFIT: OutfitSpec = {
+  outfitStyle: 'summerTank',
+  shirtColor: '#f1efe8',
+  shirtAccentColor: '#566472',
+  shirtPattern: 'stripes',
+  bowColor: '#b48a5b',
+  shortsColor: '#523b26',
+  buttonColor: '#b48a5b',
+};
+
+export function getDefaultReceptionistSeason(): ReceptionistSeason {
+  const month = new Date().getMonth() + 1; // 1..12
+  return month >= 11 || month <= 3 ? 'winter' : 'summer';
+}
+
+export const HAOHAO_DOLL_CONFIG: RabbitDollConfig = {
+  id: 'haohao',
+  name: '皓皓兔',
+  furColor: '#ece7da',
+  innerEarColor: '#ebc2c8',
+  noseColor: '#3f261c',
+  ...HAOHAO_WINTER_OUTFIT,
+  scale: 0.88,
+  seed: 2560,
+};
 
 export interface Apartment256LobbyInterior {
   root: THREE.Group;
@@ -16,6 +60,12 @@ export interface Apartment256LobbyInterior {
   roomHalfW: number;
   roomHalfD: number;
   colliders: CircleCollider[];
+  receptionistDoll: RabbitDoll;
+  receptionistCloud: DialogueCloud;
+  getReceptionistSeason: () => ReceptionistSeason;
+  setReceptionistSeason: (season: ReceptionistSeason) => void;
+  triggerReceptionistReact: (hop?: boolean, expression?: RabbitExpression) => void;
+  showReceptionistLine: (text: string, duration?: number) => void;
   triggerConciergeBell: () => void;
   update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
 }
@@ -599,6 +649,88 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   bellGroup.add(bellBase, bellDome, bellButton);
   deskGroup.add(bellGroup);
 
+  // Brass concierge nameplate for 皓皓兔 on the counter
+  const plateCanvas = document.createElement('canvas');
+  plateCanvas.width = 256;
+  plateCanvas.height = 96;
+  const pCtx = plateCanvas.getContext('2d')!;
+  const pGrad = pCtx.createLinearGradient(0, 0, 256, 96);
+  pGrad.addColorStop(0, '#2a2d34');
+  pGrad.addColorStop(1, '#1d2026');
+  pCtx.fillStyle = pGrad;
+  pCtx.fillRect(0, 0, 256, 96);
+  pCtx.strokeStyle = '#d8b464';
+  pCtx.lineWidth = 4;
+  pCtx.strokeRect(5, 5, 246, 86);
+  pCtx.fillStyle = '#f8e6b8';
+  pCtx.font = 'bold 34px "Noto Sans TC", "PingFang TC", sans-serif';
+  pCtx.textAlign = 'center';
+  pCtx.textBaseline = 'middle';
+  pCtx.fillText('皓皓兔', 128, 38);
+  pCtx.fillStyle = '#d8b464';
+  pCtx.font = '600 15px "Helvetica Neue", Arial, sans-serif';
+  pCtx.fillText('256 RECEPTION', 128, 70);
+  const plateTex = new THREE.CanvasTexture(plateCanvas);
+  plateTex.colorSpace = THREE.SRGBColorSpace;
+  const nameplateGroup = new THREE.Group();
+  nameplateGroup.position.set(0.18, 1.26, 0.25);
+  nameplateGroup.rotation.x = -0.22;
+  const plateBlock = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.035), brassMat);
+  const plateFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.44, 0.125),
+    new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.35, metalness: 0.2 })
+  );
+  plateFace.position.z = 0.019;
+  nameplateGroup.add(plateBlock, plateFace);
+  deskGroup.add(nameplateGroup);
+
+  // Cozy concierge step stool behind the desk so 皓皓兔's face & seasonal outfit are clearly visible
+  const stoolX = -2.15;
+  const stoolZ = -3.62;
+  const stoolHeight = 0.38;
+  const stoolGroup = new THREE.Group();
+  stoolGroup.position.set(stoolX, 0, stoolZ);
+  const stoolTopMat = new THREE.MeshStandardMaterial({ color: '#5c4330', roughness: 0.52 });
+  const stoolTop = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.06, 0.62), stoolTopMat);
+  stoolTop.position.y = stoolHeight - 0.03;
+  stoolTop.castShadow = true;
+  stoolTop.receiveShadow = true;
+  stoolGroup.add(stoolTop);
+  const stoolTrim = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.025, 0.64), brassMat);
+  stoolTrim.position.y = stoolHeight - 0.065;
+  stoolGroup.add(stoolTrim);
+  const stoolLegGeo = new THREE.CylinderGeometry(0.028, 0.024, stoolHeight - 0.06, 10);
+  for (const lx of [-0.34, 0.34]) {
+    for (const lz of [-0.24, 0.24]) {
+      const leg = new THREE.Mesh(stoolLegGeo, darkMetalMat);
+      leg.position.set(lx, (stoolHeight - 0.06) / 2, lz);
+      stoolGroup.add(leg);
+    }
+  }
+  root.add(stoolGroup);
+
+  // 皓皓兔 — Permanent part-time receptionist stationed behind the 256 Residence desk!
+  let receptionistSeason: ReceptionistSeason = getDefaultReceptionistSeason();
+  const initialOutfit =
+    receptionistSeason === 'winter' ? HAOHAO_WINTER_OUTFIT : HAOHAO_SUMMER_OUTFIT;
+  const receptionistDoll = new RabbitDoll({
+    ...HAOHAO_DOLL_CONFIG,
+    ...initialOutfit,
+  });
+  receptionistDoll.root.position.set(stoolX, stoolHeight, stoolZ);
+  receptionistDoll.root.rotation.set(0, 0, 0);
+  receptionistDoll.setSelected(false);
+  root.add(receptionistDoll.root);
+
+  const receptionistCloud = new DialogueCloud(
+    'haohao',
+    '#b91d2b',
+    HAOHAO_DOLL_CONFIG.scale ?? 0.88,
+    2560
+  );
+  receptionistCloud.setAutoChatter(false);
+  receptionistDoll.root.add(receptionistCloud.sprite);
+
   // Sleek concierge computer monitor + floral orchid pot on desk
   const monitorStand = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.12), darkMetalMat);
   monitorStand.position.set(-0.55, 1.28, -0.18);
@@ -1071,6 +1203,8 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
     { x: -3.65, z: -2.55, radius: 0.72 },
     { x: -2.4, z: -2.55, radius: 0.78 },
     { x: -1.15, z: -2.55, radius: 0.72 },
+    // 皓皓兔 concierge station behind the desk
+    { x: stoolX, z: stoolZ, radius: 0.48 },
     // Structural pillars & round columns
     { x: 0.65, z: -2.15, radius: 0.68 },
     { x: 4.15, z: -2.55, radius: 0.58 },
@@ -1101,6 +1235,9 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   const loungeNpcSeatYaw = secondSofaRotY;
 
   let bellRingTimer = 0;
+  let receptionistHopTimer = 0;
+  let receptionistExprTimer = 0;
+  let receptionistExpr: RabbitExpression = 'neutral';
 
   return {
     root,
@@ -1121,8 +1258,33 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
     roomHalfW: roomW / 2 - 0.72,
     roomHalfD: roomD / 2 - 0.72,
     colliders,
+    receptionistDoll,
+    receptionistCloud,
+    getReceptionistSeason() {
+      return receptionistSeason;
+    },
+    setReceptionistSeason(season: ReceptionistSeason) {
+      receptionistSeason = season;
+      receptionistDoll.setCustomOutfitSpec(
+        season === 'winter' ? HAOHAO_WINTER_OUTFIT : HAOHAO_SUMMER_OUTFIT
+      );
+      receptionistHopTimer = 0.55;
+      receptionistExpr = 'happy';
+      receptionistExprTimer = 3.2;
+    },
+    triggerReceptionistReact(hop = true, expression: RabbitExpression = 'happy') {
+      if (hop) receptionistHopTimer = 0.48;
+      receptionistExpr = expression;
+      receptionistExprTimer = 3.0;
+    },
+    showReceptionistLine(text: string, duration = 4.6) {
+      receptionistCloud.showTemporaryLine(text, duration);
+    },
     triggerConciergeBell() {
       bellRingTimer = 0.65;
+      receptionistHopTimer = 0.45;
+      receptionistExpr = 'happy';
+      receptionistExprTimer = 2.8;
     },
     update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
       // Camera-aware cutaway walls & ceiling so orbiting never obstructs the view
@@ -1157,6 +1319,35 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
         bellGroup.rotation.z = 0;
         bellButton.position.y = 0.092;
       }
+
+      // 皓皓兔 receptionist gentle idle animation & happy hop reaction
+      let hopY = 0;
+      let verticalVelocity = 0;
+      let isGrounded = true;
+      if (receptionistHopTimer > 0) {
+        receptionistHopTimer = Math.max(0, receptionistHopTimer - dt);
+        const phase = 1 - receptionistHopTimer / 0.55;
+        hopY = Math.max(0, Math.sin(phase * Math.PI) * 0.24);
+        verticalVelocity = Math.cos(phase * Math.PI) * 2.2;
+        isGrounded = hopY < 0.01;
+      }
+      if (receptionistExprTimer > 0) {
+        receptionistExprTimer = Math.max(0, receptionistExprTimer - dt);
+        if (receptionistExprTimer <= 0) receptionistExpr = 'neutral';
+      }
+      receptionistDoll.root.position.set(stoolX, stoolHeight + hopY, stoolZ);
+      receptionistDoll.root.rotation.y = Math.sin(elapsed * 0.55) * 0.12;
+      receptionistDoll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 0,
+        maxSpeed: 4.5,
+        verticalVelocity,
+        isGrounded,
+        justLanded: false,
+        expression: receptionistExpr,
+      });
+      receptionistCloud.update(dt, elapsed, false, 0, false, false);
     },
   };
 }

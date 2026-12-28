@@ -37,7 +37,9 @@ export type OutfitStyle =
   | 'flamencoWomen'
   | 'hiphop'
   | 'yoga'
-  | 'basketball';
+  | 'basketball'
+  | 'winterCape'
+  | 'summerTank';
 
 export type OutfitCultureRegion =
   | 'india'

@@ -1598,6 +1598,11 @@ export class RabbitDoll {
     }
   }
 
+  /** Directly applies a custom OutfitSpec (e.g. seasonal costume switch for HaoHao). */
+  public setCustomOutfitSpec(spec: OutfitSpec | null): void {
+    this.buildOutfitFromSpec(spec);
+  }
+
   /** Shows or hides a cute boutique shopping bag held in the right paw after buying clothes. */
   public setShoppingBagVisible(visible: boolean): void {
     if (!visible) {
@@ -1702,6 +1707,8 @@ export class RabbitDoll {
     const isHiphop = spec.outfitStyle === 'hiphop';
     const isYoga = spec.outfitStyle === 'yoga';
     const isBasketball = spec.outfitStyle === 'basketball';
+    const isWinterCape = spec.outfitStyle === 'winterCape';
+    const isSummerTank = spec.outfitStyle === 'summerTank';
     const isEthnicStyle =
       isHanfuMen ||
       isHanfuWomen ||
@@ -1734,7 +1741,9 @@ export class RabbitDoll {
       isSanta ||
       isSleevelessDress ||
       isBasketball ||
-      isYoga;
+      isYoga ||
+      isWinterCape ||
+      isSummerTank;
     const longSleeves =
       isHoodie ||
       isKnitHoodie ||
@@ -1778,7 +1787,9 @@ export class RabbitDoll {
       spec.shirtColor,
       spec.shirtAccentColor
     );
-    const shortsTex = createShortsTexture(spec.shortsColor);
+    const shortsTex = isSummerTank
+      ? createClothingTexture('corduroy', spec.shortsColor, '#2e1f12')
+      : createShortsTexture(spec.shortsColor);
 
     const shirtMaterial = isRibbon
       ? this.furMaterial
@@ -2164,7 +2175,130 @@ export class RabbitDoll {
     }
 
     // --- COLLAR / BODICE DETAILS ---
-    if (isCoat) {
+    if (isWinterCape) {
+      // Cozy red winter cape flaring open in front to reveal cream shirt & navy shorts
+      const capeMat = createFabricMaterial({
+        color: spec.capeColor ?? '#b91d2b',
+        bumpMap: fabricBump,
+        bumpScale: 0.012,
+        roughness: 0.84,
+        sheen: 0.45,
+        sheenColor: new THREE.Color('#ffccd2'),
+        side: THREE.DoubleSide,
+      });
+      const capeMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.245, 0.50, 0.56, 24, 1, true, Math.PI * 0.24, Math.PI * 1.52),
+        capeMat
+      );
+      capeMesh.position.set(0, 0.34, -0.02);
+      capeMesh.scale.set(1.06, 1, 0.94);
+      capeMesh.castShadow = true;
+      capeMesh.receiveShadow = true;
+      this.outfitBodySlot.add(capeMesh);
+
+      // Soft white plush collar puffs flanking the neck
+      const puffMat = createFabricMaterial({
+        color: '#f6f4ee',
+        bumpMap: plushBump,
+        bumpScale: 0.018,
+        roughness: 0.94,
+        sheen: 0.55,
+        sheenColor: new THREE.Color('#ffffff'),
+      });
+      for (const side of [-1, 1]) {
+        const mainPuff = new THREE.Mesh(new THREE.SphereGeometry(0.095, 14, 12), puffMat);
+        mainPuff.position.set(side * 0.165, 0.585, 0.145);
+        mainPuff.scale.set(1.08, 0.92, 0.95);
+        mainPuff.castShadow = true;
+        const backPuff = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), puffMat);
+        backPuff.position.set(side * 0.205, 0.58, 0.05);
+        this.outfitBodySlot.add(mainPuff, backPuff);
+      }
+
+      // Small wooden shirt button peeking under the red cape tie
+      const smallBtnMat = new THREE.MeshStandardMaterial({
+        color: spec.buttonColor ?? '#b48a5b',
+        roughness: 0.62,
+      });
+      const smallBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.016, 14), smallBtnMat);
+      smallBtn.position.set(0.055, 0.515, 0.228);
+      smallBtn.rotation.x = Math.PI / 2 - 0.15;
+      this.outfitBodySlot.add(smallBtn);
+
+      // Red braided neck tie knot & two hanging cords tipped with fluffy white pom-poms
+      const cordMat = new THREE.MeshStandardMaterial({
+        color: '#b51b29',
+        roughness: 0.78,
+      });
+      const tieKnot = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 10), cordMat);
+      tieKnot.position.set(0, 0.585, 0.225);
+      tieKnot.scale.set(1.25, 0.85, 0.85);
+      this.outfitBodySlot.add(tieKnot);
+
+      const leftCordCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.015, 0.575, 0.232),
+        new THREE.Vector3(-0.02, 0.44, 0.275),
+        new THREE.Vector3(0.025, 0.29, 0.305),
+        new THREE.Vector3(0.095, 0.185, 0.305),
+      ]);
+      const rightCordCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.015, 0.575, 0.232),
+        new THREE.Vector3(0.075, 0.47, 0.272),
+        new THREE.Vector3(0.145, 0.38, 0.275),
+      ]);
+      const leftCord = new THREE.Mesh(new THREE.TubeGeometry(leftCordCurve, 14, 0.015, 8, false), cordMat);
+      const rightCord = new THREE.Mesh(new THREE.TubeGeometry(rightCordCurve, 12, 0.015, 8, false), cordMat);
+      leftCord.castShadow = true;
+      rightCord.castShadow = true;
+      this.outfitBodySlot.add(leftCord, rightCord);
+
+      const leftPom = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), puffMat);
+      leftPom.position.set(0.108, 0.165, 0.305);
+      leftPom.castShadow = true;
+      const rightPom = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), puffMat);
+      rightPom.position.set(0.158, 0.365, 0.275);
+      rightPom.castShadow = true;
+      this.outfitBodySlot.add(leftPom, rightPom);
+    } else if (isSummerTank) {
+      // Sleeveless striped tank neckline trim & signature center wooden button
+      const neckTrimMat = new THREE.MeshStandardMaterial({
+        color: spec.shirtAccentColor ?? '#566472',
+        roughness: 0.78,
+      });
+      const neckTrim = new THREE.Mesh(new THREE.TorusGeometry(0.188, 0.016, 8, 22), neckTrimMat);
+      neckTrim.rotation.x = Math.PI / 2;
+      neckTrim.position.set(0, 0.605, 0.01);
+      neckTrim.scale.set(1.04, 0.9, 1);
+      this.outfitBodySlot.add(neckTrim);
+
+      const woodBtnMat = new THREE.MeshStandardMaterial({
+        color: spec.buttonColor ?? '#b48a5b',
+        roughness: 0.58,
+        metalness: 0.04,
+      });
+      const woodHoleMat = new THREE.MeshStandardMaterial({ color: '#5c3f21', roughness: 0.9 });
+      const woodBtn = new THREE.Group();
+      woodBtn.position.set(0, 0.565, 0.228);
+      woodBtn.rotation.x = Math.PI / 2 - 0.22;
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 18), woodBtnMat);
+      disc.castShadow = true;
+      woodBtn.add(disc);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.008, 8, 18), woodBtnMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.009;
+      woodBtn.add(rim);
+      for (const [hx, hz] of [
+        [-0.011, -0.011],
+        [0.011, -0.011],
+        [-0.011, 0.011],
+        [0.011, 0.011],
+      ]) {
+        const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.024, 6), woodHoleMat);
+        hole.position.set(hx, 0.002, hz);
+        woodBtn.add(hole);
+      }
+      this.outfitBodySlot.add(woodBtn);
+    } else if (isCoat) {
       if (underShirtMaterial) {
         const turtleneck = new THREE.Mesh(
           new THREE.CylinderGeometry(0.165, 0.195, 0.14, 18),
