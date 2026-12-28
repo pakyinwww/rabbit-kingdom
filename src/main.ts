@@ -4523,6 +4523,7 @@ function init(): void {
   let nearClothingStall = false;
   let nearNightMarketDart = false;
   let nearNightMarketBoba = false;
+  let nearSnowPiano = false;
 
   function triggerNightMarketAction(): void {
     const active = rabbits[activeIndex];
@@ -4579,6 +4580,16 @@ function init(): void {
             ? '背包滿咗，即場飲啖黑糖珍珠奶茶先～ 🧋💛'
             : 'Backpack’s full—sipping this fresh boba right here~ 🧋💛',
         4.0
+      );
+    } else if (nearSnowPiano) {
+      active.doll.root.rotation.y = village.snowPianoYaw;
+      village.triggerSnowPianoPlay();
+      sfxSystem.playUiChime();
+      active.dialogueCloud.showTemporaryLine(
+        isZh
+          ? '喺雪地入面彈三角鋼琴，配住飄雪好浪漫呀～ 🎹❄️✨'
+          : 'Playing the grand piano in the falling snow feels like a movie~ 🎹❄️✨',
+        4.2
       );
     }
   }
@@ -13115,7 +13126,7 @@ function init(): void {
         toggleMulledWine();
       } else if (nearClothingStall) {
         openClothingShop();
-      } else if (nearNightMarketDart || nearNightMarketBoba) {
+      } else if (nearNightMarketDart || nearNightMarketBoba || nearSnowPiano) {
         triggerNightMarketAction();
       } else if (playerSpinnerSeatIndex >= 0 || nearSpinner) {
         toggleSpinner();
@@ -16168,9 +16179,14 @@ function init(): void {
       !nearBbq &&
       !nearMulledWineStall &&
       !nearClothingStall;
+    const distToSnowPiano = Math.hypot(
+      activePos.x - village.snowPianoSpot.x,
+      activePos.z - village.snowPianoSpot.z
+    );
     nearNightMarketDart = canUseNightMarket && distToDartStall < 2.85 && distToDartStall <= distToBobaStall;
     nearNightMarketBoba = canUseNightMarket && !nearNightMarketDart && distToBobaStall < 2.85;
-    const showNightMarketPrompt = nearNightMarketDart || nearNightMarketBoba;
+    nearSnowPiano = canUseNightMarket && !nearNightMarketDart && !nearNightMarketBoba && distToSnowPiano < 2.9;
+    const showNightMarketPrompt = nearNightMarketDart || nearNightMarketBoba || nearSnowPiano;
     nightMarketPromptEl.classList.toggle('hidden', !showNightMarketPrompt);
     if (showNightMarketPrompt) {
       const isZh = getLocale() === 'zh-TW';
@@ -16178,9 +16194,13 @@ function init(): void {
         ? isZh
           ? '按 E 掟飛鏢射氣球 🎯🎈'
           : 'Press E to Throw Dart 🎯🎈'
-        : isZh
-          ? '按 E 買台式珍珠奶茶 🧋'
-          : 'Press E to Buy Boba Milk Tea 🧋';
+        : nearNightMarketBoba
+          ? isZh
+            ? '按 E 買台式珍珠奶茶 🧋'
+            : 'Press E to Buy Boba Milk Tea 🧋'
+          : isZh
+            ? '按 E 彈雪地三角鋼琴 🎹❄️'
+            : 'Press E to Play Snow Piano 🎹❄️';
     }
 
     // Village pond proximity & fishing / duck-feeding prompt

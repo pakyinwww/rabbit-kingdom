@@ -526,6 +526,9 @@ export interface VillageWorld {
   christmasStall: ChristmasStallController;
   plazaBench: PlazaBenchData;
   auroraIglooBeds: readonly AuroraIglooBedData[];
+  snowPianoSpot: THREE.Vector3;
+  snowPianoYaw: number;
+  triggerSnowPianoPlay: () => void;
   nightMarket: TaiwanNightMarketController;
   bbqSpot: THREE.Vector3;
   bbqSeats: THREE.Vector3[];
@@ -1489,6 +1492,9 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     christmasStall,
     plazaBench,
     auroraIglooBeds: auroraIgloos.beds,
+    snowPianoSpot: auroraIgloos.snowPianoSpot,
+    snowPianoYaw: auroraIgloos.snowPianoYaw,
+    triggerSnowPianoPlay: auroraIgloos.triggerPianoPlay,
     nightMarket,
     bbqSpot: bbqResult.center,
     bbqSeats: bbqResult.seats,
@@ -2467,13 +2473,13 @@ function buildTerrainMesh(parent: THREE.Object3D): void {
       temp.lerp(riverColor, THREE.MathUtils.smoothstep(waterBank, 0.05, 0.9));
     }
 
-    // Lapland snow blanket around the Finnish Aurora Glass Igloos (fades organically into meadow)
-    const sdx = (x - AURORA_IGLOOS_CENTER.x) / 25.5;
-    const sdz = (z - AURORA_IGLOOS_CENTER.z) / 27.5;
+    // Expanded Lapland snowfield covering the Finnish Aurora Glass Igloos and the open meadow behind them
+    const sdx = (x - 93.5) / 34.0;
+    const sdz = (z - 38.0) / 32.0;
     const snowWave = Math.sin(x * 0.14) * Math.cos(z * 0.13) * 0.11;
     const snowDist = Math.hypot(sdx, sdz) + snowWave;
     if (snowDist < 1.25 && y > -0.18) {
-      const snowBlend = 1 - THREE.MathUtils.smoothstep(snowDist, 0.68, 1.22);
+      const snowBlend = 1 - THREE.MathUtils.smoothstep(snowDist, 0.72, 1.22);
       const dryMask = THREE.MathUtils.smoothstep(y, -0.18, 0.05);
       const snowTone = temp.clone().copy(snowShadow).lerp(snowBright, 0.55 + patch * 0.45);
       temp.lerp(snowTone, snowBlend * dryMask);

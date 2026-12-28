@@ -581,6 +581,9 @@ export function getRawTerrainHeight(x: number, z: number): number {
   const auroraDz = Math.max(0, Math.abs(z - AURORA_IGLOOS_CENTER.z) - (AURORA_IGLOOS_CENTER.halfDepth + 1.5));
   const auroraDist = Math.hypot(auroraDx, auroraDz);
   const auroraFlat = 1 - THREE.MathUtils.smoothstep(auroraDist, 0.5, 6.0);
+  // Gently level the expanded snowfield clearing behind the Glass Igloos for the outdoor snow piano
+  const pianoDist = Math.hypot(x - 98.5, z - 36.8);
+  const pianoFlat = 1 - THREE.MathUtils.smoothstep(pianoDist, 5.5, 13.5);
 
   // Smoothly level the river corridor & big lake shoreline so water sits flush with meadow banks
   const riverSigned = getRiverSignedDistance(x, z);
@@ -608,6 +611,7 @@ export function getRawTerrainHeight(x: number, z: number): number {
     balloonFlat,
     arenaFlat,
     auroraFlat,
+    pianoFlat,
     waterFlat,
     scenicEastPathFlat,
     gbParkFlat

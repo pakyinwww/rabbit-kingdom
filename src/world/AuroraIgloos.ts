@@ -25,6 +25,9 @@ export interface AuroraIglooBedData {
 export interface AuroraIgloosController {
   center: THREE.Vector3;
   beds: readonly AuroraIglooBedData[];
+  snowPianoSpot: THREE.Vector3;
+  snowPianoYaw: number;
+  triggerPianoPlay: () => void;
   setLod: (visible: boolean) => void;
   update: (dt: number, elapsed: number) => void;
 }
@@ -301,13 +304,183 @@ export function buildAuroraIgloos(
     colliders
   );
 
-  // 5. Snow-dusted Lapland spruce trees framing the south/east/west perimeter (keeping North lake/aurora view open!)
+  // 5. Snow-dusted Lapland spruce trees framing the perimeter (leaving open corridor east to the Snow Piano!)
   buildLaplandSpruces(staticGroup, darkTimberMat, snowMat, colliders);
 
-  // 6. Gentle Lapland snowfall drifting down over the Aurora Glass Igloos snow zone!
-  const snowCount = IS_MOBILE ? 280 : 650;
-  const snowSpanX = 48;
-  const snowSpanZ = 52;
+  // 5b. Romantic Snow-Dusted Grand Piano in the center of the expanded snowfield behind the Glass Igloos!
+  const pianoX = 98.5;
+  const pianoZ = 36.8;
+  const pianoY = getRawTerrainHeight(pianoX, pianoZ);
+  const pianoGroup = new THREE.Group();
+  pianoGroup.position.set(pianoX, pianoY, pianoZ);
+  // Keyboard faces West (-X) toward the Glass Igloos & village
+  pianoGroup.rotation.y = -Math.PI / 2;
+  staticGroup.add(pianoGroup);
+
+  const ebonyMat = new THREE.MeshStandardMaterial({
+    color: '#17191f',
+    roughness: 0.16,
+    metalness: 0.28,
+  });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: '#e0b85c',
+    roughness: 0.25,
+    metalness: 0.78,
+  });
+  const ivoryMat = new THREE.MeshStandardMaterial({ color: '#fbfaf5', roughness: 0.28 });
+  const soundboardMat = new THREE.MeshStandardMaterial({ color: '#c89448', roughness: 0.45 });
+
+  // Soft circular snow clearing pad under the grand piano
+  const pianoSnowPad = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 0.06, 24), snowMat);
+  pianoSnowPad.position.y = 0.02;
+  pianoSnowPad.receiveShadow = true;
+  pianoGroup.add(pianoSnowPad);
+
+  // Grand piano curved body (front rectangular keybed housing + rear curved tail)
+  const pianoFrontBody = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.34, 1.05), ebonyMat);
+  pianoFrontBody.position.set(0, 0.94, 0.12);
+  pianoFrontBody.castShadow = !IS_MOBILE;
+  pianoFrontBody.receiveShadow = true;
+  pianoGroup.add(pianoFrontBody);
+
+  const pianoTail = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.34, 22), ebonyMat);
+  pianoTail.scale.set(0.95, 1, 1.25);
+  pianoTail.position.set(-0.08, 0.94, -0.78);
+  pianoTail.castShadow = !IS_MOBILE;
+  pianoTail.receiveShadow = true;
+  pianoGroup.add(pianoTail);
+
+  // Golden inner harp / soundboard visible under the propped-open lid
+  const soundboard = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.04, 20), soundboardMat);
+  soundboard.scale.set(0.92, 1, 1.2);
+  soundboard.position.set(-0.08, 1.11, -0.72);
+  pianoGroup.add(soundboard);
+
+  // Propped-open grand piano lid + brass prop stick + delicate snow dusting on top edge
+  const lidGroup = new THREE.Group();
+  lidGroup.position.set(-0.82, 1.12, -0.35);
+  lidGroup.rotation.z = -0.46;
+  const lidFront = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.045, 1.05), ebonyMat);
+  lidFront.position.set(0.82, 0.02, 0.47);
+  lidFront.castShadow = !IS_MOBILE;
+  const lidTail = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.045, 22), ebonyMat);
+  lidTail.scale.set(0.95, 1, 1.25);
+  lidTail.position.set(0.74, 0.02, -0.43);
+  lidTail.castShadow = !IS_MOBILE;
+  const lidSnow = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.66, 0.03, 18), snowMat);
+  lidSnow.scale.set(0.9, 1, 1.1);
+  lidSnow.position.set(0.74, 0.055, -0.35);
+  lidGroup.add(lidFront, lidTail, lidSnow);
+  pianoGroup.add(lidGroup);
+
+  const propStick = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.78, 8), brassMat);
+  propStick.position.set(0.54, 1.46, -0.35);
+  propStick.rotation.z = 0.24;
+  pianoGroup.add(propStick);
+
+  // Keyboard shelf + white keys + black sharps/flats
+  const keybed = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.11, 0.42), ebonyMat);
+  keybed.position.set(0, 0.82, 0.78);
+  pianoGroup.add(keybed);
+
+  const whiteKeys = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.045, 0.26), ivoryMat);
+  whiteKeys.position.set(0, 0.895, 0.82);
+  pianoGroup.add(whiteKeys);
+
+  for (let k = -10; k <= 10; k++) {
+    if (Math.abs(k) % 7 === 3 || Math.abs(k) % 7 === 0) continue;
+    const blackKey = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.04, 0.15), ebonyMat);
+    blackKey.position.set(k * 0.068, 0.93, 0.76);
+    pianoGroup.add(blackKey);
+  }
+
+  // Sheet music desk + crisp sheet music pages
+  const musicStand = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.34, 0.03), ebonyMat);
+  musicStand.position.set(0, 1.24, 0.56);
+  musicStand.rotation.x = -0.24;
+  const sheetPage = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.26, 0.015), ivoryMat);
+  sheetPage.position.set(0, 1.25, 0.585);
+  sheetPage.rotation.x = -0.24;
+  pianoGroup.add(musicStand, sheetPage);
+
+  // Three sculpted grand piano legs + brass casters + pedal lyre with 3 brass pedals
+  const legPositions: Array<[number, number]> = [
+    [-0.68, 0.52],
+    [0.68, 0.52],
+    [-0.08, -1.32],
+  ];
+  for (const [lx, lz] of legPositions) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.045, 0.78, 10), ebonyMat);
+    leg.position.set(lx, 0.41, lz);
+    leg.castShadow = !IS_MOBILE;
+    const caster = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), brassMat);
+    caster.position.set(lx, 0.045, lz);
+    pianoGroup.add(leg, caster);
+  }
+  const pedalPost = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.68, 0.06), ebonyMat);
+  pedalPost.position.set(0, 0.44, 0.12);
+  pianoGroup.add(pedalPost);
+  for (const px of [-0.08, 0, 0.08]) {
+    const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.025, 0.14), brassMat);
+    pedal.position.set(px, 0.12, 0.2);
+    pianoGroup.add(pedal);
+  }
+
+  // Matching tufted piano bench in front of the keyboard
+  const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.11, 0.46), ebonyMat);
+  benchSeat.position.set(0, 0.54, 1.48);
+  benchSeat.castShadow = !IS_MOBILE;
+  pianoGroup.add(benchSeat);
+  for (const bx of [-0.42, 0.42]) {
+    for (const bz of [1.3, 1.66]) {
+      const bLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.5, 8), ebonyMat);
+      bLeg.position.set(bx, 0.25, bz);
+      pianoGroup.add(bLeg);
+    }
+  }
+
+  // Two warm Nordic snow lanterns flanking the grand piano
+  for (const lx of [-1.85, 1.85]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.35, 8), darkTimberMat);
+    post.position.set(lx, 0.675, 0.35);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), warmGlowMat);
+    bulb.position.set(lx, 1.42, 0.35);
+    const halo = new THREE.Sprite(warmHaloMat);
+    halo.position.set(lx, 1.42, 0.35);
+    halo.scale.set(1.9, 1.9, 1);
+    pianoGroup.add(post, bulb, halo);
+  }
+
+  colliders.push({ x: pianoX, z: pianoZ, radius: 1.55, height: 1.6 });
+
+  // Floating musical notes spawned when playing the Snow Piano!
+  const pianoNotes: Array<{ mesh: THREE.Mesh; velY: number; phase: number; life: number }> = [];
+  const noteMat = new THREE.MeshBasicMaterial({ color: '#ffe599' });
+  const noteGeo = new THREE.SphereGeometry(0.08, 8, 8);
+  const spawnPianoNotes = (): void => {
+    for (let i = 0; i < 6; i++) {
+      const m = new THREE.Mesh(noteGeo, noteMat);
+      m.position.set(
+        pianoX + (Math.random() - 0.5) * 1.1,
+        pianoY + 1.35 + Math.random() * 0.35,
+        pianoZ + (Math.random() - 0.5) * 1.1
+      );
+      group.add(m);
+      pianoNotes.push({
+        mesh: m,
+        velY: 0.9 + Math.random() * 0.6,
+        phase: Math.random() * Math.PI * 2,
+        life: 1.8 + Math.random() * 0.6,
+      });
+    }
+  };
+
+  // 6. Gentle Lapland snowfall drifting down over the expanded Glass Igloos & Snow Piano meadow!
+  const snowCount = IS_MOBILE ? 340 : 820;
+  const snowCenterX = 92.5;
+  const snowCenterZ = 37.5;
+  const snowSpanX = 64;
+  const snowSpanZ = 58;
   const snowMaxY = 18.5;
   const snowPositions = new Float32Array(snowCount * 3);
   const snowFallSpeeds = new Float32Array(snowCount);
@@ -317,8 +490,8 @@ export function buildAuroraIgloos(
   const snowBaseZ = new Float32Array(snowCount);
 
   for (let i = 0; i < snowCount; i++) {
-    const sx = AURORA_IGLOOS_CENTER.x + (Math.random() - 0.5) * snowSpanX;
-    const sz = AURORA_IGLOOS_CENTER.z + (Math.random() - 0.5) * snowSpanZ;
+    const sx = snowCenterX + (Math.random() - 0.5) * snowSpanX;
+    const sz = snowCenterZ + (Math.random() - 0.5) * snowSpanZ;
     const sy = 0.2 + Math.random() * snowMaxY;
     snowBaseX[i] = sx;
     snowBaseZ[i] = sz;
@@ -349,10 +522,16 @@ export function buildAuroraIgloos(
   freezeStaticMatrices(staticGroup);
 
   const center = new THREE.Vector3(AURORA_IGLOOS_CENTER.x, 0, AURORA_IGLOOS_CENTER.z);
+  const snowPianoSpot = new THREE.Vector3(pianoX - 2.15, pianoY, pianoZ);
 
   return {
     center,
     beds,
+    snowPianoSpot,
+    snowPianoYaw: Math.PI / 2,
+    triggerPianoPlay() {
+      spawnPianoNotes();
+    },
     setLod(visible: boolean): void {
       group.visible = visible;
     },
@@ -364,6 +543,18 @@ export function buildAuroraIgloos(
         f.mesh.scale.y = f.baseScaleY * flicker;
         f.mesh.position.y = f.baseY + (flicker - 1) * 0.08;
         f.mesh.rotation.y = elapsed * 1.2 + f.phase;
+      }
+
+      for (let i = pianoNotes.length - 1; i >= 0; i--) {
+        const n = pianoNotes[i];
+        n.life -= dt;
+        n.mesh.position.y += n.velY * dt;
+        n.mesh.position.x += Math.sin(elapsed * 4.2 + n.phase) * 0.35 * dt;
+        n.mesh.scale.setScalar(Math.max(0.01, n.life * 0.55));
+        if (n.life <= 0) {
+          group.remove(n.mesh);
+          pianoNotes.splice(i, 1);
+        }
       }
 
       // Animate falling snowflakes around the Glass Igloos (keep snowflakes outside the glass domes!)
@@ -1091,12 +1282,13 @@ function buildLaplandSpruces(
 ): void {
   const pineLeafMat = new THREE.MeshStandardMaterial({ color: '#2e5d4b', roughness: 0.88 });
 
-  // Placed gracefully behind (east) & flanking the far north/south edges so the West entrance view stays wide open!
+  // Placed gracefully flanking the north/south/far-east snow perimeter (open corridor at z~36.8 to the Snow Piano!)
   const spots: Array<[number, number, number]> = [
     [88.6, 25.8, 1.05],
-    [90.2, 30.6, 1.2],
-    [90.6, 36.8, 1.25],
-    [90.0, 43.2, 1.15],
+    [91.8, 28.8, 1.2],
+    [106.5, 31.2, 1.25],
+    [106.5, 42.4, 1.18],
+    [91.5, 45.2, 1.15],
     [88.2, 48.2, 1.12],
     [83.0, 49.4, 1.08],
     [77.8, 48.6, 0.98],
