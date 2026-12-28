@@ -2417,6 +2417,9 @@ function init(): void {
   let isSittingFloor9 = false;
   let lobbyNpcSleeping = false;
   let lobbyNpcSleepLineTimer = 0;
+  let lobbyBluebellDisturbedTimer = 0;
+  let lobbyBluebellDisturbCount = 0;
+  let nearLobbySleepBluebell = false;
   let elevator256Open = false;
 
   const elevator256ModalEl = document.getElementById('elevator-256-modal') as HTMLElement | null;
@@ -2491,6 +2494,8 @@ function init(): void {
     lobbyNpcSitting = false;
     lobbyNpcSleeping = false;
     lobbyNpcSleepLineTimer = 1.8;
+    lobbyBluebellDisturbedTimer = 0;
+    nearLobbySleepBluebell = false;
     lobbyReceptionIdleTimer = 1.8;
     lobby256Interior.onEnterLobby();
 
@@ -2514,9 +2519,10 @@ function init(): void {
       lounger.doll.root.visible = true;
       lounger.doll.setSelected(false);
       if (lounger.doll.config.id === 'bluebell') {
-        // 訓覺兔 lies down sleeping on the 256 lobby cream sofa!
+        // 訓覺兔 lies down sleeping under his cozy blanket on the 256 lobby cream sofa!
         lobbyNpcSleeping = true;
         lobbyNpcSitting = false;
+        lounger.doll.setSleepBlanketStyle(null);
         const sleepPos = lobby256Interior.loungeNpcSleepSurface;
         lounger.doll.root.position.set(sleepPos.x, sleepPos.y, sleepPos.z);
         lounger.doll.root.rotation.set(
@@ -2554,6 +2560,8 @@ function init(): void {
     lobbyNpcIndex = -1;
     lobbyNpcSitting = false;
     lobbyNpcSleeping = false;
+    lobbyBluebellDisturbedTimer = 0;
+    nearLobbySleepBluebell = false;
 
     lobby256InteriorLazy.setVisibleIfBuilt(false);
     floor11InteriorLazy.setVisibleIfBuilt(false);
@@ -2599,6 +2607,54 @@ function init(): void {
     nearFloor10Dine = false;
     nearFloor9Dine = false;
     nearIndoorExit = false;
+    updateCottageHudText();
+  }
+
+  function disturbSleepingBluebellInLobby(): void {
+    if (
+      !isIndoors ||
+      currentIndoorKind !== 'lobby256' ||
+      !lobbyNpcSleeping ||
+      lobbyNpcIndex < 0 ||
+      lobbyBluebellDisturbedTimer > 0
+    ) {
+      return;
+    }
+    const bluebell = rabbits[lobbyNpcIndex];
+    const player = rabbits[activeIndex];
+    if (!bluebell || !player) return;
+
+    sfxSystem.playShove();
+    lobbyBluebellDisturbedTimer = 4.6;
+    lobbyNpcSleepLineTimer = 7.2;
+
+    // 訓覺兔 bolts upright on the sofa as his blanket gets yanked off!
+    const seatPos = lobby256Interior.loungeNpcSeatSurface;
+    bluebell.doll.root.position.set(
+      seatPos.x,
+      seatPos.y - bluebell.doll.getSeatedRootOffset(),
+      seatPos.z
+    );
+    bluebell.doll.root.rotation.set(0, lobby256Interior.loungeNpcSeatYaw, 0);
+
+    const tr = t().cottage;
+    const playerLine =
+      tr.disturbBluebellPlayerLines[
+        lobbyBluebellDisturbCount % tr.disturbBluebellPlayerLines.length
+      ];
+    const npcLine =
+      tr.disturbBluebellNpcLines[lobbyBluebellDisturbCount % tr.disturbBluebellNpcLines.length];
+    lobbyBluebellDisturbCount++;
+
+    lobbyBellTimer = 4.0;
+    player.dialogueCloud.showTemporaryLine(playerLine, 3.8);
+    bluebell.dialogueCloud.showTemporaryLine(npcLine, 4.4);
+
+    if (!lobby256Interior.isLeungVisitingReception()) {
+      lobby256Interior.showReceptionistLine(tr.disturbBluebellHaohaoLine, 4.2);
+      lobby256Interior.triggerReceptionistReact(true, 'happy');
+      lobbyReceptionIdleTimer = 8.0;
+    }
     updateCottageHudText();
   }
 
@@ -3978,6 +4034,8 @@ function init(): void {
           standFromLobbySofa();
         } else if (nearLobbyElevator) {
           openElevator256Modal();
+        } else if (nearLobbySleepBluebell) {
+          disturbSleepingBluebellInLobby();
         } else if (nearLobbyReception) {
           ringLobbyConciergeBell();
         } else if (nearLobbySofa) {
@@ -4148,6 +4206,9 @@ function init(): void {
           cottageStatusEl.textContent = tr.cottage.lobbySofaStatus;
         } else if (nearLobbyElevator) {
           cottageActionBtn.textContent = tr.cottage.useElevator256Prompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearLobbySleepBluebell) {
+          cottageActionBtn.textContent = tr.cottage.disturbBluebellLobbyPrompt;
           cottageStatusEl.textContent = '';
         } else if (nearLobbyReception) {
           cottageActionBtn.textContent = tr.cottage.ringConciergePrompt;
@@ -13925,6 +13986,7 @@ function init(): void {
         chapelInterior.update(dt, elapsed, camera.position);
       } else if (currentIndoorKind === 'lobby256') {
         const prevNearElev = nearLobbyElevator;
+        const prevNearBluebell = nearLobbySleepBluebell;
         const prevNearRec = nearLobbyReception;
         const prevNearSofa = nearLobbySofa;
         const prevNearExit = nearIndoorExit;
@@ -13932,23 +13994,33 @@ function init(): void {
         nearAngelStatue = false;
         nearLobbyElevator =
           !isSittingInLobbySofa && p.distanceTo(lobby256Interior.elevatorSpot) < 1.95;
+        nearLobbySleepBluebell =
+          !isSittingInLobbySofa &&
+          !nearLobbyElevator &&
+          lobbyNpcSleeping &&
+          lobbyBluebellDisturbedTimer <= 0 &&
+          p.distanceTo(lobby256Interior.loungeNpcSleepSpot) < 2.25;
         nearLobbyReception =
           !isSittingInLobbySofa &&
           !nearLobbyElevator &&
+          !nearLobbySleepBluebell &&
           p.distanceTo(lobby256Interior.receptionSpot) < 2.25;
         nearLobbySofa =
           !isSittingInLobbySofa &&
           !nearLobbyElevator &&
+          !nearLobbySleepBluebell &&
           !nearLobbyReception &&
           p.distanceTo(lobby256Interior.loungeSofaSpot) < 1.95;
         nearIndoorExit =
           !isSittingInLobbySofa &&
           !nearLobbyElevator &&
+          !nearLobbySleepBluebell &&
           !nearLobbyReception &&
           !nearLobbySofa &&
           lobby256Interior.isOnExitMat(p);
         if (
           prevNearElev !== nearLobbyElevator ||
+          prevNearBluebell !== nearLobbySleepBluebell ||
           prevNearRec !== nearLobbyReception ||
           prevNearSofa !== nearLobbySofa ||
           prevNearExit !== nearIndoorExit
@@ -13962,6 +14034,7 @@ function init(): void {
             !(
               isSittingInLobbySofa ||
               nearLobbyElevator ||
+              nearLobbySleepBluebell ||
               nearLobbyReception ||
               nearLobbySofa ||
               nearIndoorExit
@@ -13993,6 +14066,22 @@ function init(): void {
         seatedChatter.update(dt, lobbyGroups, activeActor, isIndoorTalking);
         if (lobbyNpcIndex >= 0 && (lobbyNpcSitting || lobbyNpcSleeping)) {
           const lounger = rabbits[lobbyNpcIndex];
+          let isDisturbedNow = false;
+          if (lobbyNpcSleeping && lobbyBluebellDisturbedTimer > 0) {
+            lobbyBluebellDisturbedTimer = Math.max(0, lobbyBluebellDisturbedTimer - dt);
+            isDisturbedNow = lobbyBluebellDisturbedTimer > 0;
+            if (!isDisturbedNow) {
+              // 訓覺兔 grumbles and flops right back down under his blanket!
+              const sleepPos = lobby256Interior.loungeNpcSleepSurface;
+              lounger.doll.root.position.set(sleepPos.x, sleepPos.y, sleepPos.z);
+              lounger.doll.root.rotation.set(
+                -Math.PI / 2,
+                lobby256Interior.loungeNpcSleepYaw + Math.PI / 2,
+                0
+              );
+              updateCottageHudText();
+            }
+          }
           lounger.doll.updateAnimation({
             dt,
             elapsed,
@@ -14001,10 +14090,11 @@ function init(): void {
             verticalVelocity: 0,
             isGrounded: true,
             justLanded: false,
-            sitting: lobbyNpcSitting,
-            sleeping: lobbyNpcSleeping,
+            sitting: lobbyNpcSitting || isDisturbedNow,
+            sleeping: lobbyNpcSleeping && !isDisturbedNow,
+            expression: isDisturbedNow ? 'angry' : undefined,
           });
-          if (lobbyNpcSleeping) {
+          if (lobbyNpcSleeping && !isDisturbedNow) {
             lobbyNpcSleepLineTimer -= dt;
             if (lobbyNpcSleepLineTimer <= 0) {
               const sleepMsg =

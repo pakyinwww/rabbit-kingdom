@@ -62,6 +62,7 @@ export interface Apartment256LobbyInterior {
   loungeNpcSeatYaw: number;
   loungeNpcSleepSurface: THREE.Vector3;
   loungeNpcSleepYaw: number;
+  loungeNpcSleepSpot: THREE.Vector3;
   roomHalfW: number;
   roomHalfD: number;
   colliders: CircleCollider[];
@@ -1295,6 +1296,12 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
     secondSofaZ + Math.cos(secondSofaRotY) * 0.06
   );
   const loungeNpcSleepYaw = secondSofaRotY;
+  // Player interaction spot right in front of the second cream sofa (to yank 訓覺兔's blanket!)
+  const loungeNpcSleepSpot = new THREE.Vector3(
+    secondSofaX + Math.sin(secondSofaRotY) * 1.15,
+    0,
+    secondSofaZ + Math.cos(secondSofaRotY) * 1.15
+  );
 
   let bellRingTimer = 0;
   let receptionistHopTimer = 0;
@@ -1323,6 +1330,7 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
     loungeNpcSeatYaw,
     loungeNpcSleepSurface,
     loungeNpcSleepYaw,
+    loungeNpcSleepSpot,
     roomHalfW: roomW / 2 - 0.72,
     roomHalfD: roomD / 2 - 0.72,
     colliders,

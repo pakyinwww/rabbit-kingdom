@@ -556,6 +556,10 @@ export interface Translations {
     standLobbySofaPrompt: string;
     lobbySofaStatus: string;
     lobbyConciergeLines: string[];
+    disturbBluebellLobbyPrompt: string;
+    disturbBluebellPlayerLines: string[];
+    disturbBluebellNpcLines: string[];
+    disturbBluebellHaohaoLine: string;
     useElevator256Prompt: string;
     elevator256Title: string;
     elevator256Subtitle: string;
@@ -3101,6 +3105,19 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '叮噹！今日 256 Residence 有冇快遞包裹呀？📦😄',
         '坐喺大堂梳化飲杯茶、望住幅抽象畫，真係好寫意！🛋️🎨',
       ],
+      disturbBluebellLobbyPrompt: '按 E 掀開訓覺兔張被騷擾佢 😈🛏️',
+      disturbBluebellPlayerLines: [
+        '嘿嘿！起身啦訓覺兔，唔准喺 256 大堂偷懶瞓覺！😈✨',
+        '一、二、三——掀被大作戰！！哈哈哈哈！😆🛏️',
+        '喂～訓覺兔！太陽曬到屁股啦，仲喺大堂梳化瞓！😜☀️',
+      ],
+      disturbBluebellNpcLines: [
+        '嘩！！邊個掀我張被呀？！256 大堂冷氣好凍㗎！！🥶💢',
+        '唔好搞我呀！！俾我喺梳化瞓多五分鐘先啦～ 😫🛏️',
+        '好過份呀！！張被掀開咗好凍呀…我要蓋返好再瞓！😤💤',
+        '喂！！連 256 大堂梳化都唔俾我安安樂樂瞓覺嘅？！😡🐰',
+      ],
+      disturbBluebellHaohaoLine: '哈哈唔好成日掀訓覺兔張被啦～大堂冷氣真係幾凍㗎！😂❄️',
       useElevator256Prompt: '按 E 進入 256 Residence 電梯 🛗',
       elevator256Title: '🛗 256 Residence 電梯',
       elevator256Subtitle: '請選擇要前往嘅樓層：',
@@ -6290,6 +6307,19 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Ding! Any bunny parcels waiting at the 256 Residence front desk today? 📦😄',
         'Nothing beats relaxing on the velvet lounge sofa by the orchids! 🛋️🌸',
       ],
+      disturbBluebellLobbyPrompt: 'Press E to Yank Sleepy’s Blanket! 😈🛏️',
+      disturbBluebellPlayerLines: [
+        'Hehe! Wake up Sleepy, no napping in the 256 Lobby! 😈✨',
+        'One, two, three—blanket yoink!! Hahaha! 😆🛏️',
+        'Hey Sleepy! Time to get off the 256 luxury sofa! 😜☀️',
+      ],
+      disturbBluebellNpcLines: [
+        'WHOA!! Who yanked my blanket?! The 256 lobby AC is freezing!! 🥶💢',
+        'Hey stop bothering me!! Give me five more minutes on this sofa~ 😫🛏️',
+        'So mean!! It’s chilly without my blanket… I’m pulling it right back up! 😤💤',
+        'Can’t a bunny nap in peace on the 256 Residence sofa?! 😡🐰',
+      ],
+      disturbBluebellHaohaoLine: 'Haha don’t tease Sleepy too much—the lobby AC really is chilly! 😂❄️',
       useElevator256Prompt: 'Press E to Enter 256 Residence Elevator 🛗',
       elevator256Title: '🛗 256 Residence Elevator',
       elevator256Subtitle: 'Select a floor to visit:',
