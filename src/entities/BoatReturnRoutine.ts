@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pickLine } from '../utils/random';
 import { t } from '../i18n/translations';
 import {
   LAKE_DOCK,
@@ -39,10 +40,6 @@ const CELEBRATE_DURATION = 0.85;
 const MAX_WALK_DURATION = 46.0;
 const MAX_ROW_DURATION = 75.0;
 const ROW_SPEED = 4.6;
-
-function pickLine(lines: string[]): string {
-  return lines[Math.floor(Math.random() * lines.length)];
-}
 
 function getBoatReturnLines(actor: RabbitActor) {
   const boatReturn = t().boatReturn;

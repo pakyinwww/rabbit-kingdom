@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lerpYaw } from '../utils/angles';
 import { BOUTIQUE_OUTFIT_IDS, getItemName } from '../data/items';
 import { getLocale, t } from '../i18n/translations';
 import {
@@ -215,13 +216,6 @@ const FIELD_WANDER_SPOTS: ReadonlyArray<[number, number]> = [
 
 function pickRandom<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
-}
-
-function lerpYaw(obj: THREE.Object3D, targetYaw: number, speed: number, dt: number): void {
-  let diff = targetYaw - obj.rotation.y;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  obj.rotation.y += diff * (1 - Math.exp(-speed * dt));
 }
 
 function sampleFieldGroundY(x: number, z: number): number {

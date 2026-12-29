@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pickRandom } from '../utils/random';
 import { t } from '../i18n/translations';
 import { BIG_LAKE_CENTER, POND_CENTER, getTerrainHeight } from '../world/terrain';
 import { resolveBalloonPadExclusion } from '../world/HotAirBalloonField';
@@ -25,10 +26,6 @@ type KickEventPhase = 'idle' | 'approaching' | 'critiquing' | 'kicking' | 'flyin
 export interface LeungShopKickCallbacks {
   onKickImpact: (pos: THREE.Vector3) => void;
   onLandImpact: (pos: THREE.Vector3) => void;
-}
-
-function pickRandom<T>(arr: readonly T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
 }
 
 /**

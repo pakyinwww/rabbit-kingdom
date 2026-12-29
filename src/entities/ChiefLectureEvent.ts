@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pickLine } from '../utils/random';
 import { t } from '../i18n/translations';
 import {
   resolveCircleCollisions,
@@ -32,10 +33,6 @@ const PLAZA_CENTER_Z = 0;
 const PLAZA_TRIGGER_RADIUS = 14;
 /** Keep the outdoor chase looping around the central plaza instead of fleeing to the map edge. */
 const PLAZA_CHASE_RADIUS = 9.5;
-
-function pickLine(lines: string[]): string {
-  return lines[Math.floor(Math.random() * lines.length)];
-}
 
 /**
  * Coordinates the comedic event where Village Chief 吊頸兔 (`bean`) catches naughty

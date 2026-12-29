@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pickLine, shuffleInPlace } from '../utils/random';
 import { t } from '../i18n/translations';
 import type { CottageInterior } from '../world/CottageInterior';
 import type { CottageInteriorStyle } from '../world/CottageVillage';
@@ -41,18 +42,6 @@ const PEST_CANDIDATE_IDS = [
   'chloe',
   'heartie',
 ];
-
-function pickLine(lines: string[]): string {
-  return lines[Math.floor(Math.random() * lines.length)];
-}
-
-function shuffleInPlace<T>(arr: T[]): T[] {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
 
 interface SavedPestTransform {
   pos: THREE.Vector3;

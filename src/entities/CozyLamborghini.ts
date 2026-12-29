@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { LaunchableRoadVehicle } from './RideableVehicle';
 import { createFabricMaterial } from '../config/performance';
 import { getTerrainHeight } from '../world/terrain';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
@@ -41,7 +42,7 @@ function createLamboPlateTexture(text: string): THREE.CanvasTexture {
  * featuring a spacious open-air cockpit and an adaptive racing seat + plush booster cushion
  * so every rabbit — from giant 巨B (scale 1.28) down to tiny 吊頸兔 (scale 0.42) — fits cleanly!
  */
-export class CozyLamborghini {
+export class CozyLamborghini implements LaunchableRoadVehicle {
   public readonly root: THREE.Group;
   public readonly bodyTilt: THREE.Group;
   public readonly driverSeat: THREE.Group;

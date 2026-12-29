@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { RoadVehicle } from './RideableVehicle';
 import { createFabricMaterial } from '../config/performance';
 import { getTerrainHeight } from '../world/terrain';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
@@ -15,7 +16,7 @@ const GRAVITY = 24.0;
 /**
  * Cute vintage pastel bicycle with a woven front basket and pedaling seat for Rabbit Kingdom.
  */
-export class CozyBike {
+export class CozyBike implements RoadVehicle {
   public readonly root: THREE.Group;
   public readonly frameTilt: THREE.Group;
   public readonly riderSeat: THREE.Group;

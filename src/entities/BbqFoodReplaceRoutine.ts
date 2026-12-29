@@ -1,14 +1,16 @@
 import * as THREE from 'three';
+import { pickLine } from '../utils/random';
 import { t } from '../i18n/translations';
 import { getTerrainHeight } from '../world/terrain';
 import { type VillageWorld } from '../world/CottageVillage';
 import {
-  cancelNpcBbq,
-  cancelNpcPark,
-  cancelNpcPond,
+  cancelAllNpcOutdoorActivities,
+  isRabbitInterruptedForRoutine,
+  stepRabbitGrounding,
   stepRabbitTowardTarget,
   type RabbitActor,
 } from './rabbitFamily';
+import type { ActivityLeaseManager } from '../systems/ActivityLeaseSystem';
 
 export type BbqReplacePhase = 'idle' | 'walking' | 'replacing' | 'celebrating';
 
@@ -19,10 +21,6 @@ const CELEBRATE_DURATION = 1.2;
 const MAX_WALK_DURATION = 36.0;
 const BBQ_STAND_DIST = 1.48;
 
-function pickLine(lines: string[]): string {
-  return lines[Math.floor(Math.random() * lines.length)];
-}
-
 /**
  * Autonomous BBQ grill care routine for 木咀兔 (clover).
  * Whenever the BBQ fire flares up and chars the food on top of the grill,
@@ -32,15 +30,17 @@ function pickLine(lines: string[]): string {
 export class BbqFoodReplaceRoutine {
   private readonly actor: RabbitActor | null;
   private readonly village: VillageWorld;
+  private readonly leases?: ActivityLeaseManager;
   private phase: BbqReplacePhase = 'idle';
   private checkTimer = REACT_DELAY;
   private phaseTimer = 0;
   private walkTimer = 0;
   private readonly standTarget = new THREE.Vector3();
 
-  constructor(actor: RabbitActor | null, village: VillageWorld) {
+  constructor(actor: RabbitActor | null, village: VillageWorld, leases?: ActivityLeaseManager) {
     this.actor = actor;
     this.village = village;
+    this.leases = leases;
   }
 
   public isActive(): boolean {
@@ -65,6 +65,7 @@ export class BbqFoodReplaceRoutine {
     this.phaseTimer = 0;
     this.walkTimer = 0;
     this.checkTimer = BUSY_RETRY_INTERVAL;
+    this.leases?.release(this.actor.doll.config.id, `bbqReplace:${this.actor.doll.config.id}`);
   }
 
   /** Checks whether the BBQ grill food is burnt and dispatches 木咀兔 when free. */
@@ -91,18 +92,7 @@ export class BbqFoodReplaceRoutine {
   public updateActor(actor: RabbitActor, dt: number, elapsed: number): void {
     if (actor !== this.actor || this.phase === 'idle') return;
 
-    if (
-      actor.knockedDownTimer > 0 ||
-      actor.talkingToPlayer ||
-      actor.giftingWithPlayer ||
-      actor.giftReactionTimer > 0 ||
-      actor.photoPoseActive ||
-      actor.isNpcDriving ||
-      actor.isNpcBiking ||
-      actor.isOnBus ||
-      actor.isOnOutdoorRide ||
-      actor.vehicleTransition !== null
-    ) {
+    if (isRabbitInterruptedForRoutine(actor)) {
       this.cancel(actor);
       return;
     }
@@ -229,10 +219,24 @@ export class BbqFoodReplaceRoutine {
   private dispatch(): void {
     const actor = this.actor;
     if (!actor) return;
+    if (this.leases) {
+      const decision = this.leases.claim(
+        actor.doll.config.id,
+        {
+          leaseId: `bbqReplace:${actor.doll.config.id}`,
+          kind: 'bbqReplace',
+          mount: 'ground',
+          onCancel: () => this.cancel(actor),
+        },
+        0
+      );
+      if (decision === 'reject') {
+        this.checkTimer = BUSY_RETRY_INTERVAL;
+        return;
+      }
+    }
 
-    cancelNpcBbq(actor);
-    cancelNpcPark(actor);
-    cancelNpcPond(actor);
+    cancelAllNpcOutdoorActivities(actor);
     actor.doll.setRoastingFood(null);
     actor.doll.setWrenchVisible(false);
     actor.doll.setBbqTrayVisible(true);
@@ -261,6 +265,7 @@ export class BbqFoodReplaceRoutine {
     if (this.actor) {
       this.actor.isReplacingBbqFood = false;
       this.actor.doll.setBbqTrayVisible(false);
+      this.leases?.release(this.actor.doll.config.id, `bbqReplace:${this.actor.doll.config.id}`);
     }
     this.phase = 'idle';
     this.phaseTimer = 0;
@@ -269,21 +274,6 @@ export class BbqFoodReplaceRoutine {
   }
 
   private stepGrounding(actor: RabbitActor, dt: number): boolean {
-    const pos = actor.doll.root.position;
-    const groundY = getTerrainHeight(pos.x, pos.z);
-    let justLanded = false;
-    if (!actor.isGrounded || actor.verticalVelocity > 0 || pos.y > groundY + 0.005) {
-      actor.verticalVelocity -= 22 * dt;
-      pos.y += actor.verticalVelocity * dt;
-      if (pos.y <= groundY) {
-        pos.y = groundY;
-        actor.verticalVelocity = 0;
-        actor.isGrounded = true;
-        justLanded = true;
-      }
-    } else {
-      pos.y = groundY;
-    }
-    return justLanded;
+    return stepRabbitGrounding(actor, dt);
   }
 }

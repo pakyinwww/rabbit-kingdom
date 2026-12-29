@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lerpYaw } from '../utils/angles';
 import { LAKE_DOCK, getTerrainHeight } from '../world/terrain';
 import {
   getBalloonFieldFloorHeight,
@@ -30,17 +31,7 @@ export function sampleFounderGroundY(x: number, z: number): number {
   return Number.isFinite(apronY) ? Math.max(terrainY, apronY) : terrainY;
 }
 
-export function lerpFounderYaw(
-  obj: THREE.Object3D,
-  targetYaw: number,
-  speed: number,
-  dt: number
-): void {
-  let diff = targetYaw - obj.rotation.y;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  obj.rotation.y += diff * (1 - Math.exp(-speed * dt));
-}
+export const lerpFounderYaw = lerpYaw;
 
 /**
  * Encapsulates one founder's physical state (mount, ownership, obstacle-avoiding navigation)

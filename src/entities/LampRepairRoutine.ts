@@ -1,14 +1,16 @@
 import * as THREE from 'three';
+import { pickLine } from '../utils/random';
 import { t } from '../i18n/translations';
 import { getTerrainHeight } from '../world/terrain';
 import { type BreakableLampPost, type VillageWorld } from '../world/CottageVillage';
 import {
-  cancelNpcBbq,
-  cancelNpcPark,
-  cancelNpcPond,
+  cancelAllNpcOutdoorActivities,
+  isRabbitInterruptedForRoutine,
+  stepRabbitGrounding,
   stepRabbitTowardTarget,
   type RabbitActor,
 } from './rabbitFamily';
+import type { ActivityLeaseManager } from '../systems/ActivityLeaseSystem';
 
 export type LampRepairPhase = 'idle' | 'walking' | 'repairing' | 'celebrating';
 
@@ -32,10 +34,6 @@ const REPAIR_DURATION = 3.2;
 const CELEBRATE_DURATION = 0.85;
 const MAX_WALK_DURATION = 34.0;
 
-function pickLine(lines: string[]): string {
-  return lines[Math.floor(Math.random() * lines.length)];
-}
-
 function getRepairLines(actor: RabbitActor) {
   const lampRepair = t().lampRepair;
   return lampRepair.byRabbit?.[actor.doll.config.id] ?? lampRepair;
@@ -52,9 +50,11 @@ export class LampRepairRoutine {
   private readonly workers: LampRepairWorker[];
   private readonly workerByActor = new Map<RabbitActor, LampRepairWorker>();
   private readonly village: VillageWorld;
+  private readonly leases?: ActivityLeaseManager;
 
-  constructor(actors: RabbitActor[], village: VillageWorld) {
+  constructor(actors: RabbitActor[], village: VillageWorld, leases?: ActivityLeaseManager) {
     this.village = village;
+    this.leases = leases;
     this.workers = actors.map((actor, idx) => {
       const worker: LampRepairWorker = {
         actor,
@@ -106,6 +106,7 @@ export class LampRepairRoutine {
     worker.walkTimer = 0;
     worker.stuckTimer = 0;
     worker.checkTimer = Math.max(worker.checkTimer, 6.0);
+    this.leases?.release(worker.actor.doll.config.id, `lampRepair:${worker.actor.doll.config.id}`);
   }
 
   /** Advances the periodic patrol timers for each idle crew member. */
@@ -135,18 +136,7 @@ export class LampRepairRoutine {
     const worker = this.workerByActor.get(actor);
     if (!worker || worker.phase === 'idle') return;
 
-    if (
-      actor.knockedDownTimer > 0 ||
-      actor.talkingToPlayer ||
-      actor.giftingWithPlayer ||
-      actor.giftReactionTimer > 0 ||
-      actor.photoPoseActive ||
-      actor.isNpcDriving ||
-      actor.isNpcBiking ||
-      actor.isOnBus ||
-      actor.isOnOutdoorRide ||
-      actor.vehicleTransition !== null
-    ) {
+    if (isRabbitInterruptedForRoutine(actor)) {
       this.cancelWorker(worker);
       return;
     }
@@ -315,10 +305,24 @@ export class LampRepairRoutine {
     showDispatchLine: boolean
   ): void {
     const actor = worker.actor;
+    if (this.leases) {
+      const decision = this.leases.claim(
+        actor.doll.config.id,
+        {
+          leaseId: `lampRepair:${actor.doll.config.id}`,
+          kind: 'lampRepair',
+          mount: 'ground',
+          onCancel: () => this.cancelWorker(worker),
+        },
+        0
+      );
+      if (decision === 'reject') {
+        worker.checkTimer = BUSY_RETRY_INTERVAL;
+        return;
+      }
+    }
 
-    cancelNpcBbq(actor);
-    cancelNpcPark(actor);
-    cancelNpcPond(actor);
+    cancelAllNpcOutdoorActivities(actor);
     actor.doll.setRoastingFood(null);
     actor.isRepairingLamp = true;
     actor.doll.setWrenchVisible(true);
@@ -355,24 +359,10 @@ export class LampRepairRoutine {
     worker.walkTimer = 0;
     worker.stuckTimer = 0;
     worker.checkTimer = PATROL_CHECK_INTERVAL;
+    this.leases?.release(worker.actor.doll.config.id, `lampRepair:${worker.actor.doll.config.id}`);
   }
 
   private stepGrounding(actor: RabbitActor, dt: number): boolean {
-    const pos = actor.doll.root.position;
-    const groundY = getTerrainHeight(pos.x, pos.z);
-    let justLanded = false;
-    if (!actor.isGrounded || actor.verticalVelocity > 0 || pos.y > groundY + 0.005) {
-      actor.verticalVelocity -= 22 * dt;
-      pos.y += actor.verticalVelocity * dt;
-      if (pos.y <= groundY) {
-        pos.y = groundY;
-        actor.verticalVelocity = 0;
-        actor.isGrounded = true;
-        justLanded = true;
-      }
-    } else {
-      pos.y = groundY;
-    }
-    return justLanded;
+    return stepRabbitGrounding(actor, dt);
   }
 }

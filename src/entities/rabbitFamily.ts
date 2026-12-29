@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { MountState } from '../systems/ActivityLeaseSystem';
 import {
   RabbitDoll,
   type KungFuPose,
@@ -1162,6 +1163,94 @@ export function cancelNpcPlazaBench(
       }
     }
   }
+}
+
+/**
+ * Derives the current physical mount state for a RabbitActor from its runtime flags.
+ */
+export function getRabbitMountState(actor: RabbitActor): MountState {
+  if (actor.isOnHotAirBalloon || actor.isOnFerrisWheel) return 'air';
+  if (actor.isOnBoatTrip) return 'water';
+  if (actor.isNpcDriving || actor.isNpcBiking || actor.isOnBus) return 'vehicle';
+  if (actor.indoorRoom !== null || actor.homeRoutine === 'atHomeInside') return 'indoor';
+  if (
+    actor.plazaBenchState === 'sitting' ||
+    actor.plazaBenchState === 'sleeping' ||
+    actor.parkState === 'playing' ||
+    actor.bbqState === 'roasting' ||
+    actor.bbqState === 'eating' ||
+    actor.isPlayingSnowPiano
+  ) {
+    return 'seat';
+  }
+  return 'ground';
+}
+
+/**
+ * Unified teardown of all autonomous outdoor NPC leisure activities on `actor`.
+ * Replaces repeated 6-7 line `cancelNpc*` blocks across world events and routines.
+ */
+export function cancelAllNpcOutdoorActivities(
+  actor: RabbitActor,
+  options?: {
+    benchStandPos?: THREE.Vector3;
+    benchFaceYaw?: number;
+    gracefulRingExit?: boolean;
+    cancelHomeRoutine?: boolean;
+    placeAtHomeDoor?: boolean;
+  }
+): void {
+  if (options?.cancelHomeRoutine) {
+    cancelRabbitHomeRoutine(actor, options.placeAtHomeDoor ?? true);
+  }
+  cancelNpcBbq(actor);
+  cancelNpcPark(actor);
+  cancelNpcPond(actor);
+  cancelNpcMulledWine(actor);
+  cancelNpcClothingStall(actor);
+  cancelNpcPlazaBench(actor, options?.benchStandPos, options?.benchFaceYaw);
+  clearInteraction(actor, options?.gracefulRingExit ?? true);
+}
+
+/**
+ * Returns true if `actor` is currently knocked down, interacting with the player,
+ * posing for a photo, or mounted on a vehicle/ride and should abort maintenance routines.
+ */
+export function isRabbitInterruptedForRoutine(actor: RabbitActor): boolean {
+  return (
+    actor.knockedDownTimer > 0 ||
+    actor.talkingToPlayer ||
+    actor.giftingWithPlayer ||
+    actor.giftReactionTimer > 0 ||
+    actor.photoPoseActive ||
+    actor.isNpcDriving ||
+    actor.isNpcBiking ||
+    actor.isOnBus ||
+    actor.isOnOutdoorRide ||
+    actor.vehicleTransition !== null
+  );
+}
+
+/**
+ * Shared terrain-gravity grounding step for autonomous rabbit routines.
+ */
+export function stepRabbitGrounding(actor: RabbitActor, dt: number): boolean {
+  const pos = actor.doll.root.position;
+  const groundY = getTerrainHeight(pos.x, pos.z);
+  let justLanded = false;
+  if (!actor.isGrounded || actor.verticalVelocity > 0 || pos.y > groundY + 0.005) {
+    actor.verticalVelocity -= 22 * dt;
+    pos.y += actor.verticalVelocity * dt;
+    if (pos.y <= groundY) {
+      pos.y = groundY;
+      actor.verticalVelocity = 0;
+      actor.isGrounded = true;
+      justLanded = true;
+    }
+  } else {
+    pos.y = groundY;
+  }
+  return justLanded;
 }
 
 const CLOTHING_STALL_SELLER_IDS = new Set(['chloe', 'maple', 'velvet']);

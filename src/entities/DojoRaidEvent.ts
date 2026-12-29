@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lerpAngle, yawToward } from '../utils/angles';
 import { t, type DojoRaidSpeaker } from '../i18n/translations';
 import { getTerrainHeight } from '../world/terrain';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
@@ -149,17 +150,6 @@ function createPlaqueTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
-}
-
-function yawToward(from: THREE.Vector3, toX: number, toZ: number): number {
-  return Math.atan2(toX - from.x, toZ - from.z);
-}
-
-function lerpAngle(current: number, target: number, alpha: number): number {
-  let diff = target - current;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  return current + diff * alpha;
 }
 
 /**

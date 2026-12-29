@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { LaunchableRoadVehicle } from './RideableVehicle';
 import { createFabricMaterial } from '../config/performance';
 import { getTerrainHeight } from '../world/terrain';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
@@ -64,7 +65,7 @@ function createToyotaEmblem(material: THREE.Material, scale = 1): THREE.Group {
   return g;
 }
 
-export class CozyCar {
+export class CozyCar implements LaunchableRoadVehicle {
   public readonly root: THREE.Group;
   public readonly bodyTilt: THREE.Group;
   public readonly driverSeat: THREE.Group;

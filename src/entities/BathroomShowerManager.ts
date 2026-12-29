@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pickLine } from '../utils/random';
 import { t } from '../i18n/translations';
 import type { CottageInterior } from '../world/CottageInterior';
 import type { RabbitActor } from './rabbitFamily';
@@ -18,10 +19,6 @@ const SHOWER_CANDIDATE_IDS = [
   'bluebell',
   'bean',
 ];
-
-function pickLine(lines: string[]): string {
-  return lines[Math.floor(Math.random() * lines.length)];
-}
 
 export type BathroomActivity = 'shower' | 'toilet';
 

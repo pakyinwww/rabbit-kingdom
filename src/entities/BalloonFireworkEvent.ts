@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pickLine } from '../utils/random';
 import { t } from '../i18n/translations';
 import { type CircleCollider } from '../world/CottageVillage';
 import { getTerrainHeight } from '../world/terrain';
@@ -122,10 +123,6 @@ const PATTERNS: readonly FireworkRocket['pattern'][] = [
   'willow',
   'rainbow',
 ];
-
-function pickLine(lines: string[]): string {
-  return lines[Math.floor(Math.random() * lines.length)] ?? '';
-}
 
 /**
  * Coordinates the town-center firework celebration when the player rides a hot air balloon

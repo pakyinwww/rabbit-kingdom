@@ -111,6 +111,13 @@ import {
   getDoorRoomId,
   IndoorOccupancySystem,
 } from './systems/IndoorOccupancySystem';
+import { InteriorRegistry } from './systems/InteriorRegistry';
+import { ActivityLeaseManager } from './systems/ActivityLeaseSystem';
+import { EventCoordinator } from './systems/EventCoordinator';
+import {
+  processVehicleWorldImpacts,
+  type VehicleImpactSpec,
+} from './systems/VehicleCollisionSystem';
 import { ClothingShopModal } from './ui/ClothingShopModal';
 import { InventorySystem } from './systems/InventorySystem';
 import {
@@ -269,54 +276,44 @@ function init(): void {
     skyAtmosphere.state.cloudEmissive,
     skyAtmosphere.state.cloudEmissiveIntensity
   );
-  function createLazyInterior<T extends { root: THREE.Group }>(
-    build: () => T
-  ): { proxy: T; isBuilt: () => boolean; setVisibleIfBuilt: (v: boolean) => void } {
-    let instance: T | null = null;
-    const get = (): T => {
-      if (!instance) {
-        instance = build();
-        scene.add(instance.root);
-      }
-      return instance;
-    };
-    const proxy = new Proxy({} as T, {
-      get(_target, prop) {
-        const inst = get();
-        const val = Reflect.get(inst, prop, inst);
-        return typeof val === 'function' ? val.bind(inst) : val;
-      },
-      set(_target, prop, value) {
-        const inst = get();
-        return Reflect.set(inst, prop, value, inst);
-      },
-    });
-    return {
-      proxy,
-      isBuilt: () => instance !== null,
-      setVisibleIfBuilt: (v: boolean) => {
-        if (instance) instance.root.visible = v;
-      },
-    };
-  }
-
-  const interiorLazy = createLazyInterior(buildCottageInterior);
+  const interiorRegistry = new InteriorRegistry(scene);
+  const interiorLazy = interiorRegistry.register('cottage', buildCottageInterior);
   const interior = interiorLazy.proxy;
-  const chapelInteriorLazy = createLazyInterior(buildChapelInterior);
+  const chapelInteriorLazy = interiorRegistry.register('chapel', buildChapelInterior);
   const chapelInterior = chapelInteriorLazy.proxy;
-  const gymInteriorLazy = createLazyInterior(buildBoxingGymInterior);
+  const gymInteriorLazy = interiorRegistry.register('gym', buildBoxingGymInterior);
   const gymInterior = gymInteriorLazy.proxy;
-  const officeInteriorLazy = createLazyInterior(buildChiefOfficeInterior);
+  const officeInteriorLazy = interiorRegistry.register('office', buildChiefOfficeInterior);
   const officeInterior = officeInteriorLazy.proxy;
-  const lobby256InteriorLazy = createLazyInterior(buildApartment256LobbyInterior);
+  const lobby256InteriorLazy = interiorRegistry.register(
+    'lobby256',
+    buildApartment256LobbyInterior,
+    { group: 'apartment256', onLeave: (inst) => inst.onLeaveLobby() }
+  );
   const lobby256Interior = lobby256InteriorLazy.proxy;
-  const floor11InteriorLazy = createLazyInterior(buildApartment256Floor11Interior);
+  const floor11InteriorLazy = interiorRegistry.register(
+    'floor11',
+    buildApartment256Floor11Interior,
+    { group: 'apartment256' }
+  );
   const floor11Interior = floor11InteriorLazy.proxy;
-  const floor10InteriorLazy = createLazyInterior(buildApartment256Floor10Interior);
+  const floor10InteriorLazy = interiorRegistry.register(
+    'floor10',
+    buildApartment256Floor10Interior,
+    { group: 'apartment256', onLeave: (inst) => inst.onLeave() }
+  );
   const floor10Interior = floor10InteriorLazy.proxy;
-  const floor9InteriorLazy = createLazyInterior(buildApartment256Floor9Interior);
+  const floor9InteriorLazy = interiorRegistry.register(
+    'floor9',
+    buildApartment256Floor9Interior,
+    { group: 'apartment256' }
+  );
   const floor9Interior = floor9InteriorLazy.proxy;
-  const floor7InteriorLazy = createLazyInterior(buildApartment256Floor7Interior);
+  const floor7InteriorLazy = interiorRegistry.register(
+    'floor7',
+    buildApartment256Floor7Interior,
+    { group: 'apartment256', onLeave: (inst) => inst.onLeave() }
+  );
   const floor7Interior = floor7InteriorLazy.proxy;
   const rabbitHomeInteriors = createRabbitHomeInteriorManager();
   scene.add(rabbitHomeInteriors.root);
@@ -370,6 +367,11 @@ function init(): void {
     village.parkingSpots.bus.yaw
   );
   scene.add(bus.root);
+  const heavyVehicleImpactSpecs: VehicleImpactSpec[] = [
+    { vehicle: car, radius: 1.35, lampSpeedRetention: 0.72, stallSpeedRetention: 0.55 },
+    { vehicle: lambo, radius: 1.45, lampSpeedRetention: 0.72, stallSpeedRetention: 0.55 },
+    { vehicle: bus, radius: 1.75, lampSpeedRetention: 0.86, stallSpeedRetention: 0.72 },
+  ];
   const thorScarf = new ThorScarfEvent(scene);
   const inventory = new InventorySystem(rabbits.map((r) => r.doll.config));
   for (const r of rabbits) {
@@ -380,6 +382,7 @@ function init(): void {
       thorScarf.trigger(actor);
     }
   });
+  const activityLeases = new ActivityLeaseManager();
   const weddingCamera = new WeddingCameraProp(scene);
   const lampRepair = new LampRepairRoutine(
     rabbits.filter(
@@ -388,7 +391,8 @@ function init(): void {
         r.doll.config.id === 'clover' ||
         r.doll.config.id === 'peachy'
     ),
-    village
+    village,
+    activityLeases
   );
   const boatReturn = new BoatReturnRoutine(
     rabbits.filter(
@@ -402,7 +406,8 @@ function init(): void {
   );
   const bbqReplace = new BbqFoodReplaceRoutine(
     rabbits.find((r) => r.doll.config.id === 'clover') ?? null,
-    village
+    village,
+    activityLeases
   );
   const stallEvent = new ChristmasStallEvent(rabbits, village.christmasStall, village.colliders);
   const catwalkEvent = new RedCarpetCatwalkEvent(rabbits, village.colliders);
@@ -790,6 +795,52 @@ function init(): void {
       window.setTimeout(() => cameraFlashEl.classList.remove('active'), 160);
     }
   );
+  const eventCoordinator = new EventCoordinator();
+  eventCoordinator.register({
+    id: 'dojoRaid',
+    lane: 'cinematic',
+    isActive: () => dojoRaidEvent.isActive(),
+  });
+  eventCoordinator.register({
+    id: 'weddingPhoto',
+    lane: 'cinematic',
+    isActive: () => isWeddingPhotoActive,
+  });
+  eventCoordinator.register({
+    id: 'proposal',
+    lane: 'cinematic',
+    isActive: () => isProposalCinematicActive(),
+  });
+  eventCoordinator.register({
+    id: 'christmasStall',
+    lane: 'ambient',
+    isActive: () => stallEvent.isActive(),
+  });
+  eventCoordinator.register({
+    id: 'catwalk',
+    lane: 'ambient',
+    isActive: () => catwalkEvent.isActive(),
+  });
+  eventCoordinator.register({
+    id: 'founderPatrol',
+    lane: 'ambient',
+    isActive: () => founderPatrolEvent.isActive(),
+  });
+  eventCoordinator.register({
+    id: 'leungKick',
+    lane: 'ambient',
+    isActive: () => leungShopKickEvent.isActive(),
+  });
+  eventCoordinator.register({
+    id: 'chiefLecture',
+    lane: 'ambient',
+    isActive: () => chiefLecture.getPhase() !== 'idle',
+  });
+  eventCoordinator.register({
+    id: 'balloonFireworks',
+    lane: 'maintenance',
+    isActive: () => balloonFireworks.isFireworksVisible(),
+  });
   const mulledWineSpots = getChristmasStallDrinkSpots();
   const clothingStallSellerSpot = getClothingStallSellerSpot();
   const clothingStallBrowseSpots = getClothingStallBrowseSpots();
@@ -2682,15 +2733,7 @@ function init(): void {
     lobbyBluebellDisturbedTimer = 0;
     nearLobbySleepBluebell = false;
 
-    if (lobby256InteriorLazy.isBuilt()) lobby256Interior.onLeaveLobby();
-    if (floor10InteriorLazy.isBuilt()) floor10Interior.onLeave();
-    if (floor7InteriorLazy.isBuilt()) floor7Interior.onLeave();
-
-    lobby256InteriorLazy.setVisibleIfBuilt(false);
-    floor11InteriorLazy.setVisibleIfBuilt(false);
-    floor10InteriorLazy.setVisibleIfBuilt(false);
-    floor9InteriorLazy.setVisibleIfBuilt(false);
-    floor7InteriorLazy.setVisibleIfBuilt(false);
+    interiorRegistry.hideAll({ group: 'apartment256', notifyLeave: true });
 
     currentIndoorKind = targetFloor;
     const actor = rabbits[activeIndex];
@@ -3738,24 +3781,24 @@ function init(): void {
     const isOffice = currentIndoorKind === 'office';
     const isLobby256 = currentIndoorKind === 'lobby256';
     const isRabbitHome = currentIndoorKind === 'rabbitHome';
-    const isCottage = !isChapel && !isGym && !isOffice && !isLobby256 && !isRabbitHome;
-    if (isCottage) interior.root.visible = true;
-    else interiorLazy.setVisibleIfBuilt(false);
-    if (isChapel) chapelInterior.root.visible = true;
-    else chapelInteriorLazy.setVisibleIfBuilt(false);
-    if (isGym) gymInterior.root.visible = true;
-    else gymInteriorLazy.setVisibleIfBuilt(false);
-    if (isOffice) officeInterior.root.visible = true;
-    else officeInteriorLazy.setVisibleIfBuilt(false);
-    if (isLobby256) lobby256Interior.root.visible = true;
-    else lobby256InteriorLazy.setVisibleIfBuilt(false);
-    floor11InteriorLazy.setVisibleIfBuilt(false);
-    floor10InteriorLazy.setVisibleIfBuilt(false);
-    floor9InteriorLazy.setVisibleIfBuilt(false);
-    floor7InteriorLazy.setVisibleIfBuilt(false);
-    if (isRabbitHome && currentRabbitHomeId) {
-      currentRabbitHomeRoom = rabbitHomeInteriors.showHome(currentRabbitHomeId);
+    if (isRabbitHome) {
+      interiorRegistry.hideAll();
+      if (currentRabbitHomeId) {
+        currentRabbitHomeRoom = rabbitHomeInteriors.showHome(currentRabbitHomeId);
+      } else {
+        rabbitHomeInteriors.hideAll();
+      }
     } else {
+      const targetInteriorId = isChapel
+        ? 'chapel'
+        : isGym
+          ? 'gym'
+          : isOffice
+            ? 'office'
+            : isLobby256
+              ? 'lobby256'
+              : 'cottage';
+      interiorRegistry.showOnly(targetInteriorId);
       rabbitHomeInteriors.hideAll();
     }
     const roomId = getDoorRoomId(door);
@@ -4127,18 +4170,7 @@ function init(): void {
     nearGymDummyIndex = -1;
     nearIndoorExit = false;
 
-    interiorLazy.setVisibleIfBuilt(false);
-    chapelInteriorLazy.setVisibleIfBuilt(false);
-    gymInteriorLazy.setVisibleIfBuilt(false);
-    officeInteriorLazy.setVisibleIfBuilt(false);
-    if (lobby256InteriorLazy.isBuilt()) lobby256Interior.onLeaveLobby();
-    if (floor10InteriorLazy.isBuilt()) floor10Interior.onLeave();
-    if (floor7InteriorLazy.isBuilt()) floor7Interior.onLeave();
-    lobby256InteriorLazy.setVisibleIfBuilt(false);
-    floor11InteriorLazy.setVisibleIfBuilt(false);
-    floor10InteriorLazy.setVisibleIfBuilt(false);
-    floor9InteriorLazy.setVisibleIfBuilt(false);
-    floor7InteriorLazy.setVisibleIfBuilt(false);
+    interiorRegistry.hideAll({ notifyLeave: true });
     closeElevator256Modal();
     isSittingFloor10 = false;
     isSittingFloor9 = false;
@@ -15128,92 +15160,16 @@ function init(): void {
       return;
     }
 
-    // Moving cars & bus can snap roadside and village lampposts before collision pushback
-    const checkVehicleLampHits = (
-      vPos: THREE.Vector3,
-      vYaw: number,
-      vSpeed: number,
-      vRadius: number,
-      onHit: () => void
-    ): void => {
-      const absSpeed = Math.abs(vSpeed);
-      if (absSpeed < 1.8) return;
-      const fwdX = Math.sin(vYaw);
-      const fwdZ = Math.cos(vYaw);
-      const predX = vPos.x + fwdX * vSpeed * dt;
-      const predZ = vPos.z + fwdZ * vSpeed * dt;
-      const hitPad = 0.24;
-      for (const lamp of village.lampPosts) {
-        if (lamp.state !== 'intact') continue;
-        if (Math.abs(vPos.y - lamp.y) > 2.2) continue;
-        const dx = lamp.x - predX;
-        const dz = lamp.z - predZ;
-        const minDist = vRadius + lamp.radius + hitPad;
-        if (dx * dx + dz * dz < minDist * minDist) {
-          const dirSign = vSpeed >= 0 ? 1 : -1;
-          const hitDirX = dx * 0.45 + fwdX * dirSign * 0.85;
-          const hitDirZ = dz * 0.45 + fwdZ * dirSign * 0.85;
-          if (village.breakLampPost(lamp.id, hitDirX, hitDirZ, absSpeed)) {
-            onHit();
-          }
-        }
-      }
-    };
-    checkVehicleLampHits(car.root.position, car.root.rotation.y, car.speed, 1.35, () => {
-      car.speed *= 0.72;
-    });
-    checkVehicleLampHits(lambo.root.position, lambo.root.rotation.y, lambo.speed, 1.45, () => {
-      lambo.speed *= 0.72;
-    });
-    checkVehicleLampHits(bus.root.position, bus.root.rotation.y, bus.speed, 1.75, () => {
-      bus.speed *= 0.86;
-    });
-
-    // Moving cars & bus can smash 聖誕兔's Christmas stall before collision pushback!
-    const checkVehicleStallHit = (
-      vPos: THREE.Vector3,
-      vYaw: number,
-      vSpeed: number,
-      vRadius: number,
-      onHit: () => void
-    ): void => {
-      const stall = village.christmasStall;
-      if (!stall.canSmash()) return;
-      const absSpeed = Math.abs(vSpeed);
-      if (absSpeed < 2.2) return;
-      if (Math.abs(vPos.y - stall.y) > 2.4) return;
-      const fwdX = Math.sin(vYaw);
-      const fwdZ = Math.cos(vYaw);
-      const predX = vPos.x + fwdX * vSpeed * dt;
-      const predZ = vPos.z + fwdZ * vSpeed * dt;
-      const rx = predX - stall.x;
-      const rz = predZ - stall.z;
-      const cosR = Math.cos(stall.rotY);
-      const sinR = Math.sin(stall.rotY);
-      const lx = rx * cosR - rz * sinR;
-      const lz = rx * sinR + rz * cosR;
-      if (Math.abs(lx) <= CHRISTMAS_STALL.halfWidth + vRadius && Math.abs(lz) <= CHRISTMAS_STALL.halfDepth + vRadius) {
-        const dirSign = vSpeed >= 0 ? 1 : -1;
-        if (stall.smash(fwdX * dirSign, fwdZ * dirSign, absSpeed)) {
-          onHit();
-          npcCarStallTarget = false;
-          npcBusStallTarget = false;
-          stallEvent.trigger(rabbits[activeIndex], (actor) => {
-            boatReturn.cancel(actor);
-            lampRepair.cancel(actor);
-            bbqReplace.cancel(actor);
-          });
-        }
-      }
-    };
-    checkVehicleStallHit(car.root.position, car.root.rotation.y, car.speed, 1.35, () => {
-      car.speed *= 0.55;
-    });
-    checkVehicleStallHit(lambo.root.position, lambo.root.rotation.y, lambo.speed, 1.45, () => {
-      lambo.speed *= 0.55;
-    });
-    checkVehicleStallHit(bus.root.position, bus.root.rotation.y, bus.speed, 1.75, () => {
-      bus.speed *= 0.72;
+    // Moving cars & bus can snap lampposts and smash 聖誕兔's Christmas stall before collision pushback
+    processVehicleWorldImpacts(heavyVehicleImpactSpecs, village, dt, () => {
+      npcCarStallTarget = false;
+      npcBusStallTarget = false;
+      stallEvent.trigger(rabbits[activeIndex], (actor) => {
+        activityLeases.forceCancelAll(actor.doll.config.id);
+        boatReturn.cancel(actor);
+        lampRepair.cancel(actor);
+        bbqReplace.cancel(actor);
+      });
     });
 
     // Autonomous NPC car driving when player isn't driving the Toyota Aygo
@@ -17431,7 +17387,10 @@ function init(): void {
     }
     sfxSystem.updateBalloonBurnerLoop(dt, balloonBurnerAudible);
     sfxSystem.updateBoatMotorLoop(dt, isIndoors ? 0 : boats.motorIntensity, boats.speedNorm);
+    activityLeases.update(elapsed);
+    eventCoordinator.update(elapsed);
     const cancelRoutines = (actor: RabbitActor) => {
+      activityLeases.forceCancelAll(actor.doll.config.id);
       boatReturn.cancel(actor);
       lampRepair.cancel(actor);
       bbqReplace.cancel(actor);
@@ -17444,27 +17403,28 @@ function init(): void {
     if (balloonCouple.consumePatrolReadyFromLambo()) {
       if (
         !founderPatrolEvent.isActive() &&
-        !isWeddingPhotoActive &&
-        !dojoRaidEvent.isActive() &&
-        !isProposalCinematicActive() &&
+        !eventCoordinator.isAnyCinematicActive() &&
         !village.isWangAtSnowPiano()
       ) {
         founderPatrolEvent.startPatrol();
+      } else if (!founderPatrolEvent.isActive()) {
+        // World-level queue: wait for cinematic lane to clear instead of dropping the patrol
+        eventCoordinator.enqueue('founderPatrol', 'ambient', elapsed, {
+          ttlSeconds: 25,
+          canStart: () => !founderPatrolEvent.isActive() && !village.isWangAtSnowPiano(),
+          onStart: () => founderPatrolEvent.startPatrol(),
+        });
       }
     }
     const patrolBlockedNow =
-      isWeddingPhotoActive ||
-      dojoRaidEvent.isActive() ||
-      isProposalCinematicActive() ||
+      eventCoordinator.isAnyCinematicActive() ||
       balloonCouple.isBusyForPatrol() ||
       village.isWangAtSnowPiano() ||
       balloonCouple.isCoupleDrivingLambo();
     if (
       !founderPatrolEvent.isActive() &&
       balloonCouple.isCoupleDrivingLambo() &&
-      !isWeddingPhotoActive &&
-      !dojoRaidEvent.isActive() &&
-      !isProposalCinematicActive() &&
+      !eventCoordinator.isAnyCinematicActive() &&
       !village.isWangAtSnowPiano() &&
       founderPatrolEvent.isReadyToStart()
     ) {

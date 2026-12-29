@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { RoadVehicle } from './RideableVehicle';
 import { createFabricMaterial } from '../config/performance';
 import { getTerrainHeight } from '../world/terrain';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
@@ -15,7 +16,7 @@ const GRAVITY = 24.0;
 /**
  * Cute open-top pastel retro Bunny Tour Bus that carries 1 driver + up to 4 passenger bunnies!
  */
-export class CozyBus {
+export class CozyBus implements RoadVehicle {
   public readonly root: THREE.Group;
   public readonly bodyTilt: THREE.Group;
   public readonly driverSeat: THREE.Group;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pickLine } from '../utils/random';
 import { t } from '../i18n/translations';
 import { getTerrainHeight } from '../world/terrain';
 import {
@@ -80,10 +81,6 @@ interface PhotographerState {
   coupleReplyCooldown: number;
   shootDuration: number;
   shotsTaken: number;
-}
-
-function pickLine(lines: string[]): string {
-  return lines[Math.floor(Math.random() * lines.length)];
 }
 
 /**

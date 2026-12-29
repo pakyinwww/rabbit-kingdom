@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PropAttachmentRegistry } from './PropAttachmentRegistry';
 import { createFabricMaterial } from '../config/performance';
 import { getItemDef, type OutfitSpec, type OutfitStyle } from '../data/items';
 import type { BbqFoodId } from '../i18n/translations';
@@ -210,6 +211,7 @@ export class RabbitDoll {
   public readonly config: RabbitDollConfig;
   public readonly root: THREE.Group;
   public readonly visualRoot: THREE.Group;
+  public readonly propAttachments = new PropAttachmentRegistry();
 
   private readonly bodyGroup: THREE.Group;
   private readonly headGroup: THREE.Group;
@@ -936,6 +938,13 @@ export class RabbitDoll {
     this.selectionRing.position.y = 0.03;
     this.selectionRing.visible = false;
     this.root.add(this.selectionRing);
+
+    this.propAttachments.registerSocket('root', this.visualRoot);
+    this.propAttachments.registerSocket('torso', this.bodyGroup);
+    this.propAttachments.registerSocket('back', this.bodyGroup);
+    this.propAttachments.registerSocket('head', this.headGroup);
+    this.propAttachments.registerSocket('rightHand', this.rightArmPivot);
+    this.propAttachments.registerSocket('leftHand', this.leftArmPivot);
 
     // Tag all child meshes for easy raycasting to this rabbit
     this.root.traverse((obj) => {

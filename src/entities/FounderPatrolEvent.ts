@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { pickLine } from '../utils/random';
+import { lerpYaw } from '../utils/angles';
 import { getLocale, t } from '../i18n/translations';
 import { FOUNDER_WANG_DIALOGUES } from '../i18n/founderWangDialogues';
 import { getTerrainHeight } from '../world/terrain';
@@ -53,17 +55,6 @@ const CIRCLE_ANGULAR_SPEED = 1.65;
 const FAREWELL_DURATION = 2.4;
 const LEAVE_MAX_DURATION = 16.0;
 const MAX_TOTAL_EVENT_DURATION = 95.0;
-
-function pickLine(lines: string[]): string {
-  return lines[Math.floor(Math.random() * lines.length)];
-}
-
-function lerpYaw(obj: THREE.Object3D, targetYaw: number, speed: number, dt: number): void {
-  let diff = targetYaw - obj.rotation.y;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  obj.rotation.y += diff * (1 - Math.exp(-speed * dt));
-}
 
 /**
  * Periodic village patrol event for 創村夫婦其中一位：王柏然 (Wang Pak-Yin):
