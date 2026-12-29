@@ -22,11 +22,14 @@ import {
 import {
   CLOTHING_STALL,
   getClothingStallBrowseSpots,
+  type CircleCollider,
 } from '../world/CottageVillage';
 import { CozyLamborghini } from './CozyLamborghini';
 import { FounderLeungDoll, type FounderLeungPose } from './FounderLeungDoll';
 import { FounderWangDoll, type FounderWangPose } from './FounderWangDoll';
 import type { DialogueCloud } from './DialogueCloud';
+import { FounderAgent } from './FounderAgent';
+import { FounderDirector } from './FounderDirector';
 
 export type NightCoupleActivity = 'nightIgloo' | 'nightBoating' | 'nightShopping' | 'coupleLambo';
 type NightActivityChoice = NightCoupleActivity | 'balloonField' | 'soloShopping';
@@ -70,6 +73,12 @@ export type BalloonCoupleEventMode =
 const BALLOON_NIGHT_START_AT_FIELD_CHANCE = 0.25;
 const BALLOON_DATE_ARRIVE_CHANCE = 0.65;
 const BALLOON_WALK_TO_IGLOO_CHANCE = 0.55;
+/** Village entrance drop-off spot on the inner Ring Road shoulder, diagonally opposite 256 Residence! */
+const VILLAGE_ENTRANCE_DROP_THETA = Math.PI * 0.5 + 0.08; // ~x=-3.6, z=41.2 (256 is at x=-22.8, z=51.5)
+const VILLAGE_ENTRANCE_DROP_SPOT = (() => {
+  const pt = sampleRingRoadPoint(VILLAGE_ENTRANCE_DROP_THETA, -1.65);
+  return new THREE.Vector3(pt.x, getTerrainHeight(pt.x, pt.z), pt.z);
+})();
 
 interface CoupleBoatRig {
   root: THREE.Group;
@@ -238,30 +247,19 @@ export class BalloonCoupleManager {
   private readonly auroraBeds: readonly AuroraIglooBedData[];
   private readonly isSeatTakenByRabbits: (balloonIndex: number, seatIndex: number) => boolean;
   private readonly onOccupancyChanged: () => void;
+  private readonly colliders: CircleCollider[];
 
-  // Ownership flags for the shared outdoor FounderWangDoll & FounderLeungDoll:
-  // when false, another outdoor event (FounderPatrolEvent / AuroraIgloos Snow Piano) may borrow the doll!
-  private wangOwnedByCouple = false;
-  private leungOwnedByCouple = true;
+  // Per-agent physical state (single source of truth for mount, owner, nav) + Couple/Solo Director!
+  public readonly leungAgent: FounderAgent;
+  public readonly wangAgent: FounderAgent;
+  public readonly director: FounderDirector;
 
   private setWangOwned(owned: boolean): void {
-    if (owned) {
-      this.wangOwnedByCouple = true;
-      this.wang.root.visible = true;
-    } else if (this.wangOwnedByCouple) {
-      this.wangOwnedByCouple = false;
-      this.wang.root.visible = false;
-    }
+    this.director.setWangDirectorOwned(owned);
   }
 
   private setLeungOwned(owned: boolean): void {
-    if (owned) {
-      this.leungOwnedByCouple = true;
-      this.leung.root.visible = true;
-    } else if (this.leungOwnedByCouple) {
-      this.leungOwnedByCouple = false;
-      this.leung.root.visible = false;
-    }
+    this.director.setLeungDirectorOwned(owned);
   }
 
   // Romantic couple rowboat on the Big Lake + Open-Top Lamborghini Roadster on the Ring Road!
@@ -275,7 +273,10 @@ export class BalloonCoupleManager {
   private readonly coupleLambo: CozyLamborghini;
   private readonly lamboRoute: THREE.CatmullRomCurve3;
   private lamboProgress = Math.random();
-  private coupleLamboDriving = false;
+  private lamboParking = false;
+  private lamboParkingTimer = 0;
+  private lamboParkForPatrol = false;
+  private patrolReadyFromLambo = false;
   private readonly tmpLamboPos = new THREE.Vector3();
   private readonly tmpLamboTan = new THREE.Vector3();
   private afternoonBalloonStayTimer = 28 + Math.random() * 14;
@@ -422,12 +423,14 @@ export class BalloonCoupleManager {
     isSeatTakenByRabbits: (balloonIndex: number, seatIndex: number) => boolean,
     onOccupancyChanged: () => void,
     initialTimeOfDay: TimeOfDay = 'afternoon',
-    sharedLambo?: CozyLamborghini
+    sharedLambo?: CozyLamborghini,
+    colliders: CircleCollider[] = []
   ) {
     this.balloonField = balloonField;
     this.auroraBeds = auroraBeds;
     this.isSeatTakenByRabbits = isSeatTakenByRabbits;
     this.onOccupancyChanged = onOccupancyChanged;
+    this.colliders = colliders;
 
     const browseSpots = getClothingStallBrowseSpots();
     // Place 梁敏嬋 right in front-center of the boutique so advisor bunnies can stand beside her!
@@ -503,6 +506,10 @@ export class BalloonCoupleManager {
     this.wang.dialogueCloud.setAutoChatter(false);
     this.wang.root.visible = true;
     parent.add(this.wang.root);
+
+    this.leungAgent = new FounderAgent('leung', this.leung.root);
+    this.wangAgent = new FounderAgent('wang', this.wang.root);
+    this.director = new FounderDirector(this.wangAgent, this.leungAgent);
 
     this.pickNextWanderTarget();
 
@@ -676,19 +683,20 @@ export class BalloonCoupleManager {
 
   /** True whenever 王柏然 is currently controlled by BalloonCoupleManager outdoors. */
   public isWangActive(): boolean {
-    return this.wangOwnedByCouple;
+    return this.director.isWangOwnedByDirector();
   }
 
   /** True whenever 梁敏嬋 is currently controlled by BalloonCoupleManager outdoors. */
   public isLeungActive(): boolean {
-    return this.leungOwnedByCouple;
+    return this.director.isLeungOwnedByDirector();
   }
 
   /**
-   * True only during active, non-interruptible balloon-date sequences (riding, boarding, scolding, etc.).
-   * Casual cruising in the Lamborghini, boating, shopping, or waiting can cleanly yield to FounderPatrolEvent!
+   * True only during active, non-interruptible sequences (mid-air balloon, mid-lake boat,
+   * inside glass igloo, boarding/scolding, or chatting with player).
    */
   public isBusyForPatrol(): boolean {
+    if (!this.director.canYieldToExternalPatrol()) return true;
     return (
       this.phase === 'wangArrive' ||
       this.phase === 'groundScold' ||
@@ -699,54 +707,49 @@ export class BalloonCoupleManager {
       this.phase === 'disembark' ||
       this.phase === 'walkToIgloo' ||
       this.phase === 'wangLeave' ||
+      this.phase === 'nightBoating' ||
+      this.phase === 'nightIgloo' ||
       this.leungTalkingToPlayer
     );
   }
 
   /** True whenever 王柏然 / 梁敏嬋 are actively driving the village Lamborghini. */
   public isCoupleDrivingLambo(): boolean {
-    return this.coupleLamboDriving;
+    return this.wangAgent.isInLambo() || this.leungAgent.isInLambo();
   }
 
-  /** Cleanly yields both 王柏然 & 梁敏嬋 to FounderPatrolEvent without teleporting (stepping safely onto land if boating)! */
+  /**
+   * Asks 王柏然 to drive the Lamborghini to the village entrance (diagonally opposite 256 Residence)
+   * and park it there before starting FounderPatrolEvent!
+   * Returns true if they are currently driving the Lambo and will park at the entrance first.
+   */
+  public requestParkLamboForPatrol(): boolean {
+    if (!this.wangAgent.isInLambo() || this.phase !== 'coupleLambo') return false;
+    if (!this.lamboParking) {
+      this.lamboParking = true;
+      this.lamboParkingTimer = 0;
+    }
+    this.lamboParkForPatrol = true;
+    return true;
+  }
+
+  /** Returns true once on the frame they finish parking at the village entrance for patrol! */
+  public consumePatrolReadyFromLambo(): boolean {
+    if (!this.patrolReadyFromLambo) return false;
+    this.patrolReadyFromLambo = false;
+    return true;
+  }
+
+  /** Cleanly yields both 王柏然 & 梁敏嬋 to FounderPatrolEvent via FounderDirector (per-agent dismount, zero teleporting!). */
   public yieldToPatrol(): void {
     this.clearPendingReply();
     this.resetMorningTryOnVisuals();
-    const wasBoating = this.coupleBoat.root.visible;
-    const wasDrivingLambo = this.coupleLamboDriving;
     this.coupleBoat.root.visible = false;
-    this.coupleLamboDriving = false;
-    this.coupleLambo.speed = 0;
+    this.lamboParking = false;
+    this.lamboParkForPatrol = false;
+    this.patrolReadyFromLambo = false;
     this.boatDocking = false;
-    if (wasBoating) {
-      // Step cleanly onto the Lake Dock bank so they never stand on water!
-      const dockY = sampleFieldGroundY(LAKE_DOCK.x, LAKE_DOCK.bankZ);
-      this.wang.root.position.set(LAKE_DOCK.x - 0.55, dockY, LAKE_DOCK.bankZ);
-      this.leung.root.position.set(LAKE_DOCK.x + 0.55, dockY, LAKE_DOCK.bankZ);
-    } else if (wasDrivingLambo) {
-      // Step cleanly out beside the parked Lamborghini (leaving the existing Lambo visible right where parked!)
-      const cPos = this.coupleLambo.root.position;
-      const yaw = this.coupleLambo.root.rotation.y;
-      const leftX = Math.cos(yaw);
-      const leftZ = -Math.sin(yaw);
-      const wx = cPos.x + leftX * 1.55;
-      const wz = cPos.z + leftZ * 1.55;
-      const lx = cPos.x - leftX * 1.55;
-      const lz = cPos.z - leftZ * 1.55;
-      this.wang.root.position.set(wx, sampleFieldGroundY(wx, wz), wz);
-      this.leung.root.position.set(lx, sampleFieldGroundY(lx, lz), lz);
-    } else {
-      const wp = this.wang.root.position;
-      wp.y = sampleFieldGroundY(wp.x, wp.z);
-      const lp = this.leung.root.position;
-      lp.y = sampleFieldGroundY(lp.x, lp.z);
-    }
-    this.wang.root.rotation.x = 0;
-    this.wang.root.rotation.z = 0;
-    this.leung.root.rotation.x = 0;
-    this.leung.root.rotation.z = 0;
-    this.wangOwnedByCouple = false;
-    this.leungOwnedByCouple = false;
+    this.director.yieldToExternalPatrol(this.coupleLambo);
   }
 
   /** Immediately resumes their always-present routine after FounderPatrolEvent finishes! */
@@ -755,8 +758,7 @@ export class BalloonCoupleManager {
     isMorning: boolean,
     playerAuroraBedIndex = -1
   ): void {
-    this.setLeungOwned(true);
-    this.setWangOwned(true);
+    this.director.resumeFromExternalPatrol();
     if (isNight) {
       this.enterRandomNightActivity(playerAuroraBedIndex, false);
     } else if (isMorning) {
@@ -1279,7 +1281,7 @@ export class BalloonCoupleManager {
     return bestIdx;
   }
 
-  /** Steps a character smoothly toward (tx, tz), steering outside balloon launch pad circles. */
+  /** Steps a character smoothly toward (tx, tz) via FounderAgent's unified obstacle-avoiding locomotion. */
   private moveToward(
     root: THREE.Group,
     tx: number,
@@ -1288,27 +1290,8 @@ export class BalloonCoupleManager {
     stopDist: number,
     dt: number
   ): { arrived: boolean; actualSpeed: number } {
-    const goalDx = tx - root.position.x;
-    const goalDz = tz - root.position.z;
-    const goalDist = Math.hypot(goalDx, goalDz);
-    if (goalDist <= stopDist) {
-      resolveBalloonPadExclusion(root.position, 0.45);
-      root.position.y = sampleFieldGroundY(root.position.x, root.position.z);
-      return { arrived: true, actualSpeed: 0 };
-    }
-    const steer = steerAroundBalloonPads(root.position.x, root.position.z, tx, tz, 0.45);
-    const dx = steer.x - root.position.x;
-    const dz = steer.z - root.position.z;
-    const dist = Math.hypot(dx, dz) || 1;
-    const step = Math.min(goalDist - stopDist, speed * dt);
-    root.position.x += (dx / dist) * step;
-    root.position.z += (dz / dist) * step;
-    resolveBalloonPadExclusion(root.position, 0.45);
-    root.position.y = sampleFieldGroundY(root.position.x, root.position.z);
-    const targetYaw = Math.atan2(dx, dz);
-    lerpYaw(root, targetYaw, 8.5, dt);
-    const remDist = Math.hypot(tx - root.position.x, tz - root.position.z);
-    return { arrived: remDist <= stopDist + 0.08, actualSpeed: speed };
+    const agent = root === this.leung.root ? this.leungAgent : this.wangAgent;
+    return agent.walkToward(tx, tz, speed, stopDist, dt, this.colliders, 8.5, true);
   }
 
   private clearPendingReply(): void {
@@ -1423,39 +1406,37 @@ export class BalloonCoupleManager {
     return Math.atan2(dx, dz) + this.nightLookSkyOffset;
   }
 
-  /** Grounds both dolls cleanly on land (stepping onto the Lake Dock if boating, or beside the Lambo if driving). */
+  /** Grounds both agents independently based on each agent's own `mount` state (zero cross-teleporting!). */
   private disembarkVehicleOntoGround(): void {
-    const wasBoating = this.coupleBoat.root.visible;
-    const wasDrivingLambo = this.coupleLamboDriving;
+    const anyInLambo = this.wangAgent.isInLambo() || this.leungAgent.isInLambo();
     this.coupleBoat.root.visible = false;
-    this.coupleLamboDriving = false;
-    this.coupleLambo.speed = 0;
+    this.lamboParking = false;
+    this.lamboParkForPatrol = false;
     this.boatDocking = false;
-    if (wasBoating) {
-      const dockY = sampleFieldGroundY(LAKE_DOCK.x, LAKE_DOCK.bankZ);
-      this.wang.root.position.set(LAKE_DOCK.x - 0.55, dockY, LAKE_DOCK.bankZ);
-      this.leung.root.position.set(LAKE_DOCK.x + 0.55, dockY, LAKE_DOCK.bankZ);
-    } else if (wasDrivingLambo) {
-      const cPos = this.coupleLambo.root.position;
-      const yaw = this.coupleLambo.root.rotation.y;
-      const leftX = Math.cos(yaw);
-      const leftZ = -Math.sin(yaw);
-      const wx = cPos.x + leftX * 1.55;
-      const wz = cPos.z + leftZ * 1.55;
-      const lx = cPos.x - leftX * 1.55;
-      const lz = cPos.z - leftZ * 1.55;
-      this.wang.root.position.set(wx, sampleFieldGroundY(wx, wz), wz);
-      this.leung.root.position.set(lx, sampleFieldGroundY(lx, lz), lz);
-    } else {
-      const lp = this.leung.root.position;
-      lp.y = sampleFieldGroundY(lp.x, lp.z);
-      const wp = this.wang.root.position;
-      wp.y = sampleFieldGroundY(wp.x, wp.z);
+    this.wangAgent.dismountToGround(this.coupleLambo);
+    this.leungAgent.dismountToGround(this.coupleLambo);
+    if (anyInLambo) {
+      this.coupleLambo.speed = 0;
     }
-    this.leung.root.rotation.x = 0;
-    this.leung.root.rotation.z = 0;
-    this.wang.root.rotation.x = 0;
-    this.wang.root.rotation.z = 0;
+  }
+
+  /** Finds the parameter t ∈ [0, 1) on the Big Lake boat loop closest to (x, z). */
+  private findNearestBoatProgress(x: number, z: number): number {
+    let bestT = 0;
+    let bestDistSq = Infinity;
+    const samples = 36;
+    for (let i = 0; i < samples; i++) {
+      const u = i / samples;
+      this.nightBoatRoute.getPointAt(u, this.tmpBoatPos);
+      const dx = this.tmpBoatPos.x - x;
+      const dz = this.tmpBoatPos.z - z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestT = u;
+      }
+    }
+    return bestT;
   }
 
   /** Finds the parameter t ∈ [0, 1) on the Ring Road Lamborghini spline closest to (x, z). */
@@ -1597,8 +1578,7 @@ export class BalloonCoupleManager {
     }
     this.clearPendingReply();
     this.resetMorningTryOnVisuals();
-    this.coupleBoat.root.visible = false;
-    this.coupleLamboDriving = false;
+    this.disembarkVehicleOntoGround();
     this.activeAuroraBedIndex = -1;
     this.complimentReactTimer = 0;
     this.scoldAnimTimer = 0;
@@ -1635,7 +1615,7 @@ export class BalloonCoupleManager {
 
     // Keep 王柏然 free while 梁敏嬋 waits at the balloon field (even at night!) so patrol,
     // indoor cottage scenes, and Snow Piano can still occur at night.
-    if (this.wangOwnedByCouple) {
+    if (this.director.isWangOwnedByDirector()) {
       this.setWangOwned(false);
       this.wang.root.rotation.set(0, 0, 0);
       this.wang.dialogueCloud.hideImmediately(0.5);
@@ -1652,8 +1632,14 @@ export class BalloonCoupleManager {
 
   /** Syncs the existing village Lamborghini Roadster smoothly onto & along the Ring Road! */
   private syncCoupleToLambo(dt: number, includeLeung = true): void {
-    this.coupleLamboDriving = true;
     const carPos = this.coupleLambo.root.position;
+    if (!this.wangAgent.isInLambo() && dt > 0) {
+      this.lamboProgress = this.findNearestLamboProgress(carPos.x, carPos.z);
+    }
+    this.wangAgent.setMount({ kind: 'lambo', seat: 'driver' });
+    if (includeLeung) {
+      this.leungAgent.setMount({ kind: 'lambo', seat: 'passenger' });
+    }
     if (dt <= 0) {
       this.lamboRoute.getPointAt(this.lamboProgress, this.tmpLamboPos);
       this.lamboRoute.getTangentAt(this.lamboProgress, this.tmpLamboTan);
@@ -1799,13 +1785,16 @@ export class BalloonCoupleManager {
       }
       this.clearPendingReply();
       this.resetMorningTryOnVisuals();
-      this.coupleLamboDriving = false;
+      this.disembarkVehicleOntoGround();
+      this.director.setMode('couple');
       this.phase = 'nightBoating';
       this.phaseTimer = 0;
       this.boatDocking = false;
       this.setLeungOwned(true);
       this.setWangOwned(true);
       this.coupleBoat.root.visible = true;
+      this.wangAgent.setMount({ kind: 'boat', seat: 'rower' });
+      this.leungAgent.setMount({ kind: 'boat', seat: 'passenger' });
       this.leung.root.rotation.set(0, 0, 0);
       this.wang.root.rotation.set(0, 0, 0);
       this.nightBoatProgress = Math.random();
@@ -1857,19 +1846,62 @@ export class BalloonCoupleManager {
     this.leung.root.rotation.set(0, bed.sleepYaw, 0);
     this.wang.root.position.set(wangXZ.x, lieY, wangXZ.z);
     this.wang.root.rotation.set(0, bed.sleepYaw, 0);
+    this.leungAgent.setMount({ kind: 'iglooBed', bedIndex });
+    this.wangAgent.setMount({ kind: 'iglooBed', bedIndex });
+  }
+
+  /** Delegates solo-mode 王柏然 behavior (driving Lambo or village strolling) cleanly to FounderDirector! */
+  private updateWangSoloLambo(
+    dt: number,
+    isWangBusyExternally: boolean,
+    isPlayerDrivingLambo: boolean
+  ): FounderWangPose {
+    this.director.setMode('solo');
+    const pose = this.director.updateSoloWang(
+      dt,
+      isWangBusyExternally,
+      isPlayerDrivingLambo,
+      this.coupleLambo,
+      this.colliders,
+      (stepDt) => this.syncCoupleToLambo(stepDt, false)
+    );
+    this.wangMoveSpeed = this.wangAgent.moveSpeed;
+    return pose;
   }
 
   /** Syncs the romantic couple rowboat and both seated dolls onto the Big Lake curve. */
   private syncCoupleToBoat(dt: number, elapsed: number): void {
-    this.nightBoatProgress = (this.nightBoatProgress + dt / 34) % 1;
-    this.nightBoatRoute.getPointAt(this.nightBoatProgress, this.tmpBoatPos);
-    this.nightBoatRoute.getTangentAt(this.nightBoatProgress, this.tmpBoatTan);
-
     const boat = this.coupleBoat.root;
-    boat.position.x = this.tmpBoatPos.x;
-    boat.position.z = this.tmpBoatPos.z;
-    const yaw = Math.atan2(this.tmpBoatTan.x, this.tmpBoatTan.z);
-    boat.rotation.y = yaw;
+    if (dt <= 0) {
+      this.nightBoatRoute.getPointAt(this.nightBoatProgress, this.tmpBoatPos);
+      this.nightBoatRoute.getTangentAt(this.nightBoatProgress, this.tmpBoatTan);
+      boat.position.x = this.tmpBoatPos.x;
+      boat.position.z = this.tmpBoatPos.z;
+      boat.rotation.y = Math.atan2(this.tmpBoatTan.x, this.tmpBoatTan.z);
+    } else {
+      this.nightBoatRoute.getPointAt(this.nightBoatProgress, this.tmpBoatPos);
+      const distToCurve = Math.hypot(
+        this.tmpBoatPos.x - boat.position.x,
+        this.tmpBoatPos.z - boat.position.z
+      );
+      if (distToCurve > 1.2) {
+        const dx = this.tmpBoatPos.x - boat.position.x;
+        const dz = this.tmpBoatPos.z - boat.position.z;
+        lerpYaw(boat, Math.atan2(dx, dz), 5.0, dt);
+        const step = Math.min(distToCurve, 3.2 * dt);
+        boat.position.x += (dx / distToCurve) * step;
+        boat.position.z += (dz / distToCurve) * step;
+      } else {
+        this.nightBoatProgress = (this.nightBoatProgress + dt / 34) % 1;
+        this.nightBoatRoute.getPointAt(this.nightBoatProgress, this.tmpBoatPos);
+        this.nightBoatRoute.getTangentAt(this.nightBoatProgress, this.tmpBoatTan);
+        const blend = 1 - Math.exp(-6.0 * dt);
+        boat.position.x = THREE.MathUtils.lerp(boat.position.x, this.tmpBoatPos.x, blend);
+        boat.position.z = THREE.MathUtils.lerp(boat.position.z, this.tmpBoatPos.z, blend);
+        lerpYaw(boat, Math.atan2(this.tmpBoatTan.x, this.tmpBoatTan.z), 6.0, dt);
+      }
+    }
+    const yaw = boat.rotation.y;
     this.nightBoatPull = this.coupleBoat.updateOars(dt, elapsed);
 
     const fx = Math.sin(yaw);
@@ -1974,8 +2006,8 @@ export class BalloonCoupleManager {
       }
       this.clearPendingReply();
       this.resetMorningTryOnVisuals();
-      this.coupleBoat.root.visible = false;
-      this.coupleLamboDriving = false;
+      this.disembarkVehicleOntoGround();
+      this.director.setMode('couple');
       this.phase = 'nightIgloo';
       this.phaseTimer = 0;
       this.setLeungOwned(true);
@@ -1991,13 +2023,16 @@ export class BalloonCoupleManager {
       }
       this.clearPendingReply();
       this.resetMorningTryOnVisuals();
-      this.coupleLamboDriving = false;
+      this.disembarkVehicleOntoGround();
+      this.director.setMode('couple');
       this.phase = 'nightBoating';
       this.phaseTimer = 0;
       this.boatDocking = false;
       this.setLeungOwned(true);
       this.setWangOwned(true);
       this.coupleBoat.root.visible = true;
+      this.wangAgent.setMount({ kind: 'boat', seat: 'rower' });
+      this.leungAgent.setMount({ kind: 'boat', seat: 'passenger' });
       this.leung.root.rotation.set(0, 0, 0);
       this.wang.root.rotation.set(0, 0, 0);
       this.nightBoatProgress = Math.random();
@@ -2040,8 +2075,7 @@ export class BalloonCoupleManager {
   ): void {
     this.clearPendingReply();
     this.resetMorningTryOnVisuals();
-    this.coupleBoat.root.visible = false;
-    this.coupleLamboDriving = false;
+    this.disembarkVehicleOntoGround();
     this.activeAuroraBedIndex = -1;
     this.complimentReactTimer = 0;
     this.scoldAnimTimer = 0;
@@ -2200,7 +2234,7 @@ export class BalloonCoupleManager {
         } else {
           this.returnToBalloonField(false);
         }
-      } else if (this.phase === 'wanderWait' && this.wangOwnedByCouple) {
+      } else if (this.phase === 'wanderWait' && this.director.isWangOwnedByDirector()) {
         // Hide 王柏然 waiting inside the glasshouse once nighttime ends
         this.setWangOwned(false);
         this.wang.dialogueCloud.hideImmediately(0.5);
@@ -2402,24 +2436,9 @@ export class BalloonCoupleManager {
         this.morningTryOnSwapTimer = 1.6;
       }
     } else if (this.phase === 'morningShopping') {
-      // 梁敏嬋 browses the boutique; while she shops solo, keep 王柏然 ALWAYS PRESENT (driving the existing Lambo if free)!
+      // 梁敏嬋 browses the boutique; while she shops solo, 王柏然 walks over to / drives the existing Lambo without teleporting!
       this.setLeungOwned(true);
-      if (!isWangBusyExternally && !isPlayerDrivingLambo) {
-        this.setWangOwned(true);
-        this.syncCoupleToLambo(dt, false);
-        wangPose = 'diningEat';
-      } else {
-        this.coupleLamboDriving = false;
-        if (!isWangBusyExternally) {
-          this.setWangOwned(true);
-          const wp = this.wang.root.position;
-          wp.y = sampleFieldGroundY(wp.x, wp.z);
-          this.wang.root.rotation.x = 0;
-          this.wang.root.rotation.z = 0;
-        } else {
-          this.setWangOwned(false);
-        }
-      }
+      wangPose = this.updateWangSoloLambo(dt, isWangBusyExternally, isPlayerDrivingLambo);
 
       if (this.morningShopSubPhase === 'arriving') {
         const res = this.moveToward(
@@ -2505,15 +2524,24 @@ export class BalloonCoupleManager {
         }
       }
     } else if (this.phase === 'wanderWait') {
-      // Lock 梁敏嬋 right in the center of the Hot Air Balloon Field until 王柏然 arrives,
-      // while letting her smoothly turn different directions and look up eagerly at the sky/balloons!
+      // Keep 梁敏嬋 near the center of the Hot Air Balloon Field (walking smoothly if not yet there—never teleporting!)
       const centerXZ = balloonFieldLocalToWorldXZ(0, 0);
-      this.leung.root.position.set(
-        centerXZ.x,
-        sampleFieldGroundY(centerXZ.x, centerXZ.z),
-        centerXZ.z
+      const distToCenter = Math.hypot(
+        this.leung.root.position.x - centerXZ.x,
+        this.leung.root.position.z - centerXZ.z
       );
-      this.leungMoveSpeed = 0;
+      let walkingToCenter = false;
+      if (distToCenter > 0.65 && !this.leungTalkingToPlayer) {
+        const resC = this.moveToward(this.leung.root, centerXZ.x, centerXZ.z, 2.35, 0.35, dt);
+        this.leungMoveSpeed = resC.actualSpeed;
+        walkingToCenter = !resC.arrived;
+      } else {
+        this.leung.root.position.y = sampleFieldGroundY(
+          this.leung.root.position.x,
+          this.leung.root.position.z
+        );
+        this.leungMoveSpeed = 0;
+      }
 
       if (this.leungTalkingToPlayer) {
         const dx = listenerPos.x - this.leung.root.position.x;
@@ -2528,6 +2556,8 @@ export class BalloonCoupleManager {
             : this.leungChatWaveTimer > 0 || this.leungChatHeartEyesTimer > 0
               ? 'photoSmile'
               : 'idle';
+      } else if (walkingToCenter) {
+        leungPose = 'walk';
       } else {
         leungPose = 'waitLookUp';
 
@@ -2577,23 +2607,8 @@ export class BalloonCoupleManager {
         }
       }
 
-      // Keep 王柏然 ALWAYS PRESENT even while 梁敏嬋 waits at the balloon field (driving the existing Lambo if player isn't using it)!
-      if (!isWangBusyExternally && !isPlayerDrivingLambo) {
-        this.setWangOwned(true);
-        this.syncCoupleToLambo(dt, false);
-        wangPose = 'diningEat';
-      } else {
-        this.coupleLamboDriving = false;
-        if (!isWangBusyExternally) {
-          this.setWangOwned(true);
-          const wp = this.wang.root.position;
-          wp.y = sampleFieldGroundY(wp.x, wp.z);
-          this.wang.root.rotation.x = 0;
-          this.wang.root.rotation.z = 0;
-        } else {
-          this.setWangOwned(false);
-        }
-      }
+      // Keep 王柏然 ALWAYS PRESENT even while 梁敏嬋 waits at the balloon field (walking to / driving the Lambo without teleporting!)
+      wangPose = this.updateWangSoloLambo(dt, isWangBusyExternally, isPlayerDrivingLambo);
 
       // Probabilistically trigger 王柏然 arriving to ride a hot air balloon together (not 100% every cycle!)
       if (
@@ -2608,16 +2623,12 @@ export class BalloonCoupleManager {
             // Skip this balloon date cycle so Wang keeps cruising / stays free for other events
             this.dateCooldown = 20 + Math.random() * 14;
           } else {
-            if (this.coupleLamboDriving) {
-              // Step cleanly out beside the parked existing Lamborghini (leaving it visible!)
-              const cPos = this.coupleLambo.root.position;
-              const yaw = this.coupleLambo.root.rotation.y;
-              const wx = cPos.x + Math.cos(yaw) * 1.55;
-              const wz = cPos.z - Math.sin(yaw) * 1.55;
-              this.wang.root.position.set(wx, sampleFieldGroundY(wx, wz), wz);
-              this.coupleLamboDriving = false;
+            if (this.wangAgent.isInLambo()) {
+              // Step ONLY 王柏然 cleanly out beside the parked existing Lamborghini!
+              this.wangAgent.dismountToGround(this.coupleLambo);
               this.coupleLambo.speed = 0;
             }
+            this.director.setMode('couple');
             this.phase = 'wangArrive';
             this.phaseTimer = 0;
             this.wangArriveSpoke = false;
@@ -2868,6 +2879,16 @@ export class BalloonCoupleManager {
               this.wangBoardStartPos.copy(this.wang.root.position);
               this.leungBoardStartYaw = this.leung.root.rotation.y;
               this.wangBoardStartYaw = this.wang.root.rotation.y;
+              this.leungAgent.setMount({
+                kind: 'balloon',
+                balloonIndex: this.ridingBalloonIndex,
+                seatIndex: this.leungSeatIndex,
+              });
+              this.wangAgent.setMount({
+                kind: 'balloon',
+                balloonIndex: this.ridingBalloonIndex,
+                seatIndex: this.wangSeatIndex,
+              });
               this.boardHopTimer = 0;
               this.phase = 'boardingBalloon';
               this.phaseTimer = 0;
@@ -3128,6 +3149,8 @@ export class BalloonCoupleManager {
         this.ridingBalloonIndex = -1;
         this.leungSeatIndex = -1;
         this.wangSeatIndex = -1;
+        this.leungAgent.setMount({ kind: 'ground' });
+        this.wangAgent.setMount({ kind: 'ground' });
         this.phase = 'disembark';
         this.phaseTimer = 0;
         this.applyCoupleBalloonFocus();
@@ -3341,9 +3364,10 @@ export class BalloonCoupleManager {
         // Smoothly walk side-by-side from their previous location to their next activity (no teleporting!)
         const wp = this.walkDestWaypoints[0];
         const walkSpeed = 2.6;
-        let arrived = !wp || this.phaseTimer > 55.0;
+        const timedOut = this.phaseTimer > 65.0;
+        let arrived = !wp;
 
-        if (!arrived && wp) {
+        if (!arrived && wp && !timedOut) {
           const resL = this.moveToward(this.leung.root, wp.x, wp.z, walkSpeed, 0.9, dt);
           this.leungMoveSpeed = resL.actualSpeed;
           leungPose = resL.arrived ? 'idle' : 'walk';
@@ -3361,11 +3385,9 @@ export class BalloonCoupleManager {
             this.wangMoveSpeed = resW.actualSpeed;
             wangPose = resW.arrived ? 'idle' : 'walk';
             wangArrived = resW.arrived;
-          } else if (!isWangBusyExternally && !isPlayerDrivingLambo) {
-            // While 梁敏嬋 walks solo to the balloon field, 王柏然 cruises in the existing Lambo!
-            this.setWangOwned(true);
-            this.syncCoupleToLambo(dt, false);
-            wangPose = 'diningEat';
+          } else {
+            // While 梁敏嬋 walks solo to the balloon field, 王柏然 walks to / drives the existing Lambo without teleporting!
+            wangPose = this.updateWangSoloLambo(dt, isWangBusyExternally, isPlayerDrivingLambo);
           }
 
           if (resL.arrived && wangArrived) {
@@ -3374,23 +3396,40 @@ export class BalloonCoupleManager {
               arrived = true;
             }
           }
+        } else if (timedOut) {
+          // Never teleport on timeout—simply pick a fresh activity from their current location!
+          this.phaseTimer = 0;
+          if (isNight) {
+            this.enterRandomNightActivity(playerAuroraBedIndex, isWangBusyExternally, false, isPlayerDrivingLambo);
+          } else if (isMorning) {
+            this.enterRandomMorningActivity(false, isWangBusyExternally || isGlobalCinematic, isPlayerDrivingLambo);
+          } else {
+            this.enterWeightedDayActivity(false, isWangBusyExternally || isGlobalCinematic, isPlayerDrivingLambo);
+          }
         }
 
         if (arrived) {
           if (this.walkDestKind === 'coupleLambo') {
+            this.director.setMode('couple');
             this.phase = 'coupleLambo';
             this.phaseTimer = 0;
             const cPos = this.coupleLambo.root.position;
             this.lamboProgress = this.findNearestLamboProgress(cPos.x, cPos.z);
-            this.coupleLamboDriving = true;
+            this.wangAgent.setMount({ kind: 'lambo', seat: 'driver' });
+            this.leungAgent.setMount({ kind: 'lambo', seat: 'passenger' });
             this.nightActivityTimer = 38 + Math.random() * 16;
             this.nightChatterTimer = 2.4;
           } else if (this.walkDestKind === 'nightBoating') {
+            this.director.setMode('couple');
             this.phase = 'nightBoating';
             this.phaseTimer = 0;
             this.boatDocking = false;
             this.coupleBoat.root.visible = true;
-            this.syncCoupleToBoat(0, elapsed);
+            this.wangAgent.setMount({ kind: 'boat', seat: 'rower' });
+            this.leungAgent.setMount({ kind: 'boat', seat: 'passenger' });
+            this.coupleBoat.root.position.set(LAKE_DOCK.x, WATER_SURFACE_Y, LAKE_DOCK.tipZ - 1.1);
+            this.nightBoatProgress = this.findNearestBoatProgress(LAKE_DOCK.x, LAKE_DOCK.tipZ - 1.1);
+            this.syncCoupleToBoat(dt, elapsed);
             this.nightActivityTimer = 36 + Math.random() * 14;
             this.nightChatterTimer = 2.2;
           } else if (this.walkDestKind === 'nightIgloo') {
@@ -3422,27 +3461,62 @@ export class BalloonCoupleManager {
       leungPose = 'boatSit';
       wangPose = 'diningEat';
 
-      this.nightChatterTimer -= dt;
-      if (this.nightChatterTimer <= 0) {
-        this.nightChatterTimer = 8.5 + Math.random() * 4.0;
-        const pairs = tr.coupleLamboPairs;
-        if (pairs && pairs.length > 0) {
-          const pair = pickRandom(pairs);
-          this.leung.dialogueCloud.showTemporaryLine(pair.leung, 4.0);
-          this.pendingWangReplyTimer = 2.2;
-          this.pendingWangReplyText = pair.wang;
-          this.pendingWangReplyFlinch = false;
+      if (this.lamboParking) {
+        // Drive smoothly along the Ring Road until reaching the village entrance (diagonally opposite 256 Residence) to park!
+        this.lamboParkingTimer += dt;
+        const cPos = this.coupleLambo.root.position;
+        const distToEntrance = Math.hypot(
+          cPos.x - VILLAGE_ENTRANCE_DROP_SPOT.x,
+          cPos.z - VILLAGE_ENTRANCE_DROP_SPOT.z
+        );
+        if (distToEntrance <= 3.4 || this.lamboParkingTimer >= 26.0) {
+          // Pull neatly to a stop at the village entrance!
+          const forPatrol = this.lamboParkForPatrol;
+          this.lamboParking = false;
+          this.lamboParkForPatrol = false;
+          this.disembarkVehicleOntoGround();
+          if (forPatrol) {
+            this.patrolReadyFromLambo = true;
+          } else if (Math.random() < 0.65) {
+            // Most often after parking at the village entrance, stroll into the village together to shop for clothes!
+            this.clearPendingReply();
+            this.resetMorningTryOnVisuals();
+            this.phase = 'nightShopping';
+            this.phaseTimer = 0;
+            this.setLeungOwned(true);
+            this.setWangOwned(true);
+            this.nightShopSubPhase = 'arriving';
+            this.nightActivityTimer = 32 + Math.random() * 12;
+            this.morningTryOnSwapTimer = 1.8;
+            this.nightChatterTimer = 3.0;
+          } else if (isNight) {
+            this.enterRandomNightActivity(playerAuroraBedIndex, isWangBusyExternally, false, isPlayerDrivingLambo);
+          } else if (isMorning) {
+            this.enterRandomMorningActivity(false, isWangBusyExternally || isGlobalCinematic, isPlayerDrivingLambo);
+          } else {
+            this.enterWeightedDayActivity(false, isWangBusyExternally || isGlobalCinematic, isPlayerDrivingLambo);
+          }
         }
-      }
+      } else {
+        this.nightChatterTimer -= dt;
+        if (this.nightChatterTimer <= 0) {
+          this.nightChatterTimer = 8.5 + Math.random() * 4.0;
+          const pairs = tr.coupleLamboPairs;
+          if (pairs && pairs.length > 0) {
+            const pair = pickRandom(pairs);
+            this.leung.dialogueCloud.showTemporaryLine(pair.leung, 4.0);
+            this.pendingWangReplyTimer = 2.2;
+            this.pendingWangReplyText = pair.wang;
+            this.pendingWangReplyFlinch = false;
+          }
+        }
 
-      this.nightActivityTimer -= dt;
-      if (this.nightActivityTimer <= 0) {
-        if (isNight) {
-          this.enterRandomNightActivity(playerAuroraBedIndex, isWangBusyExternally, false, isPlayerDrivingLambo);
-        } else if (isMorning) {
-          this.enterRandomMorningActivity(false, isWangBusyExternally || isGlobalCinematic, isPlayerDrivingLambo);
-        } else {
-          this.enterWeightedDayActivity(false, isWangBusyExternally || isGlobalCinematic, isPlayerDrivingLambo);
+        this.nightActivityTimer -= dt;
+        if (this.nightActivityTimer <= 0) {
+          // Cruise to the village entrance (256斜對面) to park before stepping out!
+          this.lamboParking = true;
+          this.lamboParkingTimer = 0;
+          this.lamboParkForPatrol = false;
         }
       }
     } else if (this.phase === 'nightIgloo') {
@@ -3694,8 +3768,8 @@ export class BalloonCoupleManager {
       leungPose = 'rideHappy';
     }
 
-    // Update 3D doll animations & floating dialogue clouds (only when owned by BalloonCoupleManager!)
-    if (this.leungOwnedByCouple && this.leung.root.visible) {
+    // Update 3D doll animations & floating dialogue clouds (only when owned by Director!)
+    if (this.director.isLeungOwnedByDirector() && this.leung.root.visible) {
       this.leung.update({
         dt,
         elapsed,
@@ -3715,7 +3789,7 @@ export class BalloonCoupleManager {
       this.leung.dialogueCloud.update(dt, elapsed, false, leungDist, false, isNight);
     }
 
-    if (this.wangOwnedByCouple && this.wang.root.visible) {
+    if (this.director.isWangOwnedByDirector() && this.wang.root.visible) {
       this.wang.update({
         dt,
         elapsed,

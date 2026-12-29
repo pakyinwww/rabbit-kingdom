@@ -17441,15 +17441,41 @@ function init(): void {
     };
     stallEvent.update(dt, activeActor, cancelRoutines);
     catwalkEvent.update(dt, activeActor, isWeddingPhotoActive, cancelRoutines);
+    if (balloonCouple.consumePatrolReadyFromLambo()) {
+      if (
+        !founderPatrolEvent.isActive() &&
+        !isWeddingPhotoActive &&
+        !dojoRaidEvent.isActive() &&
+        !isProposalCinematicActive() &&
+        !village.isWangAtSnowPiano()
+      ) {
+        founderPatrolEvent.startPatrol();
+      }
+    }
+    const patrolBlockedNow =
+      isWeddingPhotoActive ||
+      dojoRaidEvent.isActive() ||
+      isProposalCinematicActive() ||
+      balloonCouple.isBusyForPatrol() ||
+      village.isWangAtSnowPiano() ||
+      balloonCouple.isCoupleDrivingLambo();
+    if (
+      !founderPatrolEvent.isActive() &&
+      balloonCouple.isCoupleDrivingLambo() &&
+      !isWeddingPhotoActive &&
+      !dojoRaidEvent.isActive() &&
+      !isProposalCinematicActive() &&
+      !village.isWangAtSnowPiano() &&
+      founderPatrolEvent.isReadyToStart()
+    ) {
+      // Ask 王柏然 to drive to the village entrance (256斜對面) and park the Lambo before patrolling!
+      balloonCouple.requestParkLamboForPatrol();
+    }
     founderPatrolEvent.update(
       dt,
       elapsed,
       activeActor,
-      isWeddingPhotoActive ||
-        dojoRaidEvent.isActive() ||
-        isProposalCinematicActive() ||
-        balloonCouple.isBusyForPatrol() ||
-        village.isWangAtSnowPiano(),
+      patrolBlockedNow,
       (actor) => {
         cancelRoutines(actor);
         indoorOccupancy.abortDoorWalk(actor, 16);

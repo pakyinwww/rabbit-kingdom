@@ -11,7 +11,9 @@ import {
   cancelNpcPond,
   cancelRabbitHomeRoutine,
   clearInteraction,
+  stepAgentTowardTarget,
   stepRabbitTowardTarget,
+  type AgentNavState,
   type RabbitActor,
 } from './rabbitFamily';
 import type { KungFuPose, RabbitExpression } from './RabbitDoll';
@@ -107,6 +109,8 @@ export class FounderPatrolEvent {
   private kickerSubPhase: KickerSubPhase = 'lunge';
   private kickerSubTimer = 0;
   private kickerImpactDone = false;
+  private readonly founderNav: AgentNavState = { avoidSide: 0, avoidTimer: 0, navStuckTimer: 0 };
+  private readonly leungNav: AgentNavState = { avoidSide: 0, avoidTimer: 0, navStuckTimer: 0 };
 
   constructor(
     parent: THREE.Object3D,
@@ -130,6 +134,11 @@ export class FounderPatrolEvent {
 
   public isActive(): boolean {
     return this.phase !== 'idle';
+  }
+
+  /** True when the patrol cooldown has nearly/fully elapsed and patrol is eager to start! */
+  public isReadyToStart(): boolean {
+    return this.phase === 'idle' && this.cooldownTimer <= 1.5;
   }
 
   public getPhase(): FounderPatrolPhase {
@@ -299,6 +308,12 @@ export class FounderPatrolEvent {
     this.pendingFounderReplyTimer = -1;
     this.pendingFounderReplyText = '';
     this.participants.length = 0;
+    this.founderNav.avoidSide = 0;
+    this.founderNav.avoidTimer = 0;
+    this.founderNav.navStuckTimer = 0;
+    this.leungNav.avoidSide = 0;
+    this.leungNav.avoidTimer = 0;
+    this.leungNav.navStuckTimer = 0;
 
     // Never teleport if already visible in the village—walk smoothly from their current spots!
     if (!this.founder.root.visible) {
@@ -360,6 +375,9 @@ export class FounderPatrolEvent {
     if (blockedByMajorEvent) {
       if (this.phase !== 'idle') {
         this.cancelAll();
+      } else {
+        // Still gently tick down idle cooldown down to 0 so patrol can request a smooth Lambo drop-off!
+        this.cooldownTimer = Math.max(0, this.cooldownTimer - dt);
       }
       return;
     }
@@ -473,7 +491,7 @@ export class FounderPatrolEvent {
         this.founderLineTimer = 5.4;
       }
 
-      if (dist < 0.35) {
+      if (dist < 0.35 || (this.phaseTimer > 35.0 && dist < 8.5)) {
         if (!this.recruited) {
           this.recruited = true;
           this.recruitVillagers(activeActor, cancelRoutines);
@@ -484,12 +502,21 @@ export class FounderPatrolEvent {
           pickLine(t().founderPatrol.founderPlazaArriveLines),
           4.2
         );
+      } else if (this.phaseTimer > 45.0) {
+        this.finishPatrol();
+        return;
       } else {
-        const step = Math.min(dist, walkSpeed * dt);
-        fPos.x += (dx / dist) * step;
-        fPos.z += (dz / dist) * step;
-        this.moveSpeed = walkSpeed;
-        lerpYaw(this.founder.root, Math.atan2(dx, dz), 7, dt);
+        this.moveSpeed = stepAgentTowardTarget(
+          this.founder.root,
+          this.founderNav,
+          PLAZA_SPOT.x,
+          PLAZA_SPOT.z,
+          walkSpeed,
+          dt,
+          7,
+          this.colliders,
+          0.45
+        );
       }
     } else if (this.phase === 'gather') {
       founderPose = 'idle';
@@ -566,11 +593,17 @@ export class FounderPatrolEvent {
         this.finishPatrol();
         return;
       } else {
-        const step = Math.min(dist, leaveSpeed * dt);
-        fPos.x += (dx / dist) * step;
-        fPos.z += (dz / dist) * step;
-        this.moveSpeed = leaveSpeed;
-        lerpYaw(this.founder.root, Math.atan2(dx, dz), 7, dt);
+        this.moveSpeed = stepAgentTowardTarget(
+          this.founder.root,
+          this.founderNav,
+          EXIT_POS.x,
+          EXIT_POS.z,
+          leaveSpeed,
+          dt,
+          7,
+          this.colliders,
+          0.45
+        );
       }
     }
 
@@ -627,13 +660,18 @@ export class FounderPatrolEvent {
       const dz = targetZ - lPos.z;
       const dist = Math.hypot(dx, dz);
       if (dist > 0.32) {
-        const spd = 3.25;
-        const step = Math.min(dist, spd * dt);
-        lPos.x += (dx / dist) * step;
-        lPos.z += (dz / dist) * step;
-        this.leungMoveSpeed = spd;
+        this.leungMoveSpeed = stepAgentTowardTarget(
+          leung.root,
+          this.leungNav,
+          targetX,
+          targetZ,
+          3.25,
+          dt,
+          7.5,
+          this.colliders,
+          0.45
+        );
         leungPose = 'walk';
-        lerpYaw(leung.root, Math.atan2(dx, dz), 7.5, dt);
       } else {
         leungPose = 'idle';
         lerpYaw(leung.root, Math.atan2(fPos.x - lPos.x, fPos.z - lPos.z), 7.5, dt);
@@ -643,13 +681,18 @@ export class FounderPatrolEvent {
       const dz = watchZ - lPos.z;
       const dist = Math.hypot(dx, dz);
       if (dist > 0.35) {
-        const spd = 3.4;
-        const step = Math.min(dist, spd * dt);
-        lPos.x += (dx / dist) * step;
-        lPos.z += (dz / dist) * step;
-        this.leungMoveSpeed = spd;
+        this.leungMoveSpeed = stepAgentTowardTarget(
+          leung.root,
+          this.leungNav,
+          watchX,
+          watchZ,
+          3.4,
+          dt,
+          8.0,
+          this.colliders,
+          0.45
+        );
         leungPose = 'walk';
-        lerpYaw(leung.root, Math.atan2(dx, dz), 8.0, dt);
       } else {
         // Stand outside the rabbit circle facing 王柏然 in the center!
         lerpYaw(leung.root, Math.atan2(fPos.x - lPos.x, fPos.z - lPos.z), 8.0, dt);
@@ -679,13 +722,18 @@ export class FounderPatrolEvent {
       const dz = sideZ - lPos.z;
       const dist = Math.hypot(dx, dz);
       if (dist > 0.35) {
-        const spd = 3.3;
-        const step = Math.min(dist, spd * dt);
-        lPos.x += (dx / dist) * step;
-        lPos.z += (dz / dist) * step;
-        this.leungMoveSpeed = spd;
+        this.leungMoveSpeed = stepAgentTowardTarget(
+          leung.root,
+          this.leungNav,
+          sideX,
+          sideZ,
+          3.3,
+          dt,
+          8.0,
+          this.colliders,
+          0.45
+        );
         leungPose = 'walk';
-        lerpYaw(leung.root, Math.atan2(dx, dz), 8.0, dt);
       } else {
         leungPose = 'photoSmile';
         const lookX = activeActor.doll.root.position.x - lPos.x;
@@ -699,13 +747,18 @@ export class FounderPatrolEvent {
       const dz = targetZ - lPos.z;
       const dist = Math.hypot(dx, dz);
       if (dist > 0.4) {
-        const spd = 3.55;
-        const step = Math.min(dist, spd * dt);
-        lPos.x += (dx / dist) * step;
-        lPos.z += (dz / dist) * step;
-        this.leungMoveSpeed = spd;
+        this.leungMoveSpeed = stepAgentTowardTarget(
+          leung.root,
+          this.leungNav,
+          targetX,
+          targetZ,
+          3.55,
+          dt,
+          7.5,
+          this.colliders,
+          0.45
+        );
         leungPose = 'walk';
-        lerpYaw(leung.root, Math.atan2(dx, dz), 7.5, dt);
       }
     }
 

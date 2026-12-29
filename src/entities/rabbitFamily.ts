@@ -3182,6 +3182,136 @@ export function stepRabbitTowardTarget(
   return moved / Math.max(dt, 1e-4);
 }
 
+export interface AgentNavState {
+  avoidSide: number;
+  avoidTimer: number;
+  navStuckTimer: number;
+}
+
+/**
+ * Moves a non-rabbit humanoid agent (e.g. 王柏然 / 梁敏嬋) toward (targetX, targetZ)
+ * while smoothly steering around cottages, bridges, railings, stalls, trees, and balloon pads.
+ * Returns the actual horizontal speed achieved this frame.
+ */
+export function stepAgentTowardTarget(
+  root: THREE.Object3D,
+  nav: AgentNavState,
+  targetX: number,
+  targetZ: number,
+  speed: number,
+  dt: number,
+  turnRate: number,
+  colliders: CircleCollider[],
+  agentRadius = 0.45,
+  excludeBalloonPads = true
+): number {
+  const pos = root.position;
+  const dx = targetX - pos.x;
+  const dz = targetZ - pos.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 1e-4) return 0;
+
+  const baseAngle = Math.atan2(dx, dz);
+  const straightX = dx / dist;
+  const straightZ = dz / dist;
+  const lookahead = Math.min(4.2, Math.max(0.85, dist - 0.25));
+  const straightClear = measureObstacleClearance(
+    pos.x,
+    pos.y,
+    pos.z,
+    straightX,
+    straightZ,
+    lookahead,
+    agentRadius,
+    colliders
+  );
+
+  let moveX = straightX;
+  let moveZ = straightZ;
+
+  if (straightClear >= lookahead - 0.01 && nav.navStuckTimer < 0.55) {
+    nav.avoidTimer = Math.max(0, nav.avoidTimer - dt);
+    if (nav.avoidTimer <= 0) {
+      nav.avoidSide = 0;
+    }
+  } else {
+    let bestScore = -Infinity;
+    let bestOffset = 0;
+    let bestX = straightX;
+    let bestZ = straightZ;
+    const probeDist = Math.min(5.5, Math.max(3.0, dist));
+
+    for (let i = 0; i < AVOID_ANGLE_OFFSETS.length; i++) {
+      const offset = AVOID_ANGLE_OFFSETS[i];
+      const candAngle = baseAngle + offset;
+      const cx = Math.sin(candAngle);
+      const cz = Math.cos(candAngle);
+      const clear = measureObstacleClearance(
+        pos.x,
+        pos.y,
+        pos.z,
+        cx,
+        cz,
+        probeDist,
+        agentRadius,
+        colliders
+      );
+      const sideBonus = nav.avoidSide !== 0 && Math.sign(offset) === nav.avoidSide ? 3.2 : 0;
+      const score = clear * 2.2 - Math.abs(offset) * 1.05 + sideBonus;
+      if (score > bestScore) {
+        bestScore = score;
+        bestOffset = offset;
+        bestX = cx;
+        bestZ = cz;
+      }
+    }
+
+    if (nav.navStuckTimer > 0.55 && bestScore < 1.5) {
+      const side = nav.avoidSide !== 0 ? nav.avoidSide : 1;
+      const escapeAngle = baseAngle + side * 1.65;
+      bestX = Math.sin(escapeAngle);
+      bestZ = Math.cos(escapeAngle);
+      bestOffset = side * 1.65;
+    }
+
+    nav.avoidSide = Math.sign(bestOffset) || nav.avoidSide || 1;
+    nav.avoidTimer = 1.8;
+    moveX = bestX;
+    moveZ = bestZ;
+  }
+
+  const prevX = pos.x;
+  const prevZ = pos.z;
+  const step = Math.min(dist, speed * dt);
+  pos.x += moveX * step;
+  pos.z += moveZ * step;
+  resolveCircleCollisions(pos, agentRadius, colliders);
+  if (excludeBalloonPads) {
+    resolveBalloonPadExclusion(pos, agentRadius);
+  }
+
+  const moved = Math.hypot(pos.x - prevX, pos.z - prevZ);
+  if (step > 1e-4 && moved < step * 0.25) {
+    nav.navStuckTimer += dt;
+    if (nav.navStuckTimer > 2.2) {
+      nav.avoidSide = nav.avoidSide !== 0 ? -nav.avoidSide : 1;
+      nav.avoidTimer = 2.2;
+      nav.navStuckTimer = 0.6;
+    }
+  } else {
+    nav.navStuckTimer = Math.max(0, nav.navStuckTimer - dt * 1.5);
+  }
+
+  const moveYaw = Math.atan2(moveX, moveZ);
+  const diff = Math.atan2(
+    Math.sin(moveYaw - root.rotation.y),
+    Math.cos(moveYaw - root.rotation.y)
+  );
+  root.rotation.y += diff * (1 - Math.exp(-turnRate * dt));
+
+  return moved / Math.max(dt, 1e-4);
+}
+
 /**
  * Updates gentle AI wandering for non-player rabbit dolls so the village feels alive.
  */
