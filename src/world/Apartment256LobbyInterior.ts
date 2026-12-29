@@ -481,13 +481,15 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   const root = new THREE.Group();
   root.visible = false;
 
-  const roomW = 18.6;
+  const roomW = 33.8;
   const roomD = 11.2;
   const roomH = 4.7;
 
   // --- Shared Luxury Materials ---
+  const marbleTex = createMarbleFloorTexture();
+  marbleTex.repeat.set(9, 3);
   const floorMat = new THREE.MeshStandardMaterial({
-    map: createMarbleFloorTexture(),
+    map: marbleTex,
     roughness: 0.26,
     metalness: 0.06,
   });
@@ -622,10 +624,11 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   rightWallGroup.add(rightSkirt);
 
   // Front glass entrance wall (+Z, cutaway when camera is behind +Z)
-  const frontLeftPillar = new THREE.Mesh(new THREE.BoxGeometry(4.4, roomH, 0.24), wallMat);
-  frontLeftPillar.position.set(-roomW / 2 + 2.2, roomH / 2, roomD / 2);
-  const frontRightPillar = new THREE.Mesh(new THREE.BoxGeometry(4.4, roomH, 0.24), wallMat);
-  frontRightPillar.position.set(roomW / 2 - 2.2, roomH / 2, roomD / 2);
+  const frontSideW = Math.max(4.4, (roomW - 6.0) / 2);
+  const frontLeftPillar = new THREE.Mesh(new THREE.BoxGeometry(frontSideW, roomH, 0.24), wallMat);
+  frontLeftPillar.position.set(-roomW / 2 + frontSideW / 2, roomH / 2, roomD / 2);
+  const frontRightPillar = new THREE.Mesh(new THREE.BoxGeometry(frontSideW, roomH, 0.24), wallMat);
+  frontRightPillar.position.set(roomW / 2 - frontSideW / 2, roomH / 2, roomD / 2);
   const frontTransom = new THREE.Mesh(new THREE.BoxGeometry(6.2, roomH - 2.8, 0.24), wallMat);
   frontTransom.position.set(0, 2.8 + (roomH - 2.8) / 2, roomD / 2);
   const glassLeft = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.75, 0.06), glassDoorMat);
@@ -1321,12 +1324,19 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   // 6b. GALLERY BRONZE SCULPTURE ON WHITE PLINTH (Expanded Right Lounge Side!)
   // Dramatic outstretched-arms balance bronze statue from the user's photo
   // =========================================================================
-  const statueX = 7.55;
+  const statueX = 11.4;
   const statueZ = 0.25;
   const statueGroup = new THREE.Group();
   statueGroup.position.set(statueX, 0, statueZ);
   statueGroup.rotation.y = -Math.PI / 2; // Facing west toward the sofas & lobby center
   root.add(statueGroup);
+
+  // Extra warm wing ceiling lights for the ultra-wide 33.8m grand lobby
+  const westWingLight = new THREE.PointLight('#fff0d6', 1.4, 16, 1.5);
+  westWingLight.position.set(-11.5, 4.1, 0);
+  const eastWingLight = new THREE.PointLight('#fff0d6', 1.4, 16, 1.5);
+  eastWingLight.position.set(11.5, 4.1, 0);
+  root.add(westWingLight, eastWingLight);
 
   const plinthMat = new THREE.MeshStandardMaterial({ color: '#ecebe7', roughness: 0.78 });
   const bronzeMat = new THREE.MeshStandardMaterial({
