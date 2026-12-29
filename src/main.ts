@@ -417,15 +417,27 @@ function init(): void {
       return false;
     },
     () => syncBalloonOccupancies(),
-    activeTimeOfDay
+    activeTimeOfDay,
+    lambo
   );
-  // Share the single outdoor FounderWangDoll with BalloonCoupleManager (no duplicate Wang dolls outdoors!)
+  // Share the single outdoor FounderWangDoll & FounderLeungDoll with BalloonCoupleManager!
   const founderPatrolEvent = new FounderPatrolEvent(
     village.root,
     rabbits,
     village.colliders,
-    balloonCouple.wang
+    balloonCouple.wang,
+    balloonCouple.leung
   );
+  founderPatrolEvent.onPatrolStart = () => {
+    balloonCouple.yieldToPatrol();
+  };
+  founderPatrolEvent.onPatrolFinished = () => {
+    balloonCouple.resumeAfterPatrol(
+      activeTimeOfDay === 'night',
+      activeTimeOfDay === 'morning',
+      playerAuroraBedIndex
+    );
+  };
   const leungShopKickEvent = new LeungShopKickEvent();
   const leungAdvisorPraiseAt = new WeakMap<RabbitActor, number>();
   let leungAdvisorInviteTimer = 2.0;
@@ -5351,7 +5363,7 @@ function init(): void {
     if (kind === 'car') {
       if ((isDriving && drivenCarKind === 'car') || npcDriver) return true;
     } else if (kind === 'lambo') {
-      if (isDriving && drivenCarKind === 'lambo') return true;
+      if ((isDriving && drivenCarKind === 'lambo') || balloonCouple.isCoupleDrivingLambo()) return true;
     } else if (kind === 'bike') {
       if (isBiking || npcBiker) return true;
     } else if (kind === 'bus') {
@@ -15338,18 +15350,20 @@ function init(): void {
     }
 
     // Drivable Open-Top Lamborghini Roadster (adaptive seat for 巨B, 吊頸兔 & all bunnies!)
-    lambo.update(
-      dt,
-      isDriving && drivenCarKind === 'lambo',
-      village.colliders,
-      () => {
-        honkBannerTimer = 1.4;
-        updateCarHudText();
-        vehicleAudioSystem.playCarHorn(1.0, true);
-      },
-      vehicleTouchInput,
-      isLockBackMode
-    );
+    if (!balloonCouple.isCoupleDrivingLambo()) {
+      lambo.update(
+        dt,
+        isDriving && drivenCarKind === 'lambo',
+        village.colliders,
+        () => {
+          honkBannerTimer = 1.4;
+          updateCarHudText();
+          vehicleAudioSystem.playCarHorn(1.0, true);
+        },
+        vehicleTouchInput,
+        isLockBackMode
+      );
+    }
 
     if (honkBannerTimer > 0) {
       honkBannerTimer = Math.max(0, honkBannerTimer - dt);
@@ -17434,7 +17448,7 @@ function init(): void {
       isWeddingPhotoActive ||
         dojoRaidEvent.isActive() ||
         isProposalCinematicActive() ||
-        balloonCouple.isWangActive() ||
+        balloonCouple.isBusyForPatrol() ||
         village.isWangAtSnowPiano(),
       (actor) => {
         cancelRoutines(actor);
@@ -17492,20 +17506,26 @@ function init(): void {
         },
       }
     );
-    balloonCouple.update(
-      dt,
-      elapsed,
-      activePos,
-      founderPatrolEvent.isActive() || village.isWangAtSnowPiano(),
-      isWeddingPhotoActive || dojoRaidEvent.isActive() || isProposalCinematicActive(),
-      isNight,
-      fireworksVisibleNow,
-      fireworksVisibleNow ? balloonFireworks.getFireworkCenter(balloonFireworkCenterTmp) : undefined,
-      isMorningNow,
-      playerAuroraBedIndex,
-      coupleEventModeNow,
-      village.isLeungAtSnowPiano()
-    );
+    if (!founderPatrolEvent.isActive()) {
+      const isPlayerUsingLambo =
+        (isDriving && drivenCarKind === 'lambo') ||
+        activeActor.vehicleTransition?.vehicle === 'lambo';
+      balloonCouple.update(
+        dt,
+        elapsed,
+        activePos,
+        village.isWangAtSnowPiano(),
+        isWeddingPhotoActive || dojoRaidEvent.isActive() || isProposalCinematicActive(),
+        isNight,
+        fireworksVisibleNow,
+        fireworksVisibleNow ? balloonFireworks.getFireworkCenter(balloonFireworkCenterTmp) : undefined,
+        isMorningNow,
+        playerAuroraBedIndex,
+        coupleEventModeNow,
+        village.isLeungAtSnowPiano(),
+        isPlayerUsingLambo
+      );
+    }
     if (balloonCouple.consumePhoneShutterSfx()) {
       const distToWang = activePos.distanceTo(balloonCouple.wang.root.position);
       const vol = THREE.MathUtils.clamp(1 - distToWang / 32, 0, 1);
@@ -17679,7 +17699,7 @@ function init(): void {
         leungInteractingSeller = null;
       }
     }
-    founderIndoor.updateSchedule(dt, founderPatrolEvent.isActive() || balloonCouple.isWangActive());
+    founderIndoor.updateSchedule(dt, founderPatrolEvent.isActive());
     bathroomShower.updateSchedule(dt);
     chiefLecture.update(dt, elapsed, {
       isPlayerIndoors: false,
@@ -18360,7 +18380,7 @@ function init(): void {
       wangDoll: balloonCouple.wang,
       leungDoll: balloonCouple.leung,
       isWangBusy: balloonCouple.isWangActive() || founderPatrolEvent.isActive(),
-      isLeungBusy: balloonCouple.isLeungActive(),
+      isLeungBusy: balloonCouple.isLeungActive() || founderPatrolEvent.isActive(),
     });
     syncFerrisRidersToCapsules(dt, elapsed);
     syncBalloonRidersToBaskets(dt, elapsed);

@@ -15,6 +15,7 @@ import {
   type RabbitActor,
 } from './rabbitFamily';
 import type { KungFuPose, RabbitExpression } from './RabbitDoll';
+import { FounderLeungDoll, type FounderLeungPose } from './FounderLeungDoll';
 import { FounderWangDoll, type FounderWangPose } from './FounderWangDoll';
 
 export type FounderPatrolPhase =
@@ -73,15 +74,22 @@ function lerpYaw(obj: THREE.Object3D, targetYaw: number, speed: number, dt: numb
  */
 export class FounderPatrolEvent {
   public readonly founder: FounderWangDoll;
+  public readonly leung: FounderLeungDoll | null;
   private readonly rabbits: RabbitActor[];
   private readonly colliders: CircleCollider[];
 
+  public onPatrolStart: (() => void) | null = null;
+  public onPatrolFinished: (() => void) | null = null;
+
   private phase: FounderPatrolPhase = 'idle';
-  private cooldownTimer = 18 + Math.random() * 8;
+  private cooldownTimer = 38 + Math.random() * 18;
   private phaseTimer = 0;
   private totalTimer = 0;
   private recruited = false;
   private founderLineTimer = 0;
+  private leungLineTimer = 0;
+  private leungCheerTimer = 0;
+  private leungMoveSpeed = 0;
   private orbitOffset = 0;
   private orbitDir = 1;
   private ringRadius = 3.0;
@@ -104,7 +112,8 @@ export class FounderPatrolEvent {
     parent: THREE.Object3D,
     rabbits: RabbitActor[],
     colliders: CircleCollider[],
-    sharedFounder?: FounderWangDoll
+    sharedFounder?: FounderWangDoll,
+    sharedLeung?: FounderLeungDoll
   ) {
     this.rabbits = rabbits;
     this.colliders = colliders;
@@ -116,6 +125,7 @@ export class FounderPatrolEvent {
       this.founder.root.visible = false;
       parent.add(this.founder.root);
     }
+    this.leung = sharedLeung ?? null;
   }
 
   public isActive(): boolean {
@@ -222,6 +232,10 @@ export class FounderPatrolEvent {
     const tr = t().founderPatrol;
     this.founder.dialogueCloud.showTemporaryLine(pickLine(tr.founderPlayerKickedLines), 3.6);
     player.dialogueCloud.showTemporaryLine(pickLine(tr.rabbitKickHiLines), 3.0);
+    if (this.leung && this.leung.root.visible) {
+      this.leungCheerTimer = 1.6;
+      this.leung.dialogueCloud.showTemporaryLine(pickLine(tr.leungCheerKickLines), 3.4);
+    }
     return true;
   }
 
@@ -246,28 +260,35 @@ export class FounderPatrolEvent {
   public cancelAll(): void {
     if (this.phase === 'idle') return;
     this.releaseAllParticipants(false);
-    this.founder.root.visible = false;
     this.founder.dialogueCloud.hideImmediately(2.0);
+    if (this.leung) {
+      this.leung.dialogueCloud.hideImmediately(2.0);
+    }
     this.phase = 'idle';
     this.phaseTimer = 0;
     this.totalTimer = 0;
     this.recruited = false;
     this.talkingToPlayer = false;
     this.chatWaveTimer = 0;
+    this.leungCheerTimer = 0;
     this.pendingFounderReplyTimer = -1;
     this.pendingFounderReplyText = '';
     this.cooldownTimer = 45 + Math.random() * 25;
+    this.onPatrolFinished?.();
   }
 
-  /** Starts a patrol immediately (used by the periodic timer and optional debug/trigger hooks). */
+  /** Starts a patrol immediately (walking in smoothly from wherever 王柏然 & 梁敏嬋 currently are!). */
   public startPatrol(): void {
     if (this.phase !== 'idle') return;
+    this.onPatrolStart?.();
 
     this.phase = 'enter';
     this.phaseTimer = 0;
     this.totalTimer = 0;
     this.recruited = false;
     this.founderLineTimer = 0.6;
+    this.leungLineTimer = 2.8;
+    this.leungCheerTimer = 0;
     this.orbitOffset = 0;
     this.orbitDir = Math.random() < 0.5 ? 1 : -1;
     this.kickCount = 0;
@@ -279,18 +300,48 @@ export class FounderPatrolEvent {
     this.pendingFounderReplyText = '';
     this.participants.length = 0;
 
-    const startY = getTerrainHeight(ENTER_POS.x, ENTER_POS.z);
-    this.founder.root.position.set(ENTER_POS.x, startY, ENTER_POS.z);
-    this.founder.root.rotation.set(
-      0,
-      Math.atan2(PLAZA_SPOT.x - ENTER_POS.x, PLAZA_SPOT.z - ENTER_POS.z),
-      0
+    // Never teleport if already visible in the village—walk smoothly from their current spots!
+    if (!this.founder.root.visible) {
+      const startY = getTerrainHeight(ENTER_POS.x, ENTER_POS.z);
+      this.founder.root.position.set(ENTER_POS.x, startY, ENTER_POS.z);
+    } else {
+      const fp = this.founder.root.position;
+      fp.y = getTerrainHeight(fp.x, fp.z);
+    }
+    const enterYaw = Math.atan2(
+      PLAZA_SPOT.x - this.founder.root.position.x,
+      PLAZA_SPOT.z - this.founder.root.position.z
     );
+    this.founder.root.rotation.set(0, enterYaw, 0);
     this.founder.root.visible = true;
     this.founder.dialogueCloud.showTemporaryLine(
       pickLine(t().founderPatrol.founderEnterLines),
       4.4
     );
+
+    // 梁敏嬋 walks over together with 王柏然 from her current spot (no teleporting)!
+    if (this.leung) {
+      this.leung.setHeartEyes(false);
+      this.leung.setTryOnOutfit(null);
+      if (!this.leung.root.visible) {
+        const lx = this.founder.root.position.x + 1.1;
+        const lz = this.founder.root.position.z + 0.45;
+        this.leung.root.position.set(lx, getTerrainHeight(lx, lz), lz);
+      } else {
+        const lp = this.leung.root.position;
+        lp.y = getTerrainHeight(lp.x, lp.z);
+      }
+      const lYaw = Math.atan2(
+        PLAZA_SPOT.x - this.leung.root.position.x,
+        PLAZA_SPOT.z - this.leung.root.position.z
+      );
+      this.leung.root.rotation.set(0, lYaw, 0);
+      this.leung.root.visible = true;
+      this.leung.dialogueCloud.showTemporaryLine(
+        pickLine(t().founderPatrol.leungEnterLines),
+        4.2
+      );
+    }
   }
 
   /** Main per-frame update for scheduling, 王柏然 movement/animations, and phase transitions. */
@@ -338,6 +389,12 @@ export class FounderPatrolEvent {
         moveSpeed: 0,
       });
       this.founder.dialogueCloud.update(dt, elapsed, true, 0, false, isNight);
+      if (this.leung) {
+        this.leung.root.visible = true;
+        this.leung.update({ dt, elapsed, pose: 'idle', moveSpeed: 0 });
+        const distL = this.leung.root.position.distanceTo(activeActor.doll.root.position);
+        this.leung.dialogueCloud.update(dt, elapsed, false, distL, distL < 28, isNight);
+      }
       return;
     }
 
@@ -402,7 +459,7 @@ export class FounderPatrolEvent {
       const dist = Math.hypot(dx, dz);
       const walkSpeed = 3.2;
 
-      if (!this.recruited && fPos.z <= RECRUIT_TRIGGER_Z) {
+      if (!this.recruited && dist <= RECRUIT_TRIGGER_Z) {
         this.recruited = true;
         this.recruitVillagers(activeActor, cancelRoutines);
       }
@@ -530,6 +587,139 @@ export class FounderPatrolEvent {
 
     const distToPlayer = fPos.distanceTo(activeActor.doll.root.position);
     this.founder.dialogueCloud.update(dt, elapsed, false, distToPlayer, distToPlayer < 28, isNight);
+
+    // Update 梁敏嬋: enters together with 王柏然, stands OUTSIDE the rabbit circle cheering kicks, then leaves together!
+    if (this.leung) {
+      this.updateLeungCompanion(dt, elapsed, activeActor, isNight);
+    }
+  }
+
+  private updateLeungCompanion(
+    dt: number,
+    elapsed: number,
+    activeActor: RabbitActor,
+    isNight: boolean
+  ): void {
+    const leung = this.leung;
+    if (!leung) return;
+    leung.root.visible = true;
+
+    if (this.leungCheerTimer > 0) {
+      this.leungCheerTimer = Math.max(0, this.leungCheerTimer - dt);
+    }
+
+    const lPos = leung.root.position;
+    const fPos = this.founder.root.position;
+    let leungPose: FounderLeungPose = 'idle';
+    this.leungMoveSpeed = 0;
+
+    // Spectator spot strictly OUTSIDE the rabbit ring (south-east of the plaza so she's clearly visible!)
+    const outerRadius = this.ringRadius + 2.35;
+    const watchAngle = Math.PI * 0.34;
+    const watchX = PLAZA_SPOT.x + Math.cos(watchAngle) * outerRadius;
+    const watchZ = PLAZA_SPOT.z + Math.sin(watchAngle) * outerRadius;
+
+    if (this.phase === 'enter') {
+      const wangDistToPlaza = Math.hypot(PLAZA_SPOT.x - fPos.x, PLAZA_SPOT.z - fPos.z);
+      const targetX = wangDistToPlaza > 6.5 ? fPos.x + 1.15 : watchX;
+      const targetZ = wangDistToPlaza > 6.5 ? fPos.z + 0.45 : watchZ;
+      const dx = targetX - lPos.x;
+      const dz = targetZ - lPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.32) {
+        const spd = 3.25;
+        const step = Math.min(dist, spd * dt);
+        lPos.x += (dx / dist) * step;
+        lPos.z += (dz / dist) * step;
+        this.leungMoveSpeed = spd;
+        leungPose = 'walk';
+        lerpYaw(leung.root, Math.atan2(dx, dz), 7.5, dt);
+      } else {
+        leungPose = 'idle';
+        lerpYaw(leung.root, Math.atan2(fPos.x - lPos.x, fPos.z - lPos.z), 7.5, dt);
+      }
+    } else if (this.phase === 'gather' || this.phase === 'circle' || this.phase === 'kickQueue') {
+      const dx = watchX - lPos.x;
+      const dz = watchZ - lPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.35) {
+        const spd = 3.4;
+        const step = Math.min(dist, spd * dt);
+        lPos.x += (dx / dist) * step;
+        lPos.z += (dz / dist) * step;
+        this.leungMoveSpeed = spd;
+        leungPose = 'walk';
+        lerpYaw(leung.root, Math.atan2(dx, dz), 8.0, dt);
+      } else {
+        // Stand outside the rabbit circle facing 王柏然 in the center!
+        lerpYaw(leung.root, Math.atan2(fPos.x - lPos.x, fPos.z - lPos.z), 8.0, dt);
+        leungPose =
+          this.leungCheerTimer > 0
+            ? 'clap'
+            : this.phase === 'circle'
+              ? 'photoSmile'
+              : 'idle';
+      }
+
+      if (this.phase === 'circle') {
+        this.leungLineTimer -= dt;
+        if (this.leungLineTimer <= 0) {
+          leung.dialogueCloud.showTemporaryLine(
+            pickLine(t().founderPatrol.leungWatchLines),
+            3.8
+          );
+          this.leungLineTimer = 5.2;
+        }
+      }
+    } else if (this.phase === 'farewell') {
+      // Walk back beside 王柏然 to wave goodbye together
+      const sideX = fPos.x + 1.15;
+      const sideZ = fPos.z + 0.35;
+      const dx = sideX - lPos.x;
+      const dz = sideZ - lPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.35) {
+        const spd = 3.3;
+        const step = Math.min(dist, spd * dt);
+        lPos.x += (dx / dist) * step;
+        lPos.z += (dz / dist) * step;
+        this.leungMoveSpeed = spd;
+        leungPose = 'walk';
+        lerpYaw(leung.root, Math.atan2(dx, dz), 8.0, dt);
+      } else {
+        leungPose = 'photoSmile';
+        const lookX = activeActor.doll.root.position.x - lPos.x;
+        const lookZ = activeActor.doll.root.position.z - lPos.z;
+        lerpYaw(leung.root, Math.atan2(lookX, lookZ), 5.0, dt);
+      }
+    } else if (this.phase === 'leave') {
+      const targetX = EXIT_POS.x + 1.1;
+      const targetZ = EXIT_POS.z + 0.4;
+      const dx = targetX - lPos.x;
+      const dz = targetZ - lPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.4) {
+        const spd = 3.55;
+        const step = Math.min(dist, spd * dt);
+        lPos.x += (dx / dist) * step;
+        lPos.z += (dz / dist) * step;
+        this.leungMoveSpeed = spd;
+        leungPose = 'walk';
+        lerpYaw(leung.root, Math.atan2(dx, dz), 7.5, dt);
+      }
+    }
+
+    resolveCircleCollisions(lPos, 0.45, this.colliders);
+    lPos.y = getTerrainHeight(lPos.x, lPos.z);
+
+    leung.update({
+      dt,
+      elapsed,
+      pose: leungPose,
+      moveSpeed: this.leungMoveSpeed,
+    });
+    const distToPlayer = lPos.distanceTo(activeActor.doll.root.position);
+    leung.dialogueCloud.update(dt, elapsed, false, distToPlayer, distToPlayer < 28, isNight);
   }
 
   /** Drives movement, circling dance, and turn-by-turn kick-to-say-hi animation for each rabbit. */
@@ -768,6 +958,20 @@ export class FounderPatrolEvent {
             3.2
           );
         }
+        // 梁敏嬋 claps & cheers from outside the rabbit circle whenever 王柏然 gets kicked!
+        if (this.leung && this.leung.root.visible) {
+          this.leungCheerTimer = 2.0;
+          if (
+            this.kickCount === 1 ||
+            this.kickCount % 2 === 0 ||
+            this.activeKickerIndex === this.participants.length - 1
+          ) {
+            this.leung.dialogueCloud.showTemporaryLine(
+              pickLine(t().founderPatrol.leungCheerKickLines),
+              3.2
+            );
+          }
+        }
       }
       if (this.kickerSubTimer >= 0.42) {
         kicker.kicked = true;
@@ -805,6 +1009,12 @@ export class FounderPatrolEvent {
       pickLine(t().founderPatrol.founderFarewellLines),
       4.4
     );
+    if (this.leung && this.leung.root.visible) {
+      this.leung.dialogueCloud.showTemporaryLine(
+        pickLine(t().founderPatrol.leungFarewellLines),
+        4.2
+      );
+    }
     this.releaseAllParticipants(true);
   }
 
@@ -853,17 +1063,22 @@ export class FounderPatrolEvent {
 
   private finishPatrol(): void {
     this.releaseAllParticipants(false);
-    this.founder.root.visible = false;
+    // Never hide 王柏然 or 梁敏嬋—keep them visible so BalloonCoupleManager walks them smoothly to their next activity!
     this.founder.dialogueCloud.hideImmediately(2.0);
+    if (this.leung) {
+      this.leung.dialogueCloud.hideImmediately(2.0);
+    }
     this.phase = 'idle';
     this.phaseTimer = 0;
     this.totalTimer = 0;
     this.recruited = false;
     this.talkingToPlayer = false;
     this.chatWaveTimer = 0;
+    this.leungCheerTimer = 0;
     this.pendingFounderReplyTimer = -1;
     this.pendingFounderReplyText = '';
     this.cooldownTimer = 75 + Math.random() * 45;
+    this.onPatrolFinished?.();
   }
 
   private recruitVillagers(

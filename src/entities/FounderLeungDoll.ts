@@ -21,7 +21,8 @@ export type FounderLeungPose =
   | 'champagneSip'
   | 'kiss'
   | 'lieAurora'
-  | 'boatSit';
+  | 'boatSit'
+  | 'clap';
 
 export interface FounderLeungUpdateOptions {
   dt: number;
@@ -1217,6 +1218,7 @@ export class FounderLeungDoll {
     const isScolding = pose === 'scold' || pose === 'rideScold' || pose === 'kick';
     const isPhotoSmile =
       pose === 'photoSmile' ||
+      pose === 'clap' ||
       pose === 'champagneWatch' ||
       pose === 'champagneReceive' ||
       pose === 'champagneToast' ||
@@ -1269,8 +1271,10 @@ export class FounderLeungDoll {
     let headRotY = 0;
     let headRotZ = 0;
     let leftArmX = 0;
+    let leftArmY = 0;
     let leftArmZ = 0.14;
     let rightArmX = 0;
+    let rightArmY = 0;
     let rightArmZ = -0.14;
     let leftLegX = 0;
     let rightLegX = 0;
@@ -1532,6 +1536,21 @@ export class FounderLeungDoll {
       leftArmZ = 0.26;
       rightArmX = -0.68 + Math.sin(elapsed * 2.4) * 0.14;
       rightArmZ = -0.24;
+    } else if (pose === 'clap') {
+      // Enthusiastically clapping both hands together in front of her chest while cheering & laughing!
+      const clapWave = Math.abs(Math.sin(elapsed * 9.5)); // 0 = hands meet (clap!), 1 = hands apart
+      const clapImpact = Math.pow(1 - clapWave, 2);
+      bodyY = 1.0 + clapImpact * 0.065;
+      bodyRotX = 0.05 + clapImpact * 0.04;
+      headRotX = -0.06 + Math.sin(elapsed * 9.5) * 0.06;
+      headRotZ = Math.sin(elapsed * 4.75) * 0.11;
+      leftArmX = -1.32 - clapImpact * 0.1;
+      rightArmX = -1.32 - clapImpact * 0.1;
+      // Swing both forward-raised arms inward to meet at center on each clap!
+      leftArmY = THREE.MathUtils.lerp(-0.48, 0.06, clapWave);
+      rightArmY = THREE.MathUtils.lerp(0.48, -0.06, clapWave);
+      leftArmZ = THREE.MathUtils.lerp(-0.18, 0.22, clapWave);
+      rightArmZ = THREE.MathUtils.lerp(0.18, -0.22, clapWave);
     } else {
       // Relaxed idle near the balloon field
       bodyY = 1.0 + Math.sin(elapsed * 2.3) * 0.015;
@@ -1540,7 +1559,9 @@ export class FounderLeungDoll {
     }
 
     const k =
-      pose === 'boardHop' || pose === 'kick' ? 1 - Math.exp(-24 * dt) : 1 - Math.exp(-13 * dt);
+      pose === 'boardHop' || pose === 'kick' || pose === 'clap'
+        ? 1 - Math.exp(-24 * dt)
+        : 1 - Math.exp(-13 * dt);
     this.bodyGroup.position.y = THREE.MathUtils.lerp(this.bodyGroup.position.y, bodyY, k);
     this.bodyGroup.rotation.x = THREE.MathUtils.lerp(this.bodyGroup.rotation.x, bodyRotX, k);
     this.bodyGroup.rotation.y = THREE.MathUtils.lerp(this.bodyGroup.rotation.y, bodyRotY, k);
@@ -1549,8 +1570,10 @@ export class FounderLeungDoll {
     this.headGroup.rotation.y = THREE.MathUtils.lerp(this.headGroup.rotation.y, headRotY, k);
     this.headGroup.rotation.z = THREE.MathUtils.lerp(this.headGroup.rotation.z, headRotZ, k);
     this.leftArmPivot.rotation.x = THREE.MathUtils.lerp(this.leftArmPivot.rotation.x, leftArmX, k);
+    this.leftArmPivot.rotation.y = THREE.MathUtils.lerp(this.leftArmPivot.rotation.y, leftArmY, k);
     this.leftArmPivot.rotation.z = THREE.MathUtils.lerp(this.leftArmPivot.rotation.z, leftArmZ, k);
     this.rightArmPivot.rotation.x = THREE.MathUtils.lerp(this.rightArmPivot.rotation.x, rightArmX, k);
+    this.rightArmPivot.rotation.y = THREE.MathUtils.lerp(this.rightArmPivot.rotation.y, rightArmY, k);
     this.rightArmPivot.rotation.z = THREE.MathUtils.lerp(this.rightArmPivot.rotation.z, rightArmZ, k);
     this.leftLegPivot.rotation.x = THREE.MathUtils.lerp(this.leftLegPivot.rotation.x, leftLegX, k);
     this.rightLegPivot.rotation.x = THREE.MathUtils.lerp(this.rightLegPivot.rotation.x, rightLegX, k);

@@ -735,6 +735,10 @@ export interface Translations {
     rabbitCircleLines: string[];
     rabbitKickHiLines: string[];
     rabbitByeLines: string[];
+    leungEnterLines: string[];
+    leungWatchLines: string[];
+    leungCheerKickLines: string[];
+    leungFarewellLines: string[];
   };
   founderLeung: {
     name: string;
@@ -771,6 +775,7 @@ export interface Translations {
     nightIglooPairs: Array<{ leung: string; wang: string }>;
     nightBoatPairs: Array<{ leung: string; wang: string }>;
     dayBoatPairs: Array<{ leung: string; wang: string }>;
+    coupleLamboPairs: Array<{ leung: string; wang: string }>;
     nightShopPairs: Array<{ leung: string; wang: string }>;
     dayShopPairs: Array<{ leung: string; wang: string }>;
     disembarkScoldLines: string[];
@@ -2177,6 +2182,27 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '拜拜創村大佬！記得再戴花花眼鏡嚟呀～🌼👋',
         '巡村辛苦晒～下次再踢你 Say Hi 啦！😆✨',
       ],
+      leungEnterLines: [
+        '我今日陪王柏然一齊嚟巡村，順便企喺外圍睇好戲～😎🍿',
+        '行前面啲啦王柏然，陣間班兔仔肯定又衝過嚟圍你！😂🌼',
+      ],
+      leungWatchLines: [
+        '哈哈！我企喺圈出面食花生，睇下你點俾班兔仔圍住轉圈～😂🐰',
+        '影定相先！創村大佬俾成村兔仔圍住真係好好笑！🤣✨',
+        '我千祈唔企中間，留返俾你一個人享受兔仔熱情啦～😆👏',
+      ],
+      leungCheerKickLines: [
+        '踢得好！！大力啲呀兔仔們！👏😂',
+        '哈哈哈哈踢中啦！再踢多腳都得呀！🤣👟',
+        '好波！！幫我踢多兩下，平時佢喺屋企都係咁曳！😂👏',
+        '踢得好靚呀呢腳！王柏然你抵打㗎！🤣✨',
+        '加油呀各位兔仔！排好隊慢慢踢，唔使客氣～😆👟',
+        '呢腳勁呀！！踢到佢副花花眼鏡都歪晒！🌼😂',
+      ],
+      leungFarewellLines: [
+        '哈哈睇得好過癮！行啦王柏然，我哋去揸林寶兜風／划船啦～👋😂',
+        '各位兔仔下次再踢大力啲呀！我哋走先啦 Bye Bye～👋✨',
+      ],
     },
     founderLeung: {
       name: '梁敏嬋',
@@ -2690,6 +2716,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           leung: '湖水閃閃發光真係好靚呀～一早起身同你划船心情超好！🌊💕',
           wang: '老婆鍾意就得啦！我雙手精力滿滿，想划幾多個圈都奉陪！💪🚣‍♂️',
+        },
+      ],
+      coupleLamboPairs: [
+        {
+          leung: '開蓬林寶兜風真係好爽呀～風吹到好舒服！🏎️💨✨',
+          wang: '戴住花花眼鏡揸林寶載住你，全村最型係我啦！🌼😎',
+        },
+        {
+          leung: '喂王柏然揸慢少少呀，唔好嚇親路邊啲兔仔！🐰💦',
+          wang: '放心！我技術超穩，專登開慢啲俾大家欣賞架車！🏎️😄',
+        },
+        {
+          leung: '冇事做嗰陣一齊揸林寶遊環形馬路真係好寫意～💛✨',
+          wang: '係呀！想兜幾多個圈都陪你兜！🏎️❤️',
+        },
+        {
+          leung: '哎呀陣風吹亂我啲頭髮啦！不過開蓬真係好型～💁‍♀️💨',
+          wang: '亂咗都係全兔兔王國最靚！繼續兜風！🥰🏎️',
         },
       ],
       nightShopPairs: [
@@ -5453,6 +5497,27 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'See ya, founder! Bring the flower shades next time too~ 🌼👋',
         'Great patrol—we will kick-greet you again next time! 😆✨',
       ],
+      leungEnterLines: [
+        'Tagging along for patrol today—cannot wait to watch the show from outside the ring! 😎🍿',
+        'Go on ahead, Pak Yin! The bunnies are about to swarm you again! 😂🌼',
+      ],
+      leungWatchLines: [
+        'Haha! Standing safely outside the circle watching you get surrounded~ 😂🐰',
+        'This is hilarious! The mighty founder trapped in a bunny tornado! 🤣✨',
+        'No way am I standing in the middle—enjoy all that bunny enthusiasm yourself! 😆👏',
+      ],
+      leungCheerKickLines: [
+        'Nice kick!! Harder, bunnies!! 👏😂',
+        'Hahaha direct hit! Give him one more for me! 🤣👟',
+        'Bravo!! Kick him twice for being cheeky at home! 😂👏',
+        'What a gorgeous kick! You totally earned that, Pak Yin! 🤣✨',
+        'Go bunnies go! Line up nicely and take turns kicking him~ 😆👟',
+        'Whoa, solid form!! Almost knocked his flower shades right off! 🌼😂',
+      ],
+      leungFarewellLines: [
+        'Haha that was so entertaining! Come on Pak Yin, let’s go drive the Lambo or row a boat~ 👋😂',
+        'Kick even harder next time, bunnies! Bye-bye~ 👋✨',
+      ],
     },
     founderLeung: {
       name: 'Man Sim',
@@ -5966,6 +6031,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         {
           leung: 'The sunlight shimmering on the lake is gorgeous~ Best way to start the morning! 🌊💕',
           wang: 'Anything for you! Full morning energy—as many laps as you want! 💪🚣‍♂️',
+        },
+      ],
+      coupleLamboPairs: [
+        {
+          leung: 'Cruising in our open-top Lamborghini feels amazing~ 🏎️💨✨',
+          wang: 'Flower shades on, Lambo roaring, cruising with you—living the dream! 🌼😎',
+        },
+        {
+          leung: 'Slow down a little, Pak Yin—don’t startle the bunnies on the road! 🐰💦',
+          wang: 'Relax! Smooth cruising speed so everybunny can admire our ride! 🏎️😄',
+        },
+        {
+          leung: 'Just taking the Lambo around the Ring Road when we’re free is so chill~ 💛✨',
+          wang: 'I’ll drive as many laps as you want, Man Sim! 🏎️❤️',
+        },
+        {
+          leung: 'The wind is messing up my hair, but an open-top roadster is too cool! 💁‍♀️💨',
+          wang: 'Still the prettiest bunny-mom in Rabbit Kingdom! Let’s cruise! 🥰🏎️',
         },
       ],
       nightShopPairs: [

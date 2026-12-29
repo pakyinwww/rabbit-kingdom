@@ -780,4 +780,44 @@ export class CozyLamborghini {
       w.rotation.x = this.wheelSpin;
     }
   }
+
+  /**
+   * Smoothly positions the Lamborghini along a scripted cruise path (used by the Founding Couple),
+   * matching terrain elevation/slope and spinning all four wheels.
+   */
+  public setCruisePose(
+    x: number,
+    z: number,
+    yaw: number,
+    cruiseSpeed: number,
+    dt: number
+  ): void {
+    const pos = this.root.position;
+    pos.set(x, getTerrainHeight(x, z), z);
+    this.root.rotation.set(0, yaw, 0);
+    this.speed = cruiseSpeed;
+    this.isGrounded = true;
+    this.verticalVelocity = 0;
+
+    const forwardX = Math.sin(yaw);
+    const forwardZ = Math.cos(yaw);
+    const rightX = Math.cos(yaw);
+    const rightZ = -Math.sin(yaw);
+
+    const hFront = getTerrainHeight(x + forwardX * 1.25, z + forwardZ * 1.25);
+    const hBack = getTerrainHeight(x - forwardX * 1.25, z - forwardZ * 1.25);
+    const hRight = getTerrainHeight(x + rightX * 0.9, z + rightZ * 0.9);
+    const hLeft = getTerrainHeight(x - rightX * 0.9, z - rightZ * 0.9);
+
+    const targetPitch = -Math.atan2(hFront - hBack, 2.5);
+    const targetRoll = Math.atan2(hRight - hLeft, 1.8);
+    const tiltLerp = dt > 0 ? 1 - Math.exp(-10 * dt) : 1;
+    this.bodyTilt.rotation.x = THREE.MathUtils.lerp(this.bodyTilt.rotation.x, targetPitch, tiltLerp);
+    this.bodyTilt.rotation.z = THREE.MathUtils.lerp(this.bodyTilt.rotation.z, targetRoll, tiltLerp);
+
+    this.wheelSpin += (cruiseSpeed * dt) / 0.35;
+    for (const w of this.wheelMeshes) {
+      w.rotation.x = this.wheelSpin;
+    }
+  }
 }
