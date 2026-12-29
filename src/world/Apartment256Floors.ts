@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { addIndoorShadowSpotLight, createFabricMaterial } from '../config/performance';
 import { DialogueCloud } from '../entities/DialogueCloud';
+import { FounderWangDoll } from '../entities/FounderWangDoll';
 import { RabbitDoll } from '../entities/RabbitDoll';
 import type { RabbitActor } from '../entities/rabbitFamily';
 import {
@@ -17,7 +18,8 @@ export type Apartment256FloorId =
   | 'floor10'
   | 'floor9'
   | 'floor8'
-  | 'floor7';
+  | 'floor7'
+  | 'floor6';
 
 export interface Apartment256Floor11Interior {
   root: THREE.Group;
@@ -80,6 +82,22 @@ export interface Apartment256Floor8Interior {
 }
 
 export interface Apartment256Floor7Interior {
+  root: THREE.Group;
+  spawnPos: THREE.Vector3;
+  elevatorSpot: THREE.Vector3;
+  dineSpot: THREE.Vector3;
+  dineSeatSurface: THREE.Vector3;
+  dineSeatYaw: number;
+  roomHalfW: number;
+  roomHalfD: number;
+  colliders: CircleCollider[];
+  onEnter: (excludeRabbitId: string, rabbits: readonly RabbitActor[]) => void;
+  onLeave: () => void;
+  getDialogueClouds: () => LobbyDialogueCloudEntry[];
+  update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
+}
+
+export interface Apartment256Floor6Interior {
   root: THREE.Group;
   spawnPos: THREE.Vector3;
   elevatorSpot: THREE.Vector3;
@@ -2546,6 +2564,681 @@ export function buildApartment256Floor8Interior(): Apartment256Floor8Interior {
           diner.lineIndex = (diner.lineIndex + 1) % pool.length;
           diner.actor.dialogueCloud.showTemporaryLine(text, 4.5);
           diner.lineTimer = 6.0 + Math.random() * 2.6;
+        }
+        diner.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+      }
+    },
+  };
+}
+
+// -----------------------------------------------------------------------------
+// 6/F — KEIKAROU CHINESE RESTAURANT (桂花樓 · 相葉雅兔掌廚 + 王柏然呼喝!)
+// -----------------------------------------------------------------------------
+
+const FLOOR6_AIBA_CHEF_LINES = {
+  'zh-TW': [
+    '歡迎光臨 6/F 桂花樓！招牌千葉炒飯新鮮出鑊啦～ 🍳🍜',
+    '脆卜卜春卷同麻婆豆腐馬上送上，大家慢慢歎呀～ 🥟🔥',
+    '拋鑊拋到好有鑊氣！喺桂花樓煮飯俾大家食最開心啦～ 😊💚',
+    '今日試下加多啲秘製蔥花，香味飄到落大堂啦！🌿✨',
+  ],
+  en: [
+    'Welcome to 6/F Keikarou! Signature Chiba fried rice fresh from the wok~ 🍳🍜',
+    'Crispy spring rolls & sizzling mapo tofu coming right up~ 🥟🔥',
+    'Wok hei is on point! Cooking for everyone at Keikarou makes me so happy~ 😊💚',
+    'Adding extra scallions today—smells amazing all the way to the lobby! 🌿✨',
+  ],
+};
+
+const FLOOR6_WANG_BARK_PAIRS: Record<'zh-TW' | 'en', Array<[string, string]>> = {
+  'zh-TW': [
+    [
+      '喂！相葉雅兔！！我碟招牌炒飯點解仲未上呀？！快啲兜多兩鑊啦！！😤🔥',
+      '係係係！即刻嚟即刻嚟！王柏然你趁熱食唔好嬲啦～ 😅🍳',
+    ],
+    [
+      '喂！呢碟麻婆豆腐唔夠辣呀！再加多啲花椒同蔥！仲喺度笑？！😤💢',
+      '明白！馬上幫王柏然加辣加蔥，再送多碟熱辣辣春卷呀～ 😊🥟',
+    ],
+    [
+      '喂！茶壺冇水啦！！夥計相葉雅兔！快啲過嚟斟茶呀！！😤🫖',
+      '嚟緊嚟緊！王柏然小心燙口呀，慢慢飲慢慢食～ 😅🍵',
+    ],
+    [
+      '喂！唔好成日對住梁敏嬋咁笑住炒餸呀！專心睇火唔好炒燶我碟春卷！！😤🔥',
+      '放心放心！絕對唔會燶，保證金黃酥脆到王柏然都讚好食～ 😄🥟',
+    ],
+  ],
+  en: [
+    [
+      'HEY! Aiba-tu!! Where is my fried rice?! Toss that wok faster!! 😤🔥',
+      'Yes sir, coming right up! Enjoy it hot and don’t be mad, Pak Yin~ 😅🍳',
+    ],
+    [
+      'HEY! This mapo tofu isn’t spicy enough! More chili and scallions—stop smiling!! 😤💢',
+      'Right away! Extra spice, extra scallions, plus complimentary spring rolls for Pak Yin~ 😊🥟',
+    ],
+    [
+      'HEY! The teapot is empty!! Waiter Aiba-tu! Refill my tea!! 😤🫖',
+      'On my way! Careful, it’s piping hot, Pak Yin~ 😅🍵',
+    ],
+    [
+      'HEY! Keep your eyes on the wok, not charming Man Sim! Don’t burn my spring rolls!! 😤🔥',
+      'Don’t worry! Golden, crispy perfection guaranteed—even you’ll love it, Pak Yin~ 😄🥟',
+    ],
+  ],
+};
+
+const FLOOR6_DINER_LINES = {
+  'zh-TW': [
+    '6/F 桂花樓嘅炒飯真係粒粒分明超有鑊氣呀～ 🍜✨',
+    '相葉ちゃん親手炸嘅春卷外脆內軟好好食！🥟💚',
+    '王柏然又喺隔籬枱呼喝相葉雅兔，但自己食得最快哈哈！😂🍜',
+    '麻婆豆腐配白飯簡直係人間美味～ 🌶️🍚',
+  ],
+  en: [
+    '6/F Keikarou’s fried rice has the best wok hei in the kingdom~ 🍜✨',
+    'Aiba-chan’s crispy spring rolls are so good! 🥟💚',
+    'Pak Yin keeps barking at Aiba-tu, yet he’s eating faster than anyone haha! 😂🍜',
+    'Mapo tofu over steamed rice is pure comfort food~ 🌶️🍚',
+  ],
+};
+
+function createKeikarouSignTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#5c1111';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#e5b84b';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
+  ctx.lineWidth = 3;
+  ctx.strokeRect(22, 22, canvas.width - 44, canvas.height - 44);
+  ctx.fillStyle = '#ffd966';
+  ctx.font = 'bold 74px "Noto Serif TC", "Songti TC", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('桂 花 樓', canvas.width / 2, 74);
+  ctx.fillStyle = '#f5dfb0';
+  ctx.font = 'bold 22px sans-serif';
+  ctx.fillText('KEIKAROU · CHIBA CHINESE KITCHEN', canvas.width / 2, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function buildApartment256Floor6Interior(): Apartment256Floor6Interior {
+  const root = new THREE.Group();
+  root.visible = false;
+
+  const roomW = 11.2;
+  const roomD = 9.6;
+  const roomH = 4.2;
+
+  const leftWallGroup = new THREE.Group();
+  const rightWallGroup = new THREE.Group();
+  const backWallGroup = new THREE.Group();
+  const frontWallGroup = new THREE.Group();
+  const ceilingGroup = new THREE.Group();
+  root.add(leftWallGroup, rightWallGroup, backWallGroup, frontWallGroup, ceilingGroup);
+
+  // Warm Chinese lacquer & dark wood materials
+  const floorMat = new THREE.MeshStandardMaterial({ color: '#4d2b1c', roughness: 0.78 });
+  const upperWallMat = new THREE.MeshStandardMaterial({ color: '#f3e5cc', roughness: 0.88 });
+  const wainscotMat = new THREE.MeshStandardMaterial({ color: '#7a1919', roughness: 0.65 });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: '#d9a841',
+    roughness: 0.34,
+    metalness: 0.52,
+  });
+  const darkWoodMat = new THREE.MeshStandardMaterial({ color: '#3b1e14', roughness: 0.72 });
+  const redClothMat = createFabricMaterial({
+    color: '#a81c22',
+    roughness: 0.86,
+    sheen: 0.35,
+    sheenColor: new THREE.Color('#ff8a8a'),
+  });
+  const ceilingMat = new THREE.MeshStandardMaterial({ color: '#eadbc2', roughness: 0.92 });
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  root.add(floor);
+
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), ceilingMat);
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.y = roomH;
+  ceilingGroup.add(ceiling);
+
+  const buildWall = (
+    group: THREE.Group,
+    w: number,
+    posX: number,
+    posZ: number,
+    rotY: number
+  ) => {
+    const upper = new THREE.Mesh(new THREE.PlaneGeometry(w, roomH), upperWallMat);
+    upper.position.set(posX, roomH / 2, posZ);
+    upper.rotation.y = rotY;
+    upper.receiveShadow = true;
+    const lower = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.35), wainscotMat);
+    lower.position.set(posX + Math.sin(rotY) * 0.012, 0.675, posZ + Math.cos(rotY) * 0.012);
+    lower.rotation.y = rotY;
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, 0.05), goldMat);
+    trim.position.set(posX + Math.sin(rotY) * 0.02, 1.36, posZ + Math.cos(rotY) * 0.02);
+    trim.rotation.y = rotY;
+    group.add(upper, lower, trim);
+  };
+
+  buildWall(backWallGroup, roomW, 0, -roomD / 2, 0);
+  buildWall(frontWallGroup, roomW, 0, roomD / 2, Math.PI);
+  buildWall(leftWallGroup, roomD, -roomW / 2, 0, Math.PI / 2);
+  buildWall(rightWallGroup, roomD, roomW / 2, 0, -Math.PI / 2);
+
+  // Elevator door on the left wall
+  const elevatorSpot = buildElevatorDoorBay(leftWallGroup, roomW, '6/F');
+
+  // Warm Chinese dining hall lighting
+  const amb = new THREE.AmbientLight('#ffe8cf', 0.85);
+  const hemi = new THREE.HemisphereLight('#fff0d8', '#6b2c1c', 0.55);
+  root.add(amb, hemi);
+  addIndoorShadowSpotLight(root, '#ffdfad', 2.4, 15, 1.25, [0.4, 3.7, 0.5], [0.4, 0.4, 0.5]);
+
+  // Glowing red Chinese silk lanterns hanging from the ceiling
+  const lanternMats: THREE.MeshStandardMaterial[] = [];
+  for (const [lx, lz] of [
+    [-2.4, -1.2],
+    [0.8, -1.2],
+    [3.4, -1.2],
+    [-1.4, 2.2],
+    [2.6, 2.2],
+  ]) {
+    const lGroup = new THREE.Group();
+    lGroup.position.set(lx, roomH - 0.65, lz);
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.55, 6), goldMat);
+    cord.position.y = 0.38;
+    const lMat = new THREE.MeshStandardMaterial({
+      color: '#d92626',
+      emissive: '#ff4d2e',
+      emissiveIntensity: 0.9,
+      roughness: 0.45,
+    });
+    lanternMats.push(lMat);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 12), lMat);
+    body.scale.set(1.12, 0.88, 1.12);
+    const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.06, 12), goldMat);
+    capTop.position.y = 0.23;
+    const capBot = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.06, 12), goldMat);
+    capBot.position.y = -0.23;
+    const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.22, 8), goldMat);
+    tassel.position.y = -0.36;
+    lGroup.add(cord, body, capTop, capBot, tassel);
+    ceilingGroup.add(lGroup);
+  }
+
+  // Grand golden plaque "桂花樓" mounted on the back wall above the wok kitchen
+  const plaqueTex = createKeikarouSignTexture();
+  const plaqueMat = new THREE.MeshStandardMaterial({ map: plaqueTex, roughness: 0.38, metalness: 0.15 });
+  const plaque = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.05, 0.1), plaqueMat);
+  plaque.position.set(0.7, 3.05, -roomD / 2 + 0.08);
+  backWallGroup.add(plaque);
+
+  // Open Chinese Wok Kitchen Counter along back wall
+  const counterGroup = new THREE.Group();
+  const counterBody = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.98, 0.85), wainscotMat);
+  counterBody.position.set(0.7, 0.49, -3.05);
+  counterBody.castShadow = true;
+  counterBody.receiveShadow = true;
+  const counterTop = new THREE.Mesh(new THREE.BoxGeometry(6.95, 0.09, 0.96), darkWoodMat);
+  counterTop.position.set(0.7, 1.02, -3.05);
+  counterTop.castShadow = true;
+  counterTop.receiveShadow = true;
+  const counterTrim = new THREE.Mesh(new THREE.BoxGeometry(6.84, 0.06, 0.88), goldMat);
+  counterTrim.position.set(0.7, 0.94, -3.05);
+  counterGroup.add(counterBody, counterTop, counterTrim);
+
+  // Sizzling wok station on the counter
+  const wokMat = new THREE.MeshStandardMaterial({ color: '#1f2226', roughness: 0.35, metalness: 0.72 });
+  const burnerGlowMat = new THREE.MeshStandardMaterial({
+    color: '#ff6a1a',
+    emissive: '#ff5500',
+    emissiveIntensity: 1.4,
+    roughness: 0.3,
+  });
+  const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.08, 16), burnerGlowMat);
+  burner.position.set(0.7, 1.1, -3.05);
+  const wokBowl = new THREE.Mesh(
+    new THREE.SphereGeometry(0.36, 18, 12, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
+    wokMat
+  );
+  wokBowl.position.set(0.7, 1.38, -3.05);
+  const wokRice = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 14, 10),
+    new THREE.MeshStandardMaterial({ color: '#f2c96b', roughness: 0.75 })
+  );
+  wokRice.position.set(0.7, 1.18, -3.05);
+  wokRice.scale.set(1.0, 0.32, 1.0);
+  counterGroup.add(burner, wokBowl, wokRice);
+
+  // Bamboo dim sum steamers stacked on the left of the counter
+  const bambooMat = new THREE.MeshStandardMaterial({ color: '#d6a96c', roughness: 0.82 });
+  for (let tier = 0; tier < 3; tier++) {
+    const steamer = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 16), bambooMat);
+    steamer.position.set(-1.35, 1.13 + tier * 0.125, -3.05);
+    steamer.castShadow = true;
+    counterGroup.add(steamer);
+  }
+  const steamerLid = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.05, 16), bambooMat);
+  steamerLid.position.set(-1.35, 1.48, -3.05);
+  counterGroup.add(steamerLid);
+
+  // Rising fragrant wok steam puffs
+  const steamPuffs: Array<{ mesh: THREE.Mesh; baseX: number; baseY: number; phase: number }> = [];
+  const steamMat = new THREE.MeshBasicMaterial({
+    color: '#fff8ec',
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+  });
+  for (let s = 0; s < 6; s++) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), steamMat);
+    const bx = s < 4 ? 0.7 + (s - 1.5) * 0.09 : -1.35 + (s - 4.5) * 0.08;
+    const by = s < 4 ? 1.32 : 1.54;
+    puff.position.set(bx, by, -3.05);
+    counterGroup.add(puff);
+    steamPuffs.push({ mesh: puff, baseX: bx, baseY: by, phase: s / 6 });
+  }
+
+  // Chef step-stool behind the counter so 相葉雅兔 stands tall behind the wok
+  const chefStoolY = 0.28;
+  const chefStool = new THREE.Mesh(new THREE.BoxGeometry(2.6, chefStoolY, 0.65), darkWoodMat);
+  chefStool.position.set(0.7, chefStoolY / 2, -3.96);
+  counterGroup.add(chefStool);
+  root.add(counterGroup);
+
+  // Helper to build a traditional Chinese round banquet table with fried rice, spring rolls, mapo tofu & tea
+  const plateMat = new THREE.MeshStandardMaterial({ color: '#fbf8f0', roughness: 0.28 });
+  const friedRiceMat = new THREE.MeshStandardMaterial({ color: '#f2c863', roughness: 0.78 });
+  const springRollMat = new THREE.MeshStandardMaterial({ color: '#cf8234', roughness: 0.68 });
+  const mapoMat = new THREE.MeshStandardMaterial({ color: '#c4321c', roughness: 0.45 });
+  const teapotMat = new THREE.MeshStandardMaterial({ color: '#8c2d23', roughness: 0.35 });
+
+  const buildChineseTable = (tx: number, tz: number) => {
+    const tGroup = new THREE.Group();
+    tGroup.position.set(tx, 0, tz);
+
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 0.74, 16), darkWoodMat);
+    ped.position.y = 0.37;
+    ped.castShadow = true;
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 0.08, 28), redClothMat);
+    top.position.y = 0.76;
+    top.castShadow = true;
+    top.receiveShadow = true;
+    const clothDrape = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.13, 1.16, 0.24, 28, 1, true),
+      redClothMat
+    );
+    clothDrape.position.y = 0.64;
+    const lazySusan = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.58, 0.58, 0.04, 24),
+      new THREE.MeshStandardMaterial({ color: '#f7f2e6', roughness: 0.22, metalness: 0.08 })
+    );
+    lazySusan.position.y = 0.82;
+    tGroup.add(ped, top, clothDrape, lazySusan);
+
+    // Dish 1: Golden Chiba fried rice mound
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.04, 16), plateMat);
+    p1.position.set(-0.22, 0.86, -0.14);
+    const rice = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), friedRiceMat);
+    rice.position.set(-0.22, 0.9, -0.14);
+    rice.scale.set(1.0, 0.55, 1.0);
+    tGroup.add(p1, rice);
+
+    // Dish 2: Crispy spring rolls
+    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.04, 16), plateMat);
+    p2.position.set(0.24, 0.86, -0.12);
+    for (let r = -1; r <= 1; r++) {
+      const roll = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.15, 6, 10), springRollMat);
+      roll.rotation.z = Math.PI / 2;
+      roll.position.set(0.24, 0.91, -0.12 + r * 0.068);
+      tGroup.add(roll);
+    }
+    tGroup.add(p2);
+
+    // Dish 3: Spicy mapo tofu bowl
+    const p3 = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.14, 0.09, 16), plateMat);
+    p3.position.set(0.0, 0.885, 0.24);
+    const mapo = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 16), mapoMat);
+    mapo.position.set(0.0, 0.92, 0.24);
+    tGroup.add(p3, mapo);
+
+    // Chinese ceramic teapot
+    const pot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), teapotMat);
+    pot.position.set(0.68, 0.9, 0.22);
+    pot.scale.set(1.0, 0.85, 1.0);
+    tGroup.add(pot);
+
+    // 4 round stools around each table
+    for (const [sx, sz] of [
+      [0, -1.42],
+      [0, 1.42],
+      [-1.42, 0],
+      [1.42, 0],
+    ]) {
+      const stoolLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.44, 12), darkWoodMat);
+      stoolLeg.position.set(sx, 0.22, sz);
+      stoolLeg.castShadow = true;
+      const stoolTop = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.06, 16), redClothMat);
+      stoolTop.position.set(sx, 0.46, sz);
+      tGroup.add(stoolLeg, stoolTop);
+    }
+
+    root.add(tGroup);
+  };
+
+  // Left table (where 王柏然 sits & barks at 相葉雅兔!) and Right table (player & bunny diners)
+  buildChineseTable(-1.35, 0.95);
+  buildChineseTable(2.75, 0.95);
+
+  // Temporary wok spatula held by 相葉雅兔 while cooking at 6/F 桂花樓
+  const spatulaGroup = new THREE.Group();
+  const spatulaHandle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.02, 0.44, 8),
+    new THREE.MeshStandardMaterial({ color: '#b57c46', roughness: 0.72 })
+  );
+  spatulaHandle.position.y = 0.22;
+  const spatulaBlade = new THREE.Mesh(
+    new THREE.BoxGeometry(0.13, 0.16, 0.016),
+    new THREE.MeshStandardMaterial({ color: '#c8d0d8', metalness: 0.75, roughness: 0.28 })
+  );
+  spatulaBlade.position.set(0, 0.46, 0.02);
+  spatulaBlade.rotation.x = 0.35;
+  spatulaGroup.add(spatulaHandle, spatulaBlade);
+  spatulaGroup.position.set(0.32, 0.88, 0.26);
+  spatulaGroup.rotation.set(0.75, -0.2, -0.25);
+
+  // Indoor 王柏然 diner instance (sits at the left table and barks at 相葉雅兔!)
+  const wangDiner = new FounderWangDoll();
+  wangDiner.root.visible = false;
+  wangDiner.root.position.set(-1.35, 0.48, 2.37);
+  wangDiner.root.rotation.set(0, Math.PI, 0);
+  root.add(wangDiner.root);
+
+  let wangDiningActive = false;
+  let wangBarkTimer = 2.4;
+  let wangBarkIndex = 0;
+  let pendingAibaReplyTimer = -1;
+  let pendingAibaReplyText = '';
+
+  let aibaChefActor: RabbitActor | null = null;
+  let aibaChefLineTimer = 3.2;
+  let aibaChefLineIndex = 0;
+
+  interface KeikarouDiner {
+    actor: RabbitActor;
+    lineTimer: number;
+    lineIndex: number;
+  }
+  let activeDiners: KeikarouDiner[] = [];
+  const borrowedActors: BorrowedFloorActor[] = [];
+
+  const borrowActor = (actor: RabbitActor) => {
+    borrowedActors.push({
+      actor,
+      pos: actor.doll.root.position.clone(),
+      rot: actor.doll.root.rotation.clone(),
+      visible: actor.doll.root.visible,
+    });
+    actor.doll.setSelected(false);
+    actor.doll.root.visible = true;
+  };
+
+  const releaseBorrowedActors = () => {
+    if (aibaChefActor) {
+      if (spatulaGroup.parent === aibaChefActor.doll.root) {
+        aibaChefActor.doll.root.remove(spatulaGroup);
+      }
+      aibaChefActor = null;
+    }
+    for (const saved of borrowedActors) {
+      saved.actor.doll.root.position.copy(saved.pos);
+      saved.actor.doll.root.rotation.copy(saved.rot);
+      saved.actor.doll.root.visible = saved.visible;
+      saved.actor.dialogueCloud.hideImmediately(0.2);
+    }
+    borrowedActors.length = 0;
+    activeDiners = [];
+    wangDiningActive = false;
+    wangDiner.root.visible = false;
+    wangDiner.dialogueCloud.hideImmediately(0.2);
+    pendingAibaReplyTimer = -1;
+    pendingAibaReplyText = '';
+  };
+
+  const dinerSeats: Array<{ x: number; z: number; yaw: number }> = [
+    { x: -1.35, z: -0.47, yaw: 0 },
+    { x: 2.75, z: -0.47, yaw: 0 },
+    { x: 1.33, z: 0.95, yaw: Math.PI / 2 },
+  ];
+
+  const rebuildDiners = (excludeRabbitId: string, rabbits: readonly RabbitActor[]) => {
+    const candidates = rabbits.filter(
+      (r) =>
+        r.doll.config.id !== 'aiba' &&
+        r.doll.config.id !== 'haohao' &&
+        isActorBorrowableForFloor(r, excludeRabbitId)
+    );
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+    const picked = candidates.slice(0, Math.min(2, dinerSeats.length));
+    for (let i = 0; i < picked.length; i++) {
+      const actor = picked[i];
+      const seat = dinerSeats[i];
+      borrowActor(actor);
+      actor.doll.root.position.set(seat.x, 0.47, seat.z);
+      actor.doll.root.rotation.set(0, seat.yaw, 0);
+      activeDiners.push({
+        actor,
+        lineTimer: 3.4 + i * 2.8,
+        lineIndex: Math.floor(Math.random() * 4),
+      });
+    }
+  };
+
+  const colliders: CircleCollider[] = [
+    { x: -1.35, z: 0.95, radius: 1.25 },
+    { x: 2.75, z: 0.95, radius: 1.25 },
+    { x: -1.8, z: -3.05, radius: 0.72 },
+    { x: -0.5, z: -3.05, radius: 0.72 },
+    { x: 0.7, z: -3.05, radius: 0.72 },
+    { x: 1.9, z: -3.05, radius: 0.72 },
+    { x: 3.2, z: -3.05, radius: 0.72 },
+  ];
+
+  return {
+    root,
+    spawnPos: new THREE.Vector3(-roomW / 2 + 1.85, 0, 0.8),
+    elevatorSpot,
+    dineSpot: new THREE.Vector3(2.75, 0, 3.05),
+    dineSeatSurface: new THREE.Vector3(2.75, 0.47, 2.37),
+    dineSeatYaw: Math.PI,
+    roomHalfW: roomW / 2 - 0.65,
+    roomHalfD: roomD / 2 - 0.65,
+    colliders,
+    onEnter(excludeRabbitId: string, rabbits: readonly RabbitActor[]) {
+      releaseBorrowedActors();
+      rebuildDiners(excludeRabbitId, rabbits);
+
+      // 相葉雅兔 cooks behind the 6/F 桂花樓 wok counter (whenever player isn't playing as him!)
+      const aiba = rabbits.find((r) => r.doll.config.id === 'aiba');
+      if (aiba && isActorBorrowableForFloor(aiba, excludeRabbitId)) {
+        borrowActor(aiba);
+        aiba.doll.root.position.set(0.7, chefStoolY, -3.96);
+        aiba.doll.root.rotation.set(0, 0, 0);
+        aiba.doll.root.add(spatulaGroup);
+        aibaChefActor = aiba;
+        aibaChefLineTimer = 2.6;
+        aibaChefLineIndex = Math.floor(Math.random() * 4);
+      }
+
+      // ~75% chance 王柏然 is dining at 6/F 桂花樓 and barking orders at 相葉雅兔!
+      wangDiningActive = Math.random() < 0.75;
+      wangDiner.root.visible = wangDiningActive;
+      wangBarkTimer = 2.2;
+      wangBarkIndex = Math.floor(Math.random() * 4);
+      pendingAibaReplyTimer = -1;
+      pendingAibaReplyText = '';
+    },
+    onLeave() {
+      releaseBorrowedActors();
+    },
+    getDialogueClouds(): LobbyDialogueCloudEntry[] {
+      const entries: LobbyDialogueCloudEntry[] = [];
+      if (aibaChefActor) {
+        const cfg = aibaChefActor.doll.config;
+        entries.push({
+          id: cfg.id,
+          name: cfg.name,
+          furColor: cfg.furColor,
+          shirtColor: cfg.bowColor,
+          visible: aibaChefActor.doll.root.visible,
+          cloud: aibaChefActor.dialogueCloud,
+        });
+      }
+      if (wangDiningActive) {
+        entries.push({
+          id: 'founderWang',
+          name: getLocale() === 'en' ? 'Pak Yin' : '王柏然',
+          furColor: '#f3d0b5',
+          shirtColor: '#e2a93b',
+          visible: wangDiner.root.visible,
+          cloud: wangDiner.dialogueCloud,
+        });
+      }
+      for (const diner of activeDiners) {
+        const cfg = diner.actor.doll.config;
+        entries.push({
+          id: cfg.id,
+          name: cfg.name,
+          furColor: cfg.furColor,
+          shirtColor: cfg.shirtColor,
+          visible: diner.actor.doll.root.visible,
+          cloud: diner.actor.dialogueCloud,
+        });
+      }
+      return entries;
+    },
+    update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
+      if (cameraPos) {
+        leftWallGroup.visible = cameraPos.x >= -roomW / 2 + 1.0;
+        rightWallGroup.visible = cameraPos.x <= roomW / 2 - 1.0;
+        backWallGroup.visible = cameraPos.z >= -roomD / 2 + 1.0;
+        frontWallGroup.visible = cameraPos.z <= roomD / 2 - 1.0;
+        ceilingGroup.visible = cameraPos.y <= roomH - 0.25;
+      } else {
+        leftWallGroup.visible = true;
+        rightWallGroup.visible = true;
+        backWallGroup.visible = true;
+        frontWallGroup.visible = false;
+        ceilingGroup.visible = true;
+      }
+
+      for (let i = 0; i < lanternMats.length; i++) {
+        lanternMats[i].emissiveIntensity = 0.88 + Math.sin(elapsed * 2.0 + i * 1.1) * 0.1;
+      }
+      burnerGlowMat.emissiveIntensity = 1.25 + Math.sin(elapsed * 9.0) * 0.28;
+
+      for (const sp of steamPuffs) {
+        const cycle = ((elapsed * 0.55 + sp.phase) % 1 + 1) % 1;
+        sp.mesh.position.y = sp.baseY + cycle * 0.65;
+        sp.mesh.position.x = sp.baseX + Math.sin(elapsed * 2.4 + sp.phase * 6) * 0.06;
+        const sc = Math.sin(cycle * Math.PI) * 1.25;
+        sp.mesh.scale.setScalar(Math.max(0.04, sc));
+      }
+
+      const loc = getLocale();
+
+      if (aibaChefActor) {
+        const swayX = 0.7 + Math.sin(elapsed * 0.85) * 0.45;
+        aibaChefActor.doll.root.position.set(swayX, chefStoolY, -3.96);
+        aibaChefActor.doll.root.rotation.y = Math.sin(elapsed * 0.85) * 0.16;
+        spatulaGroup.rotation.x = 0.75 + Math.sin(elapsed * 7.2) * 0.28;
+        aibaChefActor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0.35,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          cooking: true,
+          expression: 'happy',
+        });
+
+        if (pendingAibaReplyTimer > 0) {
+          pendingAibaReplyTimer -= dt;
+          if (pendingAibaReplyTimer <= 0 && pendingAibaReplyText) {
+            aibaChefActor.dialogueCloud.showTemporaryLine(pendingAibaReplyText, 4.6);
+            pendingAibaReplyText = '';
+            aibaChefLineTimer = 6.2 + Math.random() * 2.0;
+          }
+        } else if (!wangDiningActive) {
+          aibaChefLineTimer -= dt;
+          if (aibaChefLineTimer <= 0) {
+            const pool = FLOOR6_AIBA_CHEF_LINES[loc];
+            const text = pool[aibaChefLineIndex % pool.length];
+            aibaChefLineIndex = (aibaChefLineIndex + 1) % pool.length;
+            aibaChefActor.dialogueCloud.showTemporaryLine(text, 4.6);
+            aibaChefLineTimer = 5.8 + Math.random() * 2.4;
+          }
+        }
+        aibaChefActor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+      }
+
+      if (wangDiningActive) {
+        wangDiner.update({
+          dt,
+          elapsed,
+          pose: 'diningEat',
+        });
+        wangBarkTimer -= dt;
+        if (wangBarkTimer <= 0) {
+          const pairs = FLOOR6_WANG_BARK_PAIRS[loc];
+          const [wangLine, aibaReply] = pairs[wangBarkIndex % pairs.length];
+          wangBarkIndex = (wangBarkIndex + 1) % pairs.length;
+          wangDiner.dialogueCloud.showTemporaryLine(wangLine, 4.5);
+          if (aibaChefActor) {
+            pendingAibaReplyText = aibaReply;
+            pendingAibaReplyTimer = 2.0;
+          }
+          wangBarkTimer = 8.4 + Math.random() * 2.5;
+        }
+        wangDiner.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+      }
+
+      for (const diner of activeDiners) {
+        diner.actor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+          expression: 'happy',
+        });
+        diner.lineTimer -= dt;
+        if (diner.lineTimer <= 0) {
+          const pool = FLOOR6_DINER_LINES[loc];
+          const text = pool[diner.lineIndex % pool.length];
+          diner.lineIndex = (diner.lineIndex + 1) % pool.length;
+          diner.actor.dialogueCloud.showTemporaryLine(text, 4.5);
+          diner.lineTimer = 6.2 + Math.random() * 2.8;
         }
         diner.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }

@@ -571,6 +571,7 @@ export interface Translations {
     elevatorFloor9Label: string;
     elevatorFloor8Label: string;
     elevatorFloor7Label: string;
+    elevatorFloor6Label: string;
     elevatorFloorGLabel: string;
     raiseDesk11Prompt: string;
     lowerDesk11Prompt: string;
@@ -588,6 +589,9 @@ export interface Translations {
     sitFloor7Prompt: string;
     standFloor7Prompt: string;
     floor7DineStatus: string;
+    sitFloor6Prompt: string;
+    standFloor6Prompt: string;
+    floor6DineStatus: string;
     enterRabbitHomePrefix: string;
     enterRabbitHomeSuffix: string;
     exitRabbitHomePrompt: string;
@@ -3226,6 +3230,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       elevatorFloor9Label: '9/F · 中東餐廳 🥙🫖',
       elevatorFloor8Label: '8/F · 甜品舖（楊枝甘露・蛋糕）🍮🍓',
       elevatorFloor7Label: '7/F · 火鍋店（鴛鴦麻辣鍋）🍲🔥',
+      elevatorFloor6Label: '6/F · 桂花樓（中華料理・炒飯春卷）🍜🥟',
       elevatorFloorGLabel: 'G/F · 256 Residence 大堂 🏢',
       raiseDesk11Prompt: '按 E 升起電動升降枱 ⬆️🖥️',
       lowerDesk11Prompt: '按 E 降返低電動升降枱 ⬇️🖥️',
@@ -3243,6 +3248,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sitFloor7Prompt: '按 E 坐低打邊爐（鴛鴦鍋）🍲🔥',
       standFloor7Prompt: '按 E 起身離開火鍋檯 🍲',
       floor7DineStatus: '喺 7/F 火鍋店打緊滾辣辣鴛鴦邊爐～ 🍲🔥✨',
+      sitFloor6Prompt: '按 E 坐低歎桂花樓炒飯同春卷 🍜🥟',
+      standFloor6Prompt: '按 E 起身離開餐枱 🍜',
+      floor6DineStatus: '喺 6/F 桂花樓歎緊相葉雅兔招牌炒飯、春卷同麻婆豆腐～ 🍜🥟✨',
       greetChiefPrompt: '按 E 向吊頸兔村長匯報 📋🐰',
       sitChiefChairPrompt: '按 E 坐上村長寶座 🪑👑',
       standChiefChairPrompt: '按 E 離開村長寶座 🪑',
@@ -6571,6 +6579,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       elevatorFloor9Label: '9/F · Middle Eastern Restaurant 🥙🫖',
       elevatorFloor8Label: '8/F · Dessert Shop (Sweets & Cakes) 🍮🍓',
       elevatorFloor7Label: '7/F · Hotpot Restaurant (Yin-Yang Pot) 🍲🔥',
+      elevatorFloor6Label: '6/F · Keikarou Chinese Restaurant (Fried Rice & Spring Rolls) 🍜🥟',
       elevatorFloorGLabel: 'G/F · 256 Residence Lobby 🏢',
       raiseDesk11Prompt: 'Press E to Raise Standing Desk ⬆️🖥️',
       lowerDesk11Prompt: 'Press E to Lower Standing Desk ⬇️🖥️',
@@ -6589,6 +6598,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sitFloor7Prompt: 'Press E to Enjoy Yin-Yang Hotpot 🍲🔥',
       standFloor7Prompt: 'Press E to Stand Up 🍲',
       floor7DineStatus: 'Simmering beef & veggies in sizzling yin-yang hotpot on 7/F~ 🍲🔥✨',
+      sitFloor6Prompt: 'Press E to Enjoy Keikarou Fried Rice & Spring Rolls 🍜🥟',
+      standFloor6Prompt: 'Press E to Stand Up 🍜',
+      floor6DineStatus: 'Enjoying Aiba-tu’s signature fried rice, spring rolls & mapo tofu at 6/F Keikarou~ 🍜🥟✨',
       greetChiefPrompt: 'Press E to Report to Chief Bean 📋🐰',
       sitChiefChairPrompt: "Press E to Sit in Chief's Chair 🪑👑",
       standChiefChairPrompt: 'Press E to Stand Up 🪑',
