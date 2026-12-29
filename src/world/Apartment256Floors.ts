@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { addIndoorShadowSpotLight, createFabricMaterial } from '../config/performance';
 import { DialogueCloud } from '../entities/DialogueCloud';
+import { FounderLeungDoll } from '../entities/FounderLeungDoll';
 import { FounderWangDoll } from '../entities/FounderWangDoll';
 import { RabbitDoll } from '../entities/RabbitDoll';
 import type { RabbitActor } from '../entities/rabbitFamily';
@@ -2590,41 +2591,49 @@ const FLOOR6_AIBA_CHEF_LINES = {
   ],
 };
 
-const FLOOR6_WANG_BARK_PAIRS: Record<'zh-TW' | 'en', Array<[string, string]>> = {
+const FLOOR6_WANG_BARK_TRIOS: Record<'zh-TW' | 'en', Array<[string, string, string]>> = {
   'zh-TW': [
     [
-      '喂！相葉雅兔！！我碟招牌炒飯點解仲未上呀？！快啲兜多兩鑊啦！！😤🔥',
-      '係係係！即刻嚟即刻嚟！王柏然你趁熱食唔好嬲啦～ 😅🍳',
+      '喂！相葉雅兔！！我講過梁敏嬋唔食紅蘿蔔㗎嘛！！點解碟炒飯仲有紅蘿蔔粒呀？！快啲重新炒過！！😤🥕',
+      '哎呀對唔住呀梁敏嬋、王柏然！我即刻重新炒一碟「全走紅蘿蔔」招牌炒飯！！😅🍳',
+      '哎呀王柏然唔好咁大聲呼喝相葉ちゃん啦～紅蘿蔔粒我夾俾你食咪得囉！😍💚',
     ],
     [
-      '喂！呢碟麻婆豆腐唔夠辣呀！再加多啲花椒同蔥！仲喺度笑？！😤💢',
-      '明白！馬上幫王柏然加辣加蔥，再送多碟熱辣辣春卷呀～ 😊🥟',
+      '喂！相葉雅兔！！呢碟春卷餡係咪落咗紅蘿蔔絲呀？！梁敏嬋唔食紅蘿蔔㗎，唔好再落啦！！😤🔥',
+      '係係係！！馬上幫梁敏嬋炸一碟純鮮肉走紅蘿蔔脆春卷，絕對一粒都冇！😅🥟',
+      '相葉ちゃん已經好細心好親民啦～多謝你特登幫我重整呀相葉ちゃん！💖✨',
     ],
     [
-      '喂！茶壺冇水啦！！夥計相葉雅兔！快啲過嚟斟茶呀！！😤🫖',
-      '嚟緊嚟緊！王柏然小心燙口呀，慢慢飲慢慢食～ 😅🍵',
+      '喂！夥計相葉雅兔！！幫我老婆斟杯熱茶，順便記住之後每道菜全部走紅蘿蔔！！聽到未呀？！😤🫖',
+      '收到晒收到晒！！全桌走紅蘿蔔、熱茶馬上送到！王柏然同梁敏嬋慢慢歎～ 😅🍵',
+      '哈哈王柏然你淨係喺相葉ちゃん面前咁惡㗎咋～不過多謝你記住我唔食紅蘿蔔啦☺️💚',
     ],
     [
-      '喂！唔好成日對住梁敏嬋咁笑住炒餸呀！專心睇火唔好炒燶我碟春卷！！😤🔥',
-      '放心放心！絕對唔會燶，保證金黃酥脆到王柏然都讚好食～ 😄🥟',
+      '喂！唔好成日對住梁敏嬋笑住炒餸呀！專心挑走晒啲紅蘿蔔粒先啦相葉雅兔！！😤💢',
+      '明白明白！我一粒一粒檢查清楚先上碟，保證梁敏嬋食得開心、王柏然滿意～ 😄🍳',
+      '見到相葉ちゃん喺廚房咁落力拋鑊，我食咩都覺得特別好味呀！！😍💚',
     ],
   ],
   en: [
     [
-      'HEY! Aiba-tu!! Where is my fried rice?! Toss that wok faster!! 😤🔥',
-      'Yes sir, coming right up! Enjoy it hot and don’t be mad, Pak Yin~ 😅🍳',
+      'HEY! Aiba-tu!! I told you Man Sim does NOT eat carrots!! Why are there carrot bits in the fried rice?! Remake it now!! 😤🥕',
+      'Oh no, so sorry Man Sim and Pak Yin! Making a 100% carrot-free fried rice right away!! 😅🍳',
+      'Aww Pak Yin, don’t bark so loudly at Aiba-chan~ I’ll just pass the carrot bits to you! 😍💚',
     ],
     [
-      'HEY! This mapo tofu isn’t spicy enough! More chili and scallions—stop smiling!! 😤💢',
-      'Right away! Extra spice, extra scallions, plus complimentary spring rolls for Pak Yin~ 😊🥟',
+      'HEY! Aiba-tu!! Are there shredded carrots in these spring rolls?! Man Sim doesn’t eat carrots—leave them out!! 😤🔥',
+      'Yes sir!! Frying a fresh batch of zero-carrot crispy spring rolls for Man Sim right now! 😅🥟',
+      'Aiba-chan is already so sweet and attentive~ Thank you for remaking them, Aiba-chan! 💖✨',
     ],
     [
-      'HEY! The teapot is empty!! Waiter Aiba-tu! Refill my tea!! 😤🫖',
-      'On my way! Careful, it’s piping hot, Pak Yin~ 😅🍵',
+      'HEY! Waiter Aiba-tu!! Refill my wife’s tea—and remember, NO CARROTS in any dish for Man Sim!! Got it?! 😤🫖',
+      'Loud and clear!! Zero carrots for the whole table and hot tea coming right up~ 😅🍵',
+      'Haha Pak Yin, you only act this bossy around Aiba-chan~ Thanks for remembering I hate carrots though ☺️💚',
     ],
     [
-      'HEY! Keep your eyes on the wok, not charming Man Sim! Don’t burn my spring rolls!! 😤🔥',
-      'Don’t worry! Golden, crispy perfection guaranteed—even you’ll love it, Pak Yin~ 😄🥟',
+      'HEY! Stop smiling at Man Sim while tossing the wok and make sure every single carrot piece is gone!! 😤💢',
+      'You got it! Inspecting every grain myself so Man Sim enjoys every bite~ 😄🍳',
+      'Watching Aiba-chan cook so passionately makes everything taste twice as delicious!! 😍💚',
     ],
   ],
 };
@@ -2959,18 +2968,26 @@ export function buildApartment256Floor6Interior(): Apartment256Floor6Interior {
   spatulaGroup.position.set(0.32, 0.88, 0.26);
   spatulaGroup.rotation.set(0.75, -0.2, -0.25);
 
-  // Indoor 王柏然 diner instance (sits at the left table and barks at 相葉雅兔!)
+  // Indoor 王柏然 & 梁敏嬋 couple diners (dining together at the left round table!)
   const wangDiner = new FounderWangDoll();
   wangDiner.root.visible = false;
   wangDiner.root.position.set(-1.35, 0.48, 2.37);
   wangDiner.root.rotation.set(0, Math.PI, 0);
   root.add(wangDiner.root);
 
+  const leungDiner = new FounderLeungDoll();
+  leungDiner.root.visible = false;
+  leungDiner.root.position.set(-2.77, 0.48, 0.95);
+  leungDiner.root.rotation.set(0, Math.PI / 2, 0);
+  root.add(leungDiner.root);
+
   let wangDiningActive = false;
   let wangBarkTimer = 2.4;
   let wangBarkIndex = 0;
   let pendingAibaReplyTimer = -1;
   let pendingAibaReplyText = '';
+  let pendingLeungReplyTimer = -1;
+  let pendingLeungReplyText = '';
 
   let aibaChefActor: RabbitActor | null = null;
   let aibaChefLineTimer = 3.2;
@@ -3013,8 +3030,13 @@ export function buildApartment256Floor6Interior(): Apartment256Floor6Interior {
     wangDiningActive = false;
     wangDiner.root.visible = false;
     wangDiner.dialogueCloud.hideImmediately(0.2);
+    leungDiner.root.visible = false;
+    leungDiner.setHeartEyes(false);
+    leungDiner.dialogueCloud.hideImmediately(0.2);
     pendingAibaReplyTimer = -1;
     pendingAibaReplyText = '';
+    pendingLeungReplyTimer = -1;
+    pendingLeungReplyText = '';
   };
 
   const dinerSeats: Array<{ x: number; z: number; yaw: number }> = [
@@ -3085,13 +3107,17 @@ export function buildApartment256Floor6Interior(): Apartment256Floor6Interior {
         aibaChefLineIndex = Math.floor(Math.random() * 4);
       }
 
-      // ~75% chance 王柏然 is dining at 6/F 桂花樓 and barking orders at 相葉雅兔!
+      // ~75% chance 王柏然 & 梁敏嬋 are dining together at 6/F 桂花樓, with 王柏然 barking about no carrots!
       wangDiningActive = Math.random() < 0.75;
       wangDiner.root.visible = wangDiningActive;
+      leungDiner.root.visible = wangDiningActive;
+      leungDiner.setHeartEyes(wangDiningActive && Boolean(aibaChefActor));
       wangBarkTimer = 2.2;
       wangBarkIndex = Math.floor(Math.random() * 4);
       pendingAibaReplyTimer = -1;
       pendingAibaReplyText = '';
+      pendingLeungReplyTimer = -1;
+      pendingLeungReplyText = '';
     },
     onLeave() {
       releaseBorrowedActors();
@@ -3117,6 +3143,14 @@ export function buildApartment256Floor6Interior(): Apartment256Floor6Interior {
           shirtColor: '#e2a93b',
           visible: wangDiner.root.visible,
           cloud: wangDiner.dialogueCloud,
+        });
+        entries.push({
+          id: 'founderLeung',
+          name: getLocale() === 'en' ? 'Man Sim' : '梁敏嬋',
+          furColor: '#f5d9c6',
+          shirtColor: '#f28fa8',
+          visible: leungDiner.root.visible,
+          cloud: leungDiner.dialogueCloud,
         });
       }
       for (const diner of activeDiners) {
@@ -3205,19 +3239,37 @@ export function buildApartment256Floor6Interior(): Apartment256Floor6Interior {
           elapsed,
           pose: 'diningEat',
         });
+        leungDiner.update({
+          dt,
+          elapsed,
+          pose: 'boatSit',
+        });
         wangBarkTimer -= dt;
         if (wangBarkTimer <= 0) {
-          const pairs = FLOOR6_WANG_BARK_PAIRS[loc];
-          const [wangLine, aibaReply] = pairs[wangBarkIndex % pairs.length];
-          wangBarkIndex = (wangBarkIndex + 1) % pairs.length;
-          wangDiner.dialogueCloud.showTemporaryLine(wangLine, 4.5);
+          const trios = FLOOR6_WANG_BARK_TRIOS[loc];
+          const [wangLine, aibaReply, leungReply] = trios[wangBarkIndex % trios.length];
+          wangBarkIndex = (wangBarkIndex + 1) % trios.length;
+          wangDiner.dialogueCloud.showTemporaryLine(wangLine, 4.6);
           if (aibaChefActor) {
             pendingAibaReplyText = aibaReply;
-            pendingAibaReplyTimer = 2.0;
+            pendingAibaReplyTimer = 2.2;
+            pendingLeungReplyText = leungReply;
+            pendingLeungReplyTimer = 4.6;
+          } else {
+            pendingLeungReplyText = leungReply;
+            pendingLeungReplyTimer = 2.4;
           }
-          wangBarkTimer = 8.4 + Math.random() * 2.5;
+          wangBarkTimer = 10.2 + Math.random() * 2.5;
+        }
+        if (pendingLeungReplyTimer > 0) {
+          pendingLeungReplyTimer -= dt;
+          if (pendingLeungReplyTimer <= 0 && pendingLeungReplyText) {
+            leungDiner.dialogueCloud.showTemporaryLine(pendingLeungReplyText, 4.6);
+            pendingLeungReplyText = '';
+          }
         }
         wangDiner.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+        leungDiner.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
 
       for (const diner of activeDiners) {
