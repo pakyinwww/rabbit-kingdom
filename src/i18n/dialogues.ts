@@ -2076,56 +2076,56 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
     aiba: [
       {
         opening: [
-          '咳咳，行近少少做咩？又係嚟搵 Super Idol「相葉雅兔」攞簽名㗎？🌟💚',
-          '睇清楚啦，全個兔兔國得我一個有飄逸偶像黑髮，襟前仲扣住代表色翡翠綠星星——我以前拍《志村動物園》連老虎都搞得掂呀！💇‍♂️🐯',
+          '哈囉！你都出嚟散步呀？我係相葉雅兔，叫我「相葉ちゃん」就得啦，唔使咁見外呀～ 😊💚',
+          '呢度啲兔仔同風景都好治癒，成日令我諗起拍《志村動物園》同《相葉學》嘅開心時光！🐰🌿',
         ],
         choices: [
-          {
-            label: '其實兔兔國嘅人好似都唔係好鍾意你喎… 🙄',
-            reply: [
-              '哈？！笑死人咩！梁敏嬋日日揮住綠色應援手燈撐我，係我嘅頭號忠實綠擔鐵粉！其他兔仔全部係妒忌咋嘛！💚😤',
-              '高處不勝寒你明唔明呀？有梁敏嬋一個識貨已經夠晒威啦～ 🕶️',
-            ],
-          },
           {
             label: '聽講你完全唔識單眼 Wink？試下睇下！😉',
             reply: [
-              '唓，邊個話我唔識？！睇好啦——（用力一眨，結果兩隻眼一齊死命合埋）😑💦',
-              '……咳咳！頭先係風吹入眼咋！唔准講出去呀，尤其唔好俾其他兔仔笑我！😤',
+              '哈哈俾你知咗添！我試下……（用力一眨，結果兩隻眼一齊合埋咗）😆💦',
+              '哎呀又失敗咗！唔緊要啦，只要大家睇得開心笑得出，兩隻眼一齊眨都好呀哈哈～ 😄💚',
             ],
           },
           {
-            label: '你有冇咩任務或者外景要做？',
+            label: '梁敏嬋好似超鍾意你，王柏然成日呷醋喎！😂',
             reply: [
-              '任務？本大明星今日放假，唔拍《相葉學》外景，亦唔返千葉老家「桂花樓」幫手炒飯！🍜🌟',
-              '今日淨係負責喺村入面優雅咁周圍散步，遲啲等全村鋪好綠色紅地毯再算啦！💚😏',
+              '梁敏嬋揮住綠色應援燈支持我真係超多謝佢！💚✨',
+              '不過王柏然成日黑晒面……陣間我一定要邀請王柏然一齊打棒球同去我千葉老家「桂花樓」食炒飯做老友！⚾🍜',
+            ],
+          },
+          {
+            label: '你平時唔使拍節目會做啲咩？',
+            reply: [
+              '暫時冇任務同外景通告，我就最鍾意喺兔兔國周圍散步、同大家傾下偈！☀️',
+              '如果有兔仔想打棒球、籃球或者一齊 BBQ，隨時叫我相葉ちゃん呀！⚾🏀',
             ],
           },
         ],
-        farewellCloud: 'Super Idol 相葉ちゃん繼續散步，唔好跟太貼呀！💚😎',
+        farewellCloud: '今日同你傾偈好開心，繼續周圍散步先！😊💚',
       },
       {
         opening: [
-          '喂，企定啲！你知唔知你頭先差啲踩到巨星嘅影呀？😤🌟',
-          '算啦，見我啱啱喺千葉老家桂花樓食飽春卷同麻婆豆腐心情好，准你同我講兩句啦～ 🍜😏',
+          '咦，好耐冇見啦！今日喺兔兔國周圍行，空氣真係好清新呀～ 🌿☀️',
+          '啱啱諗起我千葉老家「桂花樓」嘅春卷同炒飯，講講下都有啲肚餓添哈哈！🍜😄',
         ],
         choices: [
           {
-            label: '你明明好似有啲天然呆，仲扮到咁囂張… 😒',
+            label: '你好親民完全冇明星架子喎！✨',
             reply: [
-              '咩天然呆呀！嗰啲叫「陽光元氣反差萌」好唔好！我打棒球同籃球一樣型到爆㗎！⚾🏀✨',
-              '唔信你問下梁敏嬋，佢話我點樣都係兔兔國第一巨星！💚😎',
+              '邊度有架子呀～我最鍾意同大家打成一片，一齊笑先係最開心嘅事！😄💚',
+              '唯一唔好意思嘅係好似成日唔小心令王柏然呷醋……哈哈希望佢唔好介意啦！😅',
             ],
           },
           {
-            label: '咁你慢慢散步啦，我走先！👋',
+            label: '下次帶我去桂花樓食炒飯呀！🍜',
             reply: [
-              '喂！未經我同意就想行開？哼，肯定係見到 Super Idol 太緊張啦～ 😏',
-              '行慢啲呀，小心回頭望我把頭髮望到跌親！💇‍♂️🌟',
+              '一言為定！！春卷、炒飯同麻婆豆腐全部包喺我身上！🥟🍜',
+              '順便叫埋梁敏嬋同王柏然一齊去，大家一齊熱熱鬧鬧食飯最正！💚✨',
             ],
           },
         ],
-        farewellCloud: '全村唯一有頭髮嘅綠擔巨星出巡中～ 💇‍♂️💚',
+        farewellCloud: '得閒再一齊散步打波呀～ 😊⚾💚',
       },
     ],
   },
@@ -3482,56 +3482,56 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
     aiba: [
       {
         opening: [
-          'Ahem. Stepping this close to Super Idol Aiba-tu? Want an autograph? 🌟💚',
-          'Feast your eyes: the ONLY bunny with silky idol hair and an emerald member-color star pin—I used to wrestle tigers on Shimura Zoo! 💇‍♂️🐯',
+          'Hey there! Out for a stroll too? I’m Aiba-tu—just call me Aiba-chan, no need to be formal~ 😊💚',
+          'Everyone and everything here is so heartwarming—it really reminds me of filming Shimura Zoo and Aiba Manabu! 🐰🌿',
         ],
         choices: [
           {
-            label: 'Uh… nobody in Rabbit Kingdom actually likes you 🙄',
+            label: 'Heard you can’t wink with one eye—show me! 😉',
             reply: [
-              'Ha! Please! Man Sim waves her green glowstick for me every day as my #1 loyal fan! Everyone else is just jealous! 💚😤',
-              'It’s lonely at the top, kid—having Man Sim cheer for me is all a superstar needs~ 🕶️',
+              'Haha you heard about that?! Let me try… (*blinks BOTH eyes tightly shut*) 😆💦',
+              'Oops, failed again! Oh well—as long as it makes everyone smile, blinking both eyes works too! 😄💚',
             ],
           },
           {
-            label: 'Heard you can’t wink with one eye—prove me wrong! 😉',
+            label: 'Man Sim is your huge fan—and Pak Yin gets so jealous! 😂',
             reply: [
-              'Pfft, watch this— (*squeezes BOTH eyes tightly shut*) 😑💦',
-              '…Ahem! That was just dust in my eye! Do NOT tell the other bunnies! 😤',
+              'I’m truly touched whenever Man Sim cheers for me with her green glowstick! 💚✨',
+              'Though Pak Yin looks pretty jealous… I should invite him to play baseball and grab fried rice at Keikarou so we can be buddies! ⚾🍜',
             ],
           },
           {
-            label: 'Do you have any quests or shoots to do?',
+            label: 'What do you do when you’re off-duty from shoots?',
             reply: [
-              'Quests? No Aiba Manabu location shoots today, and I’m not helping cook fried rice at my family’s Chiba restaurant Keikarou either! 🍜🌟',
-              'I’m strictly gracing the village with a leisurely stroll—call me when the green carpet is rolled out! 💚😏',
+              'No quests or location shoots right now, so I love strolling around Rabbit Kingdom chatting with everyone! ☀️',
+              'If anyone ever wants to play baseball, basketball, or hang out at the BBQ, count Aiba-chan in! ⚾🏀',
             ],
           },
         ],
-        farewellCloud: 'Super Idol Aiba-chan strolling through—don’t crowd me! 💚😎',
+        farewellCloud: 'So nice chatting with you—back to my sunny stroll! 😊💚',
       },
       {
         opening: [
-          'Hey, watch it! You almost stepped on a superstar’s shadow! 😤🌟',
-          'Lucky for you I just had spring rolls from my Chiba hometown restaurant, so I’m in a good mood~ 🍜😏',
+          'Hey, great seeing you! The breeze around Rabbit Kingdom feels amazing today~ 🌿☀️',
+          'Just thinking about spring rolls and fried rice from my family’s Chiba restaurant Keikarou is making me hungry haha! 🍜😄',
         ],
         choices: [
           {
-            label: 'You’re kinda ditzy underneath all that arrogance… 😒',
+            label: 'You’re so down-to-earth for a big star! ✨',
             reply: [
-              'Not ditzy—that’s “sunshine idol gap moe”! I crush it at baseball and basketball too! ⚾🏀✨',
-              'Ask Man Sim—she knows I’m the #1 superstar in Rabbit Kingdom! 💚😎',
+              'Aww thanks~ I just love hanging out and laughing together with everyone! 😄💚',
+              'Only thing I feel bad about is accidentally making Pak Yin jealous… hope he doesn’t mind too much! 😅',
             ],
           },
           {
-            label: 'Enjoy your walk, I’m out! 👋',
+            label: 'Treat me to Keikarou fried rice someday! 🍜',
             reply: [
-              'Leaving already? Hmph, clearly too overwhelmed by Super Idol aura~ 😏',
-              'Don’t trip while looking back at my hair! 💇‍♂️🌟',
+              'Deal!! Spring rolls, fried rice, and mapo tofu—my treat! 🥟🍜',
+              'Let’s invite Man Sim and Pak Yin too—the more the merrier! 💚✨',
             ],
           },
         ],
-        farewellCloud: 'Only bunny with hair, shining emerald green~ 💇‍♂️💚',
+        farewellCloud: 'Catch you later for a walk or some baseball~ 😊⚾💚',
       },
     ],
   },

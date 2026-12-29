@@ -363,7 +363,7 @@ export const RABBIT_FAMILY_CONFIGS: RabbitDollConfig[] = [
     ...GEGE_DOLL_CONFIG,
   },
   {
-    // Arrogant Japanese idol celebrity bunny with parted black hair, dark ribbed blazer & white band-collar shirt
+    // Friendly, approachable sunshine idol bunny (Masaki Aiba) in dark ribbed blazer, white shirt & Arashi-green star pin
     id: 'aiba',
     name: '相葉雅兔',
     furColor: '#f0e7da',
@@ -377,8 +377,6 @@ export const RABBIT_FAMILY_CONFIGS: RabbitDollConfig[] = [
     outfitStyle: 'coat',
     underShirtColor: '#f6f7f9',
     buttonColor: '#151a22',
-    hairStyle: 'idol',
-    hairColor: '#17181d',
     scale: 1.04,
     seed: 2626,
   },
@@ -2925,31 +2923,6 @@ export function updateRabbitInteractions(
 
       const dist = a.doll.root.position.distanceTo(b.doll.root.position);
       if (dist < 2.75) {
-        const isAibaInvolved = a.doll.config.id === 'aiba' || b.doll.config.id === 'aiba';
-        if (isAibaInvolved) {
-          // Nobody in Rabbit Kingdom likes 相葉雅兔 — never hug him; either shove him or roast him!
-          const aibaActor = a.doll.config.id === 'aiba' ? a : b;
-          const otherActor = aibaActor === a ? b : a;
-          if (Math.random() < 0.42) {
-            triggerBunnyShove(otherActor, aibaActor);
-            break;
-          }
-          const duration = 4.2 + Math.random() * 1.2;
-          a.interactionMode = 'fight';
-          b.interactionMode = 'fight';
-          a.partner = b;
-          b.partner = a;
-          a.interactionTimer = duration;
-          b.interactionTimer = duration;
-
-          const tr = t();
-          const pool = tr.aibaSnubLines;
-          const [aibaLine, otherLine] = pool[Math.floor(Math.random() * pool.length)];
-          aibaActor.dialogueCloud.showTemporaryLine(aibaLine, duration);
-          otherActor.dialogueCloud.showTemporaryLine(otherLine, duration);
-          break;
-        }
-
         const roll = Math.random();
         if (roll < 0.34) {
           // Cheeky bunny shove! Knock the other bunny flat onto the grass!

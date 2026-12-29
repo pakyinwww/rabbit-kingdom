@@ -475,28 +475,28 @@ const ZH_PACK: FounderDialoguePack = {
     },
     aiba: {
       opening: [
-        '……哦，係「相葉雅兔」呀。全個兔兔國冇隻兔鍾意你，點解偏偏梁敏嬋買咗支綠色應援燈成日望住你把頭髮心心眼呀？！😤💚',
-        { speaker: 'player', text: '哈哈王柏然，Super Idol 相葉ちゃん嘅魅力係擋唔住嘅～梁敏嬋識貨啫！😎💇‍♂️' },
-        '喂！你連單眼 Wink 都唔識、成日兩隻眼一齊眨，梁敏嬋仲話你好可愛、仲想去你千葉老家桂花樓打卡添！！😒💦',
+        '……哦，係「相葉雅兔」呀。你又親民又陽光，搞到全村兔仔都鍾意你，最慘係梁敏嬋仲買咗支綠色應援燈成日望住你心心眼呀！！😤💚',
+        { speaker: 'player', text: '哎呀王柏然唔好呷醋啦！梁敏嬋只係鍾意睇我啲節目啫，我請你哋兩個一齊去桂花樓食炒飯呀～ 😅🍜' },
+        '可惡……你連單眼 Wink 都唔識、成日兩隻眼一齊眨，但偏偏咁有禮貌咁好人，搞到我呷醋都唔好意思鬧你呀！！😣💦',
       ],
       choices: [
         {
-          label: '唔好妒忌啦，我可以順便簽埋你嗰份～ ✍️😏',
+          label: '不如我哋一齊打棒球做老友啦王柏然！⚾😊',
           reply: [
-            '鬼要你簽名咩！！我係創村大佬，點解我要你張簽名呀？！😤',
-            '……不過陣間唔好行咁近梁敏嬋得唔得呀，求下你啦！😂💦',
+            '哼……講到打棒球我又唔會輸俾你嘅！⚾😤',
+            '……不過陣間唔好行咁近梁敏嬋放電得唔得呀，我真係會呷醋㗎！😂💦',
           ],
         },
         {
-          label: '既然咁唔服氣，踢你一腳當打招呼啦！🥾😎',
+          label: '跟返兔兔國傳統，輕輕踢你一腳當 Say Hi！🥾😄',
           triggersKick: true,
           reply: [
-            '哎呀！！喂！你連踢人都咁囂張㗎？！😵💥',
-            '難怪全個兔兔國除咗梁敏嬋之外都唔鍾意你啦！！😤',
+            '哎呀！！喂！你連踢人都笑得咁陽光治癒，點解可以咁犯規㗎？！😵💥',
+            '好啦好啦……收貨啦，但綠色應援燈我要沒收梁敏嬋嗰支！！😤💚',
           ],
         },
       ],
-      farewellCloud: '喂！行遠啲唔好再電暈梁敏嬋呀！😤👋',
+      farewellCloud: '喂！唔好再咁陽光咁親民電暈梁敏嬋呀！😤👋',
     },
   },
   shared: [
@@ -1083,28 +1083,28 @@ const EN_PACK: FounderDialoguePack = {
     },
     aiba: {
       opening: [
-        '…Oh, it’s “Aiba-tu.” Nobody in Rabbit Kingdom likes you—so WHY did Man Sim buy a green glowstick and get heart-eyes every time you flip your hair?! 😤💚',
-        { speaker: 'player', text: 'Haha Pak Yin, you can’t fight Super Idol Aiba-chan’s charisma~ Man Sim just has taste! 😎💇‍♂️' },
-        'Hey! You can’t even wink without closing both eyes, and Man Sim STILL calls it cute and wants to visit your family’s Chiba restaurant!! 😒💦',
+        '…Oh, it’s Aiba-tu. You’re SO sunny and approachable that every bunny adores you—and worst of all, Man Sim bought a green glowstick and gets heart-eyes whenever you walk by!! 😤💚',
+        { speaker: 'player', text: 'Aww don’t be jealous, Pak Yin! Man Sim just likes my shows—let me treat you both to fried rice at Keikarou~ 😅🍜' },
+        'Ugh… you can’t even wink without shutting both eyes, yet you’re so genuinely nice that I can’t even stay mad while being jealous!! 😣💦',
       ],
       choices: [
         {
-          label: 'Don’t be jealous, I can sign one for you too~ ✍️😏',
+          label: 'Let’s play baseball together and be buddies, Pak Yin! ⚾😊',
           reply: [
-            'Who asked for your autograph?! I’m the village founder!! 😤',
-            '…Just please stop posing so close to Man Sim, okay?! 😂💦',
+            'Hmph… well, I’m definitely not losing to you at baseball! ⚾😤',
+            '…Just please don’t smile so brightly right next to Man Sim, okay? I get seriously jealous! 😂💦',
           ],
         },
         {
-          label: 'Have a superstar kick for the road! 🥾😎',
+          label: 'Following Rabbit Kingdom tradition—gentle hi-kick! 🥾😄',
           triggersKick: true,
           reply: [
-            'OW!! Even your kick is ridiculously cocky!! 😵💥',
-            'No wonder literally nobody except Man Sim likes you here!! 😤',
+            'OW!! How is even your hi-kick so wholesome and sunny?! That’s totally unfair!! 😵💥',
+            'Fine, fine… we’re cool—but I’m still confiscating Man Sim’s green glowstick!! 😤💚',
           ],
         },
       ],
-      farewellCloud: 'Hey! Keep that idol hair away from Man Sim! 😤👋',
+      farewellCloud: 'Hey! Stop being so charming around Man Sim! 😤👋',
     },
   },
   shared: [

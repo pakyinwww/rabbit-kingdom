@@ -496,25 +496,25 @@ const ZH_PACK: FounderLeungDialoguePack = {
     },
     aiba: {
       opening: [
-        '啊啊啊！！係相葉ちゃん！！兔兔國最閃耀嘅綠擔超級大明星！！😍💚✨',
-        { speaker: 'player', text: '咳咳，終於遇到個識貨嘅人啦～全個兔兔國得你梁敏嬋揮住綠色應援燈撐我！😎💇‍♂️' },
-        '你把飄逸黑髮配暗紋西裝同翡翠綠襟章真係型到暈呀！！連你喺節目唔識單眼 Wink 兩隻眼一齊眨我都覺得超可愛！！💖📸',
+        '啊啊啊！！係相葉ちゃん！！兔兔國最陽光最親民嘅綠擔大明星！！😍💚✨',
+        { speaker: 'player', text: '哈囉梁敏嬋！每次見到你揮綠色應援燈都好感動，多謝你咁支持我呀～ 😊💚' },
+        '你又溫柔又有禮貌，件暗紋西裝配翡翠綠襟章超帥呀！！連你唔識單眼 Wink 兩隻眼一齊眨我都覺得超可愛！！💖📸',
       ],
       choices: [
         {
-          label: '見你係我唯一綠擔鐵粉，破例簽個名再請你去桂花樓食炒飯～ ✍️🍜',
+          label: '多謝你咁支持我！簽名同千葉桂花樓炒飯隨時請你同王柏然食～ ✍️🍜',
           reaction: 'blush',
           reply: [
             '哇啊啊去千葉桂花樓食炒飯同春卷？！多謝相葉ちゃん！！我要裱起你張簽名掛喺屋企最當眼嘅位！！🤩💚',
-            '唔好理王柏然喺隔離黑晒面，佢係妒忌你太有星味啫哈哈！✨',
+            '唔好理王柏然喺隔離呷醋黑晒面，佢只係見我對你心心眼酸溜溜啫哈哈！✨',
           ],
         },
         {
-          label: '全村都唔鍾意我，淨係得你撐我喎～ 🌟',
+          label: '大家喺兔兔國相處得好開心，最怕令王柏然唔開心咋～ 😅',
           reaction: 'blush',
           reply: [
-            '由佢哋啦！佢哋點識欣賞外景王兼天然系巨星嘅魅力呀？我一個人揮綠色手燈嘅應援聲量已經頂得上全條村啦！！📣💚',
-            '相葉ちゃん！可唔可以同我影張自拍打卡呀？！（兩隻眼一齊眨都照樣好睇！）📸😍',
+            '哈哈全村兔仔都咁鍾意你，得王柏然一個喺度偷偷呷醋啫！😂💚',
+            '相葉ちゃん！趁王柏然未行過嚟，快啲同我影張自拍打卡呀？！📸😍',
           ],
         },
       ],
@@ -1102,25 +1102,25 @@ const EN_PACK: FounderLeungDialoguePack = {
     },
     aiba: {
       opening: [
-        'OMG!! IT’S AIBA-CHAN!! The most dazzling emerald-green superstar in all of Rabbit Kingdom!! 😍💚✨',
-        { speaker: 'player', text: 'Ahem. Finally, someone with taste! Man Sim, you really are my #1 green-team fan~ 😎💇‍♂️' },
-        'Your silky hair, dark ribbed blazer, and emerald star pin are SO dreamy!! Even when you try to wink and close both eyes, it’s unbearably cute!! 💖📸',
+        'OMG!! IT’S AIBA-CHAN!! The warmest, sunniest emerald-green superstar in all of Rabbit Kingdom!! 😍💚✨',
+        { speaker: 'player', text: 'Hi Man Sim! Seeing you wave your green glowstick always cheers me up—thank you so much! 😊💚' },
+        'You’re so humble and kind, and that dark ribbed blazer with the emerald star pin looks SO sharp!! Even when you blink both eyes trying to wink it’s adorable!! 💖📸',
       ],
       choices: [
         {
-          label: 'Since you’re my only fan, here’s an autograph & fried rice at Keikarou~ ✍️🍜',
+          label: 'Thank you for cheering! Autograph & Keikarou fried rice for you and Pak Yin anytime~ ✍️🍜',
           reaction: 'blush',
           reply: [
             'KYAAA!! Fried rice and spring rolls at your Chiba family restaurant?! Thank you, Aiba-chan!! I’m framing this autograph on my wall!! 🤩💚',
-            'Ignore Pak Yin pouting over there—he’s just jealous of your star power! ✨',
+            'Ignore Pak Yin getting jealous over there—he’s just sulking because I’m starstruck haha! ✨',
           ],
         },
         {
-          label: 'Everyone else dislikes me, yet you still wave your green glowstick~ 💚',
+          label: 'Everyone here is so friendly—I just hope Pak Yin isn’t mad at me~ 😅',
           reaction: 'blush',
           reply: [
-            'They just don’t appreciate a legendary variety-show star! My green glowstick alone outshines the whole village!! 📣💚',
-            'Can I please get a selfie with you, Aiba-chan?! 📸😍',
+            'Haha literally every bunny loves you—only Pak Yin is secretly sulking with jealousy! 😂💚',
+            'Quick, Aiba-chan, take a selfie with me before Pak Yin walks over!! 📸😍',
           ],
         },
       ],

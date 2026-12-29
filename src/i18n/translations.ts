@@ -848,7 +848,6 @@ export interface Translations {
   ringWeddingLines: Array<[string, string]>;
   hugLines: Array<[string, string]>;
   fightLines: Array<[string, string]>;
-  aibaSnubLines: Array<[string, string]>;
   leungAibaFanPairs: Array<[string, string, string]>;
 }
 
@@ -3952,16 +3951,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '邊個想試下哥哥兔兼職握嘅招牌壽司？🍣✨',
       ],
       aiba: [
-        '讓開少少啦！Super Idol 相葉ちゃん巡視中，我把偶像黑髮唔可以吹亂㗎！💇‍♂️💚',
-        '全個兔兔國得我一個有頭髮，仲有代表色翡翠綠襟章，天生巨星唔使解釋～ 🌟💚',
-        '送你一個致命電眼 Wink！（結果兩隻眼一齊合埋咗）……咳！唔准笑！😑💦',
-        '我以前喺《志村動物園》連老虎同黑猩猩都搞得掂，兔兔國啲兔仔算咩呀！🐯😎',
-        '食過我千葉老家「桂花樓」嘅招牌炒飯同春卷未呀？排隊都未必食到呀！🍜✨',
-        '今日暫時唔接《相葉學》外景通告，純粹喺村入面優雅散步～ 🕶️🌿',
-        '全個兔兔國得梁敏嬋一個識貨揮綠色手燈撐我，其他兔仔全部唔識寶！💚😎',
-        '唔好偷影相呀！我打完棒球籃球一樣咁帥，但未經授權唔准合照！⚾📸',
-        '件深藍暗紋西裝配白企領，隨便行兩步都係 ARASHI 封面級數！✨',
-        '啲兔仔成日笑我天然呆兼唔識 Wink？哼，嗰啲叫反差萌巨星魅力呀！😏💚',
+        '哈囉各位街坊兔仔！今日天氣好好，一齊散步好開心呀～ ☀️💚',
+        '我係相葉雅兔！叫我「相葉ちゃん」就得啦，完全唔使客氣～ 😊✨',
+        '試下送個 Wink 俾大家……（哎呀又兩隻眼一齊合埋咗哈哈！）😆💦',
+        '兔兔國啲兔仔全部都好得意！令我諗起以前拍《志村動物園》嘅日子呀～ 🐰💚',
+        '得閒歡迎大家去我千葉老家「桂花樓」食炒飯同春卷，我請客呀！🍜🥟',
+        '今日暫時冇《相葉學》外景任務，周圍散步同大家傾下偈最寫意～ 🌿☀️',
+        '有冇兔仔想一齊打棒球或者籃球呀？我最鍾意大家一齊熱血玩！⚾🏀',
+        '梁敏嬋成日揮綠色手燈支持我，真係好感動……不過王柏然好似有啲呷醋？😅💚',
+        '呢個翡翠綠星星襟章係我嘅幸運色，見到綠色就覺得充滿元氣！💚✨',
+        '唔小心又天然呆講錯嘢添哈哈～做明星最緊要大家開心笑下嘛！😄',
       ],
     },
     nightRabbitLines: {
@@ -4198,29 +4197,21 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ['我先見到架鮮藍 Aygo！', '邊個快手邊個贏！*拍*'],
       ['停手停手，好痕呀！😂', '唔停！繼續毛毛攻擊！'],
     ],
-    aibaSnubLines: [
-      ['接招！Super Idol 致命 Wink！（兩隻眼一齊眨埋）😑✨', '你兩隻眼一齊合埋咗呀大佬！！扮咩巨星呀！🙄😂'],
-      ['我以前同老虎拍《志村動物園》㗎，你驚唔驚先？🐯😎', '呢度係兔兔國唔係動物園呀，行開啲啦串嘴兔！😤'],
-      ['食過我千葉老家桂花樓嘅炒飯未呀？🍜😏', '未食過亦唔想聽你吹水！收返埋你把頭髮啦！🙄💢'],
-      ['係咪被我嘅翡翠綠巨星氣場震懾到？💚🌟', '全個兔兔國得梁敏嬋一個係你 fans 咋，好心醒下啦！😒'],
-      ['今日心情好，准你同 Super Idol 相葉ちゃん合照～ 😏', '咪搞我！去搵你唯一粉絲梁敏嬋影啦！😤👋'],
-      ['哼，普通兔仔果然唔識欣賞天然系頂級偶像～ 😎', '囂張到咁，陣間推你落池塘㗎！🙄💦'],
-    ],
     leungAibaFanPairs: [
       [
-        '啊啊啊係相葉ちゃん！！綠色應援手燈準備好晒！你把頭髮今日好飄逸呀！！😍💚💇‍♂️',
-        '咳咳，梁敏嬋你果然係全兔兔國最有眼光嘅頭號綠擔鐵粉～ 😎💚',
+        '啊啊啊係相葉ちゃん！！綠色應援手燈準備好晒！你今日笑容好治癒呀！！😍💚✨',
+        '多謝梁敏嬋支持呀！見到你咁開心我都充滿元氣啦～ 😊💚',
         '喂梁敏嬋！！唔准對住佢揮綠色應援燈望到心心眼呀！！😤💦',
       ],
       [
         '相葉雅兔！！就算你唔識單眼 Wink 兩隻眼一齊眨都一樣可愛到暈呀！！💖😍',
-        '哈哈見你咁識貨，下次請你去我千葉老家桂花樓食春卷同炒飯～ 🍜😏',
-        '點解全村都唔鍾意佢，偏偏淨係得你一個咁迷佢呀梁敏嬋？！😒',
+        '哈哈俾你發現咗添！下次請你同王柏然一齊去我老家桂花樓食炒飯呀～ 🍜😊',
+        '唔使請我啦！！淨係唔好成日電暈我老婆得唔得呀相葉雅兔？！😤',
       ],
       [
-        '哇！！Super Idol 相葉雅兔行過呀！！翡翠綠星星襟章配暗紋西裝帥爆鏡！！🤩💚📸',
-        '低調啲啦梁敏嬋，唔好俾其他妒忌我嘅兔仔聽到～ 😎🌟',
-        '唔該收返埋你個巨星笑容，行遠啲好唔好呀相葉雅兔！！😤🌼',
+        '哇！！相葉ちゃん行過呀！！又親民又有禮貌，唔怪得我係你頭號綠擔鐵粉！！🤩💚',
+        '唔好咁講啦我會怕醜㗎～得閒一齊喺村入面散步呀！😄🌿',
+        '可惡……點解佢咁親民咁好人，搞到我呷醋都唔好意思發脾氣呀！！😣💦',
       ],
     ],
   },
@@ -7247,14 +7238,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Who wants to try Chef GeGe’s signature nigiri? 🍣✨',
       ],
       aiba: [
-        'Make way! Super Idol Aiba-chan strolling through—hands off the hair! 💇‍♂️💚',
-        'ONLY bunny with hair AND an emerald member-color star pin. Born legend! 🌟💚',
-        'Catch my lethal idol wink! (*accidentally squeezes BOTH eyes shut*) …Don’t laugh! 😑💦',
-        'I’ve wrestled tigers on Shimura Zoo—you village bunnies are nothing! 🐯😎',
-        'Ever had fried rice from my family’s Chiba restaurant Keikarou? Didn’t think so! 🍜✨',
-        'Off-duty from Aiba Manabu location shoots today—just gracing the village with a stroll~ 🕶️🌿',
-        'Only Man Sim waves a green glowstick for me—everyone else here has zero taste! 💚😎',
-        'Baseball, basketball, dark ribbed blazer—every step is an ARASHI cover shoot! ⚾✨',
+        'Hello everyone! What a sunny day for a cozy stroll around the village~ ☀️💚',
+        'I’m Aiba-tu—just call me Aiba-chan, no need to be formal! 😊✨',
+        'Here’s a wink for you! (*accidentally blinks BOTH eyes shut*) Haha, still can’t do it! 😆💦',
+        'Every bunny here is so sweet—reminds me of my Shimura Zoo days~ 🐰💚',
+        'Come visit my family’s Chiba restaurant Keikarou for fried rice & spring rolls sometime! 🍜🥟',
+        'No Aiba Manabu shoots today—just strolling around chatting with friends~ 🌿☀️',
+        'Anyone up for baseball or basketball later? I love playing together! ⚾🏀',
+        'So grateful Man Sim cheers for me with her green glowstick… though Pak Yin looks a bit jealous? 😅💚',
       ],
     },
     nightRabbitLines: {
@@ -7470,28 +7461,21 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ['Hey, watch the ears!', 'You started it! *bop*'],
       ['Ultimate plushie flurry!', 'Too soft, zero damage!'],
     ],
-    aibaSnubLines: [
-      ['Behold my killer wink! (*blinks both eyes shut*) 😑✨', 'You literally closed BOTH eyes!! Some superstar! 🙄😂'],
-      ['I hung out with tigers on Shimura Zoo, you know! 🐯😎', 'This is Rabbit Kingdom, not a zoo—beat it! 😤'],
-      ['Ever eaten at my family’s Chiba Chinese restaurant? 🍜😏', 'Nobody asked! Take your ego elsewhere! 🙄💢'],
-      ['Overwhelmed by my emerald-green idol aura? 💚🌟', 'Literally ONLY Man Sim is your fan here—wake up! 😒'],
-      ['Feeling generous—one selfie with Super Idol Aiba-chan~ 😏', 'Go ask your one and only fan Man Sim instead! 😤👋'],
-    ],
     leungAibaFanPairs: [
       [
-        'OMG it’s Aiba-chan!! Green glowstick ready!! Your hair is SO dreamy today!! 😍💚💇‍♂️',
-        'Ahem. Man Sim, truly the only green-team fan with taste in Rabbit Kingdom~ 😎💚',
+        'OMG it’s Aiba-chan!! Green glowstick ready!! Your smile is SO heartwarming today!! 😍💚✨',
+        'Thank you so much, Man Sim! Seeing you smile gives me tons of energy~ 😊💚',
         'Hey Man Sim!! Put that green glowstick down and stop giving him heart-eyes!! 😤💦',
       ],
       [
         'Aiba-tu!! Even when you fail to wink and shut both eyes it’s SO adorable!! 💖😍',
-        'Haha since you’re my sole devotee, I’ll treat you to Chiba fried rice someday~ 🍜😏',
-        'Nobody else in the kingdom likes him—why are YOU his only fan, Man Sim?! 😒',
+        'Haha caught me again! Let’s treat both you and Pak Yin to Keikarou fried rice sometime~ 🍜😊',
+        'No thanks!! Just stop charming my wife every time you walk by, Aiba-tu!! 😤',
       ],
       [
-        'KYAAA!! Super Idol Aiba-tu!! That emerald star pin and dark blazer are perfection!! 🤩💚📸',
-        'Easy there, Man Sim—don’t make the jealous bunnies stare~ 😎🌟',
-        'Hey superstar, take that smirk and keep walking!! 😤🌼',
+        'KYAAA!! Aiba-chan!! So humble, kind, and sunny—forever your #1 green-team fan!! 🤩💚',
+        'Aww, you’re making me blush~ Let’s stroll around the village anytime! 😄🌿',
+        'Ugh… why does he have to be SO nice?! It makes being jealous even harder!! 😣💦',
       ],
     ],
   },
