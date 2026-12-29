@@ -2642,14 +2642,14 @@ const FLOOR6_DINER_LINES = {
   'zh-TW': [
     '6/F 桂花樓嘅炒飯真係粒粒分明超有鑊氣呀～ 🍜✨',
     '相葉ちゃん親手炸嘅春卷外脆內軟好好食！🥟💚',
-    '王柏然又喺隔籬枱呼喝相葉雅兔，但自己食得最快哈哈！😂🍜',
     '麻婆豆腐配白飯簡直係人間美味～ 🌶️🍚',
+    '王柏然同梁敏嬋又一齊喺隔籬枱撐枱腳，王柏然仲係咁呼喝相葉雅兔走紅蘿蔔哈哈！😂🥕',
   ],
   en: [
     '6/F Keikarou’s fried rice has the best wok hei in the kingdom~ 🍜✨',
     'Aiba-chan’s crispy spring rolls are so good! 🥟💚',
-    'Pak Yin keeps barking at Aiba-tu, yet he’s eating faster than anyone haha! 😂🍜',
     'Mapo tofu over steamed rice is pure comfort food~ 🌶️🍚',
+    'Pak Yin and Man Sim are on a dinner date at the next table—and he’s barking about no carrots again haha! 😂🥕',
   ],
 };
 
@@ -3039,8 +3039,8 @@ export function buildApartment256Floor6Interior(): Apartment256Floor6Interior {
     pendingLeungReplyText = '';
   };
 
+  // Keep the left round table strictly for 王柏然 & 梁敏嬋 together; other bunny diners sit at the right table!
   const dinerSeats: Array<{ x: number; z: number; yaw: number }> = [
-    { x: -1.35, z: -0.47, yaw: 0 },
     { x: 2.75, z: -0.47, yaw: 0 },
     { x: 1.33, z: 0.95, yaw: Math.PI / 2 },
   ];
@@ -3287,8 +3287,9 @@ export function buildApartment256Floor6Interior(): Apartment256Floor6Interior {
         diner.lineTimer -= dt;
         if (diner.lineTimer <= 0) {
           const pool = FLOOR6_DINER_LINES[loc];
-          const text = pool[diner.lineIndex % pool.length];
-          diner.lineIndex = (diner.lineIndex + 1) % pool.length;
+          const maxLines = wangDiningActive ? pool.length : pool.length - 1;
+          const text = pool[diner.lineIndex % maxLines];
+          diner.lineIndex = (diner.lineIndex + 1) % maxLines;
           diner.actor.dialogueCloud.showTemporaryLine(text, 4.5);
           diner.lineTimer = 6.2 + Math.random() * 2.8;
         }
