@@ -130,6 +130,7 @@ export interface Apartment256LobbyInterior {
   loungeNpcSleepSurface: THREE.Vector3;
   loungeNpcSleepYaw: number;
   loungeNpcSleepSpot: THREE.Vector3;
+  statueSpot: THREE.Vector3;
   roomHalfW: number;
   roomHalfD: number;
   colliders: CircleCollider[];
@@ -480,7 +481,7 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   const root = new THREE.Group();
   root.visible = false;
 
-  const roomW = 14.8;
+  const roomW = 18.6;
   const roomD = 11.2;
   const roomH = 4.7;
 
@@ -1316,6 +1317,84 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   addModernSofa(2.45, -3.55, 0.18, 0.96, false);
   addModernSofa(5.35, -2.15, -Math.PI * 0.45, 0.96, true); // Navy accent armchair!
 
+  // =========================================================================
+  // 6b. GALLERY BRONZE SCULPTURE ON WHITE PLINTH (Expanded Right Lounge Side!)
+  // Dramatic outstretched-arms balance bronze statue from the user's photo
+  // =========================================================================
+  const statueX = 7.55;
+  const statueZ = 0.25;
+  const statueGroup = new THREE.Group();
+  statueGroup.position.set(statueX, 0, statueZ);
+  statueGroup.rotation.y = -Math.PI / 2; // Facing west toward the sofas & lobby center
+  root.add(statueGroup);
+
+  const plinthMat = new THREE.MeshStandardMaterial({ color: '#ecebe7', roughness: 0.78 });
+  const bronzeMat = new THREE.MeshStandardMaterial({
+    color: '#4a3d2d',
+    metalness: 0.78,
+    roughness: 0.34,
+  });
+
+  // Tall matte off-white gallery pedestal
+  const plinthH = 1.32;
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.04, plinthH, 0.74), plinthMat);
+  plinth.position.y = plinthH / 2;
+  plinth.castShadow = true;
+  plinth.receiveShadow = true;
+  statueGroup.add(plinth);
+
+  // Bronze balance sculpture perched on top of the plinth
+  const sc = new THREE.Group();
+  sc.position.set(0, plinthH, 0);
+  statueGroup.add(sc);
+
+  // Folded / crossed kneeling legs at base
+  const leftThigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.36, 8, 12), bronzeMat);
+  leftThigh.rotation.z = Math.PI * 0.42;
+  leftThigh.rotation.y = 0.22;
+  leftThigh.position.set(-0.22, 0.1, 0.04);
+  const rightThigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.34, 8, 12), bronzeMat);
+  rightThigh.rotation.z = -Math.PI * 0.36;
+  rightThigh.rotation.x = 0.38;
+  rightThigh.position.set(0.14, 0.14, 0.08);
+  const foldedShin = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.32, 8, 12), bronzeMat);
+  foldedShin.rotation.z = Math.PI * 0.48;
+  foldedShin.position.set(0.06, 0.06, -0.06);
+  sc.add(leftThigh, rightThigh, foldedShin);
+
+  // Sculpted athletic torso leaning forward + broad shoulders
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.135, 0.34, 10, 14), bronzeMat);
+  torso.position.set(0, 0.42, 0.04);
+  torso.rotation.x = 0.34;
+  const shoulders = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.38, 8, 12), bronzeMat);
+  shoulders.rotation.z = Math.PI / 2;
+  shoulders.position.set(0, 0.62, 0.12);
+  // Bowed head tucked downward between the shoulders
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), bronzeMat);
+  head.position.set(0, 0.56, 0.25);
+  sc.add(torso, shoulders, head);
+
+  // Both arms stretched straight out horizontally like wide eagle wings!
+  for (const side of [-1, 1]) {
+    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.38, 8, 12), bronzeMat);
+    upperArm.rotation.z = Math.PI / 2;
+    upperArm.position.set(side * 0.38, 0.62, 0.12);
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.36, 8, 12), bronzeMat);
+    forearm.rotation.z = Math.PI / 2 - side * 0.05;
+    forearm.position.set(side * 0.74, 0.61, 0.12);
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.035, 0.065), bronzeMat);
+    hand.position.set(side * 0.96, 0.6, 0.12);
+    sc.add(upperArm, forearm, hand);
+  }
+  sc.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) obj.castShadow = true;
+  });
+
+  // Subtle warm gallery downlight highlighting the bronze sculpture
+  const statueLight = new THREE.PointLight('#ffe8be', 1.25, 5.5, 2);
+  statueLight.position.set(statueX - 0.55, 3.6, statueZ);
+  root.add(statueLight);
+
   // Round Marble-Top Brass Pedestal Coffee Tables with Brass Bowl, Art Book & White Orchids
   const addCoffeeTable = (
     x: number,
@@ -1497,12 +1576,15 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
     // Coffee tables
     { x: 3.55, z: 0.35, radius: 0.62 },
     { x: 4.25, z: -0.58, radius: 0.52 },
+    // Gallery bronze sculpture plinth
+    { x: statueX, z: statueZ, radius: 0.85 },
   ];
 
   // Interaction spots
   const receptionSpot = new THREE.Vector3(-2.15, 0, -1.25);
   const elevatorSpot = new THREE.Vector3(-roomW / 2 + 1.35, 0, 0.85);
   const loungeSofaSpot = new THREE.Vector3(2.85, 0, 0.15);
+  const statueSpot = new THREE.Vector3(statueX - 1.38, 0, statueZ);
   const loungeSeatSurface = new THREE.Vector3(primarySofaX + 0.12, 0.45, primarySofaZ + 0.05);
   const loungeSeatYaw = primarySofaRotY;
   const loungeNpcSeatSurface = new THREE.Vector3(
@@ -1562,6 +1644,7 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
     loungeNpcSleepSurface,
     loungeNpcSleepYaw,
     loungeNpcSleepSpot,
+    statueSpot,
     roomHalfW: roomW / 2 - 0.72,
     roomHalfD: roomD / 2 - 0.72,
     colliders,

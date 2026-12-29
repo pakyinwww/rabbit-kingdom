@@ -554,6 +554,8 @@ export interface Translations {
     ringConciergePrompt: string;
     sitLobbySofaPrompt: string;
     standLobbySofaPrompt: string;
+    imitateLobbyStatuePrompt: string;
+    lobbyStatueFailStatus: string;
     lobbySofaStatus: string;
     lobbyConciergeLines: string[];
     disturbBluebellLobbyPrompt: string;
@@ -3102,6 +3104,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ringConciergePrompt: '按 E 撳鐘同前台皓皓兔傾偈 🔔🐰',
       sitLobbySofaPrompt: '按 E 坐喺大堂梳化休息 🛋️',
       standLobbySofaPrompt: '按 E 起身 🛋️',
+      imitateLobbyStatuePrompt: '按 E 喺雕像側邊模仿高難度 Pose 🧘‍♂️',
+      lobbyStatueFailStatus: '模仿雕像平衡失敗……成隻兔撻咗喺雲石地度！😵💥',
       lobbySofaStatus: '喺 256 Residence 大堂梳化歎冷氣休息中～ ✨🛋️',
       lobbyConciergeLines: [
         '叮噹！歡迎光臨 256 Residence 大堂，兔仔禮賓部隨時為你服務！🔔🏢',
@@ -6329,6 +6333,8 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ringConciergePrompt: 'Press E to Ring Bell & Chat with HaoHao 🔔🐰',
       sitLobbySofaPrompt: 'Press E to Relax on Lobby Sofa 🛋️',
       standLobbySofaPrompt: 'Press E to Stand Up 🛋️',
+      imitateLobbyStatuePrompt: 'Press E to Imitate Bronze Statue Pose 🧘‍♂️',
+      lobbyStatueFailStatus: 'Lost balance imitating the statue and flopped onto the marble floor! 😵💥',
       lobbySofaStatus: 'Lounging in the 256 Residence Lobby~ ✨🛋️',
       lobbyConciergeLines: [
         'Ding! Welcome to 256 Residence Lobby—concierge at your service! 🔔🏢',

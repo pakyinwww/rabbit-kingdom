@@ -2687,6 +2687,9 @@ function init(): void {
 
     nearLobbyReception = false;
     nearLobbySofa = false;
+    nearLobbyStatue = false;
+    lobbyStatueMimicTimer = 0;
+    lobbyStatueDidFall = false;
     nearLobbyElevator = false;
     nearFloor11Desk = false;
     nearFloor10Dine = false;
@@ -2844,6 +2847,9 @@ function init(): void {
   let nearChiefDesk = false;
   let nearLobbyReception = false;
   let nearLobbySofa = false;
+  let nearLobbyStatue = false;
+  let lobbyStatueMimicTimer = 0;
+  let lobbyStatueDidFall = false;
   let lobbyBellLineIndex = 0;
   let lobbyBellTimer = 0;
   let lobbyReceptionIdleTimer = 0;
@@ -2986,6 +2992,23 @@ function init(): void {
     actor.doll.root.position.copy(lobby256Interior.loungeSofaSpot);
     actor.doll.root.rotation.set(0, -Math.PI * 0.5, 0);
     actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
+
+  function startImitateLobbyStatue(): void {
+    if (!isIndoors || currentIndoorKind !== 'lobby256' || lobbyStatueMimicTimer > 0) return;
+    const actor = rabbits[activeIndex];
+    actor.doll.root.position.copy(lobby256Interior.statueSpot);
+    actor.doll.root.rotation.set(0, -Math.PI / 2, 0);
+    actor.velocity.set(0, 0, 0);
+    lobbyStatueMimicTimer = 2.95;
+    lobbyStatueDidFall = false;
+    actor.dialogueCloud.showTemporaryLine(
+      getLocale() === 'zh-TW'
+        ? '睇我模仿呢個高難度藝術銅像平衡 Pose… 穩住穩住！🧘‍♂️✨'
+        : 'Watch me nail this impossible bronze statue balance pose… steady! 🧘‍♂️✨',
+      2.2
+    );
     updateCottageHudText();
   }
 
@@ -4157,6 +4180,8 @@ function init(): void {
           ringLobbyConciergeBell();
         } else if (nearLobbySofa) {
           sitOnLobbySofa();
+        } else if (nearLobbyStatue) {
+          startImitateLobbyStatue();
         } else if (nearIndoorExit) {
           exitCottage();
         }
@@ -4343,6 +4368,12 @@ function init(): void {
         } else if (nearLobbySofa) {
           cottageActionBtn.textContent = tr.cottage.sitLobbySofaPrompt;
           cottageStatusEl.textContent = '';
+        } else if (nearLobbyStatue) {
+          cottageActionBtn.textContent = tr.cottage.imitateLobbyStatuePrompt;
+          cottageStatusEl.textContent =
+            lobbyStatueMimicTimer > 0 && lobbyStatueDidFall
+              ? tr.cottage.lobbyStatueFailStatus
+              : '';
         } else if (nearIndoorExit) {
           cottageActionBtn.textContent = tr.cottage.exitLobby256Prompt;
           cottageStatusEl.textContent = '';
@@ -13655,6 +13686,46 @@ function init(): void {
           isGrounded: true,
           justLanded: false,
         });
+      } else if (lobbyStatueMimicTimer > 0) {
+        lobbyStatueMimicTimer = Math.max(0, lobbyStatueMimicTimer - dt);
+        const attempting = lobbyStatueMimicTimer > 1.85;
+        if (!attempting && !lobbyStatueDidFall) {
+          lobbyStatueDidFall = true;
+          sfxSystem.playImpact();
+          activeActor.dialogueCloud.showTemporaryLine(
+            getLocale() === 'zh-TW'
+              ? '哎呀平衡失敗跌低咗！！條腰差啲閃親… 😵💥'
+              : 'Whoa—lost my balance and faceplanted!! Ouch… 😵💥',
+            3.4
+          );
+          if (!lobby256Interior.isReceptionistHidden()) {
+            lobby256Interior.showReceptionistLine(
+              getLocale() === 'zh-TW'
+                ? '哈哈小心啲呀，呢個藝術銅像動作太高難度啦！😂🏢'
+                : 'Haha careful! That gallery bronze statue pose is pro-level hard! 😂🏢',
+              3.8
+            );
+            lobby256Interior.triggerReceptionistReact(true, 'happy');
+          }
+          updateCottageHudText();
+        }
+        activeActor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          helicopter: attempting,
+          dizzy: attempting ? 0.85 : 0.4,
+          knockedDown: !attempting,
+          expression: attempting ? 'surprised' : 'angry',
+        });
+        if (lobbyStatueMimicTimer <= 0) {
+          lobbyStatueDidFall = false;
+          updateCottageHudText();
+        }
       } else if (
         isSittingOnSofa ||
         isSittingInChiefChair ||
@@ -13770,7 +13841,7 @@ function init(): void {
           { halfW: chapelInterior.roomHalfW, halfD: chapelInterior.roomHalfD }
         );
       } else if (currentIndoorKind === 'lobby256') {
-        if (!elevator256Open) {
+        if (!elevator256Open && lobbyStatueMimicTimer <= 0) {
           playerController.update(
             activeActor,
             followCamera.yaw,
@@ -14283,41 +14354,58 @@ function init(): void {
         const prevNearBluebell = nearLobbySleepBluebell;
         const prevNearRec = nearLobbyReception;
         const prevNearSofa = nearLobbySofa;
+        const prevNearStatue = nearLobbyStatue;
         const prevNearExit = nearIndoorExit;
         nearBed = false;
         nearAngelStatue = false;
         nearLobbyElevator =
-          !isSittingInLobbySofa && p.distanceTo(lobby256Interior.elevatorSpot) < 1.95;
+          !isSittingInLobbySofa &&
+          lobbyStatueMimicTimer <= 0 &&
+          p.distanceTo(lobby256Interior.elevatorSpot) < 1.95;
         nearLobbySleepBluebell =
           !isSittingInLobbySofa &&
+          lobbyStatueMimicTimer <= 0 &&
           !nearLobbyElevator &&
           lobbyNpcSleeping &&
           lobbyBluebellDisturbedTimer <= 0 &&
           p.distanceTo(lobby256Interior.loungeNpcSleepSpot) < 2.25;
         nearLobbyReception =
           !isSittingInLobbySofa &&
+          lobbyStatueMimicTimer <= 0 &&
           !nearLobbyElevator &&
           !nearLobbySleepBluebell &&
           !lobby256Interior.isReceptionistHidden() &&
           p.distanceTo(lobby256Interior.receptionSpot) < 2.25;
         nearLobbySofa =
           !isSittingInLobbySofa &&
+          lobbyStatueMimicTimer <= 0 &&
           !nearLobbyElevator &&
           !nearLobbySleepBluebell &&
           !nearLobbyReception &&
           p.distanceTo(lobby256Interior.loungeSofaSpot) < 1.95;
-        nearIndoorExit =
+        nearLobbyStatue =
           !isSittingInLobbySofa &&
+          lobbyStatueMimicTimer <= 0 &&
           !nearLobbyElevator &&
           !nearLobbySleepBluebell &&
           !nearLobbyReception &&
           !nearLobbySofa &&
+          p.distanceTo(lobby256Interior.statueSpot) < 2.2;
+        nearIndoorExit =
+          !isSittingInLobbySofa &&
+          lobbyStatueMimicTimer <= 0 &&
+          !nearLobbyElevator &&
+          !nearLobbySleepBluebell &&
+          !nearLobbyReception &&
+          !nearLobbySofa &&
+          !nearLobbyStatue &&
           lobby256Interior.isOnExitMat(p);
         if (
           prevNearElev !== nearLobbyElevator ||
           prevNearBluebell !== nearLobbySleepBluebell ||
           prevNearRec !== nearLobbyReception ||
           prevNearSofa !== nearLobbySofa ||
+          prevNearStatue !== nearLobbyStatue ||
           prevNearExit !== nearIndoorExit
         ) {
           updateCottageHudText();
@@ -14332,6 +14420,7 @@ function init(): void {
               nearLobbySleepBluebell ||
               nearLobbyReception ||
               nearLobbySofa ||
+              nearLobbyStatue ||
               nearIndoorExit
             )
         );
