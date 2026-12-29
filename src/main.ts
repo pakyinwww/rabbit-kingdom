@@ -706,10 +706,10 @@ function init(): void {
       isBusyGlobal:
         isWeddingPhotoActive ||
         dojoRaidEvent.isActive() ||
-        founderPatrolEvent.isActive() ||
         isProposalCinematicActive(),
       canStartChief: isActorFreeToGoIndoors,
       prepareActor: (actor) => {
+        founderPatrolEvent.releaseActor(actor);
         boatReturn.cancel(actor);
         lampRepair.cancel(actor);
         bbqReplace.cancel(actor);
@@ -910,13 +910,13 @@ function init(): void {
     canStart: () =>
       !isIndoors &&
       !eventCoordinator.isAnyCinematicActive() &&
-      !founderPatrolEvent.isActive() &&
       !stallEvent.isActive(),
     tryStart: () =>
       chiefLecture.tryStartFromDirector({
         activeActor: rabbits[activeIndex],
         canStartForActor: isActorFreeToGoIndoors,
         prepareActorForChase: (actor) => {
+          founderPatrolEvent.releaseActor(actor);
           cancelNpcRoutinesForEvent(actor);
           indoorOccupancy.exitIndoorToOutdoor(actor, false, village.colliders, 45);
         },
@@ -17769,12 +17769,12 @@ function init(): void {
       isBusyGlobal:
         isWeddingPhotoActive ||
         dojoRaidEvent.isActive() ||
-        founderPatrolEvent.isActive() ||
         isProposalCinematicActive() ||
         (stallEvent.isActive() && !chiefLecture.isActiveOutdoors() && !chiefLecture.isLecturingInside()),
       isNight,
       canStartForActor: isActorFreeToGoIndoors,
       prepareActorForChase: (actor) => {
+        founderPatrolEvent.releaseActor(actor);
         cancelRoutines(actor);
         indoorOccupancy.exitIndoorToOutdoor(actor, false, village.colliders, 45);
       },

@@ -114,7 +114,6 @@ export const ACTIVITY_POLICY: Readonly<Record<ActivityKind, ActivityPolicySpec>>
   christmasStall: { priority: 40, defaultMount: 'ground', canPullFrom: GROUND_AND_SEAT },
   catwalk: { priority: 40, defaultMount: 'ground', canPullFrom: GROUND_AND_SEAT },
   leungKick: { priority: 42, defaultMount: 'ground', canPullFrom: GROUND_AND_SEAT },
-  chiefLecture: { priority: 42, defaultMount: 'indoor', canPullFrom: ALL_MOUNTS },
   founderPatrol: {
     priority: 45,
     defaultMount: 'ground',
@@ -122,7 +121,8 @@ export const ACTIVITY_POLICY: Readonly<Record<ActivityKind, ActivityPolicySpec>>
     yieldFrom: SAFE_YIELD_MOUNTS,
   },
 
-  // Tier 50: Player Social Interactions
+  // Tier 50: Player Social Interactions & Chief Office Lecture
+  chiefLecture: { priority: 50, defaultMount: 'indoor', canPullFrom: ALL_MOUNTS },
   playerTalk: { priority: 50, defaultMount: 'ground', canPullFrom: ALL_MOUNTS },
   playerGift: { priority: 50, defaultMount: 'ground', canPullFrom: ALL_MOUNTS },
 
