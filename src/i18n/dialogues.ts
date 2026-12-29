@@ -2073,6 +2073,61 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
         farewellCloud: '去公園行多陣先，10/F 壽司檔見！🍣🌳',
       },
     ],
+    aiba: [
+      {
+        opening: [
+          '咳咳，行近少少做咩？又係嚟搵大明星「相葉雅兔」攞簽名㗎？🌟😎',
+          '睇清楚啦，全個兔兔國得我一個有呢把飄逸偶像黑髮——仲有件暗紋西裝配白企領，唔係人人撐得起㗎！💇‍♂️✨',
+        ],
+        choices: [
+          {
+            label: '其實兔兔國嘅人好似都唔係好鍾意你喎… 🙄',
+            reply: [
+              '哈？！笑死人咩！佢哋點會唔鍾意我呀，嗰啲全部都係「妒忌」同「怕醜」咋嘛！😤✨',
+              '高處不勝寒你明唔明呀？頂級巨星永遠都係孤獨嘅～ 🕶️',
+            ],
+          },
+          {
+            label: '你有冇咩任務或者工作要做？',
+            reply: [
+              '任務？本大明星今日休假，暫時唔接任何通告！我淨係負責喺村入面優雅咁周圍散步～ 🌟',
+              '你想睇我演出？遲啲等全村鋪好紅地毯先算啦！😏',
+            ],
+          },
+          {
+            label: '你把頭髮好似真係幾型… 💇‍♂️',
+            reply: [
+              '算你有眼光！每日吹頭造型都要用三個鐘㗎，唔好掂呀！💇‍♂️✨',
+              '見你咁識貨，今日破例俾你遠距離欣賞我散步嘅背影啦～ 😎',
+            ],
+          },
+        ],
+        farewellCloud: '大明星繼續周圍散步，唔好跟太貼呀！🌟😎',
+      },
+      {
+        opening: [
+          '喂，企定啲！你知唔知你頭先差啲踩到巨星嘅影呀？😤🌟',
+          '算啦，見我今日喺兔兔國周圍散步心情好，准你同我講兩句啦～ 😏',
+        ],
+        choices: [
+          {
+            label: '你真係好囂張喎… 😒',
+            reply: [
+              '唔係囂張，係有實力！全村有邊隻兔似我咁有星味又有頭髮？💇‍♂️✨',
+              '嗰啲喺背後講我壞話嘅兔仔，全部都係羨慕我太耀眼咋！😎',
+            ],
+          },
+          {
+            label: '咁你慢慢散步啦，我走先！👋',
+            reply: [
+              '喂！未經我同意就想行開？哼，肯定係見到巨星太緊張啦～ 😏',
+              '行慢啲呀，小心回頭望我望到跌親！🌟',
+            ],
+          },
+        ],
+        farewellCloud: '全村唯一有頭髮嘅巨星出巡中～ 💇‍♂️✨',
+      },
+    ],
   },
   en: {
     barnaby: [
@@ -3422,6 +3477,61 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           },
         ],
         farewellCloud: 'Gonna stroll the park—catch you at 10/F sushi bar! 🍣🌳',
+      },
+    ],
+    aiba: [
+      {
+        opening: [
+          'Ahem. Stepping this close to superstar Aiba-tu? Let me guess—you want an autograph? 🌟😎',
+          'Feast your eyes: the ONLY bunny in Rabbit Kingdom with silky idol hair and a tailored ribbed blazer! 💇‍♂️✨',
+        ],
+        choices: [
+          {
+            label: 'Uh… nobody in Rabbit Kingdom actually likes you 🙄',
+            reply: [
+              'Ha! Please! What you call “dislike” is obviously sheer jealousy and starstruck shyness! 😤✨',
+              'It’s lonely at the top, kid. Superstars are always misunderstood~ 🕶️',
+            ],
+          },
+          {
+            label: 'Do you have any quests or jobs to do?',
+            reply: [
+              'Quests? A celebrity of my caliber is strictly off-duty! I’m just gracing the village with a leisurely stroll~ 🌟',
+              'Maybe I’ll take a gig once they roll out a proper red carpet for me! 😏',
+            ],
+          },
+          {
+            label: 'Okay, your hair actually looks pretty slick… 💇‍♂️',
+            reply: [
+              'Finally, someone with taste! Takes three hours of styling every morning—hands off! 💇‍♂️✨',
+              'Since you’re so perceptive, you may admire my stroll from a respectful three meters away~ 😎',
+            ],
+          },
+        ],
+        farewellCloud: 'Superstar strolling through—don’t crowd me! 🌟😎',
+      },
+      {
+        opening: [
+          'Hey, watch it! You almost stepped on a superstar’s shadow! 😤🌟',
+          'Lucky for you I’m in a generous mood on my walk today. Speak quickly~ 😏',
+        ],
+        choices: [
+          {
+            label: 'You are unbelievably arrogant… 😒',
+            reply: [
+              'It’s not arrogance if it’s facts! Who else here has this much star power AND hair? 💇‍♂️✨',
+              'Every bunny gossiping behind my back is just blinded by my radiance! 😎',
+            ],
+          },
+          {
+            label: 'Enjoy your walk, I’m out! 👋',
+            reply: [
+              'Leaving already? Hmph, clearly too overwhelmed by my celebrity aura~ 😏',
+              'Don’t trip while looking back at me! 🌟',
+            ],
+          },
+        ],
+        farewellCloud: 'Only bunny with hair, strolling in style~ 💇‍♂️✨',
       },
     ],
   },

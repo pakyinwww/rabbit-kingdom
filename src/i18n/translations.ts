@@ -848,6 +848,7 @@ export interface Translations {
   ringWeddingLines: Array<[string, string]>;
   hugLines: Array<[string, string]>;
   fightLines: Array<[string, string]>;
+  aibaSnubLines: Array<[string, string]>;
 }
 
 export const TRANSLATIONS: Record<Locale, Translations> = {
@@ -3514,6 +3515,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       founderLeung: '梁敏嬋',
       haohao: '皓皓兔',
       gege: '哥哥兔',
+      aiba: '相葉雅兔',
       canolaOilKing: '芥花籽油王',
       peanutOilKing: '花生油王',
     },
@@ -3948,6 +3950,18 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '雖然成日蝦皓皓，但其實我好錫呢個細佬㗎～ 💛',
         '邊個想試下哥哥兔兼職握嘅招牌壽司？🍣✨',
       ],
+      aiba: [
+        '喂，讓開少少啦，我呢把偶像級頭髮唔可以俾風吹亂㗎！💇‍♂️✨',
+        '全個兔兔國得我一個有頭髮，天生巨星唔使解釋～ 🌟',
+        '唔好偷影相呀！我經理人話未經授權唔准合照！📸😤',
+        '今日純粹出嚟巡視民情散下步，暫時唔接任何通告！🕶️',
+        '點解周圍啲兔仔都黑晒面？肯定係妒忌我太紅啦哈哈～ 😏✨',
+        '排隊攞簽名請去廣場後面，不過今日我未必得閒簽喎～ ✍️',
+        '件深藍暗紋西裝配白企領，隨便行兩步都係雜誌封面！✨',
+        '兔兔國嘅紅地毯幾時鋪到我腳下呀？等緊㗎喎～ 💅🌟',
+        '啲街坊兔仔唔睬我？哼，肯定係怕醜唔敢同大明星講嘢！😎',
+        '巨星散步時間，請保持三米距離欣賞我嘅側顏～ ✨',
+      ],
     },
     nightRabbitLines: {
       barnaby: [
@@ -4182,6 +4196,14 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ['無敵兔兔連環拳！', '好軟完全唔痛哈哈！'],
       ['我先見到架鮮藍 Aygo！', '邊個快手邊個贏！*拍*'],
       ['停手停手，好痕呀！😂', '唔停！繼續毛毛攻擊！'],
+    ],
+    aibaSnubLines: [
+      ['喂，要簽名就排隊啦～ ✍️😎', '邊個想攞你簽名呀！行開啲啦串嘴兔！🙄'],
+      ['我個髮型今日係咪帥到你講唔出嘢？💇‍♂️✨', '成日喺度扮巨星，見到你就眼冤！😤'],
+      ['唔好阻住大明星散步喎，記者影緊㗎～ 📸', '呢度一個記者都冇呀！收返埋你把頭髮啦！🙄💢'],
+      ['係咪被我嘅巨星氣場震懾到？🌟', '全個兔兔國都冇人鍾意你，好心醒下啦！😒'],
+      ['今日心情好，准你同我影張合照啦～ 😏', '咪搞我！行遠啲唔好阻住我曬太陽！😤👋'],
+      ['哼，普通兔仔果然唔識欣賞頂級偶像～ 😎', '囂張到咁，陣間推你落池塘㗎！🙄💦'],
     ],
   },
   en: {
@@ -6829,6 +6851,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       founderLeung: 'Man Sim',
       haohao: 'HaoHao',
       gege: 'GeGe',
+      aiba: 'Aiba-tu',
       canolaOilKing: 'Canola Oil King',
       peanutOilKing: 'Peanut Oil King',
     },
@@ -7205,6 +7228,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'I tease HaoHao a lot, but he’s still my favorite little bro~ 💛',
         'Who wants to try Chef GeGe’s signature nigiri? 🍣✨',
       ],
+      aiba: [
+        'Make way! Do NOT mess up my idol-grade hair~ 💇‍♂️✨',
+        'I’m the ONLY bunny in the kingdom with hair. Born superstar! 🌟',
+        'No paparazzi! My manager said no unauthorized photos! 📸😤',
+        'Just strolling around off-duty today. No quests, no gigs! 🕶️',
+        'Why is everyone glaring at me? Pure jealousy of my fame, obviously~ 😏✨',
+        'Autograph line starts at the back—if I even feel like signing~ ✍️',
+        'Dark ribbed blazer + crisp white collar. Every step is a magazine cover! ✨',
+        'Other bunnies ignoring me? Hmph, clearly too starstruck to speak! 😎',
+      ],
     },
     nightRabbitLines: {
       barnaby: [
@@ -7418,6 +7451,13 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ['Take that! *poof*', 'Haha, pillow fight!'],
       ['Hey, watch the ears!', 'You started it! *bop*'],
       ['Ultimate plushie flurry!', 'Too soft, zero damage!'],
+    ],
+    aibaSnubLines: [
+      ['Autograph line starts behind me~ ✍️😎', 'Literally nobody wants your autograph! Beat it! 🙄'],
+      ['Speechless from my flawless hair, huh? 💇‍♂️✨', 'Ugh, stop showing off—nobody likes you here! 😤'],
+      ['Careful, you’re blocking my paparazzi angle~ 📸', 'There are ZERO cameras here! Get over yourself! 🙄💢'],
+      ['Overwhelmed by my superstar aura? 🌟', 'Everyone in Rabbit Kingdom finds you insufferable! 😒'],
+      ['Feeling generous—I’ll allow one selfie~ 😏', 'No thanks! Go strut somewhere else! 😤👋'],
     ],
   },
 };

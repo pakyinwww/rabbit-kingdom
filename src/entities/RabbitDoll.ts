@@ -101,6 +101,8 @@ export interface RabbitDollConfig {
   blindLeftEye?: boolean;
   earBandColor?: string;
   headFlower?: { petalColor: string; centerColor: string };
+  hairStyle?: 'idol';
+  hairColor?: string;
   collarPatchColor?: string;
   buttonColor?: string;
   footPadColor?: string;
@@ -824,6 +826,12 @@ export class RabbitDoll {
       this.rightEarPivot.add(earBand);
     }
 
+    // Optional stylish Japanese idol hairstyle (e.g. 相葉雅兔's parted fluffy black bangs!)
+    if (config.hairStyle === 'idol') {
+      const idolHair = this.createIdolHair(config.hairColor ?? '#17181d');
+      this.headGroup.add(idolHair);
+    }
+
     // Optional plush 5-petal flower head accessory nestled at the front base of her ear
     if (config.headFlower) {
       const flowerGroup = new THREE.Group();
@@ -1232,6 +1240,163 @@ export class RabbitDoll {
     group.visible = false;
     this.headGroup.add(group);
     this.bandanaGroup = group;
+  }
+
+  private createIdolHair(hairColor: string): THREE.Group {
+    const hair = new THREE.Group();
+    const hairMat = createFabricMaterial({
+      color: hairColor,
+      roughness: 0.44,
+      metalness: 0.1,
+      sheen: 0.55,
+      sheenRoughness: 0.42,
+      sheenColor: new THREE.Color('#4d5870'),
+      side: THREE.DoubleSide,
+    });
+
+    // Main voluminous hair crown & back cap hugging the upper head (ears poke cleanly out the top!)
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.382, 26, 20, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      hairMat
+    );
+    cap.position.set(0, 0.365, -0.028);
+    cap.scale.set(0.99, 1.07, 0.99);
+    cap.rotation.x = -0.22;
+    cap.castShadow = true;
+    hair.add(cap);
+
+    // Fuller back hair shell so the nape looks naturally layered from behind
+    const backShell = new THREE.Mesh(
+      new THREE.SphereGeometry(0.376, 20, 16, Math.PI * 0.62, Math.PI * 0.76, Math.PI * 0.25, Math.PI * 0.55),
+      hairMat
+    );
+    backShell.position.set(0, 0.32, -0.035);
+    backShell.scale.set(0.98, 1.02, 0.98);
+    backShell.castShadow = true;
+    hair.add(backShell);
+
+    // Top-crown volume puffs flanking the 6:4 hair part (giving that fluffy idol silhouette)
+    const crownRight = new THREE.Mesh(new THREE.SphereGeometry(0.165, 16, 12), hairMat);
+    crownRight.position.set(0.11, 0.655, 0.11);
+    crownRight.scale.set(1.18, 0.68, 1.05);
+    crownRight.rotation.z = -0.22;
+    crownRight.castShadow = true;
+    hair.add(crownRight);
+
+    const crownLeft = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12), hairMat);
+    crownLeft.position.set(-0.14, 0.645, 0.1);
+    crownLeft.scale.set(1.1, 0.64, 1.02);
+    crownLeft.rotation.z = 0.26;
+    crownLeft.castShadow = true;
+    hair.add(crownLeft);
+
+    // Helper for sculpted curved hair strands
+    const addStrand = (points: Array<[number, number, number]>, radius: number) => {
+      const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+      const geo = new THREE.TubeGeometry(curve, 14, radius, 8, false);
+      // Gently taper the tip of each strand so bangs look silky & layered
+      const posAttr = geo.attributes.position;
+      const center = new THREE.Vector3();
+      for (let i = 0; i < posAttr.count; i++) {
+        const ringIdx = Math.floor(i / 9);
+        const t = ringIdx / 14;
+        const taper = 1 - Math.pow(t, 1.7) * 0.62;
+        curve.getPointAt(Math.min(1, t), center);
+        posAttr.setXYZ(
+          i,
+          center.x + (posAttr.getX(i) - center.x) * taper,
+          center.y + (posAttr.getY(i) - center.y) * taper,
+          center.z + (posAttr.getZ(i) - center.z) * taper
+        );
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, hairMat);
+      mesh.castShadow = true;
+      hair.add(mesh);
+    };
+
+    // Signature longer sweeping right-side idol bangs (parted slightly off-center, draping over brow)
+    addStrand(
+      [
+        [-0.04, 0.66, 0.18],
+        [0.09, 0.63, 0.28],
+        [0.21, 0.54, 0.31],
+        [0.29, 0.41, 0.28],
+        [0.31, 0.27, 0.21],
+      ],
+      0.068
+    );
+    addStrand(
+      [
+        [-0.01, 0.64, 0.21],
+        [0.12, 0.59, 0.31],
+        [0.19, 0.48, 0.335],
+        [0.24, 0.36, 0.305],
+      ],
+      0.052
+    );
+    addStrand(
+      [
+        [0.04, 0.62, 0.24],
+        [0.12, 0.55, 0.335],
+        [0.15, 0.44, 0.345],
+      ],
+      0.036
+    );
+
+    // Shorter swept left-side bangs arching cleanly away from the forehead
+    addStrand(
+      [
+        [-0.06, 0.66, 0.18],
+        [-0.18, 0.61, 0.28],
+        [-0.28, 0.5, 0.27],
+        [-0.32, 0.36, 0.2],
+      ],
+      0.064
+    );
+    addStrand(
+      [
+        [-0.09, 0.63, 0.22],
+        [-0.21, 0.55, 0.305],
+        [-0.28, 0.42, 0.275],
+      ],
+      0.044
+    );
+
+    // Fluffy sideburns / cheek-framing locks on both sides
+    for (const side of [-1, 1]) {
+      addStrand(
+        [
+          [side * 0.26, 0.56, 0.08],
+          [side * 0.35, 0.43, 0.12],
+          [side * 0.34, 0.28, 0.11],
+          [side * 0.28, 0.18, 0.07],
+        ],
+        0.052
+      );
+      addStrand(
+        [
+          [side * 0.28, 0.52, -0.08],
+          [side * 0.35, 0.36, -0.06],
+          [side * 0.31, 0.2, -0.07],
+        ],
+        0.054
+      );
+    }
+
+    // Back nape flicks for extra idol flair
+    for (const xOff of [-0.16, 0, 0.16]) {
+      addStrand(
+        [
+          [xOff * 0.9, 0.45, -0.32],
+          [xOff, 0.28, -0.35],
+          [xOff * 1.15, 0.14, -0.32],
+        ],
+        0.056
+      );
+    }
+
+    return hair;
   }
 
   private createSantaHat(velvet: THREE.Material, fleece: THREE.Material): THREE.Group {
@@ -2353,6 +2518,7 @@ export class RabbitDoll {
       }
       this.outfitBodySlot.add(woodBtn);
     } else if (isCoat) {
+      const isOpenBlazer = Boolean(underShirtMaterial) && spec.shirtPattern === 'corduroy';
       if (underShirtMaterial) {
         const turtleneck = new THREE.Mesh(
           new THREE.CylinderGeometry(0.165, 0.195, 0.14, 18),
@@ -2360,12 +2526,46 @@ export class RabbitDoll {
         );
         turtleneck.position.y = 0.62;
         this.outfitBodySlot.add(turtleneck);
+        if (isOpenBlazer) {
+          // Crisp open-front white mandarin-collar shirt panel peeking under the dark blazer
+          const shirtPlacket = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.208, 0.312, 0.5, 16, 1, true, -0.44, 0.88),
+            underShirtMaterial
+          );
+          shirtPlacket.position.set(0, 0.35, 0.008);
+          shirtPlacket.scale.set(1.04, 1, 0.89);
+          this.outfitBodySlot.add(shirtPlacket);
+
+          // Tiny pearl shirt buttons down the center placket
+          const pearlBtnMat = new THREE.MeshStandardMaterial({
+            color: '#e6e8ec',
+            roughness: 0.32,
+            metalness: 0.12,
+          });
+          for (const [by, bz] of [
+            [0.54, 0.22],
+            [0.42, 0.242],
+            [0.3, 0.264],
+          ]) {
+            const sb = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), pearlBtnMat);
+            sb.position.set(0, by, bz);
+            sb.scale.set(1, 1, 0.55);
+            this.outfitBodySlot.add(sb);
+          }
+        }
       }
       for (const side of [-1, 1]) {
-        const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.06), shirtMaterial);
-        lapel.position.set(side * 0.13, 0.59, 0.185);
-        lapel.rotation.z = side * 0.25;
-        lapel.rotation.y = side * 0.2;
+        const lapel = new THREE.Mesh(
+          new THREE.BoxGeometry(isOpenBlazer ? 0.11 : 0.14, isOpenBlazer ? 0.26 : 0.1, 0.06),
+          shirtMaterial
+        );
+        lapel.position.set(
+          side * (isOpenBlazer ? 0.135 : 0.13),
+          isOpenBlazer ? 0.5 : 0.59,
+          isOpenBlazer ? 0.205 : 0.185
+        );
+        lapel.rotation.z = side * (isOpenBlazer ? 0.16 : 0.25);
+        lapel.rotation.y = side * (isOpenBlazer ? 0.34 : 0.2);
         this.outfitBodySlot.add(lapel);
       }
       const btnMat = new THREE.MeshStandardMaterial({

@@ -362,6 +362,26 @@ export const RABBIT_FAMILY_CONFIGS: RabbitDollConfig[] = [
   {
     ...GEGE_DOLL_CONFIG,
   },
+  {
+    // Arrogant Japanese idol celebrity bunny with parted black hair, dark ribbed blazer & white band-collar shirt
+    id: 'aiba',
+    name: '相葉雅兔',
+    furColor: '#f0e7da',
+    innerEarColor: '#eec6cc',
+    noseColor: '#3a241c',
+    shirtColor: '#1e2835',
+    shirtAccentColor: '#2d3b4d',
+    shirtPattern: 'corduroy',
+    bowColor: '#1e2835',
+    shortsColor: '#1b222c',
+    outfitStyle: 'coat',
+    underShirtColor: '#f6f7f9',
+    buttonColor: '#151a22',
+    hairStyle: 'idol',
+    hairColor: '#17181d',
+    scale: 1.04,
+    seed: 2626,
+  },
 ];
 
 export type VehicleKind = 'car' | 'lambo' | 'bike' | 'bus';
@@ -616,7 +636,9 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
           ? [BUILDING_256_CENTER.x + 4.96, 0, BUILDING_256_CENTER.z - 6.8]
           : config.id === 'gege'
             ? [2.2, 0, -37.2]
-            : SPAWN_POINTS[idx] ?? [idx * 2, 0, 0];
+            : config.id === 'aiba'
+              ? [3.6, 0, -4.5]
+              : SPAWN_POINTS[idx] ?? [idx * 2, 0, 0];
     const y = getTerrainHeight(x, z);
     doll.root.position.set(x, y, z);
     doll.root.rotation.y = staysAtChristmasStall
@@ -2903,6 +2925,31 @@ export function updateRabbitInteractions(
 
       const dist = a.doll.root.position.distanceTo(b.doll.root.position);
       if (dist < 2.75) {
+        const isAibaInvolved = a.doll.config.id === 'aiba' || b.doll.config.id === 'aiba';
+        if (isAibaInvolved) {
+          // Nobody in Rabbit Kingdom likes 相葉雅兔 — never hug him; either shove him or roast him!
+          const aibaActor = a.doll.config.id === 'aiba' ? a : b;
+          const otherActor = aibaActor === a ? b : a;
+          if (Math.random() < 0.42) {
+            triggerBunnyShove(otherActor, aibaActor);
+            break;
+          }
+          const duration = 4.2 + Math.random() * 1.2;
+          a.interactionMode = 'fight';
+          b.interactionMode = 'fight';
+          a.partner = b;
+          b.partner = a;
+          a.interactionTimer = duration;
+          b.interactionTimer = duration;
+
+          const tr = t();
+          const pool = tr.aibaSnubLines;
+          const [aibaLine, otherLine] = pool[Math.floor(Math.random() * pool.length)];
+          aibaActor.dialogueCloud.showTemporaryLine(aibaLine, duration);
+          otherActor.dialogueCloud.showTemporaryLine(otherLine, duration);
+          break;
+        }
+
         const roll = Math.random();
         if (roll < 0.34) {
           // Cheeky bunny shove! Knock the other bunny flat onto the grass!
@@ -4813,6 +4860,14 @@ export function updateAutonomousRabbit(
           THREE.MathUtils.clamp(actor.homePos.x + Math.cos(angle) * dist, -11.5, 11.5),
           0,
           THREE.MathUtils.clamp(actor.homePos.z + Math.sin(angle) * dist, -47.5, -32.5)
+        );
+      } else if (actor.doll.config.id === 'aiba') {
+        // 相葉雅兔 has no tasks right now — he leisurely strolls all around the village showing off!
+        const dist = 6.0 + Math.random() * 14.0;
+        actor.wanderTarget.set(
+          THREE.MathUtils.clamp(pos.x + Math.cos(angle) * dist, -26, 26),
+          0,
+          THREE.MathUtils.clamp(pos.z + Math.sin(angle) * dist, -36, 22)
         );
       } else {
         const dist = 2.5 + Math.random() * 5.5;
