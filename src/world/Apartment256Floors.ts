@@ -11,7 +11,13 @@ import {
 import { getLocale } from '../i18n/translations';
 import type { CircleCollider } from './CottageVillage';
 
-export type Apartment256FloorId = 'lobby256' | 'floor11' | 'floor10' | 'floor9' | 'floor7';
+export type Apartment256FloorId =
+  | 'lobby256'
+  | 'floor11'
+  | 'floor10'
+  | 'floor9'
+  | 'floor8'
+  | 'floor7';
 
 export interface Apartment256Floor11Interior {
   root: THREE.Group;
@@ -53,6 +59,22 @@ export interface Apartment256Floor9Interior {
   roomHalfD: number;
   colliders: CircleCollider[];
   onEnter: () => void;
+  getDialogueClouds: () => LobbyDialogueCloudEntry[];
+  update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
+}
+
+export interface Apartment256Floor8Interior {
+  root: THREE.Group;
+  spawnPos: THREE.Vector3;
+  elevatorSpot: THREE.Vector3;
+  dineSpot: THREE.Vector3;
+  dineSeatSurface: THREE.Vector3;
+  dineSeatYaw: number;
+  roomHalfW: number;
+  roomHalfD: number;
+  colliders: CircleCollider[];
+  onEnter: (excludeRabbitId: string, rabbits: readonly RabbitActor[]) => void;
+  onLeave: () => void;
   getDialogueClouds: () => LobbyDialogueCloudEntry[];
   update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
 }
@@ -1959,6 +1981,567 @@ export function buildApartment256Floor7Interior(): Apartment256Floor7Interior {
         diner.lineTimer -= dt;
         if (diner.lineTimer <= 0) {
           const pool = FLOOR7_HOTPOT_LINES[loc];
+          const text = pool[diner.lineIndex % pool.length];
+          diner.lineIndex = (diner.lineIndex + 1) % pool.length;
+          diner.actor.dialogueCloud.showTemporaryLine(text, 4.5);
+          diner.lineTimer = 6.0 + Math.random() * 2.6;
+        }
+        diner.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+      }
+    },
+  };
+}
+
+const FLOOR8_DESSERT_LINES: Record<'zh-TW' | 'en', readonly string[]> = {
+  'zh-TW': [
+    '呢碗楊枝甘露好香甜呀！芒果粒勁多又唔會太甜～ 🥭🍮✨',
+    '士多啤梨忌廉蛋糕好鬆軟，食完即刻好幸福～ 🍓🍰💛',
+    '抹茶紅豆芭菲配雪糕真係無敵，八樓甜品舖太正啦！🍵🍨',
+    '焦糖布丁滑嘟嘟仲有焦糖香，食多一個都得呀～ 🍮😋',
+    '256 八樓開咗甜品舖之後，我日日都想落嚟歎下午茶！🎀🧁',
+  ],
+  en: [
+    'This mango pomelo sago is heavenly—loaded with sweet mango! 🥭🍮✨',
+    'The strawberry shortcake is cloud-soft! Pure bunny bliss~ 🍓🍰💛',
+    'Matcha parfait with red bean and ice cream is unbeatable! 🍵🍨',
+    'Silky caramel pudding with toasted glaze—I could eat two! 🍮😋',
+    'Since 8/F became a dessert shop, I want afternoon tea here every day! 🎀🧁',
+  ],
+};
+
+function addDessertTableSpread(
+  parent: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  sparkles: Array<{
+    mesh: THREE.Mesh;
+    baseX: number;
+    baseY: number;
+    baseZ: number;
+    phase: number;
+  }>
+): void {
+  const plateMat = new THREE.MeshStandardMaterial({ color: '#fffaf5', roughness: 0.28 });
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: '#e6c26e',
+    metalness: 0.65,
+    roughness: 0.25,
+  });
+
+  // 1. Mango Pomelo Sago (楊枝甘露) bowl in the center-left
+  const sagoBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.12, 0.09, 18), plateMat);
+  sagoBowl.position.set(x - 0.32, y + 0.045, z - 0.08);
+  const sagoSoup = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15, 0.15, 0.02, 18),
+    new THREE.MeshStandardMaterial({ color: '#ffbe3b', roughness: 0.25 })
+  );
+  sagoSoup.position.set(x - 0.32, y + 0.085, z - 0.08);
+  parent.add(sagoBowl, sagoSoup);
+  const mangoCubeMat = new THREE.MeshStandardMaterial({ color: '#ff961c', roughness: 0.35 });
+  for (const [dx, dz] of [
+    [-0.04, -0.02],
+    [0.05, 0.01],
+    [0.0, 0.05],
+  ]) {
+    const cube = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.026, 0.036), mangoCubeMat);
+    cube.position.set(x - 0.32 + dx, y + 0.102, z - 0.08 + dz);
+    parent.add(cube);
+  }
+
+  // 2. Strawberry Shortcake (士多啤梨忌廉蛋糕) on a pastel saucer
+  const cakePlate = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.02, 18), plateMat);
+  cakePlate.position.set(x + 0.24, y + 0.01, z - 0.14);
+  const sponge = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.105, 0.105, 0.11, 16),
+    new THREE.MeshStandardMaterial({ color: '#fff5e4', roughness: 0.55 })
+  );
+  sponge.position.set(x + 0.24, y + 0.075, z - 0.14);
+  const creamRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.11, 0.024, 16),
+    new THREE.MeshStandardMaterial({ color: '#ff8da1', roughness: 0.42 })
+  );
+  creamRing.position.set(x + 0.24, y + 0.075, z - 0.14);
+  const berry = new THREE.Mesh(
+    new THREE.ConeGeometry(0.036, 0.06, 12),
+    new THREE.MeshStandardMaterial({ color: '#e62e45', roughness: 0.35 })
+  );
+  berry.rotation.x = Math.PI;
+  berry.position.set(x + 0.24, y + 0.155, z - 0.14);
+  parent.add(cakePlate, sponge, creamRing, berry);
+
+  // 3. Tall Matcha Parfait (抹茶芭菲) glass
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.48,
+    roughness: 0.12,
+  });
+  const parfaitGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.048, 0.2, 14), glassMat);
+  parfaitGlass.position.set(x + 0.54, y + 0.11, z + 0.16);
+  const matchaScoop = new THREE.Mesh(
+    new THREE.SphereGeometry(0.062, 12, 10),
+    new THREE.MeshStandardMaterial({ color: '#6ea84f', roughness: 0.52 })
+  );
+  matchaScoop.position.set(x + 0.54, y + 0.215, z + 0.16);
+  const wafer = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.009, 0.009, 0.12, 8),
+    new THREE.MeshStandardMaterial({ color: '#c4864b', roughness: 0.65 })
+  );
+  wafer.position.set(x + 0.58, y + 0.25, z + 0.14);
+  wafer.rotation.z = -0.35;
+  parent.add(parfaitGlass, matchaScoop, wafer);
+
+  // 4. Caramel Pudding (焦糖布丁) on front-left saucer
+  const pudPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.02, 16), plateMat);
+  pudPlate.position.set(x - 0.02, y + 0.01, z + 0.22);
+  const pudBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.078, 0.075, 16),
+    new THREE.MeshStandardMaterial({ color: '#ffe38a', roughness: 0.28 })
+  );
+  pudBody.position.set(x - 0.02, y + 0.055, z + 0.22);
+  const caramelTop = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.057, 0.057, 0.018, 16),
+    new THREE.MeshStandardMaterial({ color: '#8f3f14', roughness: 0.18 })
+  );
+  caramelTop.position.set(x - 0.02, y + 0.095, z + 0.22);
+  parent.add(pudPlate, pudBody, caramelTop);
+
+  // Little gold dessert spoons
+  for (const [sx, sz] of [
+    [-0.12, -0.08],
+    [0.12, 0.22],
+  ]) {
+    const spoon = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.008, 0.14), goldMat);
+    spoon.position.set(x + sx, y + 0.01, z + sz);
+    parent.add(spoon);
+  }
+
+  // Gently rising pastel sparkles above the desserts
+  const sparkMat = new THREE.MeshBasicMaterial({
+    color: '#ffe8a8',
+    transparent: true,
+    opacity: 0.65,
+    depthWrite: false,
+  });
+  for (let s = 0; s < 3; s++) {
+    const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), sparkMat);
+    const sx = x + (s - 1) * 0.24;
+    const sy = y + 0.24 + s * 0.12;
+    const sz = z + (s % 2 === 0 ? -0.08 : 0.12);
+    spark.position.set(sx, sy, sz);
+    parent.add(spark);
+    sparkles.push({ mesh: spark, baseX: sx, baseY: y + 0.22, baseZ: sz, phase: s * 2.1 + x });
+  }
+}
+
+export function buildApartment256Floor8Interior(): Apartment256Floor8Interior {
+  const root = new THREE.Group();
+  root.visible = false;
+
+  const roomW = 12.0;
+  const roomD = 9.4;
+  const roomH = 4.0;
+
+  const leftWallGroup = new THREE.Group();
+  const rightWallGroup = new THREE.Group();
+  const backWallGroup = new THREE.Group();
+  const frontWallGroup = new THREE.Group();
+  const ceilingGroup = new THREE.Group();
+  root.add(leftWallGroup, rightWallGroup, backWallGroup, frontWallGroup, ceilingGroup);
+
+  // Pastel cream & blush checkerboard floor texture
+  const tileCanvas = document.createElement('canvas');
+  tileCanvas.width = 256;
+  tileCanvas.height = 256;
+  const tCtx = tileCanvas.getContext('2d')!;
+  tCtx.fillStyle = '#fff7f0';
+  tCtx.fillRect(0, 0, 256, 256);
+  tCtx.fillStyle = '#fce4ec';
+  tCtx.fillRect(0, 0, 128, 128);
+  tCtx.fillRect(128, 128, 128, 128);
+  const tileTex = new THREE.CanvasTexture(tileCanvas);
+  tileTex.colorSpace = THREE.SRGBColorSpace;
+  tileTex.wrapS = THREE.RepeatWrapping;
+  tileTex.wrapT = THREE.RepeatWrapping;
+  tileTex.repeat.set(6, 5);
+
+  const floorMat = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.42 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: '#fff2e8', roughness: 0.8 });
+  const wainscotMat = new THREE.MeshStandardMaterial({ color: '#f8cdd8', roughness: 0.72 });
+  const oakMat = new THREE.MeshStandardMaterial({ color: '#d4a373', roughness: 0.52 });
+  const marbleMat = new THREE.MeshStandardMaterial({ color: '#fffaf7', roughness: 0.25 });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: '#e6c373',
+    metalness: 0.68,
+    roughness: 0.26,
+  });
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  root.add(floor);
+
+  const ceiling = new THREE.Mesh(
+    new THREE.BoxGeometry(roomW + 0.2, 0.16, roomD + 0.2),
+    new THREE.MeshStandardMaterial({ color: '#fff8f2', roughness: 0.82 })
+  );
+  ceiling.position.y = roomH + 0.08;
+  ceilingGroup.add(ceiling);
+
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.22), wallMat);
+  backWall.position.set(0, roomH / 2, -roomD / 2);
+  const backWainscot = new THREE.Mesh(new THREE.BoxGeometry(roomW - 0.1, 1.15, 0.06), wainscotMat);
+  backWainscot.position.set(0, 0.575, -roomD / 2 + 0.13);
+  backWallGroup.add(backWall, backWainscot);
+
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, roomH, roomD), wallMat);
+  leftWall.position.set(-roomW / 2, roomH / 2, 0);
+  leftWallGroup.add(leftWall);
+
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, roomH, roomD), wallMat);
+  rightWall.position.set(roomW / 2, roomH / 2, 0);
+  const rightWainscot = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.15, roomD - 0.1), wainscotMat);
+  rightWainscot.position.set(roomW / 2 - 0.13, 0.575, 0);
+  rightWallGroup.add(rightWall, rightWainscot);
+
+  const frontWall = new THREE.Mesh(new THREE.BoxGeometry(roomW, roomH, 0.22), wallMat);
+  frontWall.position.set(0, roomH / 2, roomD / 2);
+  frontWallGroup.add(frontWall);
+
+  // Elevator on left wall ("8")
+  const elevatorSpot = buildElevatorDoorBay(leftWallGroup, roomW, '8', 0.8);
+
+  // Illuminated bilingual Dessert Shop signboard on the back wall
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = 512;
+  signCanvas.height = 144;
+  const sCtx = signCanvas.getContext('2d')!;
+  sCtx.fillStyle = '#5c2638';
+  sCtx.fillRect(0, 0, 512, 144);
+  sCtx.strokeStyle = '#ffd1dc';
+  sCtx.lineWidth = 8;
+  sCtx.strokeRect(8, 8, 496, 128);
+  sCtx.textAlign = 'center';
+  sCtx.textBaseline = 'middle';
+  sCtx.fillStyle = '#fff5f8';
+  sCtx.font = 'bold 46px "Noto Sans TC", "PingFang TC", sans-serif';
+  sCtx.fillText('🍮 256 甜蜜蜜甜品舖', 256, 58);
+  sCtx.fillStyle = '#ffd485';
+  sCtx.font = 'bold 22px "Helvetica Neue", Arial, sans-serif';
+  sCtx.fillText('8/F · SWEET BUNNY DESSERT SHOP', 256, 108);
+  const signTex = new THREE.CanvasTexture(signCanvas);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  const signMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(3.8, 1.05, 0.09),
+    new THREE.MeshStandardMaterial({
+      map: signTex,
+      emissive: new THREE.Color('#ffd6e4'),
+      emissiveMap: signTex,
+      emissiveIntensity: 0.58,
+      roughness: 0.35,
+    })
+  );
+  signMesh.position.set(0.6, 2.75, -roomD / 2 + 0.18);
+  backWallGroup.add(signMesh);
+
+  // Pastel dessert menu board beside the signboard
+  const menuCanvas = document.createElement('canvas');
+  menuCanvas.width = 256;
+  menuCanvas.height = 256;
+  const mCtx = menuCanvas.getContext('2d')!;
+  mCtx.fillStyle = '#3b4a42';
+  mCtx.fillRect(0, 0, 256, 256);
+  mCtx.strokeStyle = '#e6c373';
+  mCtx.lineWidth = 10;
+  mCtx.strokeRect(8, 8, 240, 240);
+  mCtx.textAlign = 'center';
+  mCtx.fillStyle = '#ffe599';
+  mCtx.font = 'bold 26px "Noto Sans TC", sans-serif';
+  mCtx.fillText('✨ 今日推介 ✨', 128, 48);
+  mCtx.fillStyle = '#fff5f8';
+  mCtx.font = '22px "Noto Sans TC", sans-serif';
+  mCtx.fillText('🥭 楊枝甘露', 128, 98);
+  mCtx.fillText('🍓 士多啤梨蛋糕', 128, 138);
+  mCtx.fillText('🍵 抹茶紅豆芭菲', 128, 178);
+  mCtx.fillText('🍮 焦糖燉蛋布丁', 128, 218);
+  const menuTex = new THREE.CanvasTexture(menuCanvas);
+  menuTex.colorSpace = THREE.SRGBColorSpace;
+  const menuMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1.45, 1.45, 0.07),
+    new THREE.MeshStandardMaterial({ map: menuTex, roughness: 0.65 })
+  );
+  menuMesh.position.set(3.75, 2.45, -roomD / 2 + 0.18);
+  backWallGroup.add(menuMesh);
+
+  // Chilled glass dessert showcase counter (甜品櫃) along the back wall
+  const counterBase = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.92, 0.96), oakMat);
+  counterBase.position.set(1.2, 0.46, -3.52);
+  counterBase.castShadow = true;
+  counterBase.receiveShadow = true;
+  const counterTop = new THREE.Mesh(new THREE.BoxGeometry(5.48, 0.06, 1.02), marbleMat);
+  counterTop.position.set(1.2, 0.95, -3.52);
+  root.add(counterBase, counterTop);
+
+  // Glass display case on top of the counter
+  const glassCaseMat = new THREE.MeshStandardMaterial({
+    color: '#e8f9ff',
+    transparent: true,
+    opacity: 0.28,
+    roughness: 0.12,
+  });
+  const glassCase = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.62, 0.72), glassCaseMat);
+  glassCase.position.set(0.75, 1.29, -3.52);
+  root.add(glassCase);
+
+  // Colorful displayed cakes, macarons & bowls inside the chilled glass showcase
+  const showcaseColors = ['#ff85a2', '#ffbe3b', '#7bc47f', '#ffe082', '#d48cff', '#ff6b6b'];
+  for (let i = 0; i < showcaseColors.length; i++) {
+    const cx = -0.95 + i * 0.68;
+    const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.025, 16), marbleMat);
+    tray.position.set(cx, 1.0, -3.52);
+    const cake = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.13, 0.13, 0.14, 16),
+      new THREE.MeshStandardMaterial({ color: showcaseColors[i], roughness: 0.42 })
+    );
+    cake.position.set(cx, 1.08, -3.52);
+    const topping = new THREE.Mesh(
+      new THREE.SphereGeometry(0.036, 10, 8),
+      new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? '#fff9f2' : '#e63946', roughness: 0.35 })
+    );
+    topping.position.set(cx, 1.17, -3.52);
+    root.add(tray, cake, topping);
+  }
+
+  // Cute pastel shaved-ice / coffee maker on the right end of the counter
+  const machine = new THREE.Mesh(
+    new THREE.BoxGeometry(0.54, 0.56, 0.48),
+    new THREE.MeshStandardMaterial({ color: '#a8e6cf', roughness: 0.32 })
+  );
+  machine.position.set(3.4, 1.26, -3.52);
+  root.add(machine);
+
+  // Soft glowing pastel pendant lamps overhead
+  const lampMats: THREE.MeshStandardMaterial[] = [];
+  const lampColors = ['#ffb3c6', '#ffe08a', '#b5ead7', '#ffd6a5', '#ffb3c6'];
+  const lampCoords: Array<[number, number]> = [
+    [-0.9, -1.2],
+    [1.2, -1.2],
+    [3.3, -1.2],
+    [-0.6, 1.35],
+    [3.15, 1.35],
+  ];
+  for (let i = 0; i < lampCoords.length; i++) {
+    const [lx, lz] = lampCoords[i];
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.72, 6), brassMat);
+    cord.position.set(lx, 3.64, lz);
+    const shade = new THREE.Mesh(
+      new THREE.ConeGeometry(0.26, 0.24, 16, 1, true),
+      new THREE.MeshStandardMaterial({
+        color: lampColors[i],
+        roughness: 0.45,
+        side: THREE.DoubleSide,
+      })
+    );
+    shade.position.set(lx, 3.24, lz);
+    const bulbMat = new THREE.MeshStandardMaterial({
+      color: '#fff6d6',
+      emissive: '#ffdf9e',
+      emissiveIntensity: 0.95,
+      roughness: 0.25,
+    });
+    lampMats.push(bulbMat);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), bulbMat);
+    bulb.position.set(lx, 3.14, lz);
+    ceilingGroup.add(cord, shade, bulb);
+  }
+
+  const sparkles: Array<{
+    mesh: THREE.Mesh;
+    baseX: number;
+    baseY: number;
+    baseZ: number;
+    phase: number;
+  }> = [];
+
+  // Two pastel marble bistro tables loaded with desserts
+  const buildDessertTable = (tx: number, tz: number): void => {
+    const tbl = new THREE.Group();
+    tbl.position.set(tx, 0, tz);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.08, 1.32), marbleMat);
+    top.position.y = 0.72;
+    top.castShadow = true;
+    top.receiveShadow = true;
+    tbl.add(top);
+    const rim = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.03, 1.35), brassMat);
+    rim.position.y = 0.69;
+    tbl.add(rim);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.42, 0.68, 16), oakMat);
+    base.position.y = 0.34;
+    tbl.add(base);
+    addDessertTableSpread(tbl, 0, 0.76, 0, sparkles);
+    root.add(tbl);
+  };
+
+  buildDessertTable(-0.6, 1.35);
+  buildDessertTable(3.15, 1.35);
+
+  const pinkChairMat = new THREE.MeshStandardMaterial({ color: '#f4a8be', roughness: 0.68 });
+  const mintChairMat = new THREE.MeshStandardMaterial({ color: '#9cd9c2', roughness: 0.68 });
+  const addChair = (cx: number, cz: number, mat: THREE.MeshStandardMaterial): void => {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.1, 0.58), mat);
+    seat.position.set(cx, 0.44, cz);
+    seat.castShadow = true;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.4, 12), oakMat);
+    base.position.set(cx, 0.2, cz);
+    root.add(seat, base);
+  };
+  addChair(-0.6, 0.32, pinkChairMat); // NPC seat 1
+  addChair(-0.6, 2.38, mintChairMat);
+  addChair(3.15, 0.32, mintChairMat); // NPC seat 2
+  addChair(3.15, 2.38, pinkChairMat); // Player dining seat
+
+  // Bright, warm pastel dessert cafe lighting
+  root.add(new THREE.HemisphereLight('#fff7f0', '#e3b5c4', 1.35));
+  addIndoorShadowSpotLight(root, '#ffe8d2', 2.4, 16, 1.3, [1.2, 3.65, 0.4], [1.2, 0.5, 0.4]);
+
+  // Dynamic NPC rabbit diners — borrowed directly from real village RabbitActors (zero clones!)
+  const borrowedSnapshots: BorrowedFloorActor[] = [];
+  const activeDiners: Array<{
+    actor: RabbitActor;
+    lineTimer: number;
+    lineIndex: number;
+  }> = [];
+
+  const seatConfigs = [
+    { x: -0.6, y: 0.47, z: 0.32, yaw: 0 },
+    { x: 3.15, y: 0.47, z: 0.32, yaw: 0 },
+  ];
+
+  const releaseBorrowedActors = (): void => {
+    for (const snap of borrowedSnapshots) {
+      snap.actor.doll.root.position.copy(snap.pos);
+      snap.actor.doll.root.rotation.copy(snap.rot);
+      snap.actor.doll.root.visible = snap.visible;
+    }
+    borrowedSnapshots.length = 0;
+    activeDiners.length = 0;
+  };
+
+  const rebuildDiners = (excludeRabbitId: string, rabbits: readonly RabbitActor[]): void => {
+    releaseBorrowedActors();
+    const pool = FLOOR10_CANDIDATE_IDS.map((id) =>
+      rabbits.find((r) => r.doll.config.id === id)
+    ).filter((r): r is RabbitActor => Boolean(r && isActorBorrowableForFloor(r, excludeRabbitId)));
+
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const count = Math.random() < 0.35 ? 1 : 2;
+    for (let i = 0; i < count && i < seatConfigs.length && i < pool.length; i++) {
+      const actor = pool[i];
+      const seat = seatConfigs[i];
+      borrowedSnapshots.push({
+        actor,
+        pos: actor.doll.root.position.clone(),
+        rot: actor.doll.root.rotation.clone(),
+        visible: actor.doll.root.visible,
+      });
+      actor.doll.setSelected(false);
+      actor.doll.root.visible = true;
+      actor.doll.root.position.set(seat.x, seat.y - actor.doll.getSeatedRootOffset(), seat.z);
+      actor.doll.root.rotation.set(0, seat.yaw, 0);
+
+      activeDiners.push({
+        actor,
+        lineTimer: 1.5 + i * 2.8,
+        lineIndex: Math.floor(Math.random() * 5),
+      });
+    }
+  };
+
+  const colliders: CircleCollider[] = [
+    { x: -0.5, z: -3.52, radius: 0.74 },
+    { x: 1.2, z: -3.52, radius: 0.8 },
+    { x: 2.9, z: -3.52, radius: 0.74 },
+    { x: -0.6, z: 1.35, radius: 0.96 },
+    { x: 3.15, z: 1.35, radius: 0.96 },
+    { x: -0.6, z: 0.32, radius: 0.42 },
+    { x: 3.15, z: 0.32, radius: 0.42 },
+  ];
+
+  return {
+    root,
+    spawnPos: new THREE.Vector3(-roomW / 2 + 1.85, 0, 0.8),
+    elevatorSpot,
+    dineSpot: new THREE.Vector3(3.15, 0, 3.08),
+    dineSeatSurface: new THREE.Vector3(3.15, 0.47, 2.38),
+    dineSeatYaw: Math.PI,
+    roomHalfW: roomW / 2 - 0.65,
+    roomHalfD: roomD / 2 - 0.65,
+    colliders,
+    onEnter(excludeRabbitId: string, rabbits: readonly RabbitActor[]) {
+      rebuildDiners(excludeRabbitId, rabbits);
+    },
+    onLeave() {
+      releaseBorrowedActors();
+    },
+    getDialogueClouds(): LobbyDialogueCloudEntry[] {
+      return activeDiners.map((d) => ({
+        id: d.actor.doll.config.id,
+        name: d.actor.doll.config.name,
+        furColor: d.actor.doll.config.furColor,
+        shirtColor: d.actor.doll.config.shirtColor,
+        visible: d.actor.doll.root.visible,
+        cloud: d.actor.dialogueCloud,
+      }));
+    },
+    update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
+      if (cameraPos) {
+        leftWallGroup.visible = cameraPos.x >= -roomW / 2 + 1.0;
+        rightWallGroup.visible = cameraPos.x <= roomW / 2 - 1.0;
+        backWallGroup.visible = cameraPos.z >= -roomD / 2 + 1.0;
+        frontWallGroup.visible = cameraPos.z <= roomD / 2 - 1.0;
+        ceilingGroup.visible = cameraPos.y <= roomH - 0.25;
+      } else {
+        leftWallGroup.visible = true;
+        rightWallGroup.visible = true;
+        backWallGroup.visible = true;
+        frontWallGroup.visible = false;
+        ceilingGroup.visible = true;
+      }
+
+      for (let i = 0; i < lampMats.length; i++) {
+        lampMats[i].emissiveIntensity = 0.9 + Math.sin(elapsed * 1.8 + i * 1.2) * 0.1;
+      }
+
+      // Gently animate floating sweet sparkles above the desserts
+      for (const sp of sparkles) {
+        const cycle = ((elapsed * 0.45 + sp.phase) % 1 + 1) % 1;
+        sp.mesh.position.y = sp.baseY + cycle * 0.45;
+        sp.mesh.position.x = sp.baseX + Math.sin(elapsed * 2.0 + sp.phase) * 0.04;
+        sp.mesh.rotation.y = elapsed * 2.4 + sp.phase;
+        const sc = Math.sin(cycle * Math.PI) * 1.15;
+        sp.mesh.scale.setScalar(Math.max(0.05, sc));
+      }
+
+      const loc = getLocale();
+      for (const diner of activeDiners) {
+        diner.actor.doll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+          expression: 'happy',
+        });
+        diner.lineTimer -= dt;
+        if (diner.lineTimer <= 0) {
+          const pool = FLOOR8_DESSERT_LINES[loc];
           const text = pool[diner.lineIndex % pool.length];
           diner.lineIndex = (diner.lineIndex + 1) % pool.length;
           diner.actor.dialogueCloud.showTemporaryLine(text, 4.5);

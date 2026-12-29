@@ -569,6 +569,7 @@ export interface Translations {
     elevatorFloor11Label: string;
     elevatorFloor10Label: string;
     elevatorFloor9Label: string;
+    elevatorFloor8Label: string;
     elevatorFloor7Label: string;
     elevatorFloorGLabel: string;
     raiseDesk11Prompt: string;
@@ -581,6 +582,9 @@ export interface Translations {
     sitFloor9Prompt: string;
     standFloor9Prompt: string;
     floor9DineStatus: string;
+    sitFloor8Prompt: string;
+    standFloor8Prompt: string;
+    floor8DineStatus: string;
     sitFloor7Prompt: string;
     standFloor7Prompt: string;
     floor7DineStatus: string;
@@ -3219,6 +3223,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       elevatorFloor11Label: '11/F · 升降枱雙螢幕房 🖥️⬆️⬇️',
       elevatorFloor10Label: '10/F · 日式餐廳（壽司・壽喜燒）🍣🍲',
       elevatorFloor9Label: '9/F · 中東餐廳 🥙🫖',
+      elevatorFloor8Label: '8/F · 甜品舖（楊枝甘露・蛋糕）🍮🍓',
       elevatorFloor7Label: '7/F · 火鍋店（鴛鴦麻辣鍋）🍲🔥',
       elevatorFloorGLabel: 'G/F · 256 Residence 大堂 🏢',
       raiseDesk11Prompt: '按 E 升起電動升降枱 ⬆️🖥️',
@@ -3231,6 +3236,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sitFloor9Prompt: '按 E 坐低歎中東烤肉同薄荷茶 🥙🫖',
       standFloor9Prompt: '按 E 起身離開卡座 🥙',
       floor9DineStatus: '喺 9/F 中東餐廳歎緊烤肉、鷹嘴豆泥同摩洛哥薄荷茶～ 🥙🫖✨',
+      sitFloor8Prompt: '按 E 坐低歎甜品（楊枝甘露・蛋糕）🍮🍓',
+      standFloor8Prompt: '按 E 起身離開甜品枱 🍮',
+      floor8DineStatus: '喺 8/F 甜品舖歎緊楊枝甘露、士多啤梨蛋糕同抹茶芭菲～ 🍮🍓✨',
       sitFloor7Prompt: '按 E 坐低打邊爐（鴛鴦鍋）🍲🔥',
       standFloor7Prompt: '按 E 起身離開火鍋檯 🍲',
       floor7DineStatus: '喺 7/F 火鍋店打緊滾辣辣鴛鴦邊爐～ 🍲🔥✨',
@@ -6530,6 +6538,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       elevatorFloor11Label: '11/F · Adjustable Desk & Dual Screens 🖥️⬆️⬇️',
       elevatorFloor10Label: '10/F · Japanese Restaurant (Sushi & Sukiyaki) 🍣🍲',
       elevatorFloor9Label: '9/F · Middle Eastern Restaurant 🥙🫖',
+      elevatorFloor8Label: '8/F · Dessert Shop (Sweets & Cakes) 🍮🍓',
       elevatorFloor7Label: '7/F · Hotpot Restaurant (Yin-Yang Pot) 🍲🔥',
       elevatorFloorGLabel: 'G/F · 256 Residence Lobby 🏢',
       raiseDesk11Prompt: 'Press E to Raise Standing Desk ⬆️🖥️',
@@ -6542,6 +6551,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sitFloor9Prompt: 'Press E to Enjoy Mezze & Mint Tea 🥙🫖',
       standFloor9Prompt: 'Press E to Stand Up 🥙',
       floor9DineStatus: 'Relaxing with kebabs, hummus & Moroccan mint tea on 9/F~ 🥙🫖✨',
+      sitFloor8Prompt: 'Press E to Enjoy Desserts & Cakes 🍮🍓',
+      standFloor8Prompt: 'Press E to Stand Up 🍮',
+      floor8DineStatus:
+        'Savoring mango pomelo sago, strawberry shortcake & matcha parfait on 8/F~ 🍮🍓✨',
       sitFloor7Prompt: 'Press E to Enjoy Yin-Yang Hotpot 🍲🔥',
       standFloor7Prompt: 'Press E to Stand Up 🍲',
       floor7DineStatus: 'Simmering beef & veggies in sizzling yin-yang hotpot on 7/F~ 🍲🔥✨',
