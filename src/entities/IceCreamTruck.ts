@@ -137,39 +137,39 @@ export class IceCreamTruck {
     redStripe.position.set(0, 0.96, 0);
     this.root.add(redStripe);
 
-    // Left wall (solid) & back wall & roof of the serving cabin
-    const leftUpperWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.08, 3.0), whiteMat);
-    leftUpperWall.position.set(-0.98, 1.96, -0.58);
+    // Left wall (solid) & back wall & tall serving cabin so Giant B (scale 1.28) & ROSE never clip the roof!
+    const leftUpperWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.16, 3.0), whiteMat);
+    leftUpperWall.position.set(-0.98, 2.52, -0.58);
     leftUpperWall.castShadow = true;
     this.root.add(leftUpperWall);
 
-    const backUpperWall = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.08, 0.14), whiteMat);
-    backUpperWall.position.set(0, 1.96, -2.02);
+    const backUpperWall = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.16, 0.14), whiteMat);
+    backUpperWall.position.set(0, 2.52, -2.02);
     backUpperWall.castShadow = true;
     this.root.add(backUpperWall);
 
-    // Right wall pillars flanking the WIDE open side serving window!
-    const frontPillar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.08, 0.34), whiteMat);
-    frontPillar.position.set(0.98, 1.96, 0.75);
-    const backPillar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.08, 0.36), whiteMat);
-    backPillar.position.set(0.98, 1.96, -1.9);
+    // Right wall pillars flanking the WIDE tall open side serving window!
+    const frontPillar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.16, 0.34), whiteMat);
+    frontPillar.position.set(0.98, 2.52, 0.75);
+    const backPillar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.16, 0.36), whiteMat);
+    backPillar.position.set(0.98, 2.52, -1.9);
     this.root.add(frontPillar, backPillar);
 
-    // Front cab pillars + open-feel windshield so driver is clearly visible!
+    // Front cab pillars + tall open-feel windshield so driver is clearly visible with generous headroom!
     for (const sx of [-0.96, 0.96]) {
-      const aPillar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.02, 0.12), whiteMat);
-      aPillar.position.set(sx, 1.92, 1.92);
-      aPillar.rotation.x = -0.18;
+      const aPillar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.14, 0.12), whiteMat);
+      aPillar.position.set(sx, 2.48, 1.92);
+      aPillar.rotation.x = -0.1;
       this.root.add(aPillar);
     }
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.88, 0.05), glassMat);
-    windshield.position.set(0, 1.9, 1.94);
-    windshield.rotation.x = -0.18;
+    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.86, 1.92, 0.05), glassMat);
+    windshield.position.set(0, 2.46, 1.94);
+    windshield.rotation.x = -0.1;
     this.root.add(windshield);
 
-    // Roof cap (sky blue trim + white top)
+    // Tall roof cap (sky blue trim) clearing Giant B & ROSE's tall bunny ears completely
     const roof = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.18, 4.18), blueMat);
-    roof.position.set(0, 2.54, -0.04);
+    roof.position.set(0, 3.64, -0.04);
     roof.castShadow = true;
     this.root.add(roof);
 
@@ -177,10 +177,10 @@ export class IceCreamTruck {
     const signTex = createIceCreamSignTexture();
     const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.4 });
     const rightSign = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.56), signMat);
-    rightSign.position.set(1.11, 2.74, -0.35);
+    rightSign.position.set(1.11, 3.84, -0.35);
     rightSign.rotation.y = Math.PI / 2;
     const leftSign = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.56), signMat);
-    leftSign.position.set(-1.11, 2.74, -0.35);
+    leftSign.position.set(-1.11, 3.84, -0.35);
     leftSign.rotation.y = -Math.PI / 2;
     this.root.add(rightSign, leftSign);
 
@@ -206,7 +206,7 @@ export class IceCreamTruck {
     }
 
     // Flip-out red-and-white striped serving window awning (+X side)
-    this.awningGroup.position.set(1.06, 2.46, -0.58);
+    this.awningGroup.position.set(1.06, 3.52, -0.58);
     for (let i = 0; i < 6; i++) {
       const stripe = new THREE.Mesh(
         new THREE.BoxGeometry(0.95, 0.06, 0.38),
@@ -220,7 +220,7 @@ export class IceCreamTruck {
     this.root.add(this.awningGroup);
 
     // Giant rotating soft-serve ice cream cone mascot on the roof!
-    this.roofConeGroup.position.set(0, 2.68, -0.35);
+    this.roofConeGroup.position.set(0, 3.76, -0.35);
     const bigCone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.78, 14), coneWaffleMat);
     bigCone.rotation.x = Math.PI;
     bigCone.position.y = 0.4;
@@ -291,13 +291,13 @@ export class IceCreamTruck {
       this.wheels.push(wGroup);
     }
 
-    // 1) Front Driver's Seat (used ONLY while driving!)
-    this.driverSeat.position.set(-0.34, 0.92, 1.02);
+    // 1) Front Driver's Seat (used ONLY while driving — cleanly centered with zero windshield/roof clipping!)
+    this.driverSeat.position.set(-0.26, 0.88, 0.94);
     this.driverSeat.rotation.set(0, 0, 0);
     this.root.add(this.driverSeat);
 
-    // 2) Side Serving Window Seller Position (賣雪糕位 — used while setting up stall!)
-    this.sellerStand.position.set(0.38, 0.78, -0.58);
+    // 2) Side Serving Window Seller Position (賣雪糕位 — cleanly behind counter with generous roof headroom!)
+    this.sellerStand.position.set(0.24, 0.72, -0.58);
     this.sellerStand.rotation.set(0, Math.PI / 2, 0);
     this.root.add(this.sellerStand);
   }
