@@ -234,6 +234,31 @@ export class BalloonCoupleManager {
   private readonly isSeatTakenByRabbits: (balloonIndex: number, seatIndex: number) => boolean;
   private readonly onOccupancyChanged: () => void;
 
+  // Ownership flags for the shared outdoor FounderWangDoll & FounderLeungDoll:
+  // when false, another outdoor event (FounderPatrolEvent / AuroraIgloos Snow Piano) may borrow the doll!
+  private wangOwnedByCouple = false;
+  private leungOwnedByCouple = true;
+
+  private setWangOwned(owned: boolean): void {
+    if (owned) {
+      this.wangOwnedByCouple = true;
+      this.wang.root.visible = true;
+    } else if (this.wangOwnedByCouple) {
+      this.wangOwnedByCouple = false;
+      this.wang.root.visible = false;
+    }
+  }
+
+  private setLeungOwned(owned: boolean): void {
+    if (owned) {
+      this.leungOwnedByCouple = true;
+      this.leung.root.visible = true;
+    } else if (this.leungOwnedByCouple) {
+      this.leungOwnedByCouple = false;
+      this.leung.root.visible = false;
+    }
+  }
+
   // Romantic night couple rowboat on the Big Lake
   private readonly coupleBoat: CoupleBoatRig;
   private readonly nightBoatRoute: THREE.CatmullRomCurve3;
@@ -337,6 +362,11 @@ export class BalloonCoupleManager {
   private morningDiscountFrenzy = false;
   private morningDiscountTriggered = false;
   private morningShopSubPhase: 'arriving' | 'browsing' | 'leaving' = 'browsing';
+
+  // Shopping kick-skit override when 訓覺兔 says her outfit looks bad
+  private shopKickMode: 'none' | 'scold' | 'kick' = 'none';
+  private shopKickTargetYaw = 0;
+  private shopKickProgress = 0;
 
   // Balloon riding state
   private targetBalloonIndex = -1;
@@ -537,6 +567,64 @@ export class BalloonCoupleManager {
     );
   }
 
+  /** Keeps 梁敏嬋 browsing at the boutique for at least `minSeconds` (used while 訓覺兔 walks up to critique her). */
+  public padShoppingTimer(minSeconds: number): void {
+    if (this.phase === 'morningShopping' && this.morningShopSubPhase === 'browsing') {
+      this.morningStateTimer = Math.max(this.morningStateTimer, minSeconds);
+    } else if (this.phase === 'nightShopping' && this.nightShopSubPhase === 'browsing') {
+      this.nightActivityTimer = Math.max(this.nightActivityTimer, minSeconds);
+    }
+  }
+
+  /** Turns 梁敏嬋 furiously toward 訓覺兔 after he says her clothes don't look good. */
+  public startShopKickScold(targetPos: THREE.Vector3): void {
+    if (!this.isLeungShopping()) return;
+    this.shopKickMode = 'scold';
+    this.shopKickProgress = 0;
+    this.shopKickTargetYaw = Math.atan2(
+      targetPos.x - this.leung.root.position.x,
+      targetPos.z - this.leung.root.position.z
+    );
+    this.padShoppingTimer(8.5);
+    this.morningShopLineTimer = Math.max(this.morningShopLineTimer, 7.5);
+    this.nightChatterTimer = Math.max(this.nightChatterTimer, 7.5);
+    this.morningTryOnSwapTimer = Math.max(this.morningTryOnSwapTimer, 5.0);
+    this.leung.triggerScoldBurst();
+    const lines = t().founderLeung.shopKickScoldLines;
+    if (lines.length > 0) {
+      this.leung.dialogueCloud.showTemporaryLine(pickRandom(lines), 3.6);
+    }
+    if (this.phase === 'nightShopping' && this.wang.root.visible) {
+      const wangLines = t().founderLeung.shopKickWangLines;
+      if (wangLines.length > 0) {
+        this.pendingWangReplyTimer = 0.75;
+        this.pendingWangReplyText = pickRandom(wangLines);
+        this.pendingWangReplyFlinch = true;
+      }
+    }
+  }
+
+  /** Starts 梁敏嬋's high one-legged kick swing to launch 訓覺兔 into the sky. */
+  public startShopKickSwing(targetPos: THREE.Vector3): void {
+    if (!this.isLeungShopping()) return;
+    this.shopKickMode = 'kick';
+    this.shopKickProgress = 0;
+    this.shopKickTargetYaw = Math.atan2(
+      targetPos.x - this.leung.root.position.x,
+      targetPos.z - this.leung.root.position.z
+    );
+    this.leung.triggerScoldBurst();
+  }
+
+  public setShopKickProgress(progress: number): void {
+    this.shopKickProgress = THREE.MathUtils.clamp(progress, 0, 1);
+  }
+
+  public endShopKick(): void {
+    this.shopKickMode = 'none';
+    this.shopKickProgress = 0;
+  }
+
   /** Backwards-compatible alias for checking whether 梁敏嬋 is browsing at the boutique. */
   public isLeungMorningShopping(): boolean {
     return this.isLeungShopping();
@@ -547,13 +635,14 @@ export class BalloonCoupleManager {
     return this.phase === 'nightIgloo' && this.leung.root.visible && this.wang.root.visible;
   }
 
-  /** True whenever 王柏然 is active in the world (balloon field, inside glasshouse, igloo date, lake boat, or night shopping). */
+  /** True whenever 王柏然 is currently controlled by BalloonCoupleManager outdoors. */
   public isWangActive(): boolean {
-    return (
-      this.phase !== 'morningAway' &&
-      this.phase !== 'morningShopping' &&
-      this.wang.root.visible
-    );
+    return this.wangOwnedByCouple;
+  }
+
+  /** True whenever 梁敏嬋 is currently controlled by BalloonCoupleManager outdoors. */
+  public isLeungActive(): boolean {
+    return this.leungOwnedByCouple;
   }
 
   public getPhase(): BalloonCouplePhase {
@@ -1128,7 +1217,7 @@ export class BalloonCoupleManager {
     const wz = spot.z + 1.1 * cos;
     this.wang.root.position.set(wx, sampleFieldGroundY(wx, wz), wz);
     this.wang.root.rotation.set(0, spot.rotY, 0);
-    this.wang.root.visible = true;
+    this.setWangOwned(true);
     this.wang.dialogueCloud.hideImmediately(0.5);
   }
 
@@ -1300,12 +1389,12 @@ export class BalloonCoupleManager {
     } else {
       this.leung.root.rotation.set(0, Math.PI + BALLOON_FIELD_CENTER.rotY, 0);
     }
-    this.leung.root.visible = true;
+    this.setLeungOwned(true);
 
     if (isNightStart && !isWangBusyExternally) {
       this.placeWangInsideGlassIgloo();
-    } else {
-      this.wang.root.visible = false;
+    } else if (this.wangOwnedByCouple) {
+      this.setWangOwned(false);
       this.wang.root.rotation.set(0, 0, 0);
       this.wang.dialogueCloud.hideImmediately(0.5);
     }
@@ -1412,8 +1501,8 @@ export class BalloonCoupleManager {
 
     this.phase = chosen;
     this.phaseTimer = 0;
-    this.leung.root.visible = true;
-    this.wang.root.visible = true;
+    this.setLeungOwned(true);
+    this.setWangOwned(true);
     this.leung.root.rotation.set(0, 0, 0);
     this.wang.root.rotation.set(0, 0, 0);
 
@@ -1496,8 +1585,8 @@ export class BalloonCoupleManager {
     } else if (chosen === 'boating') {
       this.phase = 'nightBoating';
       this.phaseTimer = 0;
-      this.leung.root.visible = true;
-      this.wang.root.visible = true;
+      this.setLeungOwned(true);
+      this.setWangOwned(true);
       this.coupleBoat.root.visible = true;
       this.leung.root.rotation.set(0, 0, 0);
       this.wang.root.rotation.set(0, 0, 0);
@@ -1508,8 +1597,8 @@ export class BalloonCoupleManager {
     } else if (chosen === 'coupleShopping') {
       this.phase = 'nightShopping';
       this.phaseTimer = 0;
-      this.leung.root.visible = true;
-      this.wang.root.visible = true;
+      this.setLeungOwned(true);
+      this.setWangOwned(true);
       this.leung.root.rotation.set(0, 0, 0);
       this.wang.root.rotation.set(0, 0, 0);
       if (instantStart) {
@@ -1538,9 +1627,11 @@ export class BalloonCoupleManager {
       // 'soloShopping': solo boutique browsing
       this.phase = 'morningShopping';
       this.phaseTimer = 0;
-      this.leung.root.visible = true;
-      this.wang.root.visible = false;
-      this.wang.dialogueCloud.hideImmediately(0.5);
+      this.setLeungOwned(true);
+      if (this.wangOwnedByCouple) {
+        this.setWangOwned(false);
+        this.wang.dialogueCloud.hideImmediately(0.5);
+      }
       if (instantStart) {
         this.morningShopSubPhase = 'browsing';
         this.leung.root.position.copy(this.shopBrowseSpot);
@@ -1570,7 +1661,8 @@ export class BalloonCoupleManager {
     fireworkCenter?: THREE.Vector3,
     isMorning = false,
     playerAuroraBedIndex = -1,
-    coupleEventMode: BalloonCoupleEventMode = 'none'
+    coupleEventMode: BalloonCoupleEventMode = 'none',
+    isLeungBusyExternally = false
   ): void {
     this.phaseTimer += dt;
     this.leungMoveSpeed = 0;
@@ -1593,9 +1685,9 @@ export class BalloonCoupleManager {
         } else {
           this.returnToBalloonField(false);
         }
-      } else if (this.phase === 'wanderWait' && this.wang.root.visible) {
+      } else if (this.phase === 'wanderWait' && this.wangOwnedByCouple) {
         // Hide 王柏然 waiting inside the glasshouse once nighttime ends
-        this.wang.root.visible = false;
+        this.setWangOwned(false);
         this.wang.dialogueCloud.hideImmediately(0.5);
       }
     }
@@ -1783,16 +1875,16 @@ export class BalloonCoupleManager {
 
     if (this.phase === 'morningAway') {
       // 梁敏嬋 is away from the balloon field in the morning; periodically visits the clothing stall!
-      this.leung.root.visible = false;
-      this.wang.root.visible = false;
+      this.setLeungOwned(false);
+      this.setWangOwned(false);
       this.morningStateTimer -= dt;
-      if (this.morningStateTimer <= 0) {
+      if (this.morningStateTimer <= 0 && !isLeungBusyExternally) {
         this.resetMorningTryOnVisuals();
         this.phase = 'morningShopping';
         this.phaseTimer = 0;
         this.morningShopSubPhase = 'arriving';
         this.leung.root.position.copy(this.shopApproachSpot);
-        this.leung.root.visible = true;
+        this.setLeungOwned(true);
         this.morningStateTimer = 26 + Math.random() * 12;
         this.morningShopLineTimer = 4.5 + Math.random() * 2.0;
         this.morningTryOnSwapTimer = 1.6;
@@ -1800,8 +1892,8 @@ export class BalloonCoupleManager {
     } else if (this.phase === 'morningShopping') {
       // 梁敏嬋 strolls to the village clothing boutique, randomly tries on several outfits,
       // and goes into heart-eyes non-stop try-on frenzy when the seller announces buy-1-get-1-free!
-      this.leung.root.visible = true;
-      this.wang.root.visible = false;
+      this.setLeungOwned(true);
+      this.setWangOwned(false);
 
       if (this.morningShopSubPhase === 'arriving') {
         const res = this.moveToward(
@@ -1955,11 +2047,11 @@ export class BalloonCoupleManager {
 
       // At night, keep 王柏然 visibly waiting inside the Aurora Glass Igloo (玻璃屋) while 梁敏嬋 waits!
       if (isNight) {
-        if (!this.wang.root.visible && !isWangBusyExternally && !isGlobalCinematic) {
+        if (!this.wangOwnedByCouple && !isWangBusyExternally && !isGlobalCinematic) {
           this.placeWangInsideGlassIgloo();
         }
-      } else if (this.wang.root.visible) {
-        this.wang.root.visible = false;
+      } else if (this.wangOwnedByCouple) {
+        this.setWangOwned(false);
         this.wang.dialogueCloud.hideImmediately(0.5);
       }
 
@@ -1983,7 +2075,7 @@ export class BalloonCoupleManager {
           if (isNight) {
             // At night, 王柏然 walks right out of the Aurora Glass Igloo (玻璃屋) doorway
             // straight to the East fence and vaults over it like 東莞仔 in "黑社會"!
-            if (!this.wang.root.visible) {
+            if (!this.wangOwnedByCouple) {
               this.placeWangInsideGlassIgloo();
             }
             this.wangArriveWaypoints = this.buildGlassIglooToBalloonWaypoints();
@@ -1992,7 +2084,7 @@ export class BalloonCoupleManager {
             const spawn = balloonFieldLocalToWorldXZ(0.6, -18.8);
             this.wang.root.position.set(spawn.x, sampleFieldGroundY(spawn.x, spawn.z), spawn.z);
             this.wang.root.rotation.y = BALLOON_FIELD_CENTER.rotY;
-            this.wang.root.visible = true;
+            this.setWangOwned(true);
             this.wang.dialogueCloud.showTemporaryLine(pickRandom(tr.wangArriveLines), 3.8);
             this.wangArriveSpoke = true;
           }
@@ -2682,7 +2774,7 @@ export class BalloonCoupleManager {
       leungPose = 'idle';
 
       if (resW.arrived || this.phaseTimer > 12.0) {
-        this.wang.root.visible = false;
+        this.setWangOwned(false);
         this.wang.dialogueCloud.hideImmediately(1.5);
         if (isNight && !isGlobalCinematic) {
           // After finishing their initial nighttime balloon date, head into a random night couple activity!
@@ -2701,8 +2793,8 @@ export class BalloonCoupleManager {
       }
     } else if (this.phase === 'nightIgloo') {
       // Lying together in the Finnish Aurora Glass Igloo releasing/watching the Northern Lights!
-      this.leung.root.visible = true;
-      this.wang.root.visible = true;
+      this.setLeungOwned(true);
+      this.setWangOwned(true);
       this.coupleBoat.root.visible = false;
       if (this.activeAuroraBedIndex >= 0) {
         this.placeCoupleInAuroraIgloo(this.activeAuroraBedIndex);
@@ -2733,8 +2825,8 @@ export class BalloonCoupleManager {
       }
     } else if (this.phase === 'nightBoating') {
       // Rowing together on the Big Lake under the starry night sky!
-      this.leung.root.visible = true;
-      this.wang.root.visible = true;
+      this.setLeungOwned(true);
+      this.setWangOwned(true);
       this.coupleBoat.root.visible = true;
       this.syncCoupleToBoat(dt, elapsed);
       leungPose = 'boatSit';
@@ -2760,8 +2852,8 @@ export class BalloonCoupleManager {
       }
     } else if (this.phase === 'nightShopping') {
       // Shopping for clothes together at the village boutique at night!
-      this.leung.root.visible = true;
-      this.wang.root.visible = true;
+      this.setLeungOwned(true);
+      this.setWangOwned(true);
       this.coupleBoat.root.visible = false;
 
       if (this.nightShopSubPhase === 'arriving') {
@@ -2879,8 +2971,21 @@ export class BalloonCoupleManager {
       }
     }
 
+    // Shopping kick override when 梁敏嬋 scolds & kicks 訓覺兔 into the high sky!
+    if (this.shopKickMode !== 'none') {
+      if (!this.isLeungShopping()) {
+        this.shopKickMode = 'none';
+        this.shopKickProgress = 0;
+      } else {
+        lerpYaw(this.leung.root, this.shopKickTargetYaw, 15.0, dt);
+        leungPose = this.shopKickMode === 'kick' ? 'kick' : 'scold';
+        leungActionProgress = this.shopKickMode === 'kick' ? this.shopKickProgress : 0;
+      }
+    }
+
     // Happy flattered reaction when the player rabbit compliments 梁敏嬋!
     if (
+      this.shopKickMode === 'none' &&
       this.complimentReactTimer > 0 &&
       this.leung.root.visible &&
       this.phase !== 'riding' &&
@@ -2899,8 +3004,8 @@ export class BalloonCoupleManager {
       leungPose = 'rideHappy';
     }
 
-    // Update 3D doll animations & floating dialogue clouds
-    if (this.leung.root.visible) {
+    // Update 3D doll animations & floating dialogue clouds (only when owned by BalloonCoupleManager!)
+    if (this.leungOwnedByCouple && this.leung.root.visible) {
       this.leung.update({
         dt,
         elapsed,
@@ -2920,7 +3025,7 @@ export class BalloonCoupleManager {
       this.leung.dialogueCloud.update(dt, elapsed, false, leungDist, false, isNight);
     }
 
-    if (this.wang.root.visible) {
+    if (this.wangOwnedByCouple && this.wang.root.visible) {
       this.wang.update({
         dt,
         elapsed,

@@ -100,13 +100,22 @@ export class FounderPatrolEvent {
   private kickerSubTimer = 0;
   private kickerImpactDone = false;
 
-  constructor(parent: THREE.Object3D, rabbits: RabbitActor[], colliders: CircleCollider[]) {
+  constructor(
+    parent: THREE.Object3D,
+    rabbits: RabbitActor[],
+    colliders: CircleCollider[],
+    sharedFounder?: FounderWangDoll
+  ) {
     this.rabbits = rabbits;
     this.colliders = colliders;
 
-    this.founder = new FounderWangDoll();
-    this.founder.root.visible = false;
-    parent.add(this.founder.root);
+    if (sharedFounder) {
+      this.founder = sharedFounder;
+    } else {
+      this.founder = new FounderWangDoll();
+      this.founder.root.visible = false;
+      parent.add(this.founder.root);
+    }
   }
 
   public isActive(): boolean {

@@ -524,6 +524,7 @@ export interface RabbitActor {
   isOnFerrisWheel: boolean;
   isOnHotAirBalloon: boolean;
   isOnBoatTrip: boolean;
+  isPlayingSnowPiano: boolean;
   readonly isOnOutdoorRide: boolean;
   isRepairingLamp: boolean;
   isLaunchingFireworks: boolean;
@@ -532,6 +533,7 @@ export interface RabbitActor {
   isInCatwalkEvent: boolean;
   isInFounderPatrolEvent: boolean;
   isInDojoRaidEvent: boolean;
+  isInLeungKickEvent: boolean;
   indoorRoom: IndoorRoomId | null;
   isWalkingToIndoorDoor: boolean;
   // Autonomous go-out vs stay-at-home personal life routine
@@ -738,8 +740,14 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isOnFerrisWheel: false,
       isOnHotAirBalloon: false,
       isOnBoatTrip: false,
+      isPlayingSnowPiano: false,
       get isOnOutdoorRide() {
-        return this.isOnFerrisWheel || this.isOnHotAirBalloon || this.isOnBoatTrip;
+        return (
+          this.isOnFerrisWheel ||
+          this.isOnHotAirBalloon ||
+          this.isOnBoatTrip ||
+          this.isPlayingSnowPiano
+        );
       },
       isRepairingLamp: false,
       isLaunchingFireworks: false,
@@ -748,6 +756,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isInCatwalkEvent: false,
       isInFounderPatrolEvent: false,
       isInDojoRaidEvent: false,
+      isInLeungKickEvent: false,
       indoorRoom: null,
       isWalkingToIndoorDoor: false,
       homeRoutine: 'out',
@@ -1334,6 +1343,7 @@ export function resolveRabbitCollisions(
       // Allow hugging bunnies to cuddle close, and don't shove already-knocked-down bunnies!
       if (a.interactionMode === 'hug' && a.partner === b) continue;
       if (a.knockedDownTimer > 0 || b.knockedDownTimer > 0) continue;
+      if (a.isInLeungKickEvent || b.isInLeungKickEvent) continue;
 
       const posA = a.doll.root.position;
       const posB = b.doll.root.position;
@@ -1555,6 +1565,7 @@ export function updateRabbitInteractions(
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -1583,6 +1594,7 @@ export function updateRabbitInteractions(
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -1622,6 +1634,7 @@ export function updateRabbitInteractions(
       r.isInStallEvent ||
       r.isInCatwalkEvent ||
       r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
       r.isInDojoRaidEvent ||
       r.vehicleTransition !== null ||
       r.inRingMatch ||
@@ -1922,6 +1935,7 @@ export function updateRabbitInteractions(
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -1999,6 +2013,7 @@ export function updateRabbitInteractions(
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -2073,6 +2088,7 @@ export function updateRabbitInteractions(
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -2142,6 +2158,7 @@ export function updateRabbitInteractions(
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -2213,6 +2230,7 @@ export function updateRabbitInteractions(
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -2341,6 +2359,7 @@ export function updateRabbitInteractions(
             r.isInStallEvent ||
             r.isInCatwalkEvent ||
             r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
             r.indoorRoom !== null ||
             r.isWalkingToIndoorDoor ||
             r.vehicleTransition !== null ||
@@ -2417,6 +2436,7 @@ export function updateRabbitInteractions(
           r.isInStallEvent ||
           r.isInCatwalkEvent ||
           r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
           r.indoorRoom !== null ||
           r.isWalkingToIndoorDoor ||
           r.vehicleTransition !== null ||
@@ -2514,6 +2534,7 @@ export function updateRabbitInteractions(
         r.isInStallEvent ||
         r.isInCatwalkEvent ||
         r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -2562,6 +2583,7 @@ export function updateRabbitInteractions(
           r.isInStallEvent ||
           r.isInCatwalkEvent ||
           r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
           r.indoorRoom !== null ||
           r.isWalkingToIndoorDoor ||
           r.vehicleTransition !== null ||
@@ -2685,6 +2707,7 @@ export function updateRabbitInteractions(
           other.homeRoutine !== 'out' ||
           other.isInCatwalkEvent ||
           other.isInFounderPatrolEvent ||
+          other.isInLeungKickEvent ||
           other.isNpcDriving ||
           other.isNpcBiking ||
           other.isOnBus ||
@@ -2731,6 +2754,7 @@ export function updateRabbitInteractions(
       a.isInStallEvent ||
       a.isInCatwalkEvent ||
       a.isInFounderPatrolEvent ||
+      a.isInLeungKickEvent ||
       a.indoorRoom !== null ||
       a.isWalkingToIndoorDoor ||
       a.homeRoutine !== 'out' ||
@@ -2768,6 +2792,7 @@ export function updateRabbitInteractions(
         b.isInStallEvent ||
         b.isInCatwalkEvent ||
         b.isInFounderPatrolEvent ||
+        b.isInLeungKickEvent ||
         b.indoorRoom !== null ||
         b.isWalkingToIndoorDoor ||
         b.homeRoutine !== 'out' ||

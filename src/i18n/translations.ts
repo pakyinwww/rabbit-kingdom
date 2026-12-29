@@ -695,8 +695,10 @@ export interface Translations {
     bluebellRetryLines: string[];
     cloverChaseLines: string[];
     cloverCatchLines: string[];
+    cloverCallChiefLines: string[];
     cloverDoneLines: string[];
     mapleScoldLines: string[];
+    mapleCallChiefLines: string[];
     mapleDoneLines: string[];
     heartieArriveLines: string[];
     heartieHelpLines: string[];
@@ -761,6 +763,11 @@ export interface Translations {
     morningDiscountFrenzyLines: string[];
     morningNotEnoughMoneyLines: string[];
     morningShopFinishLines: string[];
+    shopKickCritiqueLines: string[];
+    shopKickScoldLines: string[];
+    shopKickWangLines: string[];
+    shopKickFlyLines: string[];
+    shopKickLandLines: string[];
     nightIglooPairs: Array<{ leung: string; wang: string }>;
     nightBoatPairs: Array<{ leung: string; wang: string }>;
     dayBoatPairs: Array<{ leung: string; wang: string }>;
@@ -812,6 +819,8 @@ export interface Translations {
     doorOccupiedHint: string;
     chaseChiefLines: string[];
     chaseSleepyLines: string[];
+    stallTheftChaseChiefLines: string[];
+    stallTheftChaseSleepyLines: string[];
     catchLines: string[];
     caughtLines: string[];
     escortChiefLines: string[];
@@ -1958,6 +1967,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '唔准走！即刻放低份聖誕禮物！！🚨',
         '畀木咀兔捉到你偷嘢啦！曳曳！！😤',
       ],
+      cloverCallChiefLines: [
+        '吊頸兔村長！我捉到訓覺兔偷聖誕禮物啦，快啲拉佢返村長室訓話！！🚨🏛️',
+        '村長快啲嚟呀！訓覺兔趁亂偷禮物人贓並獲！！😠📋',
+      ],
       cloverDoneLines: [
         '正義必勝！啲禮物返嚟啦～✨',
         '哼，下次再偷嘢照捉！😤✨',
@@ -1967,6 +1980,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '醜唔醜㗎訓覺兔！快啲放返低啲聖誕禮物！！😤👉',
         '木咀兔捉得好！訓覺兔你真係好曳呀！！😠',
         '聖誕兔執到咁辛苦你仲喺度偷禮物？！過分！！🤬',
+      ],
+      mapleCallChiefLines: [
+        '吊頸兔村長快啲捉住佢！偷聖誕禮物一定要罰抄村規！！😤🏛️',
+        '捉到你啦訓覺兔！等村長同你好好講道理啦！！😠📋',
       ],
       mapleDoneLines: [
         '哼，走得咁快！下次唔准再偷嘢呀！！😤',
@@ -2567,6 +2584,31 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       morningShopFinishLines: [
         '買完心頭好啦～遲啲下晝再去熱氣球場玩！🛍️✨',
         '今日揀到好靚嘅衫，心情超好～走先啦各位兔仔！💕👋',
+      ],
+      shopKickCritiqueLines: [
+        '唔⋯⋯呢件衫好似唔係幾好睇喎，不如唔好買啦～🥱💤',
+        '哈欠～講真句，呢套著上身唔多好睇呀⋯⋯我都係返去瞓覺先😴',
+        '咦？呢件唔好睇喎⋯⋯睇到我都眼瞓啦～🥱',
+        '嗯⋯⋯老實講有少少唔好睇喎，換過第件啦～😴💤',
+      ],
+      shopKickScoldLines: [
+        '你講咩話？！訓覺兔你竟然話我買嘅衫唔好睇？！食我一腳！！😤💢',
+        '好大膽呀訓覺兔！敢話我件新衫唔好睇？！一腳踢你上天！！😠🔥',
+        '咩話唔好睇？！你未瞓醒呀嘛！等我一腳踢醒你！！😤👟💥',
+      ],
+      shopKickWangLines: [
+        '哇⋯⋯訓覺兔你竟然敢喺買衫嗰陣講唔好睇，自求多福啦！💦😅',
+        '哎呀訓覺兔你真係唔知死⋯⋯老婆你慢慢踢唔好扭親腳呀！😅💦',
+      ],
+      shopKickFlyLines: [
+        '哇啊啊啊啊——好高呀！！我下次一定話好靚呀～～💫🌪️',
+        '救命呀——飛到上雲層啦！！好暈呀～～😵‍💫🚀',
+        '哇呀呀呀——跌落嚟啦！！唔敢再話唔好睇啦～～💫😱',
+      ],
+      shopKickLandLines: [
+        '哎喲⋯⋯屁股好痛呀⋯⋯下次梁敏嬋買衫一定話超靚⋯⋯😵‍💫💫',
+        '跌返落嚟啦⋯⋯好暈⋯⋯就咁喺度瞓一陣先⋯⋯💫💤',
+        '嗚⋯⋯飛到咁高跌落嚟好痛呀⋯⋯以後淨係識講好靚⋯⋯😵‍💫',
       ],
       nightIglooPairs: [
         {
@@ -3984,6 +4026,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '我只係借條被訓一陣啫⋯⋯唔好捉我去訓話呀！！🙈💨',
         '呼哈⋯⋯可唔可以等我訓完晏覺先聽村長訓話呀！！😪🏃',
       ],
+      stallTheftChaseChiefLines: [
+        '訓覺兔！！趁聖誕檔撞爛仲敢偷禮物？！即刻跟我返村長室訓話！！🎄😤🏛️',
+        '木咀兔同花裙兔都睇到啦！！偷聖誕禮物罪加一等，咪走！！📋💢',
+        '仲戴住個賊仔頭巾偷禮物？！本村長今日實捉你返辦公室寫悔過書！！💨🐰',
+      ],
+      stallTheftChaseSleepyLines: [
+        '慘啦！！連吊頸兔村長都嚟捉我！！我放低咗份禮物㗎啦！！😱🎄💦',
+        '村長救命呀我只係幫聖誕兔睇住份禮物咋⋯⋯唔好拉我入辦公室呀！！🙈💨',
+        '嘩木咀兔你竟然告狀叫村長嚟！！我下次唔敢再偷聖誕禮物啦！！😭🏃',
+      ],
       catchLines: [
         '捉到你啦訓覺兔！！即刻跟村長返村長室檢討！！🏛️😤',
         '走唔甩㗎啦！乖乖地跟本村長入辦公室聽訓話！！📋🐰',
@@ -5191,6 +5243,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Freeze! Put that Christmas present down right now!! 🚨',
         'Clover caught the sneaky thief!! Naughty bunny!! 😤',
       ],
+      cloverCallChiefLines: [
+        'Chief Bean!! Caught Bluebell stealing Christmas gifts—haul him to your office!! 🚨🏛️',
+        'Village Chief!! Bluebell got busted swiping presents from Noel’s stall!! 😠📋',
+      ],
       cloverDoneLines: [
         'Justice served! The present is safe now~ ✨',
         "Hmph, I'll catch you again if you try that! 😤✨",
@@ -5200,6 +5256,10 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Shame on you, Bluebell! Put that Christmas gift back right now!! 😤👉',
         'Good catch, Clover! Bluebell, you are so naughty!! 😠',
         'Noel is sweating trying to clean up and you steal presents?! Unbelievable!! 🤬',
+      ],
+      mapleCallChiefLines: [
+        'Chief Bean! Get him!! Stealing Christmas gifts deserves a huge lecture!! 😤🏛️',
+        'Busted, Bluebell!! Wait till the Village Chief hears about this!! 😠📋',
       ],
       mapleDoneLines: [
         "Hmph, running away so fast! Don't you dare steal again!! 😤",
@@ -5800,6 +5860,31 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       morningShopFinishLines: [
         'Found my favorite outfit~ Heading off for now, see you at the balloon field later! 🛍️✨',
         'Such a fun morning shopping! Bye-bye little fashion advisors~ 💕👋',
+      ],
+      shopKickCritiqueLines: [
+        'Hmm... honestly that outfit does not look very good~ 🥱💤',
+        '*Yawn* Not gonna lie, it looks kinda unflattering... back to napping~ 😴',
+        'Ehh? That outfit does not look great on you... making me sleepy~ 🥱',
+        'Mmm... to be honest, it does not look good—maybe skip it~ 😴💤',
+      ],
+      shopKickScoldLines: [
+        'WHAT did you just say?! Sleepy Bunny, you dare say my outfit looks bad?! Take this kick!! 😤💢',
+        'How dare you, Sleepy Bunny!! Calling my new outfit unflattering?! Flying into the sky you go!! 😠🔥',
+        'Not good?! You are still half-asleep—let me kick you wide awake!! 😤👟💥',
+      ],
+      shopKickWangLines: [
+        'Whoa... Sleepy Bunny, you really said that while she is shopping?! Good luck!! 💦😅',
+        'Oh boy, Sleepy Bunny asked for it... careful not to sprain your ankle, honey! 😅💦',
+      ],
+      shopKickFlyLines: [
+        'WAAAAAHHH—SO HIGH!! I will say it looks gorgeous next time~~ 💫🌪️',
+        'HEEEELP—I am flying past the clouds!! So dizzy~~ 😵‍💫🚀',
+        'AAAHHH—coming back down!! Never saying it looks bad again~~ 💫😱',
+      ],
+      shopKickLandLines: [
+        'Owww... my tail hurts... next time Man Sim shops I will definitely say she looks stunning... 😵‍💫💫',
+        'Landed... so dizzy... gonna just take a quick nap right here... 💫💤',
+        'Oof... that fall from the sky hurt... from now on every outfit is 10/10... 😵‍💫',
       ],
       nightIglooPairs: [
         {
@@ -7140,6 +7225,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Whoa!! How is the tiny Chief so fast?! Help!! 😱💦',
         'I was just borrowing a cozy blanket for a tiny nap... no office lecture please!! 🙈💨',
         'Yawn... can we do the scolding AFTER my afternoon nap, Chief?! 😪🏃',
+      ],
+      stallTheftChaseChiefLines: [
+        'Bluebell!! Stealing Christmas gifts while the stall is smashed?! March to my office NOW!! 🎄😤🏛️',
+        'Clover and Maple caught you red-handed!! Gift theft means double lecture time!! 📋💢',
+        'Wearing a bandit mask to swipe Noel’s gifts?! Freeze right there, Bluebell!! 💨🐰',
+      ],
+      stallTheftChaseSleepyLines: [
+        'Uh-oh!! Chief Bean is here too!! I already dropped the gift, I swear!! 😱🎄💦',
+        'I was just keeping the gift box warm for Noel... please no office lecture!! 🙈💨',
+        'Hey! Who called the Village Chief?! I promise I won’t swipe Christmas gifts again!! 😭🏃',
       ],
       catchLines: [
         "Gotcha, Bluebell!! March straight to the Chief's Office right now!! 🏛️😤",

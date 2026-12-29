@@ -25,7 +25,12 @@ import {
   worldToGiantBParkingLocalXZ,
 } from './terrain';
 import { buildRiverAndLake } from './RiverAndLake';
-import { buildAuroraIgloos, type AuroraIglooBedData } from './AuroraIgloos';
+import {
+  buildAuroraIgloos,
+  type AuroraIglooBedData,
+  type SnowPianoContext,
+} from './AuroraIgloos';
+import type { RabbitActor } from '../entities/rabbitFamily';
 import type { LobbyDialogueCloudEntry } from './Apartment256LobbyInterior';
 import {
   buildTaiwanNightMarketStalls,
@@ -531,6 +536,9 @@ export interface VillageWorld {
   snowPianoSpot: THREE.Vector3;
   snowPianoYaw: number;
   triggerSnowPianoPlay: () => void;
+  releaseSnowPianoRabbit: (actor?: RabbitActor) => void;
+  isWangAtSnowPiano: () => boolean;
+  isLeungAtSnowPiano: () => boolean;
   getAuroraDialogueClouds: () => LobbyDialogueCloudEntry[];
   nightMarket: TaiwanNightMarketController;
   bbqSpot: THREE.Vector3;
@@ -574,7 +582,12 @@ export interface VillageWorld {
   ) => void;
   setMaxLampLights: (maxLights: number) => void;
   updateLod: (cameraPos: THREE.Vector3, detailDistance: number, cullDistance: number) => void;
-  update: (dt: number, elapsed: number, focusPos?: THREE.Vector3) => void;
+  update: (
+    dt: number,
+    elapsed: number,
+    focusPos?: THREE.Vector3,
+    snowPianoCtx?: SnowPianoContext
+  ) => void;
 }
 
 function mulberry32(seed: number): () => number {
@@ -1502,6 +1515,9 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     snowPianoSpot: auroraIgloos.snowPianoSpot,
     snowPianoYaw: auroraIgloos.snowPianoYaw,
     triggerSnowPianoPlay: auroraIgloos.triggerPianoPlay,
+    releaseSnowPianoRabbit: auroraIgloos.releaseSnowPianoRabbit,
+    isWangAtSnowPiano: auroraIgloos.isWangAtSnowPiano,
+    isLeungAtSnowPiano: auroraIgloos.isLeungAtSnowPiano,
     getAuroraDialogueClouds: auroraIgloos.getDialogueClouds,
     nightMarket,
     bbqSpot: bbqResult.center,
@@ -1706,13 +1722,18 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       const iglooCullDist = cullDistance + 14;
       auroraIgloos.setLod(iglooDx * iglooDx + iglooDz * iglooDz <= iglooCullDist * iglooCullDist);
     },
-    update(dt: number, elapsed: number, focusPos?: THREE.Vector3) {
+    update(
+      dt: number,
+      elapsed: number,
+      focusPos?: THREE.Vector3,
+      snowPianoCtx?: SnowPianoContext
+    ) {
       park.update(dt, elapsed);
       christmasStall.update(dt);
       londonEye.update(dt, elapsed, Math.max(0, currentLampFactor));
       balloonField.update(dt, elapsed, Math.max(0, currentLampFactor));
       riverAndLake.update(dt, elapsed);
-      auroraIgloos.update(dt, elapsed);
+      auroraIgloos.update(dt, elapsed, snowPianoCtx);
       nightMarket.update(dt, elapsed);
       // Gentle shimmering pond water, bobbing lily pads & swimming duckies
       if (pondWaterMesh) {

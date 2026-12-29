@@ -85,6 +85,7 @@ import {
   BalloonCoupleManager,
   type BalloonCoupleEventMode,
 } from './entities/BalloonCoupleManager';
+import { LeungShopKickEvent } from './entities/LeungShopKickEvent';
 import { BalloonFireworkEvent } from './entities/BalloonFireworkEvent';
 import { FounderIndoorManager, type FounderIndoorSpot } from './entities/FounderIndoorManager';
 import { BathroomShowerManager, type BathroomActivity } from './entities/BathroomShowerManager';
@@ -405,7 +406,6 @@ function init(): void {
   );
   const stallEvent = new ChristmasStallEvent(rabbits, village.christmasStall, village.colliders);
   const catwalkEvent = new RedCarpetCatwalkEvent(rabbits, village.colliders);
-  const founderPatrolEvent = new FounderPatrolEvent(village.root, rabbits, village.colliders);
   const balloonCouple = new BalloonCoupleManager(
     village.root,
     village.balloonField,
@@ -419,6 +419,14 @@ function init(): void {
     () => syncBalloonOccupancies(),
     activeTimeOfDay
   );
+  // Share the single outdoor FounderWangDoll with BalloonCoupleManager (no duplicate Wang dolls outdoors!)
+  const founderPatrolEvent = new FounderPatrolEvent(
+    village.root,
+    rabbits,
+    village.colliders,
+    balloonCouple.wang
+  );
+  const leungShopKickEvent = new LeungShopKickEvent();
   const leungAdvisorPraiseAt = new WeakMap<RabbitActor, number>();
   let leungAdvisorInviteTimer = 2.0;
   let leungSellerDiscountTimer = 6.5 + Math.random() * 3.0;
@@ -673,6 +681,27 @@ function init(): void {
   const founderIndoor = new FounderIndoorManager(interior, rabbits);
   const bathroomShower = new BathroomShowerManager(interior, rabbits);
   const chiefLecture = new ChiefLectureEvent(rabbits, village.cottageDoors, village.colliders, 0);
+  stallEvent.isActorBlocked = (actor) => chiefLecture.isActiveFor(actor);
+  stallEvent.onBluebellCaughtStealing = () =>
+    chiefLecture.triggerFromStallTheft({
+      isPlayerIndoors: isIndoors,
+      activeActor: rabbits[activeIndex],
+      isBusyGlobal:
+        isWeddingPhotoActive ||
+        dojoRaidEvent.isActive() ||
+        founderPatrolEvent.isActive() ||
+        isProposalCinematicActive(),
+      canStartChief: isActorFreeToGoIndoors,
+      prepareActor: (actor) => {
+        boatReturn.cancel(actor);
+        lampRepair.cancel(actor);
+        bbqReplace.cancel(actor);
+        balloonFireworks.cancel(actor);
+        village.releaseSnowPianoRabbit(actor);
+        cancelNpcPlazaBench(actor, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
+        indoorOccupancy.exitIndoorToOutdoor(actor, false, village.colliders, 45);
+      },
+    });
   if (chiefLecture.isLecturingInside()) {
     if (chiefLecture.sleepy) {
       indoorOccupancy.claimIndoorActorForPlayer(chiefLecture.sleepy);
@@ -2575,7 +2604,7 @@ function init(): void {
     nearLobbySleepBluebell = false;
     lobbyReceptionIdleTimer = 1.8;
     const loungerOcc = roomOccupants.find((o) => o.role === 'lobby');
-    lobby256Interior.onEnterLobby(rabbits[activeIndex].doll.config.id, Boolean(loungerOcc));
+    lobby256Interior.onEnterLobby(rabbits[activeIndex].doll.config.id, Boolean(loungerOcc), rabbits);
 
     let loungerIdx = -1;
     if (loungerOcc) {
@@ -2641,6 +2670,10 @@ function init(): void {
     lobbyBluebellDisturbedTimer = 0;
     nearLobbySleepBluebell = false;
 
+    if (lobby256InteriorLazy.isBuilt()) lobby256Interior.onLeaveLobby();
+    if (floor10InteriorLazy.isBuilt()) floor10Interior.onLeave();
+    if (floor7InteriorLazy.isBuilt()) floor7Interior.onLeave();
+
     lobby256InteriorLazy.setVisibleIfBuilt(false);
     floor11InteriorLazy.setVisibleIfBuilt(false);
     floor10InteriorLazy.setVisibleIfBuilt(false);
@@ -2670,7 +2703,7 @@ function init(): void {
       actor.doll.root.rotation.set(0, Math.PI / 2, 0);
     } else if (targetFloor === 'floor10') {
       floor10Interior.root.visible = true;
-      floor10Interior.onEnter(actor.doll.config.id);
+      floor10Interior.onEnter(actor.doll.config.id, rabbits);
       actor.doll.root.position.copy(floor10Interior.spawnPos);
       actor.doll.root.rotation.set(0, Math.PI / 2, 0);
     } else if (targetFloor === 'floor9') {
@@ -2680,7 +2713,7 @@ function init(): void {
       actor.doll.root.rotation.set(0, Math.PI / 2, 0);
     } else if (targetFloor === 'floor7') {
       floor7Interior.root.visible = true;
-      floor7Interior.onEnter(actor.doll.config.id);
+      floor7Interior.onEnter(actor.doll.config.id, rabbits);
       actor.doll.root.position.copy(floor7Interior.spawnPos);
       actor.doll.root.rotation.set(0, Math.PI / 2, 0);
     }
@@ -4086,6 +4119,9 @@ function init(): void {
     chapelInteriorLazy.setVisibleIfBuilt(false);
     gymInteriorLazy.setVisibleIfBuilt(false);
     officeInteriorLazy.setVisibleIfBuilt(false);
+    if (lobby256InteriorLazy.isBuilt()) lobby256Interior.onLeaveLobby();
+    if (floor10InteriorLazy.isBuilt()) floor10Interior.onLeave();
+    if (floor7InteriorLazy.isBuilt()) floor7Interior.onLeave();
     lobby256InteriorLazy.setVisibleIfBuilt(false);
     floor11InteriorLazy.setVisibleIfBuilt(false);
     floor10InteriorLazy.setVisibleIfBuilt(false);
@@ -6482,6 +6518,7 @@ function init(): void {
     lastLoggedDojoBeat = -1;
 
     dojoRaidEvent.start(() => {
+      village.releaseSnowPianoRabbit();
       for (const r of rabbits) {
         boatReturn.cancel(r);
         lampRepair.cancel(r);
@@ -11972,6 +12009,9 @@ function init(): void {
     if (targetActor.homeRoutine !== 'out') {
       cancelRabbitHomeRoutine(targetActor, !targetWasInsideOwnHome);
     }
+    if (targetActor.isPlayingSnowPiano) {
+      village.releaseSnowPianoRabbit(targetActor);
+    }
     activeIndex = index;
     syncSelectedBbqFoodForActive(nearBbq);
     updateBbqHudText();
@@ -17262,12 +17302,16 @@ function init(): void {
           founderPatrolEvent.updateActor(actor, dt, elapsed);
         } else if (chiefLecture.isActiveOutdoors() && chiefLecture.isActiveFor(actor)) {
           // Animated & escorted by ChiefLectureEvent outdoors
+        } else if (leungShopKickEvent.isActiveFor(actor)) {
+          // Animated & launched into the high sky by LeungShopKickEvent
         } else if (actor.isOnBoatTrip) {
           // Walking and rowing are handled by LakeBoats.
         } else if (actor.isOnFerrisWheel) {
           // Managed by London Eye queue & capsule sync
         } else if (actor.isOnHotAirBalloon) {
           // Managed by Hot Air Balloon Field boarding & basket sync
+        } else if (actor.isPlayingSnowPiano) {
+          // Managed by AuroraIgloos Winter Sonata snow piano performance
         } else {
           updateAutonomousRabbit(
             actor,
@@ -17378,6 +17422,7 @@ function init(): void {
       lampRepair.cancel(actor);
       bbqReplace.cancel(actor);
       balloonFireworks.cancel(actor);
+      village.releaseSnowPianoRabbit(actor);
       cancelNpcPlazaBench(actor, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
     };
     stallEvent.update(dt, activeActor, cancelRoutines);
@@ -17389,7 +17434,8 @@ function init(): void {
       isWeddingPhotoActive ||
         dojoRaidEvent.isActive() ||
         isProposalCinematicActive() ||
-        balloonCouple.isWangActive(),
+        balloonCouple.isWangActive() ||
+        village.isWangAtSnowPiano(),
       (actor) => {
         cancelRoutines(actor);
         indoorOccupancy.abortDoorWalk(actor, 16);
@@ -17418,18 +17464,47 @@ function init(): void {
                 ? 'champagneToast'
                 : 'champagneSip'
               : 'none';
+    leungShopKickEvent.update(
+      dt,
+      elapsed,
+      rabbits,
+      activeActor,
+      balloonCouple,
+      village.colliders,
+      activePos,
+      isNight,
+      isWeddingPhotoActive ||
+        dojoRaidEvent.isActive() ||
+        founderPatrolEvent.isActive() ||
+        stallEvent.isActive() ||
+        isProposalCinematicActive(),
+      {
+        onKickImpact: (kickPos) => {
+          const dist = activePos.distanceTo(kickPos);
+          const vol = THREE.MathUtils.clamp(1 - dist / 42, 0.15, 1);
+          sfxSystem.playKungFuWhoosh(vol);
+          sfxSystem.playKungFuPunch(vol * 0.95);
+          if (dist < 42) sfxSystem.playImpact();
+        },
+        onLandImpact: (landPos) => {
+          const dist = activePos.distanceTo(landPos);
+          if (dist < 48) sfxSystem.playImpact();
+        },
+      }
+    );
     balloonCouple.update(
       dt,
       elapsed,
       activePos,
-      founderPatrolEvent.isActive(),
+      founderPatrolEvent.isActive() || village.isWangAtSnowPiano(),
       isWeddingPhotoActive || dojoRaidEvent.isActive() || isProposalCinematicActive(),
       isNight,
       fireworksVisibleNow,
       fireworksVisibleNow ? balloonFireworks.getFireworkCenter(balloonFireworkCenterTmp) : undefined,
       isMorningNow,
       playerAuroraBedIndex,
-      coupleEventModeNow
+      coupleEventModeNow,
+      village.isLeungAtSnowPiano()
     );
     if (balloonCouple.consumePhoneShutterSfx()) {
       const distToWang = activePos.distanceTo(balloonCouple.wang.root.position);
@@ -17474,6 +17549,7 @@ function init(): void {
           let bestDistSq = Infinity;
           for (const r of rabbits) {
             if (r === activeActor) continue;
+            if (r.isInLeungKickEvent) continue;
             if (r.clothingStallState !== 'none') continue;
             if (!isActorFreeForBalloonFireworks(r)) continue;
             const dSq = r.doll.root.position.distanceToSquared(leungPos);
@@ -17613,8 +17689,8 @@ function init(): void {
         isWeddingPhotoActive ||
         dojoRaidEvent.isActive() ||
         founderPatrolEvent.isActive() ||
-        stallEvent.isActive() ||
-        isProposalCinematicActive(),
+        isProposalCinematicActive() ||
+        (stallEvent.isActive() && !chiefLecture.isActiveOutdoors() && !chiefLecture.isLecturingInside()),
       isNight,
       canStartForActor: isActorFreeToGoIndoors,
       prepareActorForChase: (actor) => {
@@ -18278,7 +18354,14 @@ function init(): void {
     updateFerrisWheelQueueAndBoarding(dt, elapsed);
     updateHotAirBalloonRiders(dt, elapsed);
 
-    village.update(dt, elapsed, focusPos);
+    village.update(dt, elapsed, focusPos, {
+      rabbits,
+      activeRabbit: activeActor,
+      wangDoll: balloonCouple.wang,
+      leungDoll: balloonCouple.leung,
+      isWangBusy: balloonCouple.isWangActive() || founderPatrolEvent.isActive(),
+      isLeungBusy: balloonCouple.isLeungActive(),
+    });
     syncFerrisRidersToCapsules(dt, elapsed);
     syncBalloonRidersToBaskets(dt, elapsed);
 

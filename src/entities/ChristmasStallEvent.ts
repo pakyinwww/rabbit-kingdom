@@ -69,6 +69,14 @@ export class ChristmasStallEvent {
   private bluebellFinished = false;
   private readonly tmpVec = new THREE.Vector3();
 
+  /** Optional hook to check if a rabbit is currently locked in another event (e.g. ChiefLectureEvent). */
+  public isActorBlocked: ((actor: RabbitActor) => boolean) | null = null;
+  /**
+   * Optional handover hook called when 訓覺兔 is caught red-handed stealing Christmas gifts.
+   * Returning true cuts off 訓覺兔's stealing loop and hands him straight to ChiefLectureEvent!
+   */
+  public onBluebellCaughtStealing: (() => boolean) | null = null;
+
   constructor(
     rabbits: RabbitActor[],
     stall: ChristmasStallController,
@@ -241,6 +249,7 @@ export class ChristmasStallEvent {
       const actor = this.cast[role];
       if (!actor || actor === activeActor) continue;
       if (
+        this.isActorBlocked?.(actor) ||
         actor.knockedDownTimer > 0 ||
         actor.talkingToPlayer ||
         actor.giftingWithPlayer ||
@@ -942,6 +951,27 @@ export class ChristmasStallEvent {
     out.set(this.stall.x - 8.5, getTerrainHeight(this.stall.x - 8.5, this.stall.z - 2.0), this.stall.z - 2.0);
   }
 
+  /**
+   * Attempts to cut off 訓覺兔's stealing spree and hand him directly to ChiefLectureEvent.
+   * Returns true if 吊頸兔 took over the chase.
+   */
+  private handoverBluebellToChief(bluebellSt: RoleState): boolean {
+    if (!this.onBluebellCaughtStealing) return false;
+    bluebellSt.actor.isInStallEvent = false;
+    if (!this.onBluebellCaughtStealing()) {
+      bluebellSt.actor.isInStallEvent = true;
+      return false;
+    }
+    bluebellSt.carriedPieceId = -1;
+    bluebellSt.targetPieceId = -1;
+    bluebellSt.actor.doll.setBandanaForced(false);
+    bluebellSt.actor.doll.setWrenchVisible(false);
+    bluebellSt.actor.doll.setSmoking(false);
+    this.states.delete('bluebell');
+    this.bluebellFinished = true;
+    return true;
+  }
+
   // --- 木咀兔 (clover): Catches 訓覺兔 stealing so she drops the gift & flees! ---
   private updateClover(st: RoleState, dt: number, elapsed: number): void {
     const actor = st.actor;
@@ -987,11 +1017,10 @@ export class ChristmasStallEvent {
           actor.verticalVelocity = 3.8;
           actor.isGrounded = false;
         }
-        actor.dialogueCloud.showTemporaryLine(pickLine(t().christmasStall.cloverCatchLines), 3.8);
         st.sub = 'scolding';
         st.timer = 2.0;
 
-        // 訓覺兔 drops the stolen parcel & sprints away in panic (will retry in 5–10s!)
+        // 訓覺兔 drops the stolen parcel immediately!
         const ang = Math.random() * Math.PI * 2;
         this.stall.scatterPiece(
           bluebellSt.carriedPieceId,
@@ -1001,23 +1030,44 @@ export class ChristmasStallEvent {
         );
         bluebellSt.carriedPieceId = -1;
         bluebellSt.targetPieceId = -1;
-        bluebellSt.sub = 'fleeing';
-        bluebellSt.timer = 2.6;
 
-        const awayX = bp.x - pos.x;
-        const awayZ = bp.z - pos.z;
-        const awayLen = Math.max(0.1, Math.hypot(awayX, awayZ));
-        const fx = bp.x + (awayX / awayLen) * 18.0;
-        const fz = bp.z + (awayZ / awayLen) * 18.0;
-        bluebellSt.targetPos.set(fx, getTerrainHeight(fx, fz), fz);
-        if (bluebellSt.actor.isGrounded) {
-          bluebellSt.actor.verticalVelocity = 4.4;
-          bluebellSt.actor.isGrounded = false;
+        // Try cutting off the stealing spree and handing 訓覺兔 straight to Village Chief 吊頸兔!
+        const handedToChief = this.handoverBluebellToChief(bluebellSt);
+        if (handedToChief) {
+          actor.dialogueCloud.showTemporaryLine(
+            pickLine(t().christmasStall.cloverCallChiefLines),
+            4.0
+          );
+          const mapleSt = this.states.get('maple');
+          if (mapleSt && mapleSt.sub !== 'scolding') {
+            mapleSt.sub = 'scolding';
+            mapleSt.timer = 2.2;
+            mapleSt.spokeArrive = true;
+            mapleSt.actor.dialogueCloud.showTemporaryLine(
+              pickLine(t().christmasStall.mapleCallChiefLines),
+              4.0
+            );
+          }
+        } else {
+          actor.dialogueCloud.showTemporaryLine(pickLine(t().christmasStall.cloverCatchLines), 3.8);
+          bluebellSt.sub = 'fleeing';
+          bluebellSt.timer = 2.6;
+
+          const awayX = bp.x - pos.x;
+          const awayZ = bp.z - pos.z;
+          const awayLen = Math.max(0.1, Math.hypot(awayX, awayZ));
+          const fx = bp.x + (awayX / awayLen) * 18.0;
+          const fz = bp.z + (awayZ / awayLen) * 18.0;
+          bluebellSt.targetPos.set(fx, getTerrainHeight(fx, fz), fz);
+          if (bluebellSt.actor.isGrounded) {
+            bluebellSt.actor.verticalVelocity = 4.4;
+            bluebellSt.actor.isGrounded = false;
+          }
+          bluebellSt.actor.dialogueCloud.showTemporaryLine(
+            pickLine(t().christmasStall.bluebellCaughtLines),
+            3.6
+          );
         }
-        bluebellSt.actor.dialogueCloud.showTemporaryLine(
-          pickLine(t().christmasStall.bluebellCaughtLines),
-          3.6
-        );
       } else {
         const chaseSpd = dist > 18 ? 9.8 : 7.4;
         speed = this.stepToward(st, actor, bp.x, bp.z, chaseSpd, dt);
@@ -1118,18 +1168,27 @@ export class ChristmasStallEvent {
           );
           bluebellSt.carriedPieceId = -1;
           bluebellSt.targetPieceId = -1;
-          bluebellSt.sub = 'fleeing';
-          bluebellSt.timer = 2.6;
-          const awayX = bp.x - pos.x;
-          const awayZ = bp.z - pos.z;
-          const awayLen = Math.max(0.1, Math.hypot(awayX, awayZ));
-          const fx = bp.x + (awayX / awayLen) * 18.0;
-          const fz = bp.z + (awayZ / awayLen) * 18.0;
-          bluebellSt.targetPos.set(fx, getTerrainHeight(fx, fz), fz);
-          bluebellSt.actor.dialogueCloud.showTemporaryLine(
-            pickLine(t().christmasStall.bluebellCaughtLines),
-            3.6
-          );
+
+          const handedToChief = this.handoverBluebellToChief(bluebellSt);
+          if (handedToChief) {
+            actor.dialogueCloud.showTemporaryLine(
+              pickLine(t().christmasStall.mapleCallChiefLines),
+              4.0
+            );
+          } else {
+            bluebellSt.sub = 'fleeing';
+            bluebellSt.timer = 2.6;
+            const awayX = bp.x - pos.x;
+            const awayZ = bp.z - pos.z;
+            const awayLen = Math.max(0.1, Math.hypot(awayX, awayZ));
+            const fx = bp.x + (awayX / awayLen) * 18.0;
+            const fz = bp.z + (awayZ / awayLen) * 18.0;
+            bluebellSt.targetPos.set(fx, getTerrainHeight(fx, fz), fz);
+            bluebellSt.actor.dialogueCloud.showTemporaryLine(
+              pickLine(t().christmasStall.bluebellCaughtLines),
+              3.6
+            );
+          }
           st.sub = 'scolding';
           st.timer = 2.2;
         }

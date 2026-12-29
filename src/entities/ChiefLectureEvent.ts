@@ -49,6 +49,7 @@ export class ChiefLectureEvent {
   private readonly colliders: CircleCollider[];
 
   private phase: ChiefLecturePhase = 'idle';
+  private lectureReason: 'default' | 'stallTheft' = 'default';
   private timer = 0;
   private phaseElapsed = 0;
   private lineTimer = 0;
@@ -111,6 +112,34 @@ export class ChiefLectureEvent {
     return actor === this.chief || actor === this.sleepy;
   }
 
+  /**
+   * Immediately chains from ChristmasStallEvent when 訓覺兔 is caught red-handed stealing gifts:
+   * 吊頸兔 rushes out to chase 訓覺兔 and escort him to the Chief's Office for a stern lecture!
+   * Returns true if the handover succeeded.
+   */
+  public triggerFromStallTheft(opts: {
+    isPlayerIndoors: boolean;
+    activeActor: RabbitActor;
+    isBusyGlobal: boolean;
+    canStartChief: (actor: RabbitActor) => boolean;
+    prepareActor: (actor: RabbitActor) => void;
+  }): boolean {
+    if (!this.chief || !this.sleepy || !this.officeDoor) return false;
+    if (this.phase !== 'idle') return false;
+    if (opts.isPlayerIndoors || opts.isBusyGlobal) return false;
+    if (opts.activeActor === this.chief || opts.activeActor === this.sleepy) return false;
+
+    const canChief =
+      this.chief.indoorRoom === 'office' || opts.canStartChief(this.chief);
+    if (!canChief) return false;
+
+    opts.prepareActor(this.chief);
+    opts.prepareActor(this.sleepy);
+    this.lectureReason = 'stallTheft';
+    this.startOutdoorCatch(false, 'stallTheft');
+    return true;
+  }
+
   /** Dev helper to jump directly into `'inside'` or `'outdoor'` lecture mode for QA. */
   public triggerForDev(
     mode: 'inside' | 'outdoor',
@@ -157,6 +186,7 @@ export class ChiefLectureEvent {
       }
     }
     this.phase = 'idle';
+    this.lectureReason = 'default';
     this.timer = 55 + Math.random() * 35;
     this.phaseElapsed = 0;
   }
@@ -198,7 +228,11 @@ export class ChiefLectureEvent {
     this.sleepy.doll.root.rotation.set(0, Math.PI, 0);
 
     const exchanges = t().chiefLecture.officeExchanges;
-    this.exchangeIndex = Math.floor(Math.random() * Math.max(1, exchanges.length));
+    // If hauled in directly from stealing Christmas gifts, open with exchange #0 (gift-stealing scolding)!
+    this.exchangeIndex =
+      this.lectureReason === 'stallTheft'
+        ? 0
+        : Math.floor(Math.random() * Math.max(1, exchanges.length));
     this.exchangeStep = 'chief';
     this.exchangeTimer = 0.35;
     this.chiefScoldPulse = 0;
@@ -526,8 +560,12 @@ export class ChiefLectureEvent {
       this.lineTimer -= dt;
       if (this.lineTimer <= 0) {
         const tr = t().chiefLecture;
-        chief.dialogueCloud.showTemporaryLine(pickLine(tr.chaseChiefLines), 3.6);
-        sleepy.dialogueCloud.showTemporaryLine(pickLine(tr.chaseSleepyLines), 3.6);
+        const chiefPool =
+          this.lectureReason === 'stallTheft' ? tr.stallTheftChaseChiefLines : tr.chaseChiefLines;
+        const sleepyPool =
+          this.lectureReason === 'stallTheft' ? tr.stallTheftChaseSleepyLines : tr.chaseSleepyLines;
+        chief.dialogueCloud.showTemporaryLine(pickLine(chiefPool), 3.6);
+        sleepy.dialogueCloud.showTemporaryLine(pickLine(sleepyPool), 3.6);
         this.lineTimer = 4.6;
       }
       return;
@@ -604,7 +642,10 @@ export class ChiefLectureEvent {
     }
   }
 
-  private startOutdoorCatch(isPlayerIndoors: boolean): void {
+  private startOutdoorCatch(
+    isPlayerIndoors: boolean,
+    reason: 'default' | 'stallTheft' = 'default'
+  ): void {
     if (!this.chief || !this.sleepy || !this.officeDoor) return;
 
     for (const actor of [this.chief, this.sleepy]) {
@@ -629,13 +670,18 @@ export class ChiefLectureEvent {
     this.sleepy.doll.root.visible = !isPlayerIndoors;
     this.sleepy.doll.setSweating(true);
 
+    this.lectureReason = reason;
     this.phase = 'chasing';
     this.phaseElapsed = 0;
     this.lineTimer = 4.2;
 
     const tr = t().chiefLecture;
-    this.chief.dialogueCloud.showTemporaryLine(pickLine(tr.chaseChiefLines), 4.0);
-    this.sleepy.dialogueCloud.showTemporaryLine(pickLine(tr.chaseSleepyLines), 4.0);
+    const chiefPool =
+      reason === 'stallTheft' ? tr.stallTheftChaseChiefLines : tr.chaseChiefLines;
+    const sleepyPool =
+      reason === 'stallTheft' ? tr.stallTheftChaseSleepyLines : tr.chaseSleepyLines;
+    this.chief.dialogueCloud.showTemporaryLine(pickLine(chiefPool), 4.0);
+    this.sleepy.dialogueCloud.showTemporaryLine(pickLine(sleepyPool), 4.0);
   }
 
   private enterLecturingInside(_isPlayerIndoors: boolean): void {
@@ -667,6 +713,7 @@ export class ChiefLectureEvent {
   private finishLecturingAndStepOut(isPlayerIndoors: boolean): void {
     if (!this.chief || !this.sleepy || !this.officeDoor) return;
     this.phase = 'idle';
+    this.lectureReason = 'default';
     this.phaseElapsed = 0;
     this.timer = 65 + Math.random() * 40;
 

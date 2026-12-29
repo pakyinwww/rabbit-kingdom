@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { freezeStaticMatrices, IS_MOBILE } from '../config/performance';
-import { FounderLeungDoll } from '../entities/FounderLeungDoll';
-import { FounderWangDoll } from '../entities/FounderWangDoll';
-import { DialogueCloud } from '../entities/DialogueCloud';
-import { RabbitDoll, type RabbitDollConfig } from '../entities/RabbitDoll';
+import type { FounderLeungDoll } from '../entities/FounderLeungDoll';
+import type { FounderWangDoll } from '../entities/FounderWangDoll';
+import type { RabbitActor } from '../entities/rabbitFamily';
 import { getLocale } from '../i18n/translations';
 import type { LobbyDialogueCloudEntry } from './Apartment256LobbyInterior';
 import type { CircleCollider } from './CottageVillage';
@@ -28,15 +27,27 @@ export interface AuroraIglooBedData {
   getSleepPos: (scale?: number, out?: THREE.Vector3) => THREE.Vector3;
 }
 
+export interface SnowPianoContext {
+  rabbits: readonly RabbitActor[];
+  activeRabbit: RabbitActor | null;
+  wangDoll: FounderWangDoll;
+  leungDoll: FounderLeungDoll;
+  isWangBusy: boolean;
+  isLeungBusy: boolean;
+}
+
 export interface AuroraIgloosController {
   center: THREE.Vector3;
   beds: readonly AuroraIglooBedData[];
   snowPianoSpot: THREE.Vector3;
   snowPianoYaw: number;
   triggerPianoPlay: () => void;
+  releaseSnowPianoRabbit: (actor?: RabbitActor) => void;
+  isWangAtSnowPiano: () => boolean;
+  isLeungAtSnowPiano: () => boolean;
   getDialogueClouds: () => LobbyDialogueCloudEntry[];
   setLod: (visible: boolean) => void;
-  update: (dt: number, elapsed: number) => void;
+  update: (dt: number, elapsed: number, pianoCtx?: SnowPianoContext) => void;
 }
 
 interface AnimatedFlame {
@@ -514,83 +525,12 @@ export function buildAuroraIgloos(
     return prop;
   };
 
-  const wangPianist = new FounderWangDoll();
-  wangPianist.root.position.set(pianoX - 1.48, pianoY, pianoZ);
-  wangPianist.root.rotation.set(0, Math.PI / 2, 0);
-  wangPianist.root.visible = false;
-  wangPianist.root.add(buildBaeScarfAndGlasses(1.36, 1.66, 0.27));
-  group.add(wangPianist.root);
-
-  const PIANO_BUNNY_CONFIGS: RabbitDollConfig[] = [
-    {
-      id: 'barnaby',
-      name: '巨B',
-      furColor: '#dccbb3',
-      innerEarColor: '#f4efe4',
-      noseColor: '#1d1917',
-      shirtColor: '#275669',
-      shirtAccentColor: '#3d748a',
-      shirtPattern: 'wool',
-      bowColor: '#e3c066',
-      shortsColor: '#6d5037',
-      outfitStyle: 'coat',
-      underShirtColor: '#999c9c',
-      buttonColor: '#e3c066',
-      footPadColor: '#efe7d6',
-      scale: 1.05,
-      seed: 606,
-    },
-    {
-      id: 'heartie',
-      name: '大B',
-      furColor: '#f4f0e4',
-      innerEarColor: '#efc4cc',
-      noseColor: '#593822',
-      shirtColor: '#f3ece0',
-      shirtAccentColor: '#c96775',
-      shirtPattern: 'knitHearts',
-      bowColor: '#f3ece0',
-      shortsColor: '#2f4b6e',
-      outfitStyle: 'knitHoodie',
-      blindLeftEye: true,
-      scale: 1.0,
-      seed: 2020,
-    },
-    {
-      id: 'gege',
-      name: '哥哥兔',
-      furColor: '#d6be9c',
-      innerEarColor: '#f3ede2',
-      noseColor: '#191716',
-      shirtColor: '#1b3149',
-      shirtAccentColor: '#ede8db',
-      shirtPattern: 'knitHearts',
-      bowColor: '#16273c',
-      shortsColor: '#375470',
-      outfitStyle: 'knitHoodie',
-      scale: 0.98,
-      seed: 2561,
-    },
-  ];
-  const rabbitPianists = PIANO_BUNNY_CONFIGS.map((cfg, idx) => {
-    const doll = new RabbitDoll(cfg);
-    doll.setSelected(false);
-    doll.root.position.set(pianoX - 1.48, pianoY + 0.56 - doll.getSeatedRootOffset(), pianoZ);
-    doll.root.rotation.set(0, Math.PI / 2, 0);
-    doll.root.visible = false;
-    doll.root.add(buildBaeScarfAndGlasses(0.62, 0.96, 0.34));
-    const cloud = new DialogueCloud(cfg.id, cfg.shirtColor, cfg.scale ?? 1, 8800 + idx);
-    cloud.setAutoChatter(false);
-    doll.root.add(cloud.sprite);
-    group.add(doll.root);
-    return { cfg, doll, cloud };
-  });
-
-  const leungWatcher = new FounderLeungDoll();
-  leungWatcher.root.position.set(pianoX - 0.52, pianoY, pianoZ + 2.25);
-  leungWatcher.root.rotation.set(0, Math.atan2(-0.96, -2.25), 0);
-  leungWatcher.root.visible = false;
-  group.add(leungWatcher.root);
+  // Reusable Winter Sonata scarf & glasses props temporarily attached to the real
+  // shared outdoor FounderWangDoll or real village RabbitActor (巨B / 大B / 哥哥兔).
+  // Zero duplicate character dolls are ever created here!
+  const wangBaeProp = buildBaeScarfAndGlasses(1.36, 1.66, 0.27);
+  const realRabbitBaeProp = buildBaeScarfAndGlasses(0.62, 0.96, 0.34);
+  const PREFERRED_PIANO_RABBIT_IDS: readonly string[] = ['barnaby', 'heartie', 'gege'];
 
   const WANG_BAE_PIANO_LINES: Record<'zh-TW' | 'en', string[]> = {
     'zh-TW': [
@@ -643,8 +583,11 @@ export function buildAuroraIgloos(
     ],
   };
 
-  let pianoShowMode: 'none' | 'wang' | 'rabbit' = 'none';
-  let activePianoRabbitIdx = 0;
+  let pianoShowMode: 'none' | 'wang' | 'realRabbit' = 'none';
+  let activeRealRabbit: RabbitActor | null = null;
+  let activeWangDoll: FounderWangDoll | null = null;
+  let activeLeungDoll: FounderLeungDoll | null = null;
+  let pianoInitialized = false;
   let leungWatchingPiano = false;
   let pianoShowTimer = 0;
   let pianoNoteTimer = 1.6;
@@ -654,30 +597,153 @@ export function buildAuroraIgloos(
   let rabbitLineIdx = 0;
   let leungLineIdx = 0;
 
-  const rollNextPianoShow = (forceActive = false): void => {
+  const snowPianoSpot = new THREE.Vector3(pianoX - 2.15, pianoY, pianoZ);
+
+  const releaseWangPianist = (): void => {
+    if (!activeWangDoll) return;
+    if (wangBaeProp.parent === activeWangDoll.root) {
+      activeWangDoll.root.remove(wangBaeProp);
+    }
+    activeWangDoll.root.visible = false;
+    activeWangDoll.dialogueCloud.hideImmediately(0.4);
+    activeWangDoll = null;
+    if (pianoShowMode === 'wang') {
+      pianoShowMode = 'none';
+    }
+  };
+
+  const releaseLeungWatcher = (): void => {
+    if (!activeLeungDoll) return;
+    activeLeungDoll.root.visible = false;
+    activeLeungDoll.dialogueCloud.hideImmediately(0.4);
+    activeLeungDoll = null;
+    leungWatchingPiano = false;
+  };
+
+  const releaseRealRabbit = (onlyActor?: RabbitActor): void => {
+    if (!activeRealRabbit) return;
+    if (onlyActor && activeRealRabbit !== onlyActor) return;
+    const actor = activeRealRabbit;
+    if (realRabbitBaeProp.parent === actor.doll.root) {
+      actor.doll.root.remove(realRabbitBaeProp);
+    }
+    actor.doll.root.position.set(snowPianoSpot.x, snowPianoSpot.y, snowPianoSpot.z);
+    actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+    actor.isPlayingSnowPiano = false;
+    actor.isGrounded = true;
+    actor.verticalVelocity = 0;
+    actor.velocity.set(0, 0, 0);
+    actor.pauseTimer = 1.2;
+    activeRealRabbit = null;
+    if (pianoShowMode === 'realRabbit') {
+      pianoShowMode = 'none';
+    }
+  };
+
+  const isRabbitEligibleForPiano = (
+    actor: RabbitActor,
+    activeRabbit: RabbitActor | null
+  ): boolean => {
+    if (actor === activeRabbit) return false;
+    return (
+      actor.indoorRoom === null &&
+      actor.homeRoutine === 'out' &&
+      !actor.staysAtHome &&
+      !actor.isNpcDriving &&
+      !actor.isNpcBiking &&
+      !actor.isOnBus &&
+      !actor.isOnOutdoorRide &&
+      !actor.talkingToPlayer &&
+      !actor.giftingWithPlayer &&
+      !actor.inRingMatch &&
+      !actor.isInDojoRaidEvent &&
+      !actor.isInFounderPatrolEvent &&
+      !actor.isInCatwalkEvent &&
+      !actor.isInStallEvent &&
+      !actor.isRepairingLamp &&
+      !actor.isLaunchingFireworks &&
+      !actor.isReplacingBbqFood &&
+      !actor.isWalkingToIndoorDoor
+    );
+  };
+
+  const rollNextPianoShow = (pianoCtx?: SnowPianoContext, forceActive = false): void => {
+    releaseRealRabbit();
+    releaseWangPianist();
+    releaseLeungWatcher();
+
+    if (!pianoCtx) {
+      pianoShowMode = 'none';
+      pianoShowTimer = 12;
+      return;
+    }
+
+    const wangAllowed = !pianoCtx.isWangBusy;
+    const leungAllowed = !pianoCtx.isLeungBusy;
+    const eligibleRealRabbits: RabbitActor[] = [];
+    for (const actor of pianoCtx.rabbits) {
+      if (
+        PREFERRED_PIANO_RABBIT_IDS.includes(actor.doll.config.id) &&
+        isRabbitEligibleForPiano(actor, pianoCtx.activeRabbit)
+      ) {
+        eligibleRealRabbits.push(actor);
+      }
+    }
+
     const r = Math.random();
     if (!forceActive && r < 0.2) {
       pianoShowMode = 'none';
-    } else if (r < 0.6) {
+    } else if (wangAllowed && (eligibleRealRabbits.length === 0 || r < 0.56)) {
+      const wang = pianoCtx.wangDoll;
+      wang.root.position.set(pianoX - 1.48, pianoY, pianoZ);
+      wang.root.rotation.set(0, Math.PI / 2, 0);
+      wang.root.visible = true;
+      wang.root.add(wangBaeProp);
+      activeWangDoll = wang;
       pianoShowMode = 'wang';
+    } else if (eligibleRealRabbits.length > 0) {
+      const actor = eligibleRealRabbits[Math.floor(Math.random() * eligibleRealRabbits.length)];
+      actor.flyTimer = 0;
+      actor.flyCooldown = Math.max(actor.flyCooldown, 20);
+      actor.verticalVelocity = 0;
+      actor.isGrounded = true;
+      actor.velocity.set(0, 0, 0);
+      actor.bbqState = 'none';
+      actor.parkState = 'none';
+      actor.plazaBenchState = 'none';
+      actor.pondState = 'none';
+      actor.mulledWineState = 'none';
+      actor.interactionMode = 'none';
+      actor.partner = null;
+      actor.isPlayingSnowPiano = true;
+      actor.doll.root.visible = true;
+      actor.doll.root.position.set(
+        pianoX - 1.48,
+        pianoY + 0.56 - actor.doll.getSeatedRootOffset(),
+        pianoZ
+      );
+      actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+      realRabbitBaeProp.scale.setScalar(actor.doll.config.scale ?? 1);
+      actor.doll.root.add(realRabbitBaeProp);
+      activeRealRabbit = actor;
+      pianoShowMode = 'realRabbit';
     } else {
-      pianoShowMode = 'rabbit';
-      activePianoRabbitIdx = Math.floor(Math.random() * rabbitPianists.length);
+      pianoShowMode = 'none';
     }
-    leungWatchingPiano = pianoShowMode !== 'none' && Math.random() < 0.7;
 
-    wangPianist.root.visible = pianoShowMode === 'wang';
-    for (let i = 0; i < rabbitPianists.length; i++) {
-      rabbitPianists[i].doll.root.visible =
-        pianoShowMode === 'rabbit' && i === activePianoRabbitIdx;
+    if (pianoShowMode !== 'none' && leungAllowed && Math.random() < 0.7) {
+      const leung = pianoCtx.leungDoll;
+      leung.root.position.set(pianoX - 0.52, pianoY, pianoZ + 2.25);
+      leung.root.rotation.set(0, Math.atan2(-0.96, -2.25), 0);
+      leung.root.visible = true;
+      activeLeungDoll = leung;
+      leungWatchingPiano = true;
     }
-    leungWatcher.root.visible = leungWatchingPiano;
+
     pianoShowTimer = 38 + Math.random() * 18;
     pianoChatTimer = 1.8;
     pianoChatTurn = 0;
   };
-  // Start with a live Winter Sonata performance ready to discover!
-  rollNextPianoShow(true);
 
   // 6. Gentle Lapland snowfall drifting down over the expanded Glass Igloos & Snow Piano meadow!
   const snowCount = IS_MOBILE ? 340 : 820;
@@ -726,7 +792,6 @@ export function buildAuroraIgloos(
   freezeStaticMatrices(staticGroup);
 
   const center = new THREE.Vector3(AURORA_IGLOOS_CENTER.x, 0, AURORA_IGLOOS_CENTER.z);
-  const snowPianoSpot = new THREE.Vector3(pianoX - 2.15, pianoY, pianoZ);
 
   return {
     center,
@@ -736,34 +801,35 @@ export function buildAuroraIgloos(
     triggerPianoPlay() {
       spawnPianoNotes();
     },
+    releaseSnowPianoRabbit(actor?: RabbitActor) {
+      releaseRealRabbit(actor);
+    },
+    isWangAtSnowPiano() {
+      return activeWangDoll !== null && pianoShowMode === 'wang';
+    },
+    isLeungAtSnowPiano() {
+      return activeLeungDoll !== null && leungWatchingPiano;
+    },
     getDialogueClouds(): LobbyDialogueCloudEntry[] {
-      const entries: LobbyDialogueCloudEntry[] = [
-        {
+      const entries: LobbyDialogueCloudEntry[] = [];
+      if (activeWangDoll && pianoShowMode === 'wang') {
+        entries.push({
           id: 'founderWang',
           name: '王柏然',
           furColor: '#f2d8c2',
           shirtColor: '#1f232b',
-          visible: group.visible && pianoShowMode === 'wang',
-          cloud: wangPianist.dialogueCloud,
-        },
-        {
+          visible: group.visible && activeWangDoll.root.visible,
+          cloud: activeWangDoll.dialogueCloud,
+        });
+      }
+      if (activeLeungDoll && leungWatchingPiano) {
+        entries.push({
           id: 'founderLeung',
           name: '梁敏嬋',
           furColor: '#f3d8c4',
           shirtColor: '#4f7c9b',
-          visible: group.visible && leungWatchingPiano,
-          cloud: leungWatcher.dialogueCloud,
-        },
-      ];
-      for (let i = 0; i < rabbitPianists.length; i++) {
-        const rp = rabbitPianists[i];
-        entries.push({
-          id: rp.cfg.id,
-          name: rp.cfg.name,
-          furColor: rp.cfg.furColor,
-          shirtColor: rp.cfg.shirtColor,
-          visible: group.visible && pianoShowMode === 'rabbit' && i === activePianoRabbitIdx,
-          cloud: rp.cloud,
+          visible: group.visible && activeLeungDoll.root.visible,
+          cloud: activeLeungDoll.dialogueCloud,
         });
       }
       return entries;
@@ -771,7 +837,29 @@ export function buildAuroraIgloos(
     setLod(visible: boolean): void {
       group.visible = visible;
     },
-    update(dt: number, elapsed: number): void {
+    update(dt: number, elapsed: number, pianoCtx?: SnowPianoContext): void {
+      // Always release a real village rabbit immediately if the player switches to them
+      // or an external routine claims them — even while the igloo area is LOD-culled.
+      if (activeRealRabbit) {
+        if (
+          activeRealRabbit === pianoCtx?.activeRabbit ||
+          activeRealRabbit.indoorRoom !== null ||
+          !activeRealRabbit.isPlayingSnowPiano
+        ) {
+          releaseRealRabbit();
+          rollNextPianoShow(pianoCtx, false);
+        }
+      }
+
+      // Always release shared Wang/Leung if an external event took over
+      if (activeWangDoll && pianoCtx?.isWangBusy) {
+        releaseWangPianist();
+        rollNextPianoShow(pianoCtx, false);
+      }
+      if (activeLeungDoll && pianoCtx?.isLeungBusy) {
+        releaseLeungWatcher();
+      }
+
       if (!group.visible) return;
       for (let i = 0; i < flames.length; i++) {
         const f = flames[i];
@@ -793,10 +881,16 @@ export function buildAuroraIgloos(
         }
       }
 
+      // Initialize the first Winter Sonata performance once pianoCtx is available
+      if (!pianoInitialized && pianoCtx) {
+        pianoInitialized = true;
+        rollNextPianoShow(pianoCtx, true);
+      }
+
       // Rotate & animate the Winter Sonata (裴勇俊彈琴) performance at the Snow Piano
       pianoShowTimer -= dt;
       if (pianoShowTimer <= 0) {
-        rollNextPianoShow(false);
+        rollNextPianoShow(pianoCtx, false);
       }
       if (pianoShowMode !== 'none') {
         pianoNoteTimer -= dt;
@@ -804,14 +898,19 @@ export function buildAuroraIgloos(
           spawnPianoNotes();
           pianoNoteTimer = 2.4 + Math.random() * 1.4;
         }
-        if (pianoShowMode === 'wang') {
-          wangPianist.root.rotation.y = Math.PI / 2 + Math.sin(elapsed * 1.9) * 0.14;
-          wangPianist.update({ dt, elapsed, pose: 'diningEat' });
-          wangPianist.dialogueCloud.update(dt, elapsed, false, 0, false, false);
-        } else {
-          const rp = rabbitPianists[activePianoRabbitIdx];
-          rp.doll.root.rotation.y = Math.PI / 2 + Math.sin(elapsed * 2.4) * 0.16;
-          rp.doll.updateAnimation({
+        if (pianoShowMode === 'wang' && activeWangDoll) {
+          activeWangDoll.root.position.set(pianoX - 1.48, pianoY, pianoZ);
+          activeWangDoll.root.rotation.y = Math.PI / 2 + Math.sin(elapsed * 1.9) * 0.14;
+          activeWangDoll.update({ dt, elapsed, pose: 'diningEat' });
+          activeWangDoll.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+        } else if (pianoShowMode === 'realRabbit' && activeRealRabbit) {
+          activeRealRabbit.doll.root.position.set(
+            pianoX - 1.48,
+            pianoY + 0.56 - activeRealRabbit.doll.getSeatedRootOffset(),
+            pianoZ
+          );
+          activeRealRabbit.doll.root.rotation.y = Math.PI / 2 + Math.sin(elapsed * 2.4) * 0.16;
+          activeRealRabbit.doll.updateAnimation({
             dt,
             elapsed,
             speed: 0,
@@ -823,32 +922,33 @@ export function buildAuroraIgloos(
             typing: true,
             expression: 'happy',
           });
-          rp.cloud.update(dt, elapsed, false, 0, false, false);
         }
-        if (leungWatchingPiano) {
-          leungWatcher.update({
+        if (leungWatchingPiano && activeLeungDoll) {
+          activeLeungDoll.root.position.set(pianoX - 0.52, pianoY, pianoZ + 2.25);
+          activeLeungDoll.root.rotation.set(0, Math.atan2(-0.96, -2.25), 0);
+          activeLeungDoll.update({
             dt,
             elapsed,
             pose: pianoChatTurn % 2 === 1 ? 'scold' : 'photoSmile',
           });
-          leungWatcher.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+          activeLeungDoll.dialogueCloud.update(dt, elapsed, false, 0, false, false);
         }
         pianoChatTimer -= dt;
         if (pianoChatTimer <= 0) {
           const loc = getLocale();
-          const leungSpeaks = leungWatchingPiano && pianoChatTurn % 2 === 1;
+          const leungSpeaks = leungWatchingPiano && activeLeungDoll && pianoChatTurn % 2 === 1;
           pianoChatTurn++;
-          if (leungSpeaks) {
+          if (leungSpeaks && activeLeungDoll) {
             const lines = LEUNG_PIANO_WATCH_LINES[loc];
-            leungWatcher.dialogueCloud.showTemporaryLine(lines[leungLineIdx % lines.length], 4.8);
+            activeLeungDoll.dialogueCloud.showTemporaryLine(lines[leungLineIdx % lines.length], 4.8);
             leungLineIdx++;
-          } else if (pianoShowMode === 'wang') {
+          } else if (pianoShowMode === 'wang' && activeWangDoll) {
             const lines = WANG_BAE_PIANO_LINES[loc];
-            wangPianist.dialogueCloud.showTemporaryLine(lines[wangLineIdx % lines.length], 4.8);
+            activeWangDoll.dialogueCloud.showTemporaryLine(lines[wangLineIdx % lines.length], 4.8);
             wangLineIdx++;
-          } else {
+          } else if (pianoShowMode === 'realRabbit' && activeRealRabbit) {
             const lines = RABBIT_BAE_PIANO_LINES[loc];
-            rabbitPianists[activePianoRabbitIdx].cloud.showTemporaryLine(
+            activeRealRabbit.dialogueCloud.showTemporaryLine(
               lines[rabbitLineIdx % lines.length],
               4.8
             );

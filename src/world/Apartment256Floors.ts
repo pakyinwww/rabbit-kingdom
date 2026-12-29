@@ -2,10 +2,9 @@ import * as THREE from 'three';
 import { addIndoorShadowSpotLight, createFabricMaterial } from '../config/performance';
 import { DialogueCloud } from '../entities/DialogueCloud';
 import { RabbitDoll } from '../entities/RabbitDoll';
-import { RABBIT_FAMILY_CONFIGS } from '../entities/rabbitFamily';
+import type { RabbitActor } from '../entities/rabbitFamily';
 import {
   CANOLA_OIL_KING_CONFIG,
-  GEGE_DOLL_CONFIG,
   PEANUT_OIL_KING_CONFIG,
   type LobbyDialogueCloudEntry,
 } from './Apartment256LobbyInterior';
@@ -37,7 +36,8 @@ export interface Apartment256Floor10Interior {
   roomHalfW: number;
   roomHalfD: number;
   colliders: CircleCollider[];
-  onEnter: (excludeRabbitId: string) => void;
+  onEnter: (excludeRabbitId: string, rabbits: readonly RabbitActor[]) => void;
+  onLeave: () => void;
   getDialogueClouds: () => LobbyDialogueCloudEntry[];
   update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
 }
@@ -67,9 +67,27 @@ export interface Apartment256Floor7Interior {
   roomHalfW: number;
   roomHalfD: number;
   colliders: CircleCollider[];
-  onEnter: (excludeRabbitId: string) => void;
+  onEnter: (excludeRabbitId: string, rabbits: readonly RabbitActor[]) => void;
+  onLeave: () => void;
   getDialogueClouds: () => LobbyDialogueCloudEntry[];
   update: (dt: number, elapsed: number, cameraPos?: THREE.Vector3) => void;
+}
+
+interface BorrowedFloorActor {
+  actor: RabbitActor;
+  pos: THREE.Vector3;
+  rot: THREE.Euler;
+  visible: boolean;
+}
+
+function isActorBorrowableForFloor(actor: RabbitActor, excludeRabbitId: string): boolean {
+  return (
+    actor.doll.config.id !== excludeRabbitId &&
+    !actor.isNpcDriving &&
+    !actor.isNpcBiking &&
+    !actor.isOnBus &&
+    !actor.isOnOutdoorRide
+  );
 }
 
 /** Shared helper to build the 256 Residence brushed-bronze elevator door bay on the left wall. */
@@ -542,9 +560,7 @@ export function buildApartment256Floor11Interior(): Apartment256Floor11Interior 
 // 10/F — JAPANESE RESTAURANT (日式餐廳 · 壽司 & 壽喜燒 + DINING RABBITS!)
 // ============================================================================
 interface Floor10Diner {
-  rabbitId: string;
-  doll: RabbitDoll;
-  cloud: DialogueCloud;
+  actor: RabbitActor;
   dish: 'sushi' | 'sukiyaki';
   lineTimer: number;
   lineIndex: number;
@@ -766,14 +782,7 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
   root.add(cuttingBoard);
   addSushiPlatter(root, -0.45, 1.09, -3.02);
 
-  // 哥哥兔 — Part-time Sushi Chef behind the 10/F Japanese restaurant counter!
-  const gegeChef = new RabbitDoll(GEGE_DOLL_CONFIG);
-  gegeChef.root.position.set(1.2, chefStoolY, -3.96);
-  gegeChef.root.rotation.set(0, 0, 0);
-  gegeChef.setSelected(false);
-  gegeChef.root.visible = false;
-  root.add(gegeChef.root);
-
+  // 哥哥兔 — Part-time Sushi Chef props temporarily attached to the real gege RabbitActor!
   // Cute Japanese sushi chef hachimaki (white headband + red knot)
   const hachimakiGroup = new THREE.Group();
   const hachimakiBand = new THREE.Mesh(
@@ -788,7 +797,6 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
   hachimakiKnot.position.set(0.24, 0, 0.04);
   hachimakiGroup.add(hachimakiBand, hachimakiKnot);
   hachimakiGroup.position.set(0, 1.04, 0.02);
-  gegeChef.root.add(hachimakiGroup);
 
   // Shiny chef sushi knife held while preparing nigiri
   const chefKnifeGroup = new THREE.Group();
@@ -804,16 +812,6 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
   knifeBlade.position.set(0, 0.008, 0.19);
   chefKnifeGroup.add(knifeHandle, knifeBlade);
   chefKnifeGroup.position.set(0.26, 0.56, 0.22);
-  gegeChef.root.add(chefKnifeGroup);
-
-  const gegeChefCloud = new DialogueCloud(
-    'gege',
-    GEGE_DOLL_CONFIG.shirtColor,
-    GEGE_DOLL_CONFIG.scale ?? 0.98,
-    1056
-  );
-  gegeChefCloud.setAutoChatter(false);
-  gegeChef.root.add(gegeChefCloud.sprite);
 
   const GEGE_SUSHI_CHEF_LINES: Record<'zh-TW' | 'en', string[]> = {
     'zh-TW': [
@@ -832,7 +830,7 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
     ],
   };
 
-  let gegeChefActive = false;
+  let gegeChefActor: RabbitActor | null = null;
   let gegeChefLineTimer = 1.6;
   let gegeChefLineIndex = 0;
 
@@ -913,9 +911,8 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
   root.add(new THREE.HemisphereLight('#fff4df', '#b8946e', 1.1));
   addIndoorShadowSpotLight(root, '#ffdfad', 2.4, 15, 1.25, [1.2, 3.6, 0.2], [1.2, 0.5, 0.2]);
 
-  // Dynamic NPC rabbit diners (0, 1, or 2 rabbits eating sushi / sukiyaki!)
-  const dinerGroup = new THREE.Group();
-  root.add(dinerGroup);
+  // Dynamic NPC rabbit diners — borrowed directly from real village RabbitActors (zero clones!)
+  const borrowedSnapshots: BorrowedFloorActor[] = [];
   const activeDiners: Floor10Diner[] = [];
 
   const seatConfigs: Array<{ x: number; y: number; z: number; yaw: number; dish: 'sushi' | 'sukiyaki' }> = [
@@ -923,39 +920,60 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
     { x: 3.15, y: 0.47, z: 0.35, yaw: 0, dish: 'sushi' },
   ];
 
-  const rebuildDiners = (excludeRabbitId: string): void => {
-    dinerGroup.clear();
+  const releaseBorrowedActors = (): void => {
+    if (gegeChefActor) {
+      if (hachimakiGroup.parent === gegeChefActor.doll.root) {
+        gegeChefActor.doll.root.remove(hachimakiGroup);
+      }
+      if (chefKnifeGroup.parent === gegeChefActor.doll.root) {
+        gegeChefActor.doll.root.remove(chefKnifeGroup);
+      }
+      gegeChefActor = null;
+    }
+    for (const snap of borrowedSnapshots) {
+      snap.actor.doll.root.position.copy(snap.pos);
+      snap.actor.doll.root.rotation.copy(snap.rot);
+      snap.actor.doll.root.visible = snap.visible;
+    }
+    borrowedSnapshots.length = 0;
     activeDiners.length = 0;
+  };
 
-    // 85% chance to have 1–2 rabbits enjoying sushi or sukiyaki inside!
+  const borrowActor = (actor: RabbitActor): void => {
+    borrowedSnapshots.push({
+      actor,
+      pos: actor.doll.root.position.clone(),
+      rot: actor.doll.root.rotation.clone(),
+      visible: actor.doll.root.visible,
+    });
+    actor.doll.setSelected(false);
+    actor.doll.root.visible = true;
+  };
+
+  const rebuildDiners = (excludeRabbitId: string, rabbits: readonly RabbitActor[]): void => {
+    // 85% chance to have 1–2 real village rabbits enjoying sushi or sukiyaki inside!
     const roll = Math.random();
     const count = roll < 0.15 ? 0 : roll < 0.55 ? 1 : 2;
     if (count === 0) return;
 
-    const pool = FLOOR10_CANDIDATE_IDS.filter((id) => id !== excludeRabbitId);
+    const pool = FLOOR10_CANDIDATE_IDS.map((id) =>
+      rabbits.find((r) => r.doll.config.id === id)
+    ).filter((r): r is RabbitActor => Boolean(r && isActorBorrowableForFloor(r, excludeRabbitId)));
+
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
 
-    for (let i = 0; i < count && i < seatConfigs.length; i++) {
-      const cfg = RABBIT_FAMILY_CONFIGS.find((c) => c.id === pool[i]);
-      if (!cfg) continue;
+    for (let i = 0; i < count && i < seatConfigs.length && i < pool.length; i++) {
+      const actor = pool[i];
       const seat = seatConfigs[i];
-      const doll = new RabbitDoll(cfg);
-      doll.root.position.set(seat.x, seat.y - doll.getSeatedRootOffset(), seat.z);
-      doll.root.rotation.set(0, seat.yaw, 0);
-      doll.setSelected(false);
-      dinerGroup.add(doll.root);
-
-      const cloud = new DialogueCloud(cfg.id, cfg.bowColor, cfg.scale ?? 1, 1000 + i);
-      cloud.setAutoChatter(false);
-      doll.root.add(cloud.sprite);
+      borrowActor(actor);
+      actor.doll.root.position.set(seat.x, seat.y - actor.doll.getSeatedRootOffset(), seat.z);
+      actor.doll.root.rotation.set(0, seat.yaw, 0);
 
       activeDiners.push({
-        rabbitId: cfg.id,
-        doll,
-        cloud,
+        actor,
         dish: seat.dish,
         lineTimer: 1.5 + i * 2.8,
         lineIndex: Math.floor(Math.random() * 4),
@@ -983,34 +1001,46 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
     roomHalfW: roomW / 2 - 0.65,
     roomHalfD: roomD / 2 - 0.65,
     colliders,
-    onEnter(excludeRabbitId: string) {
-      rebuildDiners(excludeRabbitId);
-      // ~80% chance 哥哥兔 is working his part-time sushi chef shift behind the 10/F counter!
-      gegeChefActive = excludeRabbitId !== 'gege' && Math.random() < 0.8;
-      gegeChef.root.visible = gegeChefActive;
-      gegeChefLineTimer = 1.4;
-      gegeChefLineIndex = Math.floor(Math.random() * 5);
+    onEnter(excludeRabbitId: string, rabbits: readonly RabbitActor[]) {
+      releaseBorrowedActors();
+      rebuildDiners(excludeRabbitId, rabbits);
+      // ~80% chance real 哥哥兔 is working his part-time sushi chef shift behind the 10/F counter!
+      const gege = rabbits.find((r) => r.doll.config.id === 'gege');
+      if (gege && isActorBorrowableForFloor(gege, excludeRabbitId) && Math.random() < 0.8) {
+        borrowActor(gege);
+        gege.doll.root.position.set(1.2, chefStoolY, -3.96);
+        gege.doll.root.rotation.set(0, 0, 0);
+        gege.doll.root.add(hachimakiGroup, chefKnifeGroup);
+        gegeChefActor = gege;
+        gegeChefLineTimer = 1.4;
+        gegeChefLineIndex = Math.floor(Math.random() * 5);
+      }
+    },
+    onLeave() {
+      releaseBorrowedActors();
     },
     getDialogueClouds(): LobbyDialogueCloudEntry[] {
-      const entries: LobbyDialogueCloudEntry[] = [
-        {
-          id: 'gege',
-          name: GEGE_DOLL_CONFIG.name,
-          furColor: GEGE_DOLL_CONFIG.furColor,
-          shirtColor: GEGE_DOLL_CONFIG.shirtColor,
-          visible: gegeChefActive,
-          cloud: gegeChefCloud,
-        },
-      ];
-      for (const diner of activeDiners) {
-        const cfg = diner.doll.config;
+      const entries: LobbyDialogueCloudEntry[] = [];
+      if (gegeChefActor) {
+        const cfg = gegeChefActor.doll.config;
         entries.push({
           id: cfg.id,
           name: cfg.name,
           furColor: cfg.furColor,
           shirtColor: cfg.shirtColor,
-          visible: diner.doll.root.visible,
-          cloud: diner.cloud,
+          visible: gegeChefActor.doll.root.visible,
+          cloud: gegeChefActor.dialogueCloud,
+        });
+      }
+      for (const diner of activeDiners) {
+        const cfg = diner.actor.doll.config;
+        entries.push({
+          id: cfg.id,
+          name: cfg.name,
+          furColor: cfg.furColor,
+          shirtColor: cfg.shirtColor,
+          visible: diner.actor.doll.root.visible,
+          cloud: diner.actor.dialogueCloud,
         });
       }
       return entries;
@@ -1035,13 +1065,13 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
       }
 
       const loc = getLocale();
-      if (gegeChefActive) {
+      if (gegeChefActor) {
         // Gentle sushi-making sway along the counter + rhythmic knife prep motion
         const swayX = 0.65 + Math.sin(elapsed * 0.65) * 0.95;
-        gegeChef.root.position.set(swayX, chefStoolY, -3.96);
-        gegeChef.root.rotation.y = Math.sin(elapsed * 0.65) * 0.18;
+        gegeChefActor.doll.root.position.set(swayX, chefStoolY, -3.96);
+        gegeChefActor.doll.root.rotation.y = Math.sin(elapsed * 0.65) * 0.18;
         chefKnifeGroup.rotation.x = Math.sin(elapsed * 6.0) * 0.24;
-        gegeChef.updateAnimation({
+        gegeChefActor.doll.updateAnimation({
           dt,
           elapsed,
           speed: 0.4,
@@ -1056,13 +1086,13 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
           const pool = GEGE_SUSHI_CHEF_LINES[loc];
           const text = pool[gegeChefLineIndex % pool.length];
           gegeChefLineIndex = (gegeChefLineIndex + 1) % pool.length;
-          gegeChefCloud.showTemporaryLine(text, 4.6);
+          gegeChefActor.dialogueCloud.showTemporaryLine(text, 4.6);
           gegeChefLineTimer = 5.8 + Math.random() * 2.4;
         }
-        gegeChefCloud.update(dt, elapsed, false, 0, false, false);
+        gegeChefActor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
       for (const diner of activeDiners) {
-        diner.doll.updateAnimation({
+        diner.actor.doll.updateAnimation({
           dt,
           elapsed,
           speed: 0,
@@ -1079,10 +1109,10 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
             diner.dish === 'sushi' ? FLOOR10_SUSHI_LINES[loc] : FLOOR10_SUKIYAKI_LINES[loc];
           const text = pool[diner.lineIndex % pool.length];
           diner.lineIndex = (diner.lineIndex + 1) % pool.length;
-          diner.cloud.showTemporaryLine(text, 4.4);
+          diner.actor.dialogueCloud.showTemporaryLine(text, 4.4);
           diner.lineTimer = 6.2 + Math.random() * 2.8;
         }
-        diner.cloud.update(dt, elapsed, false, 0, false, false);
+        diner.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
     },
   };
@@ -1793,12 +1823,10 @@ export function buildApartment256Floor7Interior(): Apartment256Floor7Interior {
   root.add(new THREE.HemisphereLight('#ffe8cc', '#7a3428', 1.15));
   addIndoorShadowSpotLight(root, '#ffd2a0', 2.5, 15, 1.25, [1.2, 3.6, 0.4], [1.2, 0.5, 0.4]);
 
-  // Dynamic NPC rabbit hotpot diners (1–2 rabbits eating hotpot!)
-  const dinerGroup = new THREE.Group();
-  root.add(dinerGroup);
+  // Dynamic NPC rabbit hotpot diners — borrowed directly from real village RabbitActors (zero clones!)
+  const borrowedSnapshots: BorrowedFloorActor[] = [];
   const activeDiners: Array<{
-    doll: RabbitDoll;
-    cloud: DialogueCloud;
+    actor: RabbitActor;
     lineTimer: number;
     lineIndex: number;
   }> = [];
@@ -1808,32 +1836,43 @@ export function buildApartment256Floor7Interior(): Apartment256Floor7Interior {
     { x: 3.15, y: 0.47, z: 0.32, yaw: 0 },
   ];
 
-  const rebuildDiners = (excludeRabbitId: string): void => {
-    dinerGroup.clear();
+  const releaseBorrowedActors = (): void => {
+    for (const snap of borrowedSnapshots) {
+      snap.actor.doll.root.position.copy(snap.pos);
+      snap.actor.doll.root.rotation.copy(snap.rot);
+      snap.actor.doll.root.visible = snap.visible;
+    }
+    borrowedSnapshots.length = 0;
     activeDiners.length = 0;
-    const pool = FLOOR10_CANDIDATE_IDS.filter((id) => id !== excludeRabbitId);
+  };
+
+  const rebuildDiners = (excludeRabbitId: string, rabbits: readonly RabbitActor[]): void => {
+    releaseBorrowedActors();
+    const pool = FLOOR10_CANDIDATE_IDS.map((id) =>
+      rabbits.find((r) => r.doll.config.id === id)
+    ).filter((r): r is RabbitActor => Boolean(r && isActorBorrowableForFloor(r, excludeRabbitId)));
+
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
     const count = Math.random() < 0.35 ? 1 : 2;
-    for (let i = 0; i < count && i < seatConfigs.length; i++) {
-      const cfg = RABBIT_FAMILY_CONFIGS.find((c) => c.id === pool[i]);
-      if (!cfg) continue;
+    for (let i = 0; i < count && i < seatConfigs.length && i < pool.length; i++) {
+      const actor = pool[i];
       const seat = seatConfigs[i];
-      const doll = new RabbitDoll(cfg);
-      doll.root.position.set(seat.x, seat.y - doll.getSeatedRootOffset(), seat.z);
-      doll.root.rotation.set(0, seat.yaw, 0);
-      doll.setSelected(false);
-      dinerGroup.add(doll.root);
-
-      const cloud = new DialogueCloud(cfg.id, cfg.bowColor, cfg.scale ?? 1, 7000 + i);
-      cloud.setAutoChatter(false);
-      doll.root.add(cloud.sprite);
+      borrowedSnapshots.push({
+        actor,
+        pos: actor.doll.root.position.clone(),
+        rot: actor.doll.root.rotation.clone(),
+        visible: actor.doll.root.visible,
+      });
+      actor.doll.setSelected(false);
+      actor.doll.root.visible = true;
+      actor.doll.root.position.set(seat.x, seat.y - actor.doll.getSeatedRootOffset(), seat.z);
+      actor.doll.root.rotation.set(0, seat.yaw, 0);
 
       activeDiners.push({
-        doll,
-        cloud,
+        actor,
         lineTimer: 1.5 + i * 2.8,
         lineIndex: Math.floor(Math.random() * 5),
       });
@@ -1860,17 +1899,20 @@ export function buildApartment256Floor7Interior(): Apartment256Floor7Interior {
     roomHalfW: roomW / 2 - 0.65,
     roomHalfD: roomD / 2 - 0.65,
     colliders,
-    onEnter(excludeRabbitId: string) {
-      rebuildDiners(excludeRabbitId);
+    onEnter(excludeRabbitId: string, rabbits: readonly RabbitActor[]) {
+      rebuildDiners(excludeRabbitId, rabbits);
+    },
+    onLeave() {
+      releaseBorrowedActors();
     },
     getDialogueClouds(): LobbyDialogueCloudEntry[] {
       return activeDiners.map((d) => ({
-        id: d.doll.config.id,
-        name: d.doll.config.name,
-        furColor: d.doll.config.furColor,
-        shirtColor: d.doll.config.shirtColor,
-        visible: d.doll.root.visible,
-        cloud: d.cloud,
+        id: d.actor.doll.config.id,
+        name: d.actor.doll.config.name,
+        furColor: d.actor.doll.config.furColor,
+        shirtColor: d.actor.doll.config.shirtColor,
+        visible: d.actor.doll.root.visible,
+        cloud: d.actor.dialogueCloud,
       }));
     },
     update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
@@ -1903,7 +1945,7 @@ export function buildApartment256Floor7Interior(): Apartment256Floor7Interior {
 
       const loc = getLocale();
       for (const diner of activeDiners) {
-        diner.doll.updateAnimation({
+        diner.actor.doll.updateAnimation({
           dt,
           elapsed,
           speed: 0,
@@ -1919,10 +1961,10 @@ export function buildApartment256Floor7Interior(): Apartment256Floor7Interior {
           const pool = FLOOR7_HOTPOT_LINES[loc];
           const text = pool[diner.lineIndex % pool.length];
           diner.lineIndex = (diner.lineIndex + 1) % pool.length;
-          diner.cloud.showTemporaryLine(text, 4.5);
+          diner.actor.dialogueCloud.showTemporaryLine(text, 4.5);
           diner.lineTimer = 6.0 + Math.random() * 2.6;
         }
-        diner.cloud.update(dt, elapsed, false, 0, false, false);
+        diner.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
     },
   };

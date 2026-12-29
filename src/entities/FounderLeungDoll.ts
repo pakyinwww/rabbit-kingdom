@@ -10,6 +10,7 @@ export type FounderLeungPose =
   | 'holdHandWalk'
   | 'waitLookUp'
   | 'scold'
+  | 'kick'
   | 'boardHop'
   | 'rideHappy'
   | 'rideScold'
@@ -1213,7 +1214,7 @@ export class FounderLeungDoll {
       }
     }
 
-    const isScolding = pose === 'scold' || pose === 'rideScold';
+    const isScolding = pose === 'scold' || pose === 'rideScold' || pose === 'kick';
     const isPhotoSmile =
       pose === 'photoSmile' ||
       pose === 'champagneWatch' ||
@@ -1276,7 +1277,59 @@ export class FounderLeungDoll {
     let leftLegZ = 0;
     let rightLegZ = 0;
 
-    if (pose === 'boardHop') {
+    if (pose === 'kick') {
+      // Dramatic one-legged high kick launching 訓覺兔 far up into the sky!
+      const p = THREE.MathUtils.clamp(actionProgress, 0, 1);
+      if (p < 0.28) {
+        // Wind-up: coil torso and draw right leg back
+        const u = p / 0.28;
+        const ease = Math.sin(u * Math.PI * 0.5);
+        bodyY = 1.0 - ease * 0.05;
+        bodyRotX = 0.1 * ease;
+        bodyRotY = -0.26 * ease;
+        bodyRotZ = -0.06 * ease;
+        headRotX = 0.05;
+        headRotY = 0.22 * ease;
+        leftArmX = -0.65 * ease;
+        leftArmZ = 0.32 + 0.35 * ease;
+        rightArmX = -0.85 * ease;
+        rightArmZ = -0.28 - 0.35 * ease;
+        leftLegX = -0.1 * ease;
+        rightLegX = 0.78 * ease;
+      } else if (p < 0.62) {
+        // Explosive snap kick straight up and forward!
+        const u = (p - 0.28) / 0.34;
+        const snap = Math.sin(Math.min(1, u * 1.45) * Math.PI * 0.5);
+        bodyY = 1.0 + snap * 0.06;
+        bodyRotX = -0.24 * snap;
+        bodyRotY = 0.28 * snap;
+        bodyRotZ = 0.08 * snap;
+        headRotX = 0.12 * snap;
+        headRotY = -0.18 * snap;
+        leftArmX = -1.1 * snap;
+        leftArmZ = 0.72 * snap;
+        rightArmX = 0.62 * snap;
+        rightArmZ = -0.68 * snap;
+        leftLegX = 0.12 * snap;
+        rightLegX = -1.88 * snap;
+        rightLegZ = -0.08 * snap;
+      } else {
+        // Follow-through: lower leg back down with hands on hips!
+        const u = (p - 0.62) / 0.38;
+        const settle = 1 - u;
+        bodyY = 1.0 + settle * 0.04;
+        bodyRotX = -0.2 * settle + 0.06 * u;
+        bodyRotY = 0.22 * settle;
+        bodyRotZ = 0.06 * settle;
+        headRotX = 0.05;
+        leftArmX = -0.22 * u - 0.9 * settle;
+        leftArmZ = 0.64;
+        rightArmX = -0.22 * u + 0.5 * settle;
+        rightArmZ = -0.64;
+        leftLegX = 0.08 * settle;
+        rightLegX = -1.65 * settle * settle;
+      }
+    } else if (pose === 'boardHop') {
       // Adorable excited bunny-like hop over the wicker basket rim into the hot air balloon!
       const p = THREE.MathUtils.clamp(actionProgress, 0, 1);
       if (p < 0.2) {
@@ -1486,7 +1539,8 @@ export class FounderLeungDoll {
       headRotX = -0.08 + Math.sin(elapsed * 0.7) * 0.05;
     }
 
-    const k = pose === 'boardHop' ? 1 - Math.exp(-22 * dt) : 1 - Math.exp(-13 * dt);
+    const k =
+      pose === 'boardHop' || pose === 'kick' ? 1 - Math.exp(-24 * dt) : 1 - Math.exp(-13 * dt);
     this.bodyGroup.position.y = THREE.MathUtils.lerp(this.bodyGroup.position.y, bodyY, k);
     this.bodyGroup.rotation.x = THREE.MathUtils.lerp(this.bodyGroup.rotation.x, bodyRotX, k);
     this.bodyGroup.rotation.y = THREE.MathUtils.lerp(this.bodyGroup.rotation.y, bodyRotY, k);

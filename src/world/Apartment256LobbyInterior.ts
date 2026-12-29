@@ -4,6 +4,7 @@ import type { OutfitSpec } from '../data/items';
 import { DialogueCloud } from '../entities/DialogueCloud';
 import { FounderLeungDoll } from '../entities/FounderLeungDoll';
 import { RabbitDoll, type RabbitDollConfig, type RabbitExpression } from '../entities/RabbitDoll';
+import type { RabbitActor } from '../entities/rabbitFamily';
 import { getLocale } from '../i18n/translations';
 import type { CircleCollider } from './CottageVillage';
 
@@ -134,8 +135,6 @@ export interface Apartment256LobbyInterior {
   roomHalfW: number;
   roomHalfD: number;
   colliders: CircleCollider[];
-  receptionistDoll: RabbitDoll;
-  receptionistCloud: DialogueCloud;
   getReceptionistSeason: () => ReceptionistSeason;
   setReceptionistSeason: (season: ReceptionistSeason) => void;
   setReceptionistHidden: (hidden: boolean) => void;
@@ -143,7 +142,12 @@ export interface Apartment256LobbyInterior {
   triggerReceptionistReact: (hop?: boolean, expression?: RabbitExpression) => void;
   showReceptionistLine: (text: string, duration?: number) => void;
   triggerConciergeBell: () => void;
-  onEnterLobby: (playerId?: string, sofaTaken?: boolean) => void;
+  onEnterLobby: (
+    playerId?: string,
+    sofaTaken?: boolean,
+    rabbits?: readonly RabbitActor[]
+  ) => void;
+  onLeaveLobby: () => void;
   isLeungVisitingReception: () => boolean;
   getGegeLobbyMode: () => GegeLobbyMode;
   areOilKingsOnSofa: () => boolean;
@@ -793,27 +797,20 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   }
   root.add(stoolGroup);
 
-  // 皓皓兔 — Permanent part-time receptionist stationed behind the 256 Residence desk!
+  // 皓皓兔 & 哥哥兔 — borrowed directly from real village RabbitActors on lobby entry (zero clones!)
   let receptionistSeason: ReceptionistSeason = getDefaultReceptionistSeason();
-  const initialOutfit =
-    receptionistSeason === 'winter' ? HAOHAO_WINTER_OUTFIT : HAOHAO_SUMMER_OUTFIT;
-  const receptionistDoll = new RabbitDoll({
-    ...HAOHAO_DOLL_CONFIG,
-    ...initialOutfit,
-  });
-  receptionistDoll.root.position.set(stoolX, stoolHeight, stoolZ);
-  receptionistDoll.root.rotation.set(0, 0, 0);
-  receptionistDoll.setSelected(false);
-  root.add(receptionistDoll.root);
 
-  const receptionistCloud = new DialogueCloud(
-    'haohao',
-    '#b91d2b',
-    HAOHAO_DOLL_CONFIG.scale ?? 0.88,
-    2560
-  );
-  receptionistCloud.setAutoChatter(false);
-  receptionistDoll.root.add(receptionistCloud.sprite);
+  interface BorrowedLobbyActor {
+    actor: RabbitActor;
+    pos: THREE.Vector3;
+    rot: THREE.Euler;
+    visible: boolean;
+  }
+  let haohaoBorrowed: BorrowedLobbyActor | null = null;
+  let gegeBorrowed: BorrowedLobbyActor | null = null;
+
+  const isBorrowableForLobby = (actor: RabbitActor): boolean =>
+    !actor.isNpcDriving && !actor.isNpcBiking && !actor.isOnBus && !actor.isOnOutdoorRide;
 
   // 梁敏嬋 (Founder Leung) occasionally visits 256 reception to chat with 皓皓兔 & pick up a parcel!
   const leungVisitor = new FounderLeungDoll();
@@ -822,25 +819,7 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   leungVisitor.root.visible = false;
   root.add(leungVisitor.root);
 
-  // 哥哥兔 (GeGe) — 皓皓兔's older brother: sometimes teases/bullies 皓皓兔 near 256 reception,
-  // or sweeps & cleans the 256 reception marble floor with a broom!
-  const gegeVisitor = new RabbitDoll(GEGE_DOLL_CONFIG);
-  gegeVisitor.root.position.set(-2.55, 0, -1.62);
-  gegeVisitor.root.rotation.set(0, Math.PI - 0.2, 0);
-  gegeVisitor.setSelected(false);
-  gegeVisitor.root.visible = false;
-  root.add(gegeVisitor.root);
-
-  const gegeCloud = new DialogueCloud(
-    'gege',
-    GEGE_DOLL_CONFIG.shirtColor,
-    GEGE_DOLL_CONFIG.scale ?? 0.98,
-    2561
-  );
-  gegeCloud.setAutoChatter(false);
-  gegeVisitor.root.add(gegeCloud.sprite);
-
-  // Cute wooden straw broom held by 哥哥兔 when cleaning 256 reception!
+  // Cute wooden straw broom temporarily attached to real 哥哥兔 when cleaning 256 reception!
   const gegeBroomGroup = new THREE.Group();
   const broomHandle = new THREE.Mesh(
     new THREE.CylinderGeometry(0.018, 0.018, 1.08, 8),
@@ -861,7 +840,6 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   gegeBroomGroup.position.set(0.24, 0.08, 0.28);
   gegeBroomGroup.rotation.x = 0.34;
   gegeBroomGroup.visible = false;
-  gegeVisitor.root.add(gegeBroomGroup);
 
   const GEGE_BULLY_HAOHAO_CHAT: Record<
     'zh-TW' | 'en',
@@ -1658,14 +1636,12 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
     roomHalfW: roomW / 2 - 0.72,
     roomHalfD: roomD / 2 - 0.72,
     colliders,
-    receptionistDoll,
-    receptionistCloud,
     getReceptionistSeason() {
       return receptionistSeason;
     },
     setReceptionistSeason(season: ReceptionistSeason) {
       receptionistSeason = season;
-      receptionistDoll.setCustomOutfitSpec(
+      haohaoBorrowed?.actor.doll.setCustomOutfitSpec(
         season === 'winter' ? HAOHAO_WINTER_OUTFIT : HAOHAO_SUMMER_OUTFIT
       );
       receptionistHopTimer = 0.55;
@@ -1674,10 +1650,12 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
     },
     setReceptionistHidden(hidden: boolean) {
       receptionistHidden = hidden;
-      receptionistDoll.root.visible = !hidden;
+      if (haohaoBorrowed) {
+        haohaoBorrowed.actor.doll.root.visible = !hidden;
+      }
     },
     isReceptionistHidden() {
-      return receptionistHidden;
+      return receptionistHidden || !haohaoBorrowed;
     },
     triggerReceptionistReact(hop = true, expression: RabbitExpression = 'happy') {
       if (hop) receptionistHopTimer = 0.48;
@@ -1685,8 +1663,8 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
       receptionistExprTimer = 3.0;
     },
     showReceptionistLine(text: string, duration = 4.6) {
-      if (receptionistHidden) return;
-      receptionistCloud.showTemporaryLine(text, duration);
+      if (receptionistHidden || !haohaoBorrowed) return;
+      haohaoBorrowed.actor.dialogueCloud.showTemporaryLine(text, duration);
     },
     triggerConciergeBell() {
       bellRingTimer = 0.65;
@@ -1694,14 +1672,72 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
       receptionistExpr = 'happy';
       receptionistExprTimer = 2.8;
     },
-    onEnterLobby(playerId?: string, sofaTaken = false) {
-      receptionistHidden = playerId === 'haohao';
-      receptionistDoll.root.visible = !receptionistHidden;
+    onLeaveLobby() {
+      if (gegeBorrowed) {
+        if (gegeBroomGroup.parent === gegeBorrowed.actor.doll.root) {
+          gegeBorrowed.actor.doll.root.remove(gegeBroomGroup);
+        }
+        gegeBroomGroup.visible = false;
+        gegeBorrowed.actor.doll.root.position.copy(gegeBorrowed.pos);
+        gegeBorrowed.actor.doll.root.rotation.copy(gegeBorrowed.rot);
+        gegeBorrowed.actor.doll.root.visible = gegeBorrowed.visible;
+        gegeBorrowed = null;
+      }
+      if (haohaoBorrowed) {
+        haohaoBorrowed.actor.doll.root.position.copy(haohaoBorrowed.pos);
+        haohaoBorrowed.actor.doll.root.rotation.copy(haohaoBorrowed.rot);
+        haohaoBorrowed.actor.doll.root.visible = haohaoBorrowed.visible;
+        haohaoBorrowed = null;
+      }
+      gegeLobbyMode = 'none';
+      leungVisiting = false;
+      leungVisitor.root.visible = false;
+      parcelGroup.visible = false;
+    },
+    onEnterLobby(playerId?: string, sofaTaken = false, rabbits: readonly RabbitActor[] = []) {
+      // Release any previously borrowed actors before re-borrowing
+      if (gegeBorrowed) {
+        if (gegeBroomGroup.parent === gegeBorrowed.actor.doll.root) {
+          gegeBorrowed.actor.doll.root.remove(gegeBroomGroup);
+        }
+        gegeBroomGroup.visible = false;
+        gegeBorrowed.actor.doll.root.position.copy(gegeBorrowed.pos);
+        gegeBorrowed.actor.doll.root.rotation.copy(gegeBorrowed.rot);
+        gegeBorrowed.actor.doll.root.visible = gegeBorrowed.visible;
+        gegeBorrowed = null;
+      }
+      if (haohaoBorrowed) {
+        haohaoBorrowed.actor.doll.root.position.copy(haohaoBorrowed.pos);
+        haohaoBorrowed.actor.doll.root.rotation.copy(haohaoBorrowed.rot);
+        haohaoBorrowed.actor.doll.root.visible = haohaoBorrowed.visible;
+        haohaoBorrowed = null;
+      }
+
+      const realHaohao = rabbits.find((r) => r.doll.config.id === 'haohao');
+      const canShowHaohao =
+        playerId !== 'haohao' && Boolean(realHaohao && isBorrowableForLobby(realHaohao));
+      receptionistHidden = !canShowHaohao;
+      if (canShowHaohao && realHaohao) {
+        haohaoBorrowed = {
+          actor: realHaohao,
+          pos: realHaohao.doll.root.position.clone(),
+          rot: realHaohao.doll.root.rotation.clone(),
+          visible: realHaohao.doll.root.visible,
+        };
+        realHaohao.doll.setSelected(false);
+        realHaohao.doll.root.position.set(stoolX, stoolHeight, stoolZ);
+        realHaohao.doll.root.rotation.set(0, 0, 0);
+        realHaohao.doll.root.visible = true;
+      }
+
+      const realGege = rabbits.find((r) => r.doll.config.id === 'gege');
+      const canShowGege =
+        playerId !== 'gege' && Boolean(realGege && isBorrowableForLobby(realGege));
 
       leungVisiting = false;
       gegeLobbyMode = 'none';
       const roll = Math.random();
-      if (playerId !== 'gege') {
+      if (canShowGege) {
         if (!receptionistHidden && roll < 0.4) {
           gegeLobbyMode = 'bully';
         } else if (roll < 0.72) {
@@ -1725,18 +1761,28 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
       leungChatTimer = 1.4;
       leungChatStep = 0;
 
-      gegeVisitor.root.visible = gegeLobbyMode !== 'none';
-      gegeBroomGroup.visible = gegeLobbyMode === 'clean';
       gegeChatTimer = 1.2;
       gegeChatStep = 0;
       gegeHopTimer = 0;
       gegeSweepPhase = 0;
-      if (gegeLobbyMode === 'bully') {
-        gegeVisitor.root.position.set(-2.65, 0, -1.62);
-        gegeVisitor.root.rotation.set(0, Math.PI - 0.24, 0);
-      } else if (gegeLobbyMode === 'clean') {
-        gegeVisitor.root.position.set(-3.1, 0, -0.95);
-        gegeVisitor.root.rotation.set(0, Math.PI * 0.5, 0);
+      if (gegeLobbyMode !== 'none' && realGege) {
+        gegeBorrowed = {
+          actor: realGege,
+          pos: realGege.doll.root.position.clone(),
+          rot: realGege.doll.root.rotation.clone(),
+          visible: realGege.doll.root.visible,
+        };
+        realGege.doll.setSelected(false);
+        realGege.doll.root.visible = true;
+        if (gegeLobbyMode === 'bully') {
+          realGege.doll.root.position.set(-2.65, 0, -1.62);
+          realGege.doll.root.rotation.set(0, Math.PI - 0.24, 0);
+        } else if (gegeLobbyMode === 'clean') {
+          realGege.doll.root.position.set(-3.1, 0, -0.95);
+          realGege.doll.root.rotation.set(0, Math.PI * 0.5, 0);
+          gegeBroomGroup.visible = true;
+          realGege.doll.root.add(gegeBroomGroup);
+        }
       }
     },
     isLeungVisitingReception() {
@@ -1749,31 +1795,36 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
       return oilKingsOnSofa;
     },
     getDialogueClouds(): LobbyDialogueCloudEntry[] {
-      return [
-        {
+      const entries: LobbyDialogueCloudEntry[] = [];
+      if (!receptionistHidden && haohaoBorrowed) {
+        entries.push({
           id: 'haohao',
           name: HAOHAO_DOLL_CONFIG.name,
           furColor: HAOHAO_DOLL_CONFIG.furColor,
           shirtColor: receptionistSeason === 'winter' ? '#b91d2b' : '#566472',
-          visible: !receptionistHidden,
-          cloud: receptionistCloud,
-        },
-        {
-          id: 'founderLeung',
-          name: '梁敏嬋',
-          furColor: '#f3d8c4',
-          shirtColor: '#4f7c9b',
-          visible: leungVisiting,
-          cloud: leungVisitor.dialogueCloud,
-        },
-        {
+          visible: haohaoBorrowed.actor.doll.root.visible,
+          cloud: haohaoBorrowed.actor.dialogueCloud,
+        });
+      }
+      entries.push({
+        id: 'founderLeung',
+        name: '梁敏嬋',
+        furColor: '#f3d8c4',
+        shirtColor: '#4f7c9b',
+        visible: leungVisiting,
+        cloud: leungVisitor.dialogueCloud,
+      });
+      if (gegeLobbyMode !== 'none' && gegeBorrowed) {
+        entries.push({
           id: 'gege',
           name: GEGE_DOLL_CONFIG.name,
           furColor: GEGE_DOLL_CONFIG.furColor,
           shirtColor: GEGE_DOLL_CONFIG.shirtColor,
-          visible: gegeLobbyMode !== 'none',
-          cloud: gegeCloud,
-        },
+          visible: gegeBorrowed.actor.doll.root.visible,
+          cloud: gegeBorrowed.actor.dialogueCloud,
+        });
+      }
+      entries.push(
         {
           id: 'canolaOilKing',
           name: CANOLA_OIL_KING_CONFIG.name,
@@ -1789,8 +1840,9 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
           shirtColor: PEANUT_OIL_KING_CONFIG.capeColor ?? '#c81b1a',
           visible: oilKingsOnSofa,
           cloud: peanutSofaCloud,
-        },
-      ];
+        }
+      );
+      return entries;
     },
     update(dt: number, elapsed: number, cameraPos?: THREE.Vector3) {
       // Camera-aware cutaway walls & ceiling so orbiting never obstructs the view
@@ -1827,7 +1879,7 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
       }
 
       // 皓皓兔 receptionist gentle idle animation & happy hop reaction
-      if (!receptionistHidden) {
+      if (!receptionistHidden && haohaoBorrowed) {
         let hopY = 0;
         let verticalVelocity = 0;
         let isGrounded = true;
@@ -1842,9 +1894,9 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
           receptionistExprTimer = Math.max(0, receptionistExprTimer - dt);
           if (receptionistExprTimer <= 0) receptionistExpr = 'neutral';
         }
-        receptionistDoll.root.position.set(stoolX, stoolHeight + hopY, stoolZ);
-        receptionistDoll.root.rotation.y = Math.sin(elapsed * 0.55) * 0.12;
-        receptionistDoll.updateAnimation({
+        haohaoBorrowed.actor.doll.root.position.set(stoolX, stoolHeight + hopY, stoolZ);
+        haohaoBorrowed.actor.doll.root.rotation.y = Math.sin(elapsed * 0.55) * 0.12;
+        haohaoBorrowed.actor.doll.updateAnimation({
           dt,
           elapsed,
           speed: 0,
@@ -1854,11 +1906,11 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
           justLanded: false,
           expression: receptionistExpr,
         });
-        receptionistCloud.update(dt, elapsed, false, 0, false, false);
+        haohaoBorrowed.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
 
       // 哥哥兔 in 256 Lobby: bullying/teasing 皓皓兔 OR sweeping/cleaning reception!
-      if (gegeLobbyMode === 'bully') {
+      if (gegeLobbyMode === 'bully' && gegeBorrowed) {
         let gHopY = 0;
         let gVelY = 0;
         let gGrounded = true;
@@ -1871,9 +1923,9 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
         }
         // Mischievous side-to-side teasing sway right in front of 皓皓兔's reception desk
         const swayX = Math.sin(elapsed * 2.2) * 0.18;
-        gegeVisitor.root.position.set(-2.55 + swayX, gHopY, -1.62);
-        gegeVisitor.root.rotation.y = Math.PI - 0.22 + Math.sin(elapsed * 2.6) * 0.18;
-        gegeVisitor.updateAnimation({
+        gegeBorrowed.actor.doll.root.position.set(-2.55 + swayX, gHopY, -1.62);
+        gegeBorrowed.actor.doll.root.rotation.y = Math.PI - 0.22 + Math.sin(elapsed * 2.6) * 0.18;
+        gegeBorrowed.actor.doll.updateAnimation({
           dt,
           elapsed,
           speed: 0.45,
@@ -1889,7 +1941,7 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
           const entry = script[gegeChatStep % script.length];
           gegeChatStep = (gegeChatStep + 1) % script.length;
           if (entry.speaker === 'gege') {
-            gegeCloud.showTemporaryLine(entry.text, 4.3);
+            gegeBorrowed.actor.dialogueCloud.showTemporaryLine(entry.text, 4.3);
             gegeHopTimer = 0.42;
             if (entry.ringBell) {
               bellRingTimer = 0.62;
@@ -1897,36 +1949,36 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
               receptionistExpr = 'surprised';
               receptionistExprTimer = 2.6;
             }
-          } else if (!receptionistHidden) {
-            receptionistCloud.showTemporaryLine(entry.text, 4.3);
+          } else if (!receptionistHidden && haohaoBorrowed) {
+            haohaoBorrowed.actor.dialogueCloud.showTemporaryLine(entry.text, 4.3);
             receptionistHopTimer = 0.42;
             receptionistExpr = 'angry';
             receptionistExprTimer = 2.8;
           }
           gegeChatTimer = 4.9;
         }
-        gegeCloud.update(dt, elapsed, false, 0, false, false);
-      } else if (gegeLobbyMode === 'clean') {
+        gegeBorrowed.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+      } else if (gegeLobbyMode === 'clean' && gegeBorrowed) {
         gegeSweepPhase += dt * 0.72;
-        const prevX = gegeVisitor.root.position.x;
-        const prevZ = gegeVisitor.root.position.z;
+        const prevX = gegeBorrowed.actor.doll.root.position.x;
+        const prevZ = gegeBorrowed.actor.doll.root.position.z;
         const sweepX = -2.1 + Math.sin(gegeSweepPhase) * 1.45;
         const sweepZ = -0.88 + Math.sin(gegeSweepPhase * 2) * 0.32;
         const dx = sweepX - prevX;
         const dz = sweepZ - prevZ;
-        gegeVisitor.root.position.set(sweepX, 0, sweepZ);
+        gegeBorrowed.actor.doll.root.position.set(sweepX, 0, sweepZ);
         if (Math.hypot(dx, dz) > 0.001) {
           const targetYaw = Math.atan2(dx, dz);
           const diff = Math.atan2(
-            Math.sin(targetYaw - gegeVisitor.root.rotation.y),
-            Math.cos(targetYaw - gegeVisitor.root.rotation.y)
+            Math.sin(targetYaw - gegeBorrowed.actor.doll.root.rotation.y),
+            Math.cos(targetYaw - gegeBorrowed.actor.doll.root.rotation.y)
           );
-          gegeVisitor.root.rotation.y += diff * Math.min(1, dt * 6);
+          gegeBorrowed.actor.doll.root.rotation.y += diff * Math.min(1, dt * 6);
         }
         // Rhythmic broom sweeping motion!
         gegeBroomGroup.rotation.z = Math.sin(elapsed * 6.5) * 0.38;
         gegeBroomGroup.rotation.x = 0.32 + Math.cos(elapsed * 6.5) * 0.1;
-        gegeVisitor.updateAnimation({
+        gegeBorrowed.actor.doll.updateAnimation({
           dt,
           elapsed,
           speed: 1.25,
@@ -1946,16 +1998,16 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
             gegeChatStep = (gegeChatStep + 1) % script.length;
           }
           if (entry.speaker === 'gege') {
-            gegeCloud.showTemporaryLine(entry.text, 4.4);
-          } else if (!receptionistHidden) {
-            receptionistCloud.showTemporaryLine(entry.text, 4.4);
+            gegeBorrowed.actor.dialogueCloud.showTemporaryLine(entry.text, 4.4);
+          } else if (!receptionistHidden && haohaoBorrowed) {
+            haohaoBorrowed.actor.dialogueCloud.showTemporaryLine(entry.text, 4.4);
             receptionistHopTimer = 0.32;
             receptionistExpr = 'happy';
             receptionistExprTimer = 2.4;
           }
           gegeChatTimer = 5.1;
         }
-        gegeCloud.update(dt, elapsed, false, 0, false, false);
+        gegeBorrowed.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
 
       // 中東油王兔 (芥花籽油王 & 花生油王) lounging & chatting on the 256 lobby cream sofa!
@@ -2012,8 +2064,8 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
           leungChatStep = (leungChatStep + 1) % script.length;
           if (entry.speaker === 'leung') {
             leungVisitor.dialogueCloud.showTemporaryLine(entry.text, 4.2);
-          } else {
-            receptionistCloud.showTemporaryLine(entry.text, 4.2);
+          } else if (haohaoBorrowed) {
+            haohaoBorrowed.actor.dialogueCloud.showTemporaryLine(entry.text, 4.2);
             receptionistHopTimer = 0.35;
             receptionistExpr = 'happy';
             receptionistExprTimer = 2.6;
