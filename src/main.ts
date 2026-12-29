@@ -17701,6 +17701,14 @@ function init(): void {
     if (shapedFireworkBurst) {
       balloonCouple.reactToShapedFirework(shapedFireworkBurst);
     }
+    const aibaActor = rabbits.find((r) => r.doll.config.id === 'aiba');
+    if (aibaActor && aibaActor.doll.root.visible && aibaActor.indoorRoom === null) {
+      balloonCouple.reactToAibaNearby(
+        aibaActor.doll.root.position,
+        (line, duration) => aibaActor.dialogueCloud.showTemporaryLine(line, duration),
+        dt
+      );
+    }
     balloonCouple.resolvePlayerCollision(activePos, 0.45);
 
     // When 梁敏嬋 is shopping for clothes (morning solo or night with 王柏然), invite & prompt advisor bunnies to compliment her!

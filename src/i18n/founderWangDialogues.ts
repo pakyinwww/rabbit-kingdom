@@ -473,6 +473,31 @@ const ZH_PACK: FounderDialoguePack = {
       ],
       farewellCloud: '聖誕兔生意興隆呀～記得小心馬路！🎄👋',
     },
+    aiba: {
+      opening: [
+        '……哦，係「相葉雅兔」呀。全個兔兔國冇隻兔鍾意你，點解偏偏梁敏嬋成日望住你把頭髮心心眼呀？！😤🌼',
+        { speaker: 'player', text: '哈哈王柏然，巨星魅力係擋唔住嘅～梁敏嬋識貨啫！😎💇‍♂️' },
+        '喂！你唔好成日喺梁敏嬋面前撥頭髮扮有型呀，佢頭先仲話想問你攞簽名添！！😒💦',
+      ],
+      choices: [
+        {
+          label: '唔好妒忌啦，我可以順便簽埋你嗰份～ ✍️😏',
+          reply: [
+            '鬼要你簽名咩！！我係創村大佬，點解我要你張簽名呀？！😤',
+            '……不過陣間唔好行咁近梁敏嬋得唔得呀，求下你啦！😂💦',
+          ],
+        },
+        {
+          label: '既然咁唔服氣，踢你一腳當打招呼啦！🥾😎',
+          triggersKick: true,
+          reply: [
+            '哎呀！！喂！你連踢人都咁囂張㗎？！😵💥',
+            '難怪全個兔兔國除咗梁敏嬋之外都唔鍾意你啦！！😤',
+          ],
+        },
+      ],
+      farewellCloud: '喂！行遠啲唔好再電暈梁敏嬋呀！😤👋',
+    },
   },
   shared: [
     {
@@ -1055,6 +1080,31 @@ const EN_PACK: FounderDialoguePack = {
         },
       ],
       farewellCloud: 'Wishing your stall cozy crowds, Noel~ 🎄👋',
+    },
+    aiba: {
+      opening: [
+        '…Oh, it’s “Aiba-tu.” Nobody in Rabbit Kingdom likes you—so WHY does Man Sim get heart-eyes every time you flip your hair?! 😤🌼',
+        { speaker: 'player', text: 'Haha Pak Yin, you can’t fight superstar charisma~ Man Sim just has great taste! 😎💇‍♂️' },
+        'Hey! Stop strutting in front of Man Sim like that—she was just talking about asking for your autograph!! 😒💦',
+      ],
+      choices: [
+        {
+          label: 'Don’t be jealous, I can sign one for you too~ ✍️😏',
+          reply: [
+            'Who asked for your autograph?! I’m the village founder!! 😤',
+            '…Just please stop posing so close to Man Sim, okay?! 😂💦',
+          ],
+        },
+        {
+          label: 'Have a superstar kick for the road! 🥾😎',
+          triggersKick: true,
+          reply: [
+            'OW!! Even your kick is ridiculously cocky!! 😵💥',
+            'No wonder literally nobody except Man Sim likes you here!! 😤',
+          ],
+        },
+      ],
+      farewellCloud: 'Hey! Keep that idol hair away from Man Sim! 😤👋',
     },
   },
   shared: [

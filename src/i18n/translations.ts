@@ -849,6 +849,7 @@ export interface Translations {
   hugLines: Array<[string, string]>;
   fightLines: Array<[string, string]>;
   aibaSnubLines: Array<[string, string]>;
+  leungAibaFanPairs: Array<[string, string, string]>;
 }
 
 export const TRANSLATIONS: Record<Locale, Translations> = {
@@ -3959,7 +3960,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '排隊攞簽名請去廣場後面，不過今日我未必得閒簽喎～ ✍️',
         '件深藍暗紋西裝配白企領，隨便行兩步都係雜誌封面！✨',
         '兔兔國嘅紅地毯幾時鋪到我腳下呀？等緊㗎喎～ 💅🌟',
-        '啲街坊兔仔唔睬我？哼，肯定係怕醜唔敢同大明星講嘢！😎',
+        '全個兔兔國得梁敏嬋一個識貨做我忠實鐵粉，其他兔仔全部唔識寶！😎💖',
         '巨星散步時間，請保持三米距離欣賞我嘅側顏～ ✨',
       ],
     },
@@ -4201,9 +4202,26 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ['喂，要簽名就排隊啦～ ✍️😎', '邊個想攞你簽名呀！行開啲啦串嘴兔！🙄'],
       ['我個髮型今日係咪帥到你講唔出嘢？💇‍♂️✨', '成日喺度扮巨星，見到你就眼冤！😤'],
       ['唔好阻住大明星散步喎，記者影緊㗎～ 📸', '呢度一個記者都冇呀！收返埋你把頭髮啦！🙄💢'],
-      ['係咪被我嘅巨星氣場震懾到？🌟', '全個兔兔國都冇人鍾意你，好心醒下啦！😒'],
-      ['今日心情好，准你同我影張合照啦～ 😏', '咪搞我！行遠啲唔好阻住我曬太陽！😤👋'],
+      ['係咪被我嘅巨星氣場震懾到？🌟', '全個兔兔國得梁敏嬋一個係你 fans 咋，好心醒下啦！😒'],
+      ['今日心情好，准你同我影張合照啦～ 😏', '咪搞我！去搵你唯一粉絲梁敏嬋影啦！😤👋'],
       ['哼，普通兔仔果然唔識欣賞頂級偶像～ 😎', '囂張到咁，陣間推你落池塘㗎！🙄💦'],
+    ],
+    leungAibaFanPairs: [
+      [
+        '啊啊啊係相葉雅兔！！你把頭髮今日好飄逸好型呀！！😍💇‍♂️✨',
+        '咳咳，梁敏嬋你果然係全兔兔國最有眼光嘅頭號忠粉～ 😎🌟',
+        '喂梁敏嬋！！唔准望佢把頭髮望到心心眼呀！！😤💦',
+      ],
+      [
+        '相葉雅兔！！可唔可以簽個名俾我呀？我係你嘅頭號鐵粉！！💖✍️',
+        '見你咁誠懇，今日破例俾你近距離欣賞大明星散步啦～ 😏✨',
+        '點解全村都唔鍾意佢，偏偏淨係得你一個咁迷佢呀梁敏嬋？！😒',
+      ],
+      [
+        '哇！！相葉雅兔行過呀！！件暗紋西裝配白企領帥爆鏡啦！！🤩📸',
+        '哈哈低調啲啦梁敏嬋，唔好俾其他妒忌我嘅兔仔聽到～ 😎🌟',
+        '唔該收返埋你個巨星笑容，行遠啲好唔好呀相葉雅兔！！😤🌼',
+      ],
     ],
   },
   en: {
@@ -7236,7 +7254,7 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Why is everyone glaring at me? Pure jealousy of my fame, obviously~ 😏✨',
         'Autograph line starts at the back—if I even feel like signing~ ✍️',
         'Dark ribbed blazer + crisp white collar. Every step is a magazine cover! ✨',
-        'Other bunnies ignoring me? Hmph, clearly too starstruck to speak! 😎',
+        'Only Man Sim has the taste to be my die-hard fan—everyone else is clueless! 😎💖',
       ],
     },
     nightRabbitLines: {
@@ -7456,8 +7474,25 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ['Autograph line starts behind me~ ✍️😎', 'Literally nobody wants your autograph! Beat it! 🙄'],
       ['Speechless from my flawless hair, huh? 💇‍♂️✨', 'Ugh, stop showing off—nobody likes you here! 😤'],
       ['Careful, you’re blocking my paparazzi angle~ 📸', 'There are ZERO cameras here! Get over yourself! 🙄💢'],
-      ['Overwhelmed by my superstar aura? 🌟', 'Everyone in Rabbit Kingdom finds you insufferable! 😒'],
-      ['Feeling generous—I’ll allow one selfie~ 😏', 'No thanks! Go strut somewhere else! 😤👋'],
+      ['Overwhelmed by my superstar aura? 🌟', 'Literally ONLY Man Sim is your fan here—wake up! 😒'],
+      ['Feeling generous—I’ll allow one selfie~ 😏', 'Go ask your one and only fan Man Sim instead! 😤👋'],
+    ],
+    leungAibaFanPairs: [
+      [
+        'OMG it’s Aiba-tu!! Your hair looks SO dreamy today!! 😍💇‍♂️✨',
+        'Ahem. Man Sim, truly the only fan with taste in Rabbit Kingdom~ 😎🌟',
+        'Hey Man Sim!! Stop giving his hair heart-eyes!! 😤💦',
+      ],
+      [
+        'Aiba-tu!! Can I get your autograph?! I’m your #1 loyal fan!! 💖✍️',
+        'Since you’re my sole devotee, you may admire my stroll up close~ 😏✨',
+        'Nobody else in the kingdom likes him—why are YOU his only fan, Man Sim?! 😒',
+      ],
+      [
+        'KYAAA!! Aiba-tu walking by!! That dark blazer is magazine-cover perfection!! 🤩📸',
+        'Easy there, Man Sim—don’t make the jealous bunnies stare~ 😎🌟',
+        'Hey superstar, take that smirk and keep walking!! 😤🌼',
+      ],
     ],
   },
 };

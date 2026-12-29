@@ -2083,8 +2083,8 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           {
             label: '其實兔兔國嘅人好似都唔係好鍾意你喎… 🙄',
             reply: [
-              '哈？！笑死人咩！佢哋點會唔鍾意我呀，嗰啲全部都係「妒忌」同「怕醜」咋嘛！😤✨',
-              '高處不勝寒你明唔明呀？頂級巨星永遠都係孤獨嘅～ 🕶️',
+              '哈？！笑死人咩！梁敏嬋咪係我嘅頭號忠實鐵粉囉！其他兔仔嗰啲全部都係「妒忌」咋嘛！😤✨',
+              '高處不勝寒你明唔明呀？有梁敏嬋一個識貨已經夠晒威啦～ 🕶️',
             ],
           },
           {
@@ -3489,8 +3489,8 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
           {
             label: 'Uh… nobody in Rabbit Kingdom actually likes you 🙄',
             reply: [
-              'Ha! Please! What you call “dislike” is obviously sheer jealousy and starstruck shyness! 😤✨',
-              'It’s lonely at the top, kid. Superstars are always misunderstood~ 🕶️',
+              'Ha! Please! Man Sim is my #1 die-hard fangirl! Everyone else is just drowning in jealousy! 😤✨',
+              'It’s lonely at the top, kid—having Man Sim cheer for me is all a superstar needs~ 🕶️',
             ],
           },
           {

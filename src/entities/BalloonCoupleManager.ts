@@ -343,6 +343,7 @@ export class BalloonCoupleManager {
   private ridePhoneTimer = 0;
   private phoneShutterPending = false;
   private ferrisGreetCooldown = 0;
+  private aibaFangirlCooldown = 0;
   private cloudBlowCooldown = 0;
   private ferrisGreetSpeakerToggle = 0;
   private ferrisGreetLookTimer = 0;
@@ -1095,6 +1096,54 @@ export class BalloonCoupleManager {
     } else {
       this.leungChatScoldTimer = 0;
       this.leungChatWaveTimer = 1.4;
+    }
+  }
+
+  /**
+   * 梁敏嬋 is 相葉雅兔's ONLY fan in all of Rabbit Kingdom!
+   * When she spots him nearby outdoors, she gets sparkling heart-eyes & waves excitedly,
+   * 相葉雅兔 replies smugly, and if 王柏然 is nearby he gets hilariously jealous.
+   */
+  public reactToAibaNearby(
+    aibaPos: THREE.Vector3,
+    showAibaLine: (line: string, duration: number) => void,
+    dt: number
+  ): void {
+    if (this.aibaFangirlCooldown > 0) {
+      this.aibaFangirlCooldown = Math.max(0, this.aibaFangirlCooldown - dt);
+      return;
+    }
+    if (
+      !this.leung.root.visible ||
+      this.leungTalkingToPlayer ||
+      this.phase === 'riding' ||
+      this.phase === 'nightBoating' ||
+      this.phase === 'coupleLambo'
+    ) {
+      return;
+    }
+    const dist = this.leung.root.position.distanceTo(aibaPos);
+    if (dist > 7.5) return;
+
+    const pairs = t().leungAibaFanPairs;
+    if (!pairs || pairs.length === 0) return;
+    const [leungLine, aibaLine, wangLine] = pairs[Math.floor(Math.random() * pairs.length)];
+
+    this.aibaFangirlCooldown = 24 + Math.random() * 10;
+    this.leungChatScoldTimer = 0;
+    this.leungChatHeartEyesTimer = 4.6;
+    this.leungChatWaveTimer = 2.6;
+    this.leung.setHeartEyes(true);
+    this.leung.dialogueCloud.showTemporaryLine(leungLine, 4.5);
+    showAibaLine(aibaLine, 4.5);
+
+    if (
+      this.wang.root.visible &&
+      this.wang.root.position.distanceTo(this.leung.root.position) < 11
+    ) {
+      this.pendingWangReplyText = wangLine;
+      this.pendingWangReplyTimer = 1.6;
+      this.pendingWangReplyFlinch = true;
     }
   }
 
