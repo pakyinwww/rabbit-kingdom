@@ -475,9 +475,9 @@ const ZH_PACK: FounderDialoguePack = {
     },
     aiba: {
       opening: [
-        '……哦，係「相葉雅兔」呀。全個兔兔國冇隻兔鍾意你，點解偏偏梁敏嬋成日望住你把頭髮心心眼呀？！😤🌼',
-        { speaker: 'player', text: '哈哈王柏然，巨星魅力係擋唔住嘅～梁敏嬋識貨啫！😎💇‍♂️' },
-        '喂！你唔好成日喺梁敏嬋面前撥頭髮扮有型呀，佢頭先仲話想問你攞簽名添！！😒💦',
+        '……哦，係「相葉雅兔」呀。全個兔兔國冇隻兔鍾意你，點解偏偏梁敏嬋買咗支綠色應援燈成日望住你把頭髮心心眼呀？！😤💚',
+        { speaker: 'player', text: '哈哈王柏然，Super Idol 相葉ちゃん嘅魅力係擋唔住嘅～梁敏嬋識貨啫！😎💇‍♂️' },
+        '喂！你連單眼 Wink 都唔識、成日兩隻眼一齊眨，梁敏嬋仲話你好可愛、仲想去你千葉老家桂花樓打卡添！！😒💦',
       ],
       choices: [
         {
@@ -1083,9 +1083,9 @@ const EN_PACK: FounderDialoguePack = {
     },
     aiba: {
       opening: [
-        '…Oh, it’s “Aiba-tu.” Nobody in Rabbit Kingdom likes you—so WHY does Man Sim get heart-eyes every time you flip your hair?! 😤🌼',
-        { speaker: 'player', text: 'Haha Pak Yin, you can’t fight superstar charisma~ Man Sim just has great taste! 😎💇‍♂️' },
-        'Hey! Stop strutting in front of Man Sim like that—she was just talking about asking for your autograph!! 😒💦',
+        '…Oh, it’s “Aiba-tu.” Nobody in Rabbit Kingdom likes you—so WHY did Man Sim buy a green glowstick and get heart-eyes every time you flip your hair?! 😤💚',
+        { speaker: 'player', text: 'Haha Pak Yin, you can’t fight Super Idol Aiba-chan’s charisma~ Man Sim just has taste! 😎💇‍♂️' },
+        'Hey! You can’t even wink without closing both eyes, and Man Sim STILL calls it cute and wants to visit your family’s Chiba restaurant!! 😒💦',
       ],
       choices: [
         {

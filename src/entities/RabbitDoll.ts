@@ -2568,6 +2568,21 @@ export class RabbitDoll {
         lapel.rotation.y = side * (isOpenBlazer ? 0.34 : 0.2);
         this.outfitBodySlot.add(lapel);
       }
+      if (isOpenBlazer && spec.bowColor && spec.bowColor !== spec.shirtColor) {
+        // Signature member-color star lapel pin (e.g. 相葉雅兔's Arashi Green 💚 pin!)
+        const pinMat = new THREE.MeshStandardMaterial({
+          color: spec.bowColor,
+          emissive: spec.bowColor,
+          emissiveIntensity: 0.35,
+          roughness: 0.28,
+          metalness: 0.45,
+        });
+        const pin = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), pinMat);
+        pin.position.set(-0.15, 0.515, 0.242);
+        pin.scale.set(1.0, 1.0, 0.42);
+        pin.rotation.z = Math.PI / 4;
+        this.outfitBodySlot.add(pin);
+      }
       const btnMat = new THREE.MeshStandardMaterial({
         color: spec.buttonColor ?? '#e3c066',
         roughness: 0.52,

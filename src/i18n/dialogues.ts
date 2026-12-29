@@ -2076,56 +2076,56 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
     aiba: [
       {
         opening: [
-          '咳咳，行近少少做咩？又係嚟搵大明星「相葉雅兔」攞簽名㗎？🌟😎',
-          '睇清楚啦，全個兔兔國得我一個有呢把飄逸偶像黑髮——仲有件暗紋西裝配白企領，唔係人人撐得起㗎！💇‍♂️✨',
+          '咳咳，行近少少做咩？又係嚟搵 Super Idol「相葉雅兔」攞簽名㗎？🌟💚',
+          '睇清楚啦，全個兔兔國得我一個有飄逸偶像黑髮，襟前仲扣住代表色翡翠綠星星——我以前拍《志村動物園》連老虎都搞得掂呀！💇‍♂️🐯',
         ],
         choices: [
           {
             label: '其實兔兔國嘅人好似都唔係好鍾意你喎… 🙄',
             reply: [
-              '哈？！笑死人咩！梁敏嬋咪係我嘅頭號忠實鐵粉囉！其他兔仔嗰啲全部都係「妒忌」咋嘛！😤✨',
+              '哈？！笑死人咩！梁敏嬋日日揮住綠色應援手燈撐我，係我嘅頭號忠實綠擔鐵粉！其他兔仔全部係妒忌咋嘛！💚😤',
               '高處不勝寒你明唔明呀？有梁敏嬋一個識貨已經夠晒威啦～ 🕶️',
             ],
           },
           {
-            label: '你有冇咩任務或者工作要做？',
+            label: '聽講你完全唔識單眼 Wink？試下睇下！😉',
             reply: [
-              '任務？本大明星今日休假，暫時唔接任何通告！我淨係負責喺村入面優雅咁周圍散步～ 🌟',
-              '你想睇我演出？遲啲等全村鋪好紅地毯先算啦！😏',
+              '唓，邊個話我唔識？！睇好啦——（用力一眨，結果兩隻眼一齊死命合埋）😑💦',
+              '……咳咳！頭先係風吹入眼咋！唔准講出去呀，尤其唔好俾其他兔仔笑我！😤',
             ],
           },
           {
-            label: '你把頭髮好似真係幾型… 💇‍♂️',
+            label: '你有冇咩任務或者外景要做？',
             reply: [
-              '算你有眼光！每日吹頭造型都要用三個鐘㗎，唔好掂呀！💇‍♂️✨',
-              '見你咁識貨，今日破例俾你遠距離欣賞我散步嘅背影啦～ 😎',
+              '任務？本大明星今日放假，唔拍《相葉學》外景，亦唔返千葉老家「桂花樓」幫手炒飯！🍜🌟',
+              '今日淨係負責喺村入面優雅咁周圍散步，遲啲等全村鋪好綠色紅地毯再算啦！💚😏',
             ],
           },
         ],
-        farewellCloud: '大明星繼續周圍散步，唔好跟太貼呀！🌟😎',
+        farewellCloud: 'Super Idol 相葉ちゃん繼續散步，唔好跟太貼呀！💚😎',
       },
       {
         opening: [
           '喂，企定啲！你知唔知你頭先差啲踩到巨星嘅影呀？😤🌟',
-          '算啦，見我今日喺兔兔國周圍散步心情好，准你同我講兩句啦～ 😏',
+          '算啦，見我啱啱喺千葉老家桂花樓食飽春卷同麻婆豆腐心情好，准你同我講兩句啦～ 🍜😏',
         ],
         choices: [
           {
-            label: '你真係好囂張喎… 😒',
+            label: '你明明好似有啲天然呆，仲扮到咁囂張… 😒',
             reply: [
-              '唔係囂張，係有實力！全村有邊隻兔似我咁有星味又有頭髮？💇‍♂️✨',
-              '嗰啲喺背後講我壞話嘅兔仔，全部都係羨慕我太耀眼咋！😎',
+              '咩天然呆呀！嗰啲叫「陽光元氣反差萌」好唔好！我打棒球同籃球一樣型到爆㗎！⚾🏀✨',
+              '唔信你問下梁敏嬋，佢話我點樣都係兔兔國第一巨星！💚😎',
             ],
           },
           {
             label: '咁你慢慢散步啦，我走先！👋',
             reply: [
-              '喂！未經我同意就想行開？哼，肯定係見到巨星太緊張啦～ 😏',
-              '行慢啲呀，小心回頭望我望到跌親！🌟',
+              '喂！未經我同意就想行開？哼，肯定係見到 Super Idol 太緊張啦～ 😏',
+              '行慢啲呀，小心回頭望我把頭髮望到跌親！💇‍♂️🌟',
             ],
           },
         ],
-        farewellCloud: '全村唯一有頭髮嘅巨星出巡中～ 💇‍♂️✨',
+        farewellCloud: '全村唯一有頭髮嘅綠擔巨星出巡中～ 💇‍♂️💚',
       },
     ],
   },
@@ -3482,56 +3482,56 @@ export const RABBIT_DIALOGUES: Record<Locale, Record<string, DialogueScript[]>> 
     aiba: [
       {
         opening: [
-          'Ahem. Stepping this close to superstar Aiba-tu? Let me guess—you want an autograph? 🌟😎',
-          'Feast your eyes: the ONLY bunny in Rabbit Kingdom with silky idol hair and a tailored ribbed blazer! 💇‍♂️✨',
+          'Ahem. Stepping this close to Super Idol Aiba-tu? Want an autograph? 🌟💚',
+          'Feast your eyes: the ONLY bunny with silky idol hair and an emerald member-color star pin—I used to wrestle tigers on Shimura Zoo! 💇‍♂️🐯',
         ],
         choices: [
           {
             label: 'Uh… nobody in Rabbit Kingdom actually likes you 🙄',
             reply: [
-              'Ha! Please! Man Sim is my #1 die-hard fangirl! Everyone else is just drowning in jealousy! 😤✨',
+              'Ha! Please! Man Sim waves her green glowstick for me every day as my #1 loyal fan! Everyone else is just jealous! 💚😤',
               'It’s lonely at the top, kid—having Man Sim cheer for me is all a superstar needs~ 🕶️',
             ],
           },
           {
-            label: 'Do you have any quests or jobs to do?',
+            label: 'Heard you can’t wink with one eye—prove me wrong! 😉',
             reply: [
-              'Quests? A celebrity of my caliber is strictly off-duty! I’m just gracing the village with a leisurely stroll~ 🌟',
-              'Maybe I’ll take a gig once they roll out a proper red carpet for me! 😏',
+              'Pfft, watch this— (*squeezes BOTH eyes tightly shut*) 😑💦',
+              '…Ahem! That was just dust in my eye! Do NOT tell the other bunnies! 😤',
             ],
           },
           {
-            label: 'Okay, your hair actually looks pretty slick… 💇‍♂️',
+            label: 'Do you have any quests or shoots to do?',
             reply: [
-              'Finally, someone with taste! Takes three hours of styling every morning—hands off! 💇‍♂️✨',
-              'Since you’re so perceptive, you may admire my stroll from a respectful three meters away~ 😎',
+              'Quests? No Aiba Manabu location shoots today, and I’m not helping cook fried rice at my family’s Chiba restaurant Keikarou either! 🍜🌟',
+              'I’m strictly gracing the village with a leisurely stroll—call me when the green carpet is rolled out! 💚😏',
             ],
           },
         ],
-        farewellCloud: 'Superstar strolling through—don’t crowd me! 🌟😎',
+        farewellCloud: 'Super Idol Aiba-chan strolling through—don’t crowd me! 💚😎',
       },
       {
         opening: [
           'Hey, watch it! You almost stepped on a superstar’s shadow! 😤🌟',
-          'Lucky for you I’m in a generous mood on my walk today. Speak quickly~ 😏',
+          'Lucky for you I just had spring rolls from my Chiba hometown restaurant, so I’m in a good mood~ 🍜😏',
         ],
         choices: [
           {
-            label: 'You are unbelievably arrogant… 😒',
+            label: 'You’re kinda ditzy underneath all that arrogance… 😒',
             reply: [
-              'It’s not arrogance if it’s facts! Who else here has this much star power AND hair? 💇‍♂️✨',
-              'Every bunny gossiping behind my back is just blinded by my radiance! 😎',
+              'Not ditzy—that’s “sunshine idol gap moe”! I crush it at baseball and basketball too! ⚾🏀✨',
+              'Ask Man Sim—she knows I’m the #1 superstar in Rabbit Kingdom! 💚😎',
             ],
           },
           {
             label: 'Enjoy your walk, I’m out! 👋',
             reply: [
-              'Leaving already? Hmph, clearly too overwhelmed by my celebrity aura~ 😏',
-              'Don’t trip while looking back at me! 🌟',
+              'Leaving already? Hmph, clearly too overwhelmed by Super Idol aura~ 😏',
+              'Don’t trip while looking back at my hair! 💇‍♂️🌟',
             ],
           },
         ],
-        farewellCloud: 'Only bunny with hair, strolling in style~ 💇‍♂️✨',
+        farewellCloud: 'Only bunny with hair, shining emerald green~ 💇‍♂️💚',
       },
     ],
   },

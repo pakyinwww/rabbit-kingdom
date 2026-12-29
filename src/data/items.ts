@@ -956,15 +956,15 @@ export const ITEMS: Record<string, ItemDefinition> = {
     rarity: 'special',
     name: { 'zh-TW': '相葉雅兔巨星條紋西裝', en: 'Aiba-tu’s Superstar Blazer Set' },
     description: {
-      'zh-TW': '深海藍暗紋西裝外套內搭純白企領恤衫，相葉雅兔最愛嘅巨星街拍戰衣！',
-      en: 'Dark ribbed navy blazer over a crisp white band-collar shirt—Aiba-tu’s signature paparazzi-ready look!',
+      'zh-TW': '深海藍暗紋西裝外套內搭純白企領恤衫，襟前扣住代表色翡翠綠星星襟章，Super Idol 相葉雅兔嘅招牌戰衣！💚',
+      en: 'Dark ribbed navy blazer over a crisp white band-collar shirt with an emerald member-color star lapel pin—Super Idol Aiba-tu’s signature look! 💚',
     },
     outfitSpec: {
       outfitStyle: 'coat',
       shirtColor: '#1e2835',
       shirtAccentColor: '#2d3b4d',
       shirtPattern: 'corduroy',
-      bowColor: '#1e2835',
+      bowColor: '#2eb86b',
       shortsColor: '#1b222c',
       underShirtColor: '#f6f7f9',
       buttonColor: '#151a22',

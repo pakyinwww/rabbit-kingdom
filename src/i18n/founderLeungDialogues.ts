@@ -496,16 +496,16 @@ const ZH_PACK: FounderLeungDialoguePack = {
     },
     aiba: {
       opening: [
-        '啊啊啊！！係相葉雅兔！！兔兔國最型最閃耀嘅超級大明星！！😍🌟✨',
-        { speaker: 'player', text: '咳咳，終於遇到個識貨嘅人啦～全個兔兔國得你梁敏嬋最有眼光！😎💇‍♂️' },
-        '你把飄逸黑髮同件暗紋西裝真係型到暈呀！！其他兔仔唔識貨唔緊要，我梁敏嬋永遠係你嘅頭號忠實鐵粉！！💖📸',
+        '啊啊啊！！係相葉ちゃん！！兔兔國最閃耀嘅綠擔超級大明星！！😍💚✨',
+        { speaker: 'player', text: '咳咳，終於遇到個識貨嘅人啦～全個兔兔國得你梁敏嬋揮住綠色應援燈撐我！😎💇‍♂️' },
+        '你把飄逸黑髮配暗紋西裝同翡翠綠襟章真係型到暈呀！！連你喺節目唔識單眼 Wink 兩隻眼一齊眨我都覺得超可愛！！💖📸',
       ],
       choices: [
         {
-          label: '見你係我唯一忠粉，破例簽個名俾你啦～ ✍️😎',
+          label: '見你係我唯一綠擔鐵粉，破例簽個名再請你去桂花樓食炒飯～ ✍️🍜',
           reaction: 'blush',
           reply: [
-            '哇啊啊多謝相葉雅兔！！我要裱起佢掛喺屋企最當眼嘅位！！🤩💖',
+            '哇啊啊去千葉桂花樓食炒飯同春卷？！多謝相葉ちゃん！！我要裱起你張簽名掛喺屋企最當眼嘅位！！🤩💚',
             '唔好理王柏然喺隔離黑晒面，佢係妒忌你太有星味啫哈哈！✨',
           ],
         },
@@ -513,12 +513,12 @@ const ZH_PACK: FounderLeungDialoguePack = {
           label: '全村都唔鍾意我，淨係得你撐我喎～ 🌟',
           reaction: 'blush',
           reply: [
-            '由佢哋啦！佢哋點識欣賞巨星魅力呀？我一個人嘅應援聲量已經頂得上全條村啦！！📣💖',
-            '相葉雅兔！可唔可以同我影張自拍打卡呀？！📸😍',
+            '由佢哋啦！佢哋點識欣賞外景王兼天然系巨星嘅魅力呀？我一個人揮綠色手燈嘅應援聲量已經頂得上全條村啦！！📣💚',
+            '相葉ちゃん！可唔可以同我影張自拍打卡呀？！（兩隻眼一齊眨都照樣好睇！）📸😍',
           ],
         },
       ],
-      farewellCloud: '相葉雅兔！！我永遠支持你呀！！😍💖🌟',
+      farewellCloud: '相葉ちゃん！！永遠嘅頭號綠擔鐵粉支持你呀！！😍💚🌟',
     },
   },
   shared: [
@@ -1102,29 +1102,29 @@ const EN_PACK: FounderLeungDialoguePack = {
     },
     aiba: {
       opening: [
-        'OMG!! IT’S AIBA-TU!! The coolest, most dazzling superstar in all of Rabbit Kingdom!! 😍🌟✨',
-        { speaker: 'player', text: 'Ahem. Finally, someone with taste! Man Sim, you really are my #1 fan~ 😎💇‍♂️' },
-        'Your silky parted hair and that dark ribbed blazer are SO dreamy!! Who cares what the other bunnies say—I will ALWAYS be your most loyal fangirl!! 💖📸',
+        'OMG!! IT’S AIBA-CHAN!! The most dazzling emerald-green superstar in all of Rabbit Kingdom!! 😍💚✨',
+        { speaker: 'player', text: 'Ahem. Finally, someone with taste! Man Sim, you really are my #1 green-team fan~ 😎💇‍♂️' },
+        'Your silky hair, dark ribbed blazer, and emerald star pin are SO dreamy!! Even when you try to wink and close both eyes, it’s unbearably cute!! 💖📸',
       ],
       choices: [
         {
-          label: 'Since you’re my only fan, I’ll grant you one autograph~ ✍️😎',
+          label: 'Since you’re my only fan, here’s an autograph & fried rice at Keikarou~ ✍️🍜',
           reaction: 'blush',
           reply: [
-            'KYAAA!! Thank you, Aiba-tu!! I’m framing this right on my wall!! 🤩💖',
+            'KYAAA!! Fried rice and spring rolls at your Chiba family restaurant?! Thank you, Aiba-chan!! I’m framing this autograph on my wall!! 🤩💚',
             'Ignore Pak Yin pouting over there—he’s just jealous of your star power! ✨',
           ],
         },
         {
-          label: 'Everyone else dislikes me, yet you still cheer for me~ 🌟',
+          label: 'Everyone else dislikes me, yet you still wave your green glowstick~ 💚',
           reaction: 'blush',
           reply: [
-            'They just don’t understand true idol charisma! My cheering alone is louder than the whole village!! 📣💖',
-            'Can I please get a selfie with you, Aiba-tu?! 📸😍',
+            'They just don’t appreciate a legendary variety-show star! My green glowstick alone outshines the whole village!! 📣💚',
+            'Can I please get a selfie with you, Aiba-chan?! 📸😍',
           ],
         },
       ],
-      farewellCloud: 'Aiba-tu!! Forever your #1 fan!! 😍💖🌟',
+      farewellCloud: 'Aiba-chan!! Forever your #1 green-team fangirl!! 😍💚🌟',
     },
   },
   shared: [

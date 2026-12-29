@@ -372,7 +372,7 @@ export const RABBIT_FAMILY_CONFIGS: RabbitDollConfig[] = [
     shirtColor: '#1e2835',
     shirtAccentColor: '#2d3b4d',
     shirtPattern: 'corduroy',
-    bowColor: '#1e2835',
+    bowColor: '#2eb86b',
     shortsColor: '#1b222c',
     outfitStyle: 'coat',
     underShirtColor: '#f6f7f9',
@@ -613,7 +613,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
     const doll = new RabbitDoll(config);
     const dialogueCloud = new DialogueCloud(
       config.id,
-      config.shirtColor,
+      config.id === 'aiba' ? config.bowColor : config.shirtColor,
       config.scale ?? 1,
       config.seed ?? idx + 1
     );
