@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { lerpYaw } from '../utils/angles';
-import { LAKE_DOCK, getTerrainHeight } from '../world/terrain';
+import { AURORA_IGLOO_SPOTS, LAKE_DOCK, getTerrainHeight } from '../world/terrain';
 import {
   getBalloonFieldFloorHeight,
   resolveBalloonPadExclusion,
@@ -110,6 +110,20 @@ export class FounderAgent {
       const x = cPos.x + leftX * side * 1.55;
       const z = cPos.z + leftZ * side * 1.55;
       this.root.position.set(x, sampleFounderGroundY(x, z), z);
+    } else if (prev.kind === 'iglooBed') {
+      const spot = AURORA_IGLOO_SPOTS[prev.bedIndex] ?? AURORA_IGLOO_SPOTS[0];
+      if (spot) {
+        const sin = Math.sin(spot.rotY);
+        const cos = Math.cos(spot.rotY);
+        const side = this.id === 'wang' ? -0.55 : 0.55;
+        const x = spot.x + 5.2 * sin + cos * side;
+        const z = spot.z + 5.2 * cos - sin * side;
+        this.root.position.set(x, sampleFounderGroundY(x, z), z);
+        this.root.rotation.y = spot.rotY;
+      } else {
+        const p = this.root.position;
+        p.y = sampleFounderGroundY(p.x, p.z);
+      }
     } else {
       const p = this.root.position;
       p.y = sampleFounderGroundY(p.x, p.z);

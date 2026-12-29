@@ -489,15 +489,35 @@ export class BalloonCoupleManager {
     }
     this.lamboRoute = new THREE.CatmullRomCurve3(lamboPts, true, 'centripetal');
 
+    const homeSpot = AURORA_IGLOO_SPOTS[0];
+    const homeSin = homeSpot ? Math.sin(homeSpot.rotY) : -1;
+    const homeCos = homeSpot ? Math.cos(homeSpot.rotY) : 0;
+    const homeDoorX = homeSpot ? homeSpot.x + 5.2 * homeSin : 78.0;
+    const homeDoorZ = homeSpot ? homeSpot.z + 5.2 * homeCos : 30.2;
+    const homeYaw = homeSpot ? homeSpot.rotY : -Math.PI / 2;
+
     this.leung = new FounderLeungDoll();
     this.leung.dialogueCloud.setAutoChatter(false);
-    const startPos = balloonFieldLocalToWorldXZ(0, 0);
-    this.leung.root.position.set(startPos.x, sampleFieldGroundY(startPos.x, startPos.z), startPos.z);
-    this.leung.root.rotation.y = Math.PI + BALLOON_FIELD_CENTER.rotY;
+    const leungHomeX = homeDoorX + homeCos * 0.55;
+    const leungHomeZ = homeDoorZ - homeSin * 0.55;
+    this.leung.root.position.set(
+      leungHomeX,
+      sampleFieldGroundY(leungHomeX, leungHomeZ),
+      leungHomeZ
+    );
+    this.leung.root.rotation.y = homeYaw;
     parent.add(this.leung.root);
 
     this.wang = new FounderWangDoll();
     this.wang.dialogueCloud.setAutoChatter(false);
+    const wangHomeX = homeDoorX - homeCos * 0.55;
+    const wangHomeZ = homeDoorZ + homeSin * 0.55;
+    this.wang.root.position.set(
+      wangHomeX,
+      sampleFieldGroundY(wangHomeX, wangHomeZ),
+      wangHomeZ
+    );
+    this.wang.root.rotation.y = homeYaw;
     this.wang.root.visible = true;
     parent.add(this.wang.root);
 
@@ -509,19 +529,25 @@ export class BalloonCoupleManager {
 
     this.wasNight = initialTimeOfDay === 'night';
     this.wasMorning = initialTimeOfDay === 'morning';
-    // Both 王柏然 & 梁敏嬋 are ALWAYS present from frame 1—mostly cruising in their Lamborghini or rowing!
-    if (initialTimeOfDay === 'morning') {
-      this.enterRandomMorningActivity(true, false);
+    // Both 王柏然 & 梁敏嬋 start at their Aurora Glass Igloo!
+    if (initialTimeOfDay === 'night' && this.auroraBeds.length > 0) {
+      this.director.setMode('couple');
+      this.phase = 'nightIgloo';
+      this.phaseTimer = 0;
+      this.lastNightActivity = 'nightIgloo';
+      this.setLeungOwned(true);
+      this.setWangOwned(true);
+      this.activeAuroraBedIndex = 0;
+      this.placeCoupleInAuroraIgloo(0);
+      this.nightActivityTimer = 38 + Math.random() * 12;
+      this.nightChatterTimer = 2.0;
+    } else if (initialTimeOfDay === 'morning') {
+      this.enterRandomMorningActivity(false, false);
     } else if (initialTimeOfDay === 'night') {
-      if (Math.random() < BALLOON_NIGHT_START_AT_FIELD_CHANCE) {
-        this.returnToBalloonField(true, false, true);
-        this.nightInitialBalloonTimer = 24 + Math.random() * 12;
-      } else {
-        this.enterRandomNightActivity(-1, false, true);
-      }
+      this.enterRandomNightActivity(-1, false, false);
     } else {
-      // Afternoon: start right away in Lambo / Boating / Balloon Field (heavily favoring Lambo & Boating!)
-      this.enterWeightedDayActivity(true, false);
+      // Afternoon: depart smoothly from the Glass Igloo to their first daytime activity
+      this.enterWeightedDayActivity(false, false);
     }
   }
 
