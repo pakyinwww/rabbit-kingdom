@@ -3,6 +3,7 @@ import { lerpAngle, yawToward } from '../utils/angles';
 import { t, type DojoRaidSpeaker } from '../i18n/translations';
 import { getTerrainHeight } from '../world/terrain';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
+import { getActivityApproachSpeed } from '../systems/ActivityLeaseSystem';
 import {
   cancelNpcBbq,
   cancelNpcClothingStall,
@@ -1973,8 +1974,9 @@ export class DojoRaidEvent {
         beat === 'heroStruggle' || beat === 'noseFlower' ? rc.x + 5.55 : rc.x + 6.25;
       const targetZ =
         beat === 'heroStruggle' || beat === 'noseFlower' ? rc.z + 1.65 : rc.z + 0.15;
-      const arrived = this.stepRabbitSpot(actor, targetX, targetZ, dt, 4.4);
-      speed = arrived ? 0 : 4.4;
+      const twinRushSpeed = getActivityApproachSpeed('dojoRaid', 4.4, actor.doll.config.id);
+      const arrived = this.stepRabbitSpot(actor, targetX, targetZ, dt, twinRushSpeed);
+      speed = arrived ? 0 : twinRushSpeed;
 
       if (arrived) {
         const lookX =
@@ -2035,7 +2037,14 @@ export class DojoRaidEvent {
       return;
     }
 
-    const arrived = this.stepRabbitSpot(actor, slot.targetPos.x, slot.targetPos.z, dt, 2.6);
+    const spectatorRushSpeed = getActivityApproachSpeed('dojoRaid', 2.6, actor.doll.config.id);
+    const arrived = this.stepRabbitSpot(
+      actor,
+      slot.targetPos.x,
+      slot.targetPos.z,
+      dt,
+      spectatorRushSpeed
+    );
     let expression: RabbitExpression = 'surprised';
     let kungfu: KungFuPose = 'none';
 
@@ -2092,7 +2101,7 @@ export class DojoRaidEvent {
     actor.doll.updateAnimation({
       dt,
       elapsed,
-      speed: arrived ? 0 : 2.6,
+      speed: arrived ? 0 : spectatorRushSpeed,
       maxSpeed: 4.5,
       verticalVelocity: 0,
       isGrounded: true,

@@ -7,6 +7,7 @@ import {
   resolveCircleCollisions,
   type CircleCollider,
 } from '../world/CottageVillage';
+import { getActivityApproachSpeed } from '../systems/ActivityLeaseSystem';
 import {
   cancelNpcBbq,
   cancelNpcClothingStall,
@@ -113,6 +114,8 @@ export class RedCarpetCatwalkEvent {
   private pendingReplyActor: RabbitActor | null = null;
   private lastActiveActor: RabbitActor | null = null;
   private showRotationIndex = Math.floor(Math.random() * CATWALK_MODEL_IDS.length);
+  /** When true, show starts are driven by EventCoordinator's Director dice roll. */
+  public externalScheduling = false;
   public onCameraFlash: ((x: number, z: number) => void) | null = null;
 
   constructor(rabbits: RabbitActor[], colliders: CircleCollider[]) {
@@ -131,6 +134,20 @@ export class RedCarpetCatwalkEvent {
   }
 
   public isActive(): boolean {
+    return this.active;
+  }
+
+  public getFocusPoint(): { x: number; z: number } {
+    return { x: RED_CARPET_RUNWAY.runwayStartX, z: RED_CARPET_RUNWAY.z };
+  }
+
+  /** Attempts to start a runway show when triggered by the EventCoordinator Director. */
+  public tryStartFromDirector(
+    activeActor: RabbitActor,
+    cancelLampRepair: (actor: RabbitActor) => void
+  ): boolean {
+    if (this.active) return false;
+    this.tryStartShow(activeActor, cancelLampRepair);
     return this.active;
   }
 
@@ -228,9 +245,11 @@ export class RedCarpetCatwalkEvent {
           this.tryStartWeddingPhoto(activeActor, cancelLampRepair);
         }
       }
-      this.cooldownTimer -= dt;
-      if (this.cooldownTimer <= 0) {
-        this.tryStartShow(activeActor, cancelLampRepair);
+      if (!this.externalScheduling) {
+        this.cooldownTimer -= dt;
+        if (this.cooldownTimer <= 0) {
+          this.tryStartShow(activeActor, cancelLampRepair);
+        }
       }
       return;
     }
@@ -324,11 +343,12 @@ export class RedCarpetCatwalkEvent {
         m.phase = 'waitTurn';
         m.timer = 0.25;
       } else {
+        const approachSpeed = getActivityApproachSpeed('catwalk', 3.3, actor.doll.config.id);
         horizontalSpeed = stepRabbitTowardTarget(
           actor,
           m.waitPos.x,
           m.waitPos.z,
-          3.3,
+          approachSpeed,
           dt,
           7,
           this.colliders
@@ -735,11 +755,16 @@ export class RedCarpetCatwalkEvent {
         state.repositionTimer =
           state.mode === 'wedding' ? 5.5 + Math.random() * 3.0 : 8.5 + Math.random() * 5.0;
       } else {
+        const approachSpeed = getActivityApproachSpeed(
+          state.mode === 'wedding' ? 'weddingPhoto' : 'catwalk',
+          3.6,
+          actor.doll.config.id
+        );
         horizontalSpeed = stepRabbitTowardTarget(
           actor,
           state.targetPos.x,
           state.targetPos.z,
-          3.6,
+          approachSpeed,
           dt,
           8,
           this.colliders

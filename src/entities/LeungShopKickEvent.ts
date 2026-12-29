@@ -8,6 +8,7 @@ import {
   resolveCircleCollisions,
   type CircleCollider,
 } from '../world/CottageVillage';
+import { getActivityApproachSpeed } from '../systems/ActivityLeaseSystem';
 import {
   cancelNpcBbq,
   cancelNpcClothingStall,
@@ -176,7 +177,7 @@ export class LeungShopKickEvent {
         this.cancel(balloonCouple);
         return;
       } else {
-        const speed = 2.75;
+        const speed = getActivityApproachSpeed('leungKick', 2.75, actor.doll.config.id);
         stepRabbitTowardTarget(actor, this.standSpot.x, this.standSpot.z, speed, dt, 8, colliders);
         pos.y = getTerrainHeight(pos.x, pos.z);
         actor.isGrounded = true;

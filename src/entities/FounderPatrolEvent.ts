@@ -5,6 +5,7 @@ import { getLocale, t } from '../i18n/translations';
 import { FOUNDER_WANG_DIALOGUES } from '../i18n/founderWangDialogues';
 import { getTerrainHeight } from '../world/terrain';
 import { resolveCircleCollisions, type CircleCollider } from '../world/CottageVillage';
+import { getActivityApproachSpeed } from '../systems/ActivityLeaseSystem';
 import {
   cancelNpcBbq,
   cancelNpcClothingStall,
@@ -76,6 +77,8 @@ export class FounderPatrolEvent {
 
   private phase: FounderPatrolPhase = 'idle';
   private cooldownTimer = 38 + Math.random() * 18;
+  /** When true, patrol starts are driven by EventCoordinator's Director dice roll. */
+  public externalScheduling = false;
   private phaseTimer = 0;
   private totalTimer = 0;
   private recruited = false;
@@ -130,6 +133,13 @@ export class FounderPatrolEvent {
   /** True when the patrol cooldown has nearly/fully elapsed and patrol is eager to start! */
   public isReadyToStart(): boolean {
     return this.phase === 'idle' && this.cooldownTimer <= 1.5;
+  }
+
+  public getFocusPoint(): { x: number; z: number } {
+    if (this.founder.root.visible) {
+      return { x: this.founder.root.position.x, z: this.founder.root.position.z };
+    }
+    return { x: PLAZA_SPOT.x, z: PLAZA_SPOT.z };
   }
 
   public getPhase(): FounderPatrolPhase {
@@ -374,9 +384,11 @@ export class FounderPatrolEvent {
     }
 
     if (this.phase === 'idle') {
-      this.cooldownTimer -= dt;
-      if (this.cooldownTimer <= 0) {
-        this.startPatrol();
+      if (!this.externalScheduling) {
+        this.cooldownTimer -= dt;
+        if (this.cooldownTimer <= 0) {
+          this.startPatrol();
+        }
       }
       return;
     }
@@ -813,7 +825,8 @@ export class FounderPatrolEvent {
         pos.z = THREE.MathUtils.lerp(pos.z, slotZ, 1 - Math.exp(-8 * dt));
         lerpYaw(actor.doll.root, Math.atan2(fPos.x - pos.x, fPos.z - pos.z), 9, dt);
       } else {
-        horizontalSpeed = stepRabbitTowardTarget(actor, slotX, slotZ, 4.4, dt, 9, this.colliders);
+        const runSpd = getActivityApproachSpeed('founderPatrol', 4.4, actor.doll.config.id);
+        horizontalSpeed = stepRabbitTowardTarget(actor, slotX, slotZ, runSpd, dt, 9, this.colliders);
       }
 
       p.lineCooldown -= dt;
@@ -833,7 +846,8 @@ export class FounderPatrolEvent {
 
       if (!p.arrived && dist > 1.2) {
         // Straggler catches up briskly to join the moving circle
-        horizontalSpeed = stepRabbitTowardTarget(actor, slotX, slotZ, 4.8, dt, 10, this.colliders);
+        const catchupSpd = getActivityApproachSpeed('founderPatrol', 4.8, actor.doll.config.id);
+        horizontalSpeed = stepRabbitTowardTarget(actor, slotX, slotZ, catchupSpd, dt, 10, this.colliders);
       } else {
         p.arrived = true;
         // Glide right along the rotating ring around 王柏然!

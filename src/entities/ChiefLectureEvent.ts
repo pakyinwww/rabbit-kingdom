@@ -7,6 +7,7 @@ import {
   type CottageDoorSpot,
 } from '../world/CottageVillage';
 import { getTerrainHeight } from '../world/terrain';
+import { getActivityApproachSpeed } from '../systems/ActivityLeaseSystem';
 import {
   cancelNpcBbq,
   cancelNpcClothingStall,
@@ -48,6 +49,8 @@ export class ChiefLectureEvent {
   private phase: ChiefLecturePhase = 'idle';
   private lectureReason: 'default' | 'stallTheft' = 'default';
   private timer = 0;
+  /** When true, autonomous outdoor catches are driven by EventCoordinator's Director dice roll. */
+  public externalScheduling = false;
   private phaseElapsed = 0;
   private lineTimer = 0;
 
@@ -94,6 +97,50 @@ export class ChiefLectureEvent {
 
   public getPhase(): ChiefLecturePhase {
     return this.phase;
+  }
+
+  public getFocusPoint(): { x: number; z: number } {
+    return { x: PLAZA_CENTER_X, z: PLAZA_CENTER_Z };
+  }
+
+  /** Attempts to start an autonomous outdoor catch when triggered by the EventCoordinator Director. */
+  public tryStartFromDirector(opts: {
+    activeActor: RabbitActor;
+    canStartForActor: (actor: RabbitActor) => boolean;
+    prepareActorForChase: (actor: RabbitActor) => void;
+  }): boolean {
+    if (this.phase !== 'idle' || !this.chief || !this.sleepy || !this.officeDoor) {
+      return false;
+    }
+    const canSleepy =
+      opts.activeActor !== this.sleepy && opts.canStartForActor(this.sleepy);
+    const canChief =
+      opts.activeActor !== this.chief &&
+      (this.chief.indoorRoom === 'office' || opts.canStartForActor(this.chief));
+    if (!canSleepy || !canChief) {
+      return false;
+    }
+
+    const sPos = this.sleepy.doll.root.position;
+    const sleepyDistFromPlaza = Math.hypot(
+      sPos.x - PLAZA_CENTER_X,
+      sPos.z - PLAZA_CENTER_Z
+    );
+    if (sleepyDistFromPlaza > PLAZA_TRIGGER_RADIUS) {
+      // Gently guide 訓覺兔 toward the central plaza so the next roll can start the chase near town center
+      const angle = Math.random() * Math.PI * 2;
+      const r = 2.5 + Math.random() * 5.0;
+      const tx = PLAZA_CENTER_X + Math.cos(angle) * r;
+      const tz = PLAZA_CENTER_Z + Math.sin(angle) * r;
+      this.sleepy.wanderTarget.set(tx, getTerrainHeight(tx, tz), tz);
+      this.sleepy.pauseTimer = 0;
+      return false;
+    }
+
+    opts.prepareActorForChase(this.chief);
+    opts.prepareActorForChase(this.sleepy);
+    this.startOutdoorCatch(false);
+    return true;
   }
 
   public isLecturingInside(): boolean {
@@ -416,35 +463,37 @@ export class ChiefLectureEvent {
     }
 
     if (this.phase === 'idle') {
-      this.timer -= dt;
-      if (this.timer <= 0) {
-        const canSleepy =
-          opts.activeActor !== this.sleepy && opts.canStartForActor(this.sleepy);
-        const canChief =
-          opts.activeActor !== this.chief &&
-          (this.chief.indoorRoom === 'office' || opts.canStartForActor(this.chief));
-        if (canSleepy && canChief) {
-          const sPos = this.sleepy.doll.root.position;
-          const sleepyDistFromPlaza = Math.hypot(
-            sPos.x - PLAZA_CENTER_X,
-            sPos.z - PLAZA_CENTER_Z
-          );
-          if (sleepyDistFromPlaza > PLAZA_TRIGGER_RADIUS) {
-            // Gently guide 訓覺兔 toward the central plaza so the chase happens around town center
-            const angle = Math.random() * Math.PI * 2;
-            const r = 2.5 + Math.random() * 5.0;
-            const tx = PLAZA_CENTER_X + Math.cos(angle) * r;
-            const tz = PLAZA_CENTER_Z + Math.sin(angle) * r;
-            this.sleepy.wanderTarget.set(tx, getTerrainHeight(tx, tz), tz);
-            this.sleepy.pauseTimer = 0;
-            this.timer = 7 + Math.random() * 5;
-            return;
+      if (!this.externalScheduling) {
+        this.timer -= dt;
+        if (this.timer <= 0) {
+          const canSleepy =
+            opts.activeActor !== this.sleepy && opts.canStartForActor(this.sleepy);
+          const canChief =
+            opts.activeActor !== this.chief &&
+            (this.chief.indoorRoom === 'office' || opts.canStartForActor(this.chief));
+          if (canSleepy && canChief) {
+            const sPos = this.sleepy.doll.root.position;
+            const sleepyDistFromPlaza = Math.hypot(
+              sPos.x - PLAZA_CENTER_X,
+              sPos.z - PLAZA_CENTER_Z
+            );
+            if (sleepyDistFromPlaza > PLAZA_TRIGGER_RADIUS) {
+              // Gently guide 訓覺兔 toward the central plaza so the chase happens around town center
+              const angle = Math.random() * Math.PI * 2;
+              const r = 2.5 + Math.random() * 5.0;
+              const tx = PLAZA_CENTER_X + Math.cos(angle) * r;
+              const tz = PLAZA_CENTER_Z + Math.sin(angle) * r;
+              this.sleepy.wanderTarget.set(tx, getTerrainHeight(tx, tz), tz);
+              this.sleepy.pauseTimer = 0;
+              this.timer = 7 + Math.random() * 5;
+              return;
+            }
+            opts.prepareActorForChase(this.chief);
+            opts.prepareActorForChase(this.sleepy);
+            this.startOutdoorCatch(false);
+          } else {
+            this.timer = 14 + Math.random() * 10;
           }
-          opts.prepareActorForChase(this.chief);
-          opts.prepareActorForChase(this.sleepy);
-          this.startOutdoorCatch(false);
-        } else {
-          this.timer = 14 + Math.random() * 10;
         }
       }
       return;
@@ -479,11 +528,12 @@ export class ChiefLectureEvent {
       }
 
       // 吊頸兔 sprints energetically after 訓覺兔!
+      const chiefChaseSpeed = getActivityApproachSpeed('chiefLecture', 4.15, chief.doll.config.id);
       const chiefSpeed = stepRabbitTowardTarget(
         chief,
         sPos.x,
         sPos.z,
-        4.15,
+        chiefChaseSpeed,
         dt,
         8.5,
         this.colliders

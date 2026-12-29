@@ -795,7 +795,12 @@ function init(): void {
       window.setTimeout(() => cameraFlashEl.classList.remove('active'), 160);
     }
   );
-  const eventCoordinator = new EventCoordinator();
+  const eventCoordinator = new EventCoordinator(undefined, {
+    initialDelay: 12,
+    rollInterval: [14, 24],
+    postEventQuiet: [10, 18],
+    retryDelay: 5,
+  });
   eventCoordinator.register({
     id: 'dojoRaid',
     lane: 'cinematic',
@@ -841,6 +846,94 @@ function init(): void {
     lane: 'maintenance',
     isActive: () => balloonFireworks.isFireworksVisible(),
   });
+
+  // Hand autonomous ambient event pacing to EventCoordinator's unified Director dice roll
+  // (global heartbeat interval + per-event cooldowns + starvation & player-proximity weighting).
+  // Conditional triggers (e.g. stall theft -> chiefLecture, stall broken, balloon fireworks,
+  // Leung shop kick) and maintenance routines keep their immediate / dedicated checks.
+  const cancelNpcRoutinesForEvent = (actor: RabbitActor) => {
+    activityLeases.forceCancelAll(actor.doll.config.id);
+    boatReturn.cancel(actor);
+    lampRepair.cancel(actor);
+    bbqReplace.cancel(actor);
+    balloonFireworks.cancel(actor);
+    village.releaseSnowPianoRabbit(actor);
+    cancelNpcPlazaBench(actor, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
+  };
+  catwalkEvent.externalScheduling = true;
+  founderPatrolEvent.externalScheduling = true;
+  chiefLecture.externalScheduling = true;
+
+  eventCoordinator.registerDirectorEvent({
+    id: 'catwalk',
+    lane: 'ambient',
+    baseWeight: 1.1,
+    cooldownRange: [45, 75],
+    initialDelay: 14,
+    getFocusPoint: () => catwalkEvent.getFocusPoint(),
+    canStart: () =>
+      !isIndoors &&
+      !isWeddingPhotoActive &&
+      !eventCoordinator.isAnyCinematicActive(),
+    tryStart: () =>
+      catwalkEvent.tryStartFromDirector(rabbits[activeIndex], cancelNpcRoutinesForEvent),
+  });
+  eventCoordinator.registerDirectorEvent({
+    id: 'founderPatrol',
+    lane: 'ambient',
+    baseWeight: 1.0,
+    cooldownRange: [65, 105],
+    initialDelay: 28,
+    getFocusPoint: () => founderPatrolEvent.getFocusPoint(),
+    canStart: () =>
+      !isIndoors &&
+      !eventCoordinator.isAnyCinematicActive() &&
+      !balloonCouple.isBusyForPatrol() &&
+      !village.isWangAtSnowPiano(),
+    tryStart: () => {
+      if (balloonCouple.isCoupleDrivingLambo()) {
+        // Ask 王柏然 to drive to the village entrance (256斜對面) and park before patrolling
+        balloonCouple.requestParkLamboForPatrol();
+        return true;
+      }
+      founderPatrolEvent.startPatrol();
+      return founderPatrolEvent.isActive();
+    },
+  });
+  eventCoordinator.registerDirectorEvent({
+    id: 'chiefLecture',
+    lane: 'ambient',
+    baseWeight: 0.9,
+    cooldownRange: [75, 120],
+    initialDelay: 30,
+    getFocusPoint: () => chiefLecture.getFocusPoint(),
+    canStart: () =>
+      !isIndoors &&
+      !eventCoordinator.isAnyCinematicActive() &&
+      !founderPatrolEvent.isActive() &&
+      !stallEvent.isActive(),
+    tryStart: () =>
+      chiefLecture.tryStartFromDirector({
+        activeActor: rabbits[activeIndex],
+        canStartForActor: isActorFreeToGoIndoors,
+        prepareActorForChase: (actor) => {
+          cancelNpcRoutinesForEvent(actor);
+          indoorOccupancy.exitIndoorToOutdoor(actor, false, village.colliders, 45);
+        },
+      }),
+  });
+  if (typeof window !== 'undefined') {
+    const devSpotParam = new URLSearchParams(window.location.search).get('founderSpot');
+    if (
+      devSpotParam === 'bedPhone' ||
+      devSpotParam === 'treadmill' ||
+      devSpotParam === 'sofaTvAliens' ||
+      devSpotParam === 'kitchenDining' ||
+      devSpotParam === 'kitchenWeirdCook'
+    ) {
+      eventCoordinator.delayDirectorEvent('founderPatrol', 180, 0);
+    }
+  }
   const mulledWineSpots = getChristmasStallDrinkSpots();
   const clothingStallSellerSpot = getClothingStallSellerSpot();
   const clothingStallBrowseSpots = getClothingStallBrowseSpots();
@@ -17388,16 +17481,8 @@ function init(): void {
     sfxSystem.updateBalloonBurnerLoop(dt, balloonBurnerAudible);
     sfxSystem.updateBoatMotorLoop(dt, isIndoors ? 0 : boats.motorIntensity, boats.speedNorm);
     activityLeases.update(elapsed);
-    eventCoordinator.update(elapsed);
-    const cancelRoutines = (actor: RabbitActor) => {
-      activityLeases.forceCancelAll(actor.doll.config.id);
-      boatReturn.cancel(actor);
-      lampRepair.cancel(actor);
-      bbqReplace.cancel(actor);
-      balloonFireworks.cancel(actor);
-      village.releaseSnowPianoRabbit(actor);
-      cancelNpcPlazaBench(actor, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
-    };
+    eventCoordinator.update(elapsed, activePos);
+    const cancelRoutines = cancelNpcRoutinesForEvent;
     stallEvent.update(dt, activeActor, cancelRoutines);
     catwalkEvent.update(dt, activeActor, isWeddingPhotoActive, cancelRoutines);
     if (balloonCouple.consumePatrolReadyFromLambo()) {
@@ -17421,16 +17506,6 @@ function init(): void {
       balloonCouple.isBusyForPatrol() ||
       village.isWangAtSnowPiano() ||
       balloonCouple.isCoupleDrivingLambo();
-    if (
-      !founderPatrolEvent.isActive() &&
-      balloonCouple.isCoupleDrivingLambo() &&
-      !eventCoordinator.isAnyCinematicActive() &&
-      !village.isWangAtSnowPiano() &&
-      founderPatrolEvent.isReadyToStart()
-    ) {
-      // Ask 王柏然 to drive to the village entrance (256斜對面) and park the Lambo before patrolling!
-      balloonCouple.requestParkLamboForPatrol();
-    }
     founderPatrolEvent.update(
       dt,
       elapsed,

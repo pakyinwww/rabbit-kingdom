@@ -7,6 +7,7 @@ import {
   type ChristmasStallController,
   type CircleCollider,
 } from '../world/CottageVillage';
+import { getActivityApproachSpeed } from '../systems/ActivityLeaseSystem';
 import {
   cancelNpcBbq,
   cancelNpcClothingStall,
@@ -474,7 +475,8 @@ export class ChristmasStallEvent {
             st.sub = 'seek';
           }
         } else {
-          speed = this.stepToward(st, actor, this.tmpVec.x, this.tmpVec.z, 2.6, dt);
+          const runSpd = getActivityApproachSpeed('christmasStall', 2.6, actor.doll.config.id);
+          speed = this.stepToward(st, actor, this.tmpVec.x, this.tmpVec.z, runSpd, dt);
         }
       }
     } else if (st.sub === 'pickup') {
@@ -569,7 +571,8 @@ export class ChristmasStallEvent {
             st.sub = 'seek';
           }
         } else {
-          const moveSpd = dist > 16 ? (isGiant ? 4.6 : 4.8) : (isGiant ? 3.0 : 3.2);
+          const baseSpd = dist > 16 ? (isGiant ? 4.6 : 4.8) : (isGiant ? 3.0 : 3.2);
+          const moveSpd = getActivityApproachSpeed('christmasStall', baseSpd, actor.doll.config.id);
           speed = this.stepToward(st, actor, this.tmpVec.x, this.tmpVec.z, moveSpd, dt);
         }
       }
@@ -819,7 +822,12 @@ export class ChristmasStallEvent {
       } else {
         const dist = Math.hypot(this.stall.x - pos.x, this.stall.z - pos.z);
         if (dist > 4.2) {
-          speed = this.stepToward(st, actor, this.stall.x, this.stall.z, dist > 16 ? 5.8 : 4.2, dt);
+          const runSpd = getActivityApproachSpeed(
+            'christmasStall',
+            dist > 16 ? 5.8 : 4.2,
+            actor.doll.config.id
+          );
+          speed = this.stepToward(st, actor, this.stall.x, this.stall.z, runSpd, dt);
         } else {
           this.bluebellFinished = true;
           st.done = true;
@@ -854,7 +862,12 @@ export class ChristmasStallEvent {
             st.sub = 'seek';
           }
         } else {
-          speed = this.stepToward(st, actor, this.tmpVec.x, this.tmpVec.z, dist > 16 ? 5.8 : 4.2, dt);
+          const runSpd = getActivityApproachSpeed(
+            'christmasStall',
+            dist > 16 ? 5.8 : 4.2,
+            actor.doll.config.id
+          );
+          speed = this.stepToward(st, actor, this.tmpVec.x, this.tmpVec.z, runSpd, dt);
         }
       }
     } else if (st.sub === 'stealRun') {

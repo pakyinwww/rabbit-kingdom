@@ -212,6 +212,11 @@ export interface PendingActivity {
   readonly expiresAt: number;
 }
 
+/** Minimum effective priority at which characters sprint/run to reach an event. */
+export const HIGH_PRIORITY_RUN_THRESHOLD = 40;
+/** Energetic sprint speed used when heading to a priority >= 40 event. */
+export const HIGH_PRIORITY_RUN_SPEED = 5.4;
+
 export function getEffectivePriority(
   characterId: string,
   kind: ActivityKind,
@@ -220,6 +225,33 @@ export function getEffectivePriority(
   const base = ACTIVITY_POLICY[kind].priority;
   const charBonus = CHARACTER_PRIORITY_OVERRIDES[characterId]?.[kind] ?? 0;
   return base + charBonus + priorityOffset;
+}
+
+/** Returns true if a character should run (sprint) when heading to `kind`. */
+export function shouldRunToActivity(
+  kind: ActivityKind,
+  characterId?: string,
+  priorityOffset = 0
+): boolean {
+  const prio = characterId
+    ? getEffectivePriority(characterId, kind, priorityOffset)
+    : ACTIVITY_POLICY[kind].priority + priorityOffset;
+  return prio >= HIGH_PRIORITY_RUN_THRESHOLD;
+}
+
+/**
+ * Returns the approach movement speed for heading to `kind`:
+ * events with effective priority >= 40 upgrade the character to a sprint (`>= 5.4`).
+ */
+export function getActivityApproachSpeed(
+  kind: ActivityKind,
+  fallbackWalkSpeed: number,
+  characterId?: string,
+  priorityOffset = 0
+): number {
+  return shouldRunToActivity(kind, characterId, priorityOffset)
+    ? Math.max(fallbackWalkSpeed, HIGH_PRIORITY_RUN_SPEED)
+    : fallbackWalkSpeed;
 }
 
 /**
