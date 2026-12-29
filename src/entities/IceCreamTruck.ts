@@ -291,13 +291,13 @@ export class IceCreamTruck {
       this.wheels.push(wGroup);
     }
 
-    // 1) Front Driver's Seat (used ONLY while driving — cleanly centered with zero windshield/roof clipping!)
-    this.driverSeat.position.set(-0.26, 0.88, 0.94);
+    // 1) Front Driver's Seat (used ONLY while driving — cleanly behind steering wheel & below tall roof!)
+    this.driverSeat.position.set(-0.22, 1.02, 0.88);
     this.driverSeat.rotation.set(0, 0, 0);
     this.root.add(this.driverSeat);
 
-    // 2) Side Serving Window Seller Position (賣雪糕位 — cleanly behind counter with generous roof headroom!)
-    this.sellerStand.position.set(0.24, 0.72, -0.58);
+    // 2) Side Serving Window Seller Position (賣雪糕位 — centered in cabin behind counter, zero clipping!)
+    this.sellerStand.position.set(0.05, 0.96, -0.58);
     this.sellerStand.rotation.set(0, Math.PI / 2, 0);
     this.root.add(this.sellerStand);
   }
@@ -357,10 +357,13 @@ export class IceCreamTruck {
   private mountInDriverSeat(actor: RabbitActor): void {
     this.driverSeat.add(actor.doll.root);
     const scale = actor.doll.config.scale ?? 1;
-    actor.doll.root.position.set(0, -actor.doll.getSeatedRootOffset() + (1 - scale) * 0.1, 0);
+    actor.doll.root.position.set(0, -actor.doll.getSeatedRootOffset() + (1 - scale) * 0.08, 0);
     actor.doll.root.rotation.set(0, 0, 0);
     actor.isNpcDriving = true;
+    actor.flyTimer = 0;
     actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
   }
 
   private moveToSellerWindow(actor: RabbitActor): void {
@@ -369,7 +372,10 @@ export class IceCreamTruck {
     actor.doll.root.position.set(0, 0, 0);
     actor.doll.root.rotation.set(0, 0, 0);
     actor.isNpcDriving = true;
+    actor.flyTimer = 0;
     actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
   }
 
   private unmountBackToWorld(actor: RabbitActor, scene: THREE.Scene): void {
@@ -439,6 +445,19 @@ export class IceCreamTruck {
       if (this.stateTimer <= 0) {
         const op = this.pickOperator(rabbits, activeIndex);
         if (op) {
+          // Clear any leftover autonomous flight / activity states so the bunny never flies away!
+          op.flyTimer = 0;
+          op.flyCooldown = Math.max(op.flyCooldown, 20);
+          op.verticalVelocity = 0;
+          op.isGrounded = true;
+          op.velocity.set(0, 0, 0);
+          op.bbqState = 'none';
+          op.parkState = 'none';
+          op.plazaBenchState = 'none';
+          op.pondState = 'none';
+          op.mulledWineState = 'none';
+          op.interactionMode = 'none';
+          op.partner = null;
           this.operator = op;
           this.state = 'walkingToTruck';
           this.stateTimer = 26;
@@ -514,12 +533,12 @@ export class IceCreamTruck {
       op.doll.updateAnimation({
         dt: clampedDt,
         elapsed,
-        speed: 0,
-        maxSpeed: 4.5,
+        speed: 4.5,
+        maxSpeed: 10,
         verticalVelocity: 0,
         isGrounded: true,
         justLanded: false,
-        sitting: true,
+        driving: true,
         expression: 'happy',
       });
 

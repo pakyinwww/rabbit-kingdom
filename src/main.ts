@@ -17209,6 +17209,8 @@ function init(): void {
           // Movement & walk animation driven by indoorOccupancy.update
         } else if (actor.vehicleTransition) {
           updateVehicleTransition(actor, dt, elapsed);
+        } else if (iceCreamTruck.isActiveFor(actor)) {
+          // Movement & driving/selling animation driven exclusively by iceCreamTruck.update
         } else if (actor.isNpcDriving) {
           actor.doll.updateAnimation({
             dt,
