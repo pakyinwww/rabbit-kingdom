@@ -7,6 +7,7 @@ export type SeatedSpotKind =
   | 'seesaw'
   | 'spinner'
   | 'ferris'
+  | 'hotAirBalloon'
   | 'bus'
   | 'cottageSofa'
   | 'cottageDining'
@@ -185,6 +186,78 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
         [
           '車廂搖下搖下好舒服呀～ 🎡',
           '真係想同{other}再多轉多一個圈！ ✨',
+        ],
+      ],
+      hotAirBalloon: [
+        [
+          '嘩{other}！熱氣球升到咁高，下面啲兔仔細粒到好似芝麻咁！ 🎈👀',
+          '哈哈係呀！連廣場張木凳同五間小屋都變成模型仔！ 🏡✨',
+          '喺天上面望晒成個兔仔王國，真係超震撼呀～ 💛',
+        ],
+        [
+          '呼呼——頭頂個火爐噴火好暖笠笠喎！ 🔥🎈',
+          '{other}小心唔好企咁高，一陣焫親對長耳仔呀！ 🐰😆',
+          '放心啦，我縮低少少就啱啱好～暖到好舒服！ ✨',
+        ],
+        [
+          '{other}你睇隔離！我哋啱啱飄到同摩天輪一樣高呀！ 🎡🎈',
+          '快啲向摩天輪車廂入面啲兔仔揮手打招呼先～ 👋✨',
+          '哈哈佢哋好似都有望住我哋揮返手喎！ 🐰💛',
+        ],
+        [
+          '哇！有舊白雪雪嘅棉花糖雲飄埋嚟我哋個藤籃啦！ ☁️🎈',
+          '伸隻手仔出去好似摸到咁軟綿綿～ {other}你試下！ 🐾',
+          '嘩哈哈，個氣球吹到舊雲轉晒圈飛走咗呀！ 🌀😂',
+        ],
+        [
+          '{other}⋯⋯我偷偷望咗一下腳底，有少少腳軟添 🙈💦',
+          '唔使驚呀！捉實個藤籃邊，望住遠處個大湖同藍天就唔驚㗎啦～ 🎈💛',
+          '有你哋喺隔離陪住我，好似真係定好多喎！ 🐰✨',
+        ],
+        [
+          '高空陣微風吹過嚟，吹到我兩隻耳仔飄下飄下好涼爽～ 🌬️🐰',
+          '{other}你隻耳仔而家好似兩支小風向標咁呀！ 😂',
+          '呢個高度吹風簡直係全村最寫意嘅享受！ 🌤️',
+        ],
+        [
+          '喺度望落去，大湖同芬蘭極光玻璃屋睇得一清二楚呀！ 🌊❄️',
+          '連巨B屋後面個台式夜市檔口都見到喎，{other}！ 🎯🧋',
+          '一陣落咗地我哋順便行過去飲杯黑糖珍珠奶茶啦！ ✨',
+        ],
+        [
+          '{other}企埋嚟少少！趁背景有雲朵同摩天輪影張高空合照先～ 📸🎈',
+          '好呀！我要舉起兩隻手仔擺個勝利手勢 ✌️🐰',
+          '三、二、一——笑！呢張肯定係全村最靚明信片！ ✨',
+        ],
+        [
+          '喂{other}！隔離嗰個彩色熱氣球好似越飛越高喎！ 🎈🏁',
+          '唔可以輸呀！快啲點多把火睇下邊個先掂到白雲～ 🔥😆',
+          '哈哈我哋唔係坐觀光熱氣球咩，點解變咗空中賽車㗎！ 😂',
+        ],
+        [
+          '如果而家手上面有杯暖笠笠肉桂熱紅酒或者珍珠奶茶就無敵啦 ☕🧋',
+          '{other}你真係去到半空都掛住食嘢喎！ 😆',
+          '一邊吹住高空微風一邊嘆茶，諗起都開心呀～ 🎈💛',
+        ],
+        [
+          '喺藤籃入面飄飄下好靜好治癒，成個世界都慢落嚟咁 ✨🎈',
+          '係呀，同{other}一齊睇住下面啲兔仔周圍行好溫馨～ 🏡',
+          '好想永遠停留喺呢片天空上面呀！ ☁️💕',
+        ],
+        [
+          '你估下面吊頸兔村長抬頭見到我哋會講咩呢？ 👑👀',
+          '佢實大叫「上面啲兔仔坐穩呀唔好喺天空搗蛋」啦！ 😂',
+          '哈哈{other}你學得超似呀！希望訓覺兔唔好喺藤籃瞓著～ 💤🎈',
+        ],
+        [
+          '夜晚或者黃昏搭熱氣球應該仲靚，成個氣球發光仲見到街燈同星星！ 🌙✨',
+          '係呀，喺半空望住全村點晒暖黃色街燈，仲有北極光喺頭頂飄～ 🌌🎈',
+          '下次我哋一定要約埋夜晚再一齊升空呀{other}！ 💛',
+        ],
+        [
+          '個藤籃郁下郁下好似空中搖籃咁舒服～ 🎈',
+          '同{other}同埋大家一齊迫喺同一個籃度升空先最熱鬧！ 🐰🐰✨',
+          '落返地面之前要再好好記住今日呢片天空呀！ 🌤️💛',
         ],
       ],
       bus: [
@@ -485,6 +558,78 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
         [
           'This capsule sways so gently in the breeze~ 🎡',
           'I wouldn’t mind going around one more time with {other}! ✨',
+        ],
+      ],
+      hotAirBalloon: [
+        [
+          'Whoa {other}! We’re so high up—everyone down in the village looks tiny! 🎈👀',
+          'Haha right?! Even the five cottages and plaza bench look like toys! 🏡✨',
+          'Seeing all of Rabbit Kingdom from the sky is breathtaking~ 💛',
+        ],
+        [
+          'Fwoosh—the burner overhead feels so cozy and toasty! 🔥🎈',
+          'Careful not to hop too high, {other}, or you’ll toast your bunny ears! 🐰😆',
+          'Haha don’t worry, I’ll duck a little—so warm up here! ✨',
+        ],
+        [
+          'Look over there, {other}! We’re floating right beside the Ferris wheel! 🎡🎈',
+          'Let’s wave at the bunnies riding in the capsules across from us~ 👋✨',
+          'Aww, I think they’re waving right back at us! 🐰💛',
+        ],
+        [
+          'Ooh! A fluffy marshmallow cloud is drifting straight past our basket! ☁️🎈',
+          'It looks soft enough to pet—reach out and try, {other}! 🐾',
+          'Haha our balloon breeze just sent that cloud spinning sideways! 🌀😂',
+        ],
+        [
+          'Psst {other}… I peeked straight down and my paws got a tiny bit wobbly 🙈💦',
+          'Hold onto the wicker rim and look out at the horizon with me—you’ve got this! 🎈💛',
+          'Having you guys in the basket makes the sky feel way cozier! 🐰✨',
+        ],
+        [
+          'The sky breeze up here is ruffling my ears in the nicest way~ 🌬️🐰',
+          'Haha {other}, your ears are fluttering like twin little flags! 😂',
+          'Nothing beats catching a gentle breeze floating above the clouds! 🌤️',
+        ],
+        [
+          'You can see the Big Lake and the Aurora Glass Igloos crystal clear from up here! 🌊❄️',
+          'And Giant B’s backyard night market stalls too, {other}! 🎯🧋',
+          'Let’s grab brown-sugar boba together right after we land! ✨',
+        ],
+        [
+          'Squeeze in closer, {other}! Let’s snap a sky photo with the Ferris wheel behind us~ 📸🎈',
+          'Yes!! Both paws up for a big bunny peace sign ✌️🐰',
+          'Three, two, one—cheese! Instant Rabbit Kingdom postcard! ✨',
+        ],
+        [
+          'Hey {other}, the colorful balloon next to us is climbing higher than ours! 🎈🏁',
+          'No way! One more burst of the burner—let’s reach the clouds first! 🔥😆',
+          'Haha how did a relaxing balloon cruise turn into a sky race?! 😂',
+        ],
+        [
+          'Imagine sipping warm mulled wine or boba right here in the wicker basket ☕🧋',
+          'Leave it to {other} to dream about snacks even 25 meters in the air! 😆',
+          'Sky views plus tasty drinks sounds like bunny paradise to me~ 🎈💛',
+        ],
+        [
+          'Drifting quietly in the sky makes the whole world feel peaceful and slow ✨🎈',
+          'I love watching all our village friends strolling down below with {other}~ 🏡',
+          'Wish we could stay floating up in this dreamy sky forever! ☁️💕',
+        ],
+        [
+          'What do you bet Chief Bean says if he looks up and spots us right now? 👑👀',
+          'Probably “Hold onto the basket up there, no sky mischief!” 😂',
+          'Spot-on impression, {other}! Just make sure Bluebell doesn’t nap over the rim~ 💤🎈',
+        ],
+        [
+          'Night flights are pure magic too—glowing balloons, village street lamps, and stars! 🌙✨',
+          'Seeing all those warm golden street lamps below and the aurora overhead is unforgettable~ 🌌🎈',
+          'Promise we’ll come back for a night flight together soon, {other}! 💛',
+        ],
+        [
+          'This wicker basket sways like a cozy cradle in the clouds~ 🎈',
+          'Sharing a hot air balloon basket with {other} and friends is the best! 🐰🐰✨',
+          'Let’s soak in every second of this view before we float back down! 🌤️💛',
         ],
       ],
       bus: [

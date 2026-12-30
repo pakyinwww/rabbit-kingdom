@@ -277,8 +277,15 @@ export interface Translations {
     phaseDescending: string;
     fieldHint: string;
     boardLines: string[];
+    dockedLines: string[];
     launchLines: string[];
+    ascendingLines: string[];
     cruiseLines: string[];
+    nightCruiseLines: string[];
+    ferrisViewLines: string[];
+    villageViewLines: string[];
+    lakeViewLines: string[];
+    descendingLines: string[];
     cloudBlowLines: string[];
     exitLines: string[];
     callLines: string[];
@@ -1347,16 +1354,58 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '上咗熱氣球吊籃啦！準備升空！🎈✨',
         '哇～個藤籃好穩陣，快啲點火啦！🔥',
         '喺摩天輪隔離搭熱氣球超浪漫呀！🎈',
+        '企穩個藤籃邊～一陣飛高高睇全村！🐰🎈',
+      ],
+      dockedLines: [
+        '仲喺起降坪等緊點火～好期待飛上天呀！🎈✨',
+        '抬頭望住個七彩大氣球好巨型好靚呀！🌈🎈',
+        '繩索扣實晒啦，隨時可以點火升空！🔥🐰',
+        '呢個藤籃企喺入面好穩陣好舒服～快啲起飛啦！🎈',
       ],
       launchLines: [
         '點火！！慢慢升上天空啦！🔥🎈',
         '起飛囉～成個兔兔王國越變越細！✨',
         '呼呼～暖笠笠嘅火焰帶我哋飛高高！🔥',
+        '離開地面啦！大家捉實藤籃邊一齊升空！🎈🚀',
+      ],
+      ascendingLines: [
+        '呼呼——火焰好暖笠笠，越升越高啦！🔥🎈',
+        '哇！起降坪喺腳底越縮越細啦！👀✨',
+        '耳仔感受到高空陣風啦～仲升緊高呀！🌬️🐰',
+        '就快升到同雲朵一樣高啦！超興奮！☁️🎈',
       ],
       cruiseLines: [
         '喺高空望住摩天輪同全村好靚呀！🎈🎡',
         '微風吹過嚟好舒服，好似喺雲入面漂浮～ ☁️',
         '呢個高度影相一流！成條村一覽無遺！✨',
+        '飄喺半空聽住風聲，成隻兔仔都鬆晒～ 🌬️🎈',
+        '伸手好似就快掂到白雲咁，好夢幻呀！☁️✨',
+      ],
+      nightCruiseLines: [
+        '夜晚全村啲暖黃色街燈閃令令，喺高空望落去超靚！🌙💡✨',
+        '發光嘅熱氣球飄喺星空同北極光下面，夢幻到唔想落去！🌌🎈',
+        '抬頭見到滿天星星同極光，低頭見到成條村燈火通明～ ⭐✨',
+        '夜晚搭熱氣球吹住晚風，真係全村最浪漫嘅體驗！🌙🎈💛',
+      ],
+      ferrisViewLines: [
+        '嘩！我哋飄到摩天輪隔離啦，同車廂入面啲兔仔揮下手先！🎡👋',
+        '從熱氣球望過去，摩天輪個大圈喺半空轉得好壯觀呀！🎡✨',
+        '而家竟然飛得仲高過摩天輪個頂添！🎈🎡',
+      ],
+      villageViewLines: [
+        '下面係中央廣場同五間小屋呀！啲兔仔細粒到好似公仔咁！🏡👀',
+        '喺高空望落去，成個兔仔王國似足童話繪本一樣～ 📖✨',
+        '睇到池塘、教堂同遊樂場全部喺腳底下面呀！⛪🦆🎈',
+      ],
+      lakeViewLines: [
+        '哇！下面係閃閃發光嘅大湖同芬蘭極光玻璃屋呀！🌊❄️✨',
+        '從天空望落去，條蜿蜒小河同拱橋好似絲帶咁靚！🌉💧',
+        '連巨B屋後面個夜市檔口都望到一清二楚呀！🎯🧋🎈',
+      ],
+      descendingLines: [
+        '熱氣球慢慢降落緊啦～地面越嚟越近！🪂🎈',
+        '緩緩飄返落起降坪，好似坐雲朵電梯咁穩陣～ ☁️✨',
+        '哎呀就快落返草地啦，頭先高空風景好唔捨得！🎈💛',
       ],
       cloudBlowLines: [
         '嘩！舊雲俾我哋撞到轉晒圈呀！☁️🌀😂',
@@ -4707,16 +4756,58 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Hopped into the wicker basket! Ready for liftoff! 🎈✨',
         'So cozy in here—fire up the burner! 🔥',
         'Hot air balloons right beside the Ferris wheel! 🎈',
+        'Holding onto the basket rim—time to float above the village! 🐰🎈',
+      ],
+      dockedLines: [
+        'Waiting on the launch pad—can’t wait to lift off! 🎈✨',
+        'Looking up at this giant colorful balloon feels amazing! 🌈🎈',
+        'Ropes checked and basket steady—ready for burner ignition! 🔥🐰',
+        'So comfy inside the wicker basket—let’s take to the sky! 🎈',
       ],
       launchLines: [
         'Burner on!! Floating up into the sky! 🔥🎈',
         'Liftoff! Rabbit Kingdom looks like a storybook miniature! ✨',
         'Up, up, and away on warm golden air! 🔥',
+        'Leaving the ground behind—hold onto your ears! 🎈🚀',
+      ],
+      ascendingLines: [
+        'Fwoosh—the warm burner is carrying us higher and higher! 🔥🎈',
+        'Whoa! The launch pad is shrinking right beneath our paws! 👀✨',
+        'Feel that crisp sky breeze—still climbing! 🌬️🐰',
+        'Almost up to the puffy clouds now! So exciting! ☁️🎈',
       ],
       cruiseLines: [
         'What a dreamy view of the Ferris wheel and village! 🎈🎡',
         'Drifting gently on the breeze feels magical~ ☁️',
         'Best panoramic seat in Rabbit Kingdom! ✨',
+        'Floating peacefully in the open sky—my ears feel so breezy~ 🌬️🎈',
+        'Feels like I could reach right out and pet a cloud! ☁️✨',
+      ],
+      nightCruiseLines: [
+        'All the warm golden village street lamps sparkle below us tonight! 🌙💡✨',
+        'Glowing balloons drifting beneath the stars and Northern Lights—pure magic! 🌌🎈',
+        'Stars and emerald aurora above, cozy lantern-lit village below~ ⭐✨',
+        'A night balloon flight in the cool breeze is the dreamiest view! 🌙🎈💛',
+      ],
+      ferrisViewLines: [
+        'Whoa! We’re gliding right past the Ferris wheel—hi, capsule bunnies! 🎡👋',
+        'Watching the giant Ferris wheel turn from a balloon is spectacular! 🎡✨',
+        'We’re actually floating higher than the very top of the Ferris wheel! 🎈🎡',
+      ],
+      villageViewLines: [
+        'Look down—the central plaza and cottages look like tiny storybook models! 🏡👀',
+        'From up here, all of Rabbit Kingdom looks like a painted picture book~ 📖✨',
+        'I can spot the pond, chapel, and playground all at once! ⛪🦆🎈',
+      ],
+      lakeViewLines: [
+        'Look at the sparkling Big Lake and the Aurora Glass Igloos below! 🌊❄️✨',
+        'The winding river and arched bridge look like a silver ribbon from the sky! 🌉💧',
+        'I can even spot the Taiwanese night market behind Giant B’s cabin! 🎯🧋🎈',
+      ],
+      descendingLines: [
+        'Floating gently back down—the meadow is getting closer! 🪂🎈',
+        'Such a smooth descent back to the launch pad—like a cloud elevator~ ☁️✨',
+        'Almost touching down—I already want to fly up again! 🎈💛',
       ],
       cloudBlowLines: [
         'Whoa! We just spun that cloud like a top! ☁️🌀😂',

@@ -44,6 +44,7 @@ import { getLondonEyeFloorHeight } from './world/LondonEyeWheel';
 import {
   getBalloonFieldFloorHeight,
   resolveBalloonPadExclusion,
+  type BalloonFlightPhase,
   type HotAirBalloon,
 } from './world/HotAirBalloonField';
 import {
@@ -134,7 +135,15 @@ import { IceCreamTruck } from './entities/IceCreamTruck';
 import { LakeBoats } from './entities/LakeBoats';
 import { CozyBike } from './entities/CozyBike';
 import { CozyBus } from './entities/CozyBus';
-import { getTerrainHeight, POND_CENTER, POND_RADIUS, sampleRingRoadPoint } from './world/terrain';
+import {
+  AURORA_IGLOOS_CENTER,
+  BIG_LAKE_CENTER,
+  getTerrainHeight,
+  LONDON_EYE_CENTER,
+  POND_CENTER,
+  POND_RADIUS,
+  sampleRingRoadPoint,
+} from './world/terrain';
 import {
   getComputerTimeOfDay,
   SkyAtmosphere,
@@ -4961,6 +4970,7 @@ function init(): void {
   let playerPlazaBenchSleeping = false;
   let nearPlazaBench = false;
   let playerBenchCloudTimer = 0;
+  let playerBalloonCloudTimer = 0;
   let playerFounderGreetCloudTimer = 0;
   let playerFounderBotherTimer = 0;
   let plazaBenchHudRefreshTimer = 0;
@@ -8529,6 +8539,7 @@ function init(): void {
     phase: 'walking' | 'boarding' | 'riding' | 'disembarking';
     rideTimer: number;
     chatterTimer: number;
+    lastFlightPhase?: BalloonFlightPhase;
     isAuto: boolean;
     hasLiftedOff?: boolean;
     forceExit?: boolean;
@@ -8555,6 +8566,58 @@ function init(): void {
   let balloonAutoRiderCooldown = 14 + Math.random() * 10;
   let balloonCoupleDisembarkCamTimer = 0;
   let balloonCoupleDisembarkFaceYaw = 0;
+
+  function showBalloonRiderLine(
+    actor: RabbitActor,
+    line: string,
+    duration = 3.4
+  ): void {
+    if (!line) return;
+    actor.dialogueCloud.showTemporaryLine(line, duration);
+    if (actor === rabbits[activeIndex]) {
+      playerBalloonCloudTimer = Math.max(playerBalloonCloudTimer, duration + 0.2);
+    }
+  }
+
+  function pickSceneBalloonLine(
+    balloon: HotAirBalloon,
+    isNightNow: boolean
+  ): string {
+    const bt = t().balloon;
+    const phase = balloon.getPhase();
+    if (phase === 'docked') {
+      return pickBalloonLine(bt.dockedLines);
+    }
+    if (phase === 'ascending') {
+      return pickBalloonLine(bt.ascendingLines);
+    }
+    if (phase === 'descending') {
+      return pickBalloonLine(bt.descendingLines);
+    }
+    // High-altitude cruising: match night sky, nearby landmarks, or general cloud/sky lines!
+    if (isNightNow && Math.random() < 0.55) {
+      return pickBalloonLine(bt.nightCruiseLines);
+    }
+    balloon.getWorldPosition(balloonAudioTmpPos);
+    const bx = balloonAudioTmpPos.x;
+    const bz = balloonAudioTmpPos.z;
+    const nearFerris =
+      Math.hypot(bx - LONDON_EYE_CENTER.x, bz - LONDON_EYE_CENTER.z) < 28;
+    const nearVillage = Math.hypot(bx, bz) < 28;
+    const nearLakeOrIgloo =
+      Math.hypot(bx - BIG_LAKE_CENTER.x, bz - BIG_LAKE_CENTER.z) < 32 ||
+      Math.hypot(bx - AURORA_IGLOOS_CENTER.x, bz - AURORA_IGLOOS_CENTER.z) < 26;
+
+    const landmarkPools: string[][] = [];
+    if (nearFerris) landmarkPools.push(bt.ferrisViewLines);
+    if (nearVillage) landmarkPools.push(bt.villageViewLines);
+    if (nearLakeOrIgloo) landmarkPools.push(bt.lakeViewLines);
+    if (landmarkPools.length > 0 && Math.random() < 0.65) {
+      const chosenPool = landmarkPools[Math.floor(Math.random() * landmarkPools.length)];
+      return pickBalloonLine(chosenPool);
+    }
+    return pickBalloonLine(bt.cruiseLines);
+  }
 
   function pickBalloonLine(lines: string[]): string {
     return lines[Math.floor(Math.random() * lines.length)] ?? '';
@@ -8887,7 +8950,7 @@ function init(): void {
       boardHopSfxPlayed: false,
     });
     syncBalloonOccupancies();
-    actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.boardLines), 3.0);
+    showBalloonRiderLine(actor, pickBalloonLine(t().balloon.boardLines), 3.0);
     updateBalloonHudText();
   }
 
@@ -8924,7 +8987,7 @@ function init(): void {
         followCamera.clearFreeLook();
       }
       syncBalloonOccupancies();
-      actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.exitLines), 2.8);
+      showBalloonRiderLine(actor, pickBalloonLine(t().balloon.exitLines), 2.8);
       updateBalloonHudText();
       return;
     }
@@ -8945,7 +9008,7 @@ function init(): void {
     actor.verticalVelocity = 6.8;
     actor.isGrounded = false;
     actor.flyTimer = 0;
-    actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.exitLines), 2.8);
+    showBalloonRiderLine(actor, pickBalloonLine(t().balloon.exitLines), 2.8);
     updateBalloonHudText();
   }
 
@@ -8970,7 +9033,9 @@ function init(): void {
     if (!targetBalloon) return;
     const newPhase = targetBalloon.toggleFlight();
     if (newPhase === 'ascending') {
-      activeActor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.launchLines), 3.0);
+      showBalloonRiderLine(activeActor, pickBalloonLine(t().balloon.launchLines), 3.0);
+    } else if (newPhase === 'descending') {
+      showBalloonRiderLine(activeActor, pickBalloonLine(t().balloon.descendingLines), 3.0);
     }
     updateBalloonHudText();
   }
@@ -9826,11 +9891,15 @@ function init(): void {
         expression: isTakingCouplePhoto || wavingAtFerris ? 'happy' : undefined,
       });
 
+      // Keep balloon riders on scene-fitting sky dialogue instead of unrelated ground chatter
+      actor.dialogueCloud.deferRandomLine(2.6);
+
       if (wavingAtFerris && !balloonCinemaCamEnabled) {
         const nextWaveAt = balloonWaveCooldowns.get(actor) ?? 0;
         if (elapsed >= nextWaveAt && !actor.dialogueCloud.isVisiblyShowing()) {
           const lines = getLocale() === 'en' ? BALLOON_WAVE_LINES_EN : BALLOON_WAVE_LINES_ZH;
-          actor.dialogueCloud.showTemporaryLine(
+          showBalloonRiderLine(
+            actor,
             lines[Math.floor(Math.random() * lines.length)],
             3.2
           );
@@ -9846,18 +9915,52 @@ function init(): void {
       ) {
         const nextBlowAt = balloonCloudBlowCooldowns.get(actor) ?? 0;
         if (elapsed >= nextBlowAt && !actor.dialogueCloud.isVisiblyShowing()) {
-          actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.cloudBlowLines), 3.6);
+          showBalloonRiderLine(actor, pickBalloonLine(t().balloon.cloudBlowLines), 3.6);
           balloonCloudBlowCooldowns.set(actor, elapsed + 10.5 + Math.random() * 5.5);
           st.chatterTimer = Math.max(st.chatterTimer, 5.5);
         }
       }
 
-      // Occasional joyful sky chatter while cruising high!
-      if (b.getAltitude() > 7.0) {
+      // Scene-aware flight phase reactions & solo sky chatter (2+ riders in the same basket chat via seatedChatter!)
+      const curFlightPhase = b.getPhase();
+      const prevFlightPhase = st.lastFlightPhase;
+      st.lastFlightPhase = curFlightPhase;
+      const inBasketChat = seatedChatter.isInSeatedGroup(actor);
+      const suppressBalloonSolo =
+        isTakingCouplePhoto ||
+        (actor === activeBalloonActor && balloonCinemaCamEnabled) ||
+        balloonCouplePhoto.stage !== 'idle';
+
+      if (
+        !suppressBalloonSolo &&
+        prevFlightPhase !== undefined &&
+        prevFlightPhase !== curFlightPhase &&
+        (curFlightPhase === 'ascending' || curFlightPhase === 'descending') &&
+        !actor.dialogueCloud.isVisiblyShowing()
+      ) {
+        // Pick one speaker smoothly (seat 0 or solo rider) so companions don't talk over each other on transition
+        if (!inBasketChat || st.seatIndex === 0) {
+          const line =
+            curFlightPhase === 'ascending'
+              ? pickBalloonLine(t().balloon.ascendingLines)
+              : pickBalloonLine(t().balloon.descendingLines);
+          showBalloonRiderLine(actor, line, 3.4);
+          st.chatterTimer = 8.5 + Math.random() * 5.5;
+        }
+      }
+
+      if (!inBasketChat && !suppressBalloonSolo) {
         st.chatterTimer -= dt;
         if (st.chatterTimer <= 0) {
-          st.chatterTimer = 11 + Math.random() * 8;
-          actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.cruiseLines), 3.4);
+          st.chatterTimer =
+            curFlightPhase === 'docked' ? 9 + Math.random() * 6 : 8 + Math.random() * 6;
+          if (!actor.dialogueCloud.isVisiblyShowing()) {
+            showBalloonRiderLine(
+              actor,
+              pickSceneBalloonLine(b, activeTimeOfDay === 'night'),
+              3.5
+            );
+          }
         }
       }
     }
@@ -17095,6 +17198,9 @@ function init(): void {
     if (playerBenchCloudTimer > 0) {
       playerBenchCloudTimer = Math.max(0, playerBenchCloudTimer - dt);
     }
+    if (playerBalloonCloudTimer > 0) {
+      playerBalloonCloudTimer = Math.max(0, playerBalloonCloudTimer - dt);
+    }
     if (playerFounderGreetCloudTimer > 0) {
       playerFounderGreetCloudTimer = Math.max(0, playerFounderGreetCloudTimer - dt);
     }
@@ -17531,6 +17637,32 @@ function init(): void {
         });
       }
     }
+    if (balloonRiders.size >= 2) {
+      const balloonByIdx = new Map<number, RabbitActor[]>();
+      for (const [rider, st] of balloonRiders.entries()) {
+        if (st.phase !== 'riding') continue;
+        let list = balloonByIdx.get(st.balloonIndex);
+        if (!list) {
+          list = [];
+          balloonByIdx.set(st.balloonIndex, list);
+        }
+        list.push(rider);
+      }
+      const coupleBalloonIdx = balloonCouple.getRidingBalloonIndex();
+      for (const [bIdx, members] of balloonByIdx.entries()) {
+        if (members.length < 2) continue;
+        const couplePhotoActive =
+          coupleBalloonIdx === bIdx &&
+          (balloonCouplePhoto.stage !== 'idle' || balloonCinemaCamEnabled);
+        outdoorSeatedGroups.push({
+          groupId: `balloon-${bIdx}`,
+          kind: 'hotAirBalloon',
+          members,
+          paused: couplePhotoActive,
+          spotOnly: true,
+        });
+      }
+    }
     seatedChatter.update(
       dt,
       outdoorSeatedGroups,
@@ -17684,6 +17816,7 @@ function init(): void {
           playerPondCloudTimer <= 0 &&
           playerBbqCloudTimer <= 0 &&
           playerBenchCloudTimer <= 0 &&
+          playerBalloonCloudTimer <= 0 &&
           playerFounderGreetCloudTimer <= 0 &&
           !balloonFireworks.isShowingPlayerCloud() &&
           balloonCouplePhoto.playerCloudTimer <= 0 &&

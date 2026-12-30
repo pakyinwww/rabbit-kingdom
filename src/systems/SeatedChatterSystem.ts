@@ -15,6 +15,8 @@ export interface SeatedGroup {
   members: RabbitActor[];
   /** When true, pauses starting/continuing chatter (e.g. during turbo dizziness or proposal). */
   paused?: boolean;
+  /** When true, only picks spot-specific exchanges instead of mixing general shared village lines. */
+  spotOnly?: boolean;
 }
 
 interface ActiveExchange {
@@ -191,8 +193,11 @@ export class SeatedChatterSystem {
     const spotPool = pack.spots[group.kind];
     const sharedPool = pack.shared;
 
-    // 76% location-specific conversation, 24% cozy shared village chatter
-    const useShared = sharedPool.length > 0 && (spotPool.length === 0 || Math.random() < 0.24);
+    // 76% location-specific conversation, 24% cozy shared village chatter (unless spotOnly is requested)
+    const useShared =
+      !group.spotOnly &&
+      sharedPool.length > 0 &&
+      (spotPool.length === 0 || Math.random() < 0.24);
     const source: 'spot' | 'shared' = useShared ? 'shared' : 'spot';
     const pool = useShared ? sharedPool : spotPool;
     if (pool.length === 0) return;
