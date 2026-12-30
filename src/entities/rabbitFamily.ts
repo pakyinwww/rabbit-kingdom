@@ -567,6 +567,7 @@ export interface RabbitActor {
   isInDojoRaidEvent: boolean;
   isInBandShowEvent: boolean;
   isInLeungKickEvent: boolean;
+  isInHomeGathering: boolean;
   indoorRoom: IndoorRoomId | null;
   isWalkingToIndoorDoor: boolean;
   // Autonomous go-out vs stay-at-home personal life routine
@@ -803,6 +804,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isInDojoRaidEvent: false,
       isInBandShowEvent: false,
       isInLeungKickEvent: false,
+      isInHomeGathering: false,
       indoorRoom: null,
       isWalkingToIndoorDoor: false,
       homeRoutine: 'out',
@@ -906,6 +908,7 @@ export function clearHomeActivityProps(actor: RabbitActor): void {
   actor.doll.setWrenchVisible(false);
   actor.doll.setSmoking(false);
   actor.doll.setSleepBlanketStyle(null);
+  actor.doll.setTryOnOutfit(null);
 }
 
 export function isRabbitAtHome(actor: RabbitActor): boolean {
@@ -1889,6 +1892,7 @@ export function updateRabbitInteractions(
   for (let i = 0; i < rabbits.length; i++) {
     if (i === activeIndex) continue;
     const r = rabbits[i];
+    if (r.isInHomeGathering) continue;
     const spec = RABBIT_HOME_SPEC_BY_ID[r.doll.config.id];
     if (!spec) continue;
 
@@ -2028,6 +2032,7 @@ export function updateRabbitInteractions(
           (other, oIdx) =>
             oIdx !== activeIndex &&
             other !== r &&
+            !other.isInHomeGathering &&
             other.homeRoutine === 'atHomeInside' &&
             other.currentHomeTargetId === spec.homeId &&
             !spec.ownerIds.includes(other.doll.config.id)
@@ -3874,11 +3879,17 @@ export function updateAutonomousRabbit(
     if (arrivedDist <= 1.25) {
       const ownSpec = RABBIT_HOME_SPEC_BY_ID[actor.doll.config.id];
       const isTrespassing =
+        !actor.isInHomeGathering &&
         actor.currentHomeTargetId !== null &&
         ownSpec !== undefined &&
         actor.currentHomeTargetId !== ownSpec.homeId;
       const bias = ownSpec?.homebodyBias ?? 0.55;
-      const goInsideProb = isTrespassing ? 1.0 : actor.doll.config.id === 'bluebell' ? 0.8 : 0.64;
+      const goInsideProb =
+        actor.isInHomeGathering || isTrespassing
+          ? 1.0
+          : actor.doll.config.id === 'bluebell'
+            ? 0.8
+            : 0.64;
       actor.isWalkingToIndoorDoor = false;
       actor.homeWalkStuckTimer = 0;
       actor.homeLineTimer = 2.0 + Math.random() * 2.5;

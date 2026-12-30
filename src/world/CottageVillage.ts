@@ -57,6 +57,7 @@ import {
   type RabbitHomeExteriorRecord,
 } from './RabbitHomesExterior';
 import { RABBIT_HOME_SPECS } from './rabbitHomesData';
+import type { HomeGatheringActivity } from '../i18n/homeGatheringDialogues';
 import {
   buildLondonEyeWheel,
   type FerrisSpeedMode,
@@ -461,6 +462,7 @@ export interface VillageWorld {
   cottageDoors: CottageDoorSpot[];
   rabbitHomes: Map<string, RabbitHomeExteriorRecord>;
   setRabbitHomeOccupied: (rabbitId: string, occupied: boolean) => void;
+  setRabbitHomeGathering: (homeId: string, activity: HomeGatheringActivity | null) => void;
   parkingSpots: VillageParkingSpots;
   londonEye: LondonEyeController;
   balloonField: HotAirBalloonFieldController;
@@ -1441,6 +1443,9 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     rabbitHomes,
     setRabbitHomeOccupied(rabbitId: string, occupied: boolean) {
       rabbitHomes.get(rabbitId)?.setOccupied(occupied);
+    },
+    setRabbitHomeGathering(homeId: string, activity: HomeGatheringActivity | null) {
+      rabbitHomes.get(homeId)?.setGathering(activity);
     },
     parkingSpots,
     londonEye,

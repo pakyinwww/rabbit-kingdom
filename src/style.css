@@ -818,6 +818,42 @@ body,
   display: inline-block;
 }
 
+.rabbit-gathering-badge {
+  display: none;
+  font-size: 11px;
+  line-height: 1;
+  margin-left: -2px;
+}
+
+.rabbit-pill.at-gathering .rabbit-gathering-badge {
+  display: inline-block;
+}
+
+.rabbit-pill.at-gathering .rabbit-home-badge {
+  display: none;
+}
+
+.gathering-pill-btn {
+  background: linear-gradient(135deg, #fff3d1, #ffe1eb) !important;
+  border-color: rgba(232, 144, 56, 0.55) !important;
+  color: #6b3320 !important;
+  box-shadow: 0 3px 12px rgba(232, 144, 56, 0.24);
+  animation: gatheringPillPulse 2.4s ease-in-out infinite;
+}
+
+.gathering-pill-btn.hidden {
+  display: none !important;
+}
+
+@keyframes gatheringPillPulse {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
 .rabbit-swatch {
   width: 18px;
   height: 18px;
@@ -2060,6 +2096,15 @@ body,
 .cottage-btn:hover {
   transform: translateY(-1px);
   filter: brightness(1.06);
+}
+
+.cottage-btn.secondary {
+  background: linear-gradient(135deg, #f39c58, #e06d7a);
+  box-shadow: 0 3px 10px rgba(224, 109, 122, 0.34);
+}
+
+.cottage-btn.hidden {
+  display: none;
 }
 
 .cottage-status {

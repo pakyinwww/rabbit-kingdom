@@ -79,6 +79,17 @@
 
             <button
               type="button"
+              class="settings-btn gathering-pill-btn hidden"
+              id="gathering-pill-btn"
+              aria-label="聚會中"
+              title="點擊去聚會屋企門口睇下"
+            >
+              <span aria-hidden="true">🎉</span>
+              <span id="gathering-pill-label">聚會中</span>
+            </button>
+
+            <button
+              type="button"
               class="settings-btn"
               id="go-home-btn"
               aria-label="返屋企"
@@ -234,6 +245,7 @@
 
         <div class="cottage-prompt hidden" id="cottage-prompt">
           <button type="button" class="cottage-btn" id="cottage-action-btn">按 E 入屋休息 🏠</button>
+          <button type="button" class="cottage-btn secondary hidden" id="cottage-secondary-btn">🎲 擲骰仔</button>
           <span class="cottage-status" id="cottage-status"></span>
         </div>
 

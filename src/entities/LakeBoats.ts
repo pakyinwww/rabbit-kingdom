@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { IS_MOBILE } from '../config/performance';
+import { t } from '../i18n/translations';
+import { pickLine } from '../utils/random';
 import type { CircleCollider } from '../world/CottageVillage';
 import type { RabbitActor } from './rabbitFamily';
 import {
   BIG_LAKE_CENTER as lake,
   LAKE_DOCK,
   POND_CENTER,
+  RIVER_SAMPLES,
   WATER_SURFACE_Y,
   getNavigableWaterSignedDistance,
   getTerrainHeight,
@@ -39,6 +42,7 @@ export interface BoatUnit {
   readonly id: 'lake-main' | 'pond' | 'lake-visitor';
   readonly root: THREE.Group;
   readonly stroke: (dt: number, time: number, power: number, boostLevel?: number, turn?: number) => number;
+  readonly setTandem: (enabled: boolean) => void;
   readonly homePos: THREE.Vector3;
   readonly homeYaw: number;
   readonly visitorRoute?: THREE.CatmullRomCurve3;
@@ -77,17 +81,39 @@ function makeBoat(color: string) {
     part(root, geo, mat, 0, y + h / 2, 0, width, 1, length);
   }
   part(root, new THREE.CylinderGeometry(1, 1, 0.05, 24), wood, 0, 0.06, 0, 0.47, 1, 1.02);
-  for (const z of [-0.66, 0, 0.66]) {
-    part(root, cube, wood, 0, 0.29, z, z ? 0.84 : 1.02, 0.08, 0.28);
+  for (const [z, w] of [
+    [-0.58, 0.86],
+    [0, 1.02],
+    [0.54, 0.86],
+  ] as const) {
+    part(root, cube, wood, 0, 0.29, z, w, 0.08, 0.28);
   }
-  const oars = [-1, 1].map((side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.51, 0.36, 0.06);
-    root.add(pivot);
-    part(pivot, cube, wood, side * 0.15, 0, 0, 1.04, 0.05, 0.05);
-    part(pivot, sphere, paint, side * 0.73, 0, 0, 0.27, 0.05, 0.12);
-    return pivot;
-  });
+  const buildOarPair = (xDist: number, zPos: number, shaftLen: number, bladeX: number) =>
+    [-1, 1].map((side) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * xDist, 0.36, zPos);
+      root.add(pivot);
+      part(pivot, cube, wood, side * 0.15, 0, 0, shaftLen, 0.05, 0.05);
+      part(pivot, sphere, paint, side * bladeX, 0, 0, 0.27, 0.05, 0.12);
+      return pivot;
+    });
+
+  // Solo center oars (default) + tandem front/rear oar pairs when two rabbits row together
+  const soloOars = buildOarPair(0.51, 0.06, 1.04, 0.73);
+  const tandemFrontOars = buildOarPair(0.45, 0.58, 0.94, 0.66);
+  const tandemRearOars = buildOarPair(0.45, -0.44, 0.94, 0.66);
+  for (const oar of [...tandemFrontOars, ...tandemRearOars]) {
+    oar.visible = false;
+  }
+
+  let isTandem = false;
+  function setTandem(enabled: boolean) {
+    if (isTandem === enabled) return;
+    isTandem = enabled;
+    for (const oar of soloOars) oar.visible = !enabled;
+    for (const oar of tandemFrontOars) oar.visible = enabled;
+    for (const oar of tandemRearOars) oar.visible = enabled;
+  }
 
   // Sculpted bilateral bow-wave spray curtains (兩邊起水花) that fan out dramatically on turbo rowing
   const sideSprays = [-1, 1].map((side) => {
@@ -134,13 +160,16 @@ function makeBoat(color: string) {
 
     // Oars churn furiously in sync with the rabbit's turbo "摩打手"!
     const pull = Math.sin(phase);
-    const sweepAmp = 0.63 + b * 0.25;
+    const sweepAmp = (isTandem ? 0.5 : 0.63) + b * (isTandem ? 0.16 : 0.25);
     const dipAmp = 0.24 + b * 0.12;
-    oars.forEach((oar, i) => {
-      const side = i ? 1 : -1;
-      oar.rotation.y = side * pull * sweepAmp;
-      oar.rotation.z = -side * (0.33 + Math.cos(phase) * dipAmp);
-    });
+    const activeOarSets = isTandem ? [tandemFrontOars, tandemRearOars] : [soloOars];
+    for (const oarSet of activeOarSets) {
+      oarSet.forEach((oar, i) => {
+        const side = i ? 1 : -1;
+        oar.rotation.y = side * pull * sweepAmp;
+        oar.rotation.z = -side * (0.33 + Math.cos(phase) * dipAmp);
+      });
+    }
 
     // Animate bilateral side spray wings
     const showSpray = b > 0.06;
@@ -159,7 +188,7 @@ function makeBoat(color: string) {
 
     return pull;
   }
-  return { root, stroke };
+  return { root, stroke, setTandem };
 }
 
 function createBoatUnit(
@@ -189,12 +218,19 @@ export function seatActorInBoat(
   pull: number,
   dt: number,
   elapsed: number,
-  boostLevel = 0
+  boostLevel = 0,
+  localZ = 0
 ) {
   const doll = actor.doll;
-  doll.root.position.copy(boat.position);
-  doll.root.position.y += 0.33 - doll.getSeatedRootOffset();
-  doll.root.rotation.y = boat.rotation.y;
+  const yaw = boat.rotation.y;
+  const fwdX = Math.sin(yaw);
+  const fwdZ = Math.cos(yaw);
+  doll.root.position.set(
+    boat.position.x + fwdX * localZ,
+    boat.position.y + 0.33 - doll.getSeatedRootOffset() - Math.sin(boat.rotation.x) * localZ,
+    boat.position.z + fwdZ * localZ
+  );
+  doll.root.rotation.y = yaw;
   doll.root.rotation.x = boat.rotation.x * 0.75;
   doll.root.rotation.z = boat.rotation.z * 0.75;
   doll.updateAnimation({
@@ -294,7 +330,7 @@ export function computeSideDisembarkSpot(
 }
 
 // Approach along the scenic SE footpath from the Ring Road past Aurora Igloos onto the South pier.
-const dockPath = [
+const dockPath: ReadonlyArray<[number, number]> = [
   [30.5, 34.5],
   [42.0, 44.0],
   [55.2, 55.2],
@@ -305,6 +341,145 @@ const dockPath = [
   [LAKE_DOCK.x, LAKE_DOCK.bankZ + 0.8],
   [LAKE_DOCK.x, LAKE_DOCK.tipZ + 1.1],
 ];
+
+// Dry grassy bank spot on the south-west shore of the Village Pond, right beside the golden pond boat.
+const POND_BOARD_SPOT: readonly [number, number] = [POND_CENTER.x - 1.85, POND_CENTER.z + 3.65];
+
+// Favorite buddy pairs that occasionally love teaming up to row together (any two free bunnies can also pair up!)
+const FAVORITE_ROW_PARTNERS: Readonly<Record<string, readonly string[]>> = {
+  bride: ['groom'],
+  groom: ['bride'],
+  heartie: ['peachy', 'barnaby'],
+  peachy: ['heartie', 'clover'],
+  barnaby: ['clover', 'heartie'],
+  clover: ['barnaby', 'peachy'],
+  ribbonWhite: ['ribbonBrown'],
+  ribbonBrown: ['ribbonWhite'],
+  plum: ['maple'],
+  maple: ['plum'],
+  bluebell: ['willow'],
+  willow: ['bluebell'],
+};
+
+const MAX_CONCURRENT_NPC_TRIPS = 2;
+const DUO_TRIP_CHANCE = 0.55;
+const POND_RIVER_TRIP_CHANCE = 0.55;
+const TANDEM_FRONT_SEAT_Z = 0.52;
+const TANDEM_REAR_SEAT_Z = -0.56;
+
+interface TripRider {
+  actor: RabbitActor;
+  path: Array<[number, number]>;
+  waypoint: number;
+  boarded: boolean;
+  seatZ: number;
+}
+
+interface VisitorTrip {
+  boat: BoatUnit;
+  riders: TripRider[];
+  route: THREE.CatmullRomCurve3;
+  duration: number;
+  usesRiver: boolean;
+  phase: 'boarding' | 'rowing' | 'disembarking';
+  progress: number;
+  timeout: number;
+  waitPartnerTimer: number;
+  blockedWaitTimer: number;
+  chatterTimer: number;
+  pendingReplyTimer: number;
+  pendingReplyActor: RabbitActor | null;
+  pendingReplyLine: string;
+  boostTimer: number;
+  boostCooldown: number;
+  boostLevel: number;
+  bridgeSpokeCooldown: number;
+  waitedSpoke: boolean;
+}
+
+function buildApproachPath(boatId: BoatUnit['id'], pos: THREE.Vector3): Array<[number, number]> {
+  if (boatId === 'pond') {
+    const pts: Array<[number, number]> = [];
+    // If starting north-east of the pond, skirt cleanly around the shoreline so bunnies don't wade through the pond.
+    const dx = pos.x - POND_CENTER.x;
+    const dz = pos.z - POND_CENTER.z;
+    if (dx > -0.6 && dz < 2.2) {
+      if (dx > 1.8) {
+        pts.push([POND_CENTER.x + 2.8, POND_CENTER.z + 4.1]);
+      } else {
+        pts.push([POND_CENTER.x - 4.4, POND_CENTER.z + 0.6]);
+      }
+    }
+    pts.push([POND_BOARD_SPOT[0], POND_BOARD_SPOT[1]]);
+    return pts;
+  }
+
+  // Big Lake boats: join dockPath at the nearest forward waypoint so lakeside bunnies don't backtrack!
+  let bestIdx = 0;
+  let bestDistSq = Infinity;
+  const maxEntryIdx = dockPath.length - 2; // Never skip the bank entrance onto the wooden pier
+  for (let i = 0; i <= maxEntryIdx; i++) {
+    const [wx, wz] = dockPath[i];
+    const dSq = (pos.x - wx) * (pos.x - wx) + (pos.z - wz) * (pos.z - wz);
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      bestIdx = i;
+    }
+  }
+  return dockPath.slice(bestIdx).map(([x, z]) => [x, z]);
+}
+
+function buildPondLoopRoute(pondHome: THREE.Vector3): THREE.CatmullRomCurve3 {
+  const lap: Array<[number, number]> = [
+    [POND_CENTER.x + 1.15, POND_CENTER.z + 1.25],
+    [POND_CENTER.x + 1.75, POND_CENTER.z - 0.15],
+    [POND_CENTER.x + 0.95, POND_CENTER.z - 1.45],
+    [POND_CENTER.x + 0.15, POND_CENTER.z - 0.75],
+    [POND_CENTER.x - 0.55, POND_CENTER.z + 0.25],
+  ];
+  const pts: THREE.Vector3[] = [pondHome.clone()];
+  for (let loop = 0; loop < 2; loop++) {
+    for (const [x, z] of lap) {
+      pts.push(new THREE.Vector3(x, WATER_SURFACE_Y, z));
+    }
+    if (loop === 0) {
+      pts.push(pondHome.clone());
+    }
+  }
+  pts.push(pondHome.clone());
+  return new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+}
+
+function buildPondRiverLakeRoute(pondHome: THREE.Vector3): THREE.CatmullRomCurve3 {
+  const pts: THREE.Vector3[] = [pondHome.clone()];
+  const step = 4;
+  // Downstream along the winding river from the Village Pond under the Ring Road bridge into the Big Lake
+  for (let i = 0; i < RIVER_SAMPLES.length; i += step) {
+    const s = RIVER_SAMPLES[i];
+    pts.push(new THREE.Vector3(s.x, WATER_SURFACE_Y, s.z));
+  }
+  const lastRiver = RIVER_SAMPLES[RIVER_SAMPLES.length - 1];
+  pts.push(new THREE.Vector3(lastRiver.x, WATER_SURFACE_Y, lastRiver.z));
+
+  // Scenic turnaround loop inside the Big Lake (well clear of the South Dock)
+  for (const [ox, oz] of [
+    [-7.2, -1.2],
+    [-2.0, -5.2],
+    [5.2, -3.5],
+    [4.5, 2.2],
+    [-2.8, 3.5],
+  ] as const) {
+    pts.push(new THREE.Vector3(lake.x + ox, WATER_SURFACE_Y, lake.z + oz));
+  }
+
+  // Upstream return along the river under the bridge back to the Village Pond
+  for (let i = RIVER_SAMPLES.length - 1; i >= 0; i -= step) {
+    const s = RIVER_SAMPLES[i];
+    pts.push(new THREE.Vector3(s.x, WATER_SURFACE_Y, s.z));
+  }
+  pts.push(pondHome.clone());
+  return new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+}
 
 interface SplashParticle {
   active: boolean;
@@ -339,7 +514,9 @@ export class LakeBoats {
   readonly root = new THREE.Group();
   readonly boats: readonly BoatUnit[];
   private readonly visitorBoat: BoatUnit;
-  private trip?: { actor: RabbitActor; boat: BoatUnit; waypoint: number; progress: number; timeout: number };
+  private readonly pondLoopRoute: THREE.CatmullRomCurve3;
+  private readonly pondRiverLakeRoute: THREE.CatmullRomCurve3;
+  private readonly trips: VisitorTrip[] = [];
   private rider?: RabbitActor;
   private riderBoat?: BoatUnit;
   private speed = 0;
@@ -363,22 +540,51 @@ export class LakeBoats {
     // Moved one boat from the Big Lake to the Village Pond (near the viewing pier & river mouth).
     const pondHome = new THREE.Vector3(POND_CENTER.x - 0.65, WATER_SURFACE_Y, POND_CENTER.z + 0.95);
     const visitorStart = new THREE.Vector3(LAKE_DOCK.x + 2.4, WATER_SURFACE_Y, LAKE_DOCK.tipZ + 1.1);
-    const visitorRoute = new THREE.CatmullRomCurve3([
-      visitorStart,
-      ...[
-        [4.5, 3.5],
-        [8.0, -0.5],
-        [5.0, -5.0],
-        [-2.0, -5.5],
-        [-7.5, -2.0],
-        [-7.0, 2.5],
-        [-1.0, 3.4],
-      ].map(([x, z]) => new THREE.Vector3(lake.x + x, WATER_SURFACE_Y, lake.z + z)),
-      visitorStart,
-    ]);
 
-    const lakeMain = createBoatUnit('lake-main', '#459eaa', lakeMainHome, Math.PI);
-    const pondBoat = createBoatUnit('pond', '#ecb447', pondHome, 1.0);
+    const lakeMainRoute = new THREE.CatmullRomCurve3(
+      [
+        lakeMainHome.clone(),
+        ...[
+          [-5.5, 2.8],
+          [-9.0, -0.8],
+          [-6.0, -5.5],
+          [1.5, -6.2],
+          [8.4, -2.6],
+          [6.5, 3.2],
+          [1.2, 3.2],
+        ].map(([x, z]) => new THREE.Vector3(lake.x + x, WATER_SURFACE_Y, lake.z + z)),
+        lakeMainHome.clone(),
+      ],
+      false,
+      'centripetal',
+      0.5
+    );
+
+    const visitorRoute = new THREE.CatmullRomCurve3(
+      [
+        visitorStart.clone(),
+        ...[
+          [4.5, 3.5],
+          [8.0, -0.5],
+          [5.0, -5.0],
+          [-2.0, -5.5],
+          [-7.5, -2.0],
+          [-7.0, 2.5],
+          [-1.0, 3.4],
+          [2.4, 4.0],
+        ].map(([x, z]) => new THREE.Vector3(lake.x + x, WATER_SURFACE_Y, lake.z + z)),
+        visitorStart.clone(),
+      ],
+      false,
+      'centripetal',
+      0.5
+    );
+
+    this.pondLoopRoute = buildPondLoopRoute(pondHome);
+    this.pondRiverLakeRoute = buildPondRiverLakeRoute(pondHome);
+
+    const lakeMain = createBoatUnit('lake-main', '#459eaa', lakeMainHome, Math.PI, lakeMainRoute);
+    const pondBoat = createBoatUnit('pond', '#ecb447', pondHome, 1.0, this.pondLoopRoute);
     this.visitorBoat = createBoatUnit('lake-visitor', '#e98478', visitorStart, Math.PI, visitorRoute);
 
     this.boats = [lakeMain, pondBoat, this.visitorBoat];
@@ -474,13 +680,23 @@ export class LakeBoats {
     return this.boats.find((b) => b.id === id);
   }
 
+  private findTripByBoat(boat: BoatUnit): VisitorTrip | undefined {
+    return this.trips.find((tr) => tr.boat === boat);
+  }
+
   private isOccupiedByVisitor(boat: BoatUnit): boolean {
-    return this.trip?.boat === boat;
+    return this.trips.some((tr) => tr.boat === boat && tr.phase !== 'disembarking');
+  }
+
+  private hasBoardedVisitor(boat: BoatUnit): boolean {
+    const tr = this.findTripByBoat(boat);
+    if (!tr) return false;
+    return tr.phase === 'rowing' || (tr.phase === 'boarding' && tr.riders.some((r) => r.boarded));
   }
 
   private isBoardable(boat: BoatUnit): boolean {
     if (this.riderBoat === boat) return false;
-    if (this.isOccupiedByVisitor(boat)) return false;
+    if (this.hasBoardedVisitor(boat)) return false;
     if (boat.returnerRowing) return false;
     return true;
   }
@@ -509,6 +725,12 @@ export class LakeBoats {
   board(actor: RabbitActor): boolean {
     const boat = this.findNearestBoardableBoat(actor.doll.root.position);
     if (!boat) return false;
+    // If NPC rabbits were walking toward this boat but hadn't stepped aboard yet, cancel gracefully on land.
+    const pendingTrip = this.findTripByBoat(boat);
+    if (pendingTrip && pendingTrip.phase === 'boarding' && !pendingTrip.riders.some((r) => r.boarded)) {
+      this.cancelTrip(pendingTrip, false);
+    }
+    boat.setTandem(false);
     this.rider = actor;
     this.riderBoat = boat;
     this.speed = 0;
@@ -536,34 +758,254 @@ export class LakeBoats {
     this.boostLevel = 0;
   }
 
+  private getAvailableBoatsForNpc(): BoatUnit[] {
+    if (this.trips.length >= MAX_CONCURRENT_NPC_TRIPS) return [];
+    return this.boats.filter((b) => {
+      if (this.riderBoat === b) return false;
+      if (b.returner) return false;
+      if (this.findTripByBoat(b)) return false;
+      return Math.hypot(b.root.position.x - b.homePos.x, b.root.position.z - b.homePos.z) < 1.6;
+    });
+  }
+
   get available(): boolean {
-    if (this.trip) return false;
-    const vb = this.visitorBoat;
-    if (this.riderBoat === vb || vb.returner) return false;
-    return Math.hypot(vb.root.position.x - vb.homePos.x, vb.root.position.z - vb.homePos.z) < 1.5;
+    return this.getAvailableBoatsForNpc().length > 0;
+  }
+
+  private launchTrip(boat: BoatUnit, rawActors: RabbitActor[]): boolean {
+    if (rawActors.length === 0) return false;
+    // Sort duo so the smaller bunny sits in front (+Z) and the larger bunny sits in back (-Z)
+    const actors =
+      rawActors.length >= 2
+        ? [...rawActors]
+            .slice(0, 2)
+            .sort((a, b) => (a.doll.config.scale ?? 1) - (b.doll.config.scale ?? 1))
+        : [rawActors[0]];
+    const isDuo = actors.length >= 2;
+
+    const riverBusy = this.trips.some((tr) => tr.usesRiver);
+    let route: THREE.CatmullRomCurve3;
+    let duration: number;
+    let usesRiver = false;
+    if (boat.id === 'pond') {
+      if (!riverBusy && Math.random() < POND_RIVER_TRIP_CHANCE) {
+        route = this.pondRiverLakeRoute;
+        duration = isDuo ? 52 : 58;
+        usesRiver = true;
+      } else {
+        route = this.pondLoopRoute;
+        duration = isDuo ? 21 : 24;
+      }
+    } else if (boat.id === 'lake-main') {
+      route = boat.visitorRoute!;
+      duration = isDuo ? 23 : 26;
+    } else {
+      route = boat.visitorRoute!;
+      duration = isDuo ? 21 : 24;
+    }
+
+    const riders: TripRider[] = actors.map((actor, idx) => {
+      actor.isOnBoatTrip = true;
+      actor.velocity.set(0, 0, 0);
+      actor.verticalVelocity = 0;
+      actor.isGrounded = true;
+      return {
+        actor,
+        path: buildApproachPath(boat.id, actor.doll.root.position),
+        waypoint: 0,
+        boarded: false,
+        seatZ: isDuo ? (idx === 0 ? TANDEM_FRONT_SEAT_Z : TANDEM_REAR_SEAT_Z) : 0,
+      };
+    });
+
+    const boatLines = t().boat;
+    let pendingReplyTimer = -1;
+    let pendingReplyActor: RabbitActor | null = null;
+    let pendingReplyLine = '';
+    if (isDuo) {
+      riders[0].actor.dialogueCloud.showTemporaryLine(pickLine(boatLines.npcDuoInviteLines), 3.6);
+      pendingReplyTimer = 1.35;
+      pendingReplyActor = riders[1].actor;
+      pendingReplyLine = pickLine(boatLines.npcDuoJoinLines);
+    } else {
+      riders[0].actor.dialogueCloud.showTemporaryLine(pickLine(boatLines.npcSoloBoardLines), 3.4);
+    }
+
+    this.trips.push({
+      boat,
+      riders,
+      route,
+      duration,
+      usesRiver,
+      phase: 'boarding',
+      progress: 0,
+      timeout: boat.id === 'pond' ? 45 : 68,
+      waitPartnerTimer: 0,
+      blockedWaitTimer: 0,
+      chatterTimer: 3.0 + Math.random() * 2.5,
+      pendingReplyTimer,
+      pendingReplyActor,
+      pendingReplyLine,
+      boostTimer: 0,
+      boostCooldown: 6.5 + Math.random() * 6.5,
+      boostLevel: 0,
+      bridgeSpokeCooldown: 0,
+      waitedSpoke: false,
+    });
+    return true;
   }
 
   invite(actor: RabbitActor) {
-    if (!this.available) return;
-    actor.isOnBoatTrip = true;
+    const freeBoats = this.getAvailableBoatsForNpc();
+    if (freeBoats.length === 0) return;
+    const preferred = freeBoats.includes(this.visitorBoat) ? this.visitorBoat : freeBoats[0];
+    this.launchTrip(preferred, [actor]);
+  }
+
+  /**
+   * Picks an available boat (Village Pond or Big Lake) and 1 or 2 nearby free rabbits
+   * so rabbits autonomously go rowing solo or together as a tandem pair!
+   */
+  inviteFromPool(pool: RabbitActor[]): boolean {
+    if (pool.length === 0) return false;
+    const freeBoats = this.getAvailableBoatsForNpc();
+    if (freeBoats.length === 0) return false;
+
+    const pondBoat = freeBoats.find((b) => b.id === 'pond');
+    const lakeBoats = freeBoats.filter((b) => b.id !== 'pond');
+    let chosenBoat: BoatUnit;
+    if (pondBoat && lakeBoats.length > 0) {
+      // Favor the central Village Pond boat slightly so players frequently spot village & river rowers
+      chosenBoat = Math.random() < 0.56 ? pondBoat : lakeBoats[Math.floor(Math.random() * lakeBoats.length)];
+    } else if (pondBoat) {
+      chosenBoat = pondBoat;
+    } else {
+      chosenBoat = lakeBoats[Math.floor(Math.random() * lakeBoats.length)];
+    }
+
+    const anchorX = chosenBoat.id === 'pond' ? POND_BOARD_SPOT[0] : 74.8;
+    const anchorZ = chosenBoat.id === 'pond' ? POND_BOARD_SPOT[1] : 25.2;
+    const sorted = [...pool].sort((a, b) => {
+      const da = Math.hypot(a.doll.root.position.x - anchorX, a.doll.root.position.z - anchorZ);
+      const db = Math.hypot(b.doll.root.position.x - anchorX, b.doll.root.position.z - anchorZ);
+      return da - db;
+    });
+
+    const firstWindow = Math.min(sorted.length, 6);
+    const first = sorted[Math.floor(Math.random() * firstWindow)];
+    const wantDuo = sorted.length >= 2 && Math.random() < DUO_TRIP_CHANCE;
+    if (!wantDuo) {
+      return this.launchTrip(chosenBoat, [first]);
+    }
+
+    const remaining = sorted.filter((r) => r !== first);
+    const favIds = FAVORITE_ROW_PARTNERS[first.doll.config.id];
+    const favBuddy =
+      favIds && Math.random() < 0.62
+        ? remaining.find((r) => {
+            if (!favIds.includes(r.doll.config.id)) return false;
+            const d = Math.hypot(r.doll.root.position.x - anchorX, r.doll.root.position.z - anchorZ);
+            return d < 52;
+          })
+        : undefined;
+
+    let second: RabbitActor;
+    if (favBuddy) {
+      second = favBuddy;
+    } else {
+      const byNearFirst = [...remaining].sort((a, b) => {
+        const da =
+          Math.hypot(a.doll.root.position.x - first.doll.root.position.x, a.doll.root.position.z - first.doll.root.position.z) +
+          Math.hypot(a.doll.root.position.x - anchorX, a.doll.root.position.z - anchorZ) * 0.6;
+        const db =
+          Math.hypot(b.doll.root.position.x - first.doll.root.position.x, b.doll.root.position.z - first.doll.root.position.z) +
+          Math.hypot(b.doll.root.position.x - anchorX, b.doll.root.position.z - anchorZ) * 0.6;
+        return da - db;
+      });
+      const secondWindow = Math.min(byNearFirst.length, 5);
+      second = byNearFirst[Math.floor(Math.random() * secondWindow)];
+    }
+
+    return this.launchTrip(chosenBoat, [first, second]);
+  }
+
+  private placeActorOnSafeShore(actor: RabbitActor, boat: BoatUnit, sideSlot = 0): void {
+    const offset = sideSlot === 0 ? 0 : sideSlot * 0.42;
+    if (boat.id === 'pond') {
+      const px = POND_BOARD_SPOT[0] + offset;
+      const pz = POND_BOARD_SPOT[1] + Math.abs(offset) * 0.25;
+      actor.doll.root.position.set(px, getTerrainHeight(px, pz), pz);
+      actor.doll.root.rotation.set(0, Math.atan2(POND_CENTER.x - px, POND_CENTER.z - pz) + Math.PI, 0);
+    } else {
+      const dx = LAKE_DOCK.x + offset * 0.75;
+      const dz = LAKE_DOCK.tipZ + 1.1;
+      actor.doll.root.position.set(dx, LAKE_DOCK.y, dz);
+      actor.doll.root.rotation.set(0, 0, 0);
+    }
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
     actor.isGrounded = true;
-    this.trip = { actor, boat: this.visitorBoat, waypoint: 0, progress: 0, timeout: 48 };
+  }
+
+  private cancelTrip(trip: VisitorTrip, snapBoatHome: boolean): void {
+    trip.boat.setTandem(false);
+    for (let i = 0; i < trip.riders.length; i++) {
+      const r = trip.riders[i];
+      if (r.boarded && trip.phase !== 'disembarking') {
+        const slot = trip.riders.length >= 2 ? (i === 0 ? -1 : 1) : 0;
+        this.placeActorOnSafeShore(r.actor, trip.boat, slot);
+      }
+      r.actor.isOnBoatTrip = false;
+      r.actor.velocity.set(0, 0, 0);
+      r.actor.verticalVelocity = 0;
+      r.actor.isGrounded = true;
+    }
+    if (snapBoatHome) {
+      trip.boat.root.position.copy(trip.boat.homePos);
+      trip.boat.root.rotation.y = trip.boat.homeYaw;
+      trip.boat.root.rotation.x = 0;
+      trip.boat.root.rotation.z = 0;
+    }
+    const idx = this.trips.indexOf(trip);
+    if (idx >= 0) this.trips.splice(idx, 1);
+  }
+
+  private removeRiderFromTrip(trip: VisitorTrip, actor: RabbitActor): void {
+    const rIdx = trip.riders.findIndex((r) => r.actor === actor);
+    if (rIdx < 0) return;
+    const rider = trip.riders[rIdx];
+    if (rider.boarded && trip.phase !== 'disembarking') {
+      this.placeActorOnSafeShore(actor, trip.boat, 0);
+    }
+    actor.isOnBoatTrip = false;
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    if (trip.pendingReplyActor === actor) {
+      trip.pendingReplyActor = null;
+      trip.pendingReplyTimer = -1;
+    }
+    trip.riders.splice(rIdx, 1);
+
+    if (trip.riders.length === 0) {
+      const shouldSnapHome = trip.phase === 'rowing' || rider.boarded;
+      this.cancelTrip(trip, shouldSnapHome);
+      return;
+    }
+
+    // One partner left — smoothly continue as a solo trip!
+    trip.boat.setTandem(false);
+    trip.riders[0].seatZ = 0;
   }
 
   release(actor: RabbitActor) {
-    const trip = this.trip;
-    if (!trip || trip.actor !== actor) return;
-    const b = trip.boat;
-    if (trip.progress > 0 && trip.progress < 1) {
-      actor.doll.root.position.set(LAKE_DOCK.x, LAKE_DOCK.y, LAKE_DOCK.tipZ + 1.1);
+    for (let i = this.trips.length - 1; i >= 0; i--) {
+      const trip = this.trips[i];
+      if (trip.riders.some((r) => r.actor === actor)) {
+        this.removeRiderFromTrip(trip, actor);
+        return;
+      }
     }
-    b.root.position.copy(b.homePos);
-    b.root.rotation.y = b.homeYaw;
-    actor.isOnBoatTrip = false;
-    actor.velocity.set(0, 0, 0);
-    this.trip = undefined;
   }
 
   /** Returns all currently unoccupied, unclaimed boats left away from their home berth. */
@@ -587,6 +1029,7 @@ export class LakeBoats {
 
   claimForReturn(boat: BoatUnit, actor: RabbitActor): boolean {
     if (this.riderBoat === boat || this.isOccupiedByVisitor(boat) || boat.returner) return false;
+    boat.setTandem(false);
     boat.returner = actor;
     boat.returnerRowing = false;
     return true;
@@ -621,60 +1064,307 @@ export class LakeBoats {
     }
   }
 
-  updateVisitors(dt: number, time: number, walk: (actor: RabbitActor, x: number, z: number) => void) {
-    const trip = this.trip;
-    if (!trip) return;
-    const { actor, waypoint, boat } = trip;
-    if (
-      trip.timeout <= 0 ||
+  private isActorInterrupted(actor: RabbitActor): boolean {
+    return (
       actor.isInDojoRaidEvent ||
       actor.indoorRoom !== null ||
       actor.isOnFerrisWheel ||
-      actor.isOnHotAirBalloon
-    ) {
-      this.release(actor);
-      return;
-    }
-    if (waypoint < dockPath.length) {
-      trip.timeout -= dt;
-      const [x, z] = dockPath[waypoint];
-      const pos = actor.doll.root.position;
-      if (Math.hypot(pos.x - x, pos.z - z) > 0.42) {
-        walk(actor, x, z);
-      } else if (trip.progress === 1) {
-        if (--trip.waypoint < 0) this.release(actor);
-      } else {
-        trip.waypoint++;
-      }
-      return;
-    }
+      actor.isOnHotAirBalloon ||
+      actor.talkingToPlayer ||
+      actor.giftingWithPlayer ||
+      actor.giftReactionTimer > 0 ||
+      actor.photoPoseActive ||
+      actor.knockedDownTimer > 0 ||
+      actor.isInStallEvent ||
+      actor.isInCatwalkEvent ||
+      actor.isInFounderPatrolEvent ||
+      actor.isInBandShowEvent ||
+      actor.isInLeungKickEvent ||
+      actor.isInHomeGathering ||
+      actor.isNpcDriving ||
+      actor.isNpcBiking ||
+      actor.isOnBus
+    );
+  }
 
-    const route = boat.visitorRoute;
-    if (!route) {
-      this.release(actor);
-      return;
-    }
-    const next = Math.min(1, trip.progress + dt / 24);
-    const point = route.getPointAt(next);
-    const wait = this.boats.some((other) => {
-      if (other === boat) return false;
-      const otherPos = other.root.position;
-      return point.distanceTo(otherPos) < 2.45 && point.distanceTo(otherPos) < boat.root.position.distanceTo(otherPos);
-    });
-    if (!wait) {
-      trip.progress = next;
-      boat.root.position.copy(point);
-      const heading = route.getTangentAt(next);
-      boat.root.rotation.y = Math.atan2(heading.x, heading.z);
-    } else {
-      trip.timeout -= dt;
-    }
-    seatActorInBoat(actor, boat.root, boat.stroke(dt, time, wait ? 0 : 0.8), dt, time);
-    if (trip.progress === 1) {
-      actor.doll.root.position.set(LAKE_DOCK.x, LAKE_DOCK.y, LAKE_DOCK.tipZ + 1.1);
-      boat.root.rotation.y = boat.homeYaw;
-      trip.waypoint = dockPath.length - 2;
-      trip.timeout = 30;
+  updateVisitors(dt: number, time: number, walk: (actor: RabbitActor, x: number, z: number) => void) {
+    for (let tIdx = this.trips.length - 1; tIdx >= 0; tIdx--) {
+      const trip = this.trips[tIdx];
+      const { boat } = trip;
+
+      // Deliver any scheduled banter reply between duo partners
+      if (trip.pendingReplyTimer > 0 && trip.pendingReplyActor) {
+        trip.pendingReplyTimer -= dt;
+        if (trip.pendingReplyTimer <= 0) {
+          if (trip.riders.some((r) => r.actor === trip.pendingReplyActor)) {
+            trip.pendingReplyActor.dialogueCloud.showTemporaryLine(trip.pendingReplyLine, 3.6);
+          }
+          trip.pendingReplyActor = null;
+          trip.pendingReplyTimer = -1;
+        }
+      }
+
+      // Check for interrupted riders or player taking over the boat
+      if (this.riderBoat === boat || boat.returner) {
+        this.cancelTrip(trip, false);
+        continue;
+      }
+      let tripRemoved = false;
+      for (let i = trip.riders.length - 1; i >= 0; i--) {
+        const rider = trip.riders[i];
+        if (this.isActorInterrupted(rider.actor)) {
+          this.removeRiderFromTrip(trip, rider.actor);
+          if (!this.trips.includes(trip)) {
+            tripRemoved = true;
+            break;
+          }
+        }
+      }
+      if (tripRemoved) continue;
+
+      if (trip.phase === 'boarding') {
+        trip.timeout -= dt;
+        if (trip.timeout <= 0) {
+          this.cancelTrip(trip, true);
+          continue;
+        }
+
+        let boardedCount = 0;
+        for (const rider of trip.riders) {
+          if (rider.boarded) {
+            boardedCount++;
+            continue;
+          }
+          const wp = rider.path[rider.waypoint];
+          if (!wp) {
+            rider.boarded = true;
+            boardedCount++;
+            continue;
+          }
+          const [wx, wz] = wp;
+          const pos = rider.actor.doll.root.position;
+          if (Math.hypot(pos.x - wx, pos.z - wz) > 0.52) {
+            walk(rider.actor, wx, wz);
+          } else {
+            rider.waypoint++;
+            if (rider.waypoint >= rider.path.length) {
+              rider.boarded = true;
+              boardedCount++;
+            }
+          }
+        }
+
+        // Keep any already-boarded bunny seated gently in the bobbing boat while waiting for their partner
+        if (boardedCount > 0 && boardedCount < trip.riders.length) {
+          trip.waitPartnerTimer += dt;
+          const seatedRider = trip.riders.find((r) => r.boarded)!;
+          const walkingRider = trip.riders.find((r) => !r.boarded)!;
+          if (!trip.waitedSpoke && trip.waitPartnerTimer > 1.8) {
+            const dist = seatedRider.actor.doll.root.position.distanceTo(walkingRider.actor.doll.root.position);
+            if (dist > 3.0) {
+              trip.waitedSpoke = true;
+              seatedRider.actor.dialogueCloud.showTemporaryLine(pickLine(t().boat.npcDuoWaitLines), 3.4);
+            }
+          }
+          // If the partner takes too long, head out solo so the waiting bunny doesn't wait forever
+          if (trip.waitPartnerTimer > 20) {
+            this.removeRiderFromTrip(trip, walkingRider.actor);
+            if (!this.trips.includes(trip)) continue;
+            boardedCount = trip.riders.filter((r) => r.boarded).length;
+          } else {
+            for (const rider of trip.riders) {
+              if (rider.boarded) {
+                seatActorInBoat(rider.actor, boat.root, 0, dt, time, 0, rider.seatZ);
+              }
+            }
+          }
+        }
+
+        if (boardedCount === trip.riders.length && trip.riders.length > 0) {
+          const isDuo = trip.riders.length >= 2;
+          boat.setTandem(isDuo);
+          if (!isDuo) {
+            trip.riders[0].seatZ = 0;
+          }
+          trip.phase = 'rowing';
+          trip.timeout = trip.duration + 30;
+          trip.chatterTimer = 2.4 + Math.random() * 2.4;
+          trip.boostCooldown = 6.0 + Math.random() * 6.0;
+          for (const rider of trip.riders) {
+            seatActorInBoat(rider.actor, boat.root, 0, dt, time, 0, rider.seatZ);
+          }
+        }
+        continue;
+      }
+
+      if (trip.phase === 'rowing') {
+        trip.timeout -= dt;
+        if (trip.timeout <= 0) {
+          this.cancelTrip(trip, true);
+          continue;
+        }
+
+        const isDuo = trip.riders.length >= 2;
+
+        // Playful mini-sprint bursts (especially lively when 2 bunnies row together!)
+        if (trip.boostTimer > 0) {
+          trip.boostTimer -= dt;
+          if (trip.boostTimer < 0) trip.boostTimer = 0;
+        } else {
+          trip.boostCooldown -= dt;
+          if (trip.boostCooldown <= 0 && trip.progress > 0.12 && trip.progress < 0.84) {
+            if (Math.random() < (isDuo ? 0.58 : 0.25)) {
+              trip.boostTimer = 2.3 + Math.random() * 1.1;
+              if (isDuo) {
+                const speaker = trip.riders[Math.floor(Math.random() * trip.riders.length)].actor;
+                speaker.dialogueCloud.showTemporaryLine(pickLine(t().boat.npcDuoBoostLines), 3.2);
+              }
+            }
+            trip.boostCooldown = 10.5 + Math.random() * 8.0;
+          }
+        }
+
+        const targetBoost = trip.boostTimer > 0 ? (isDuo ? 0.44 : 0.3) : 0;
+        trip.boostLevel = THREE.MathUtils.damp(trip.boostLevel, targetBoost, 5.5, dt);
+
+        const speedMult = 1 + trip.boostLevel * 0.95;
+        const next = Math.min(1, trip.progress + (dt * speedMult) / trip.duration);
+        const point = trip.route.getPointAt(next);
+
+        const blocked = this.boats.some((other) => {
+          if (other === boat) return false;
+          const otherPos = other.root.position;
+          return point.distanceTo(otherPos) < 2.55 && point.distanceTo(otherPos) < boat.root.position.distanceTo(otherPos);
+        });
+
+        let wait = false;
+        if (blocked && trip.blockedWaitTimer < 7.5) {
+          wait = true;
+          trip.blockedWaitTimer += dt;
+        } else {
+          trip.blockedWaitTimer = Math.max(0, trip.blockedWaitTimer - dt * 2);
+          const prevX = boat.root.position.x;
+          const prevZ = boat.root.position.z;
+          trip.progress = next;
+          boat.root.position.copy(point);
+          const heading = trip.route.getTangentAt(next);
+          const desiredYaw = Math.atan2(heading.x, heading.z);
+          const yawDiff = Math.atan2(
+            Math.sin(desiredYaw - boat.root.rotation.y),
+            Math.cos(desiredYaw - boat.root.rotation.y)
+          );
+          boat.root.rotation.y += yawDiff * (1 - Math.exp(-8.5 * dt));
+
+          const approxSpeed = dt > 1e-4 ? Math.hypot(point.x - prevX, point.z - prevZ) / dt : 0;
+          this.emitBoatWaterFx(boat.root, dt, approxSpeed, trip.boostLevel);
+        }
+
+        const pull = boat.stroke(dt, time, wait ? 0 : 0.86, wait ? 0 : trip.boostLevel);
+        for (const rider of trip.riders) {
+          seatActorInBoat(
+            rider.actor,
+            boat.root,
+            wait ? 0 : pull,
+            dt,
+            time,
+            wait ? 0 : trip.boostLevel,
+            rider.seatZ
+          );
+        }
+
+        // Cute under-the-bridge shout when gliding through the Ring Road stone bridge!
+        if (trip.bridgeSpokeCooldown > 0) {
+          trip.bridgeSpokeCooldown -= dt;
+        } else if (isUnderRiverBridge(boat.root.position.x, boat.root.position.z)) {
+          trip.bridgeSpokeCooldown = 18;
+          const speaker = trip.riders[0].actor;
+          speaker.dialogueCloud.showTemporaryLine(pickLine(t().boat.npcBridgeLines), 3.4);
+          trip.chatterTimer = Math.max(trip.chatterTimer, 4.5);
+        }
+
+        // Periodic solo / duo banter while out on the water
+        trip.chatterTimer -= dt;
+        if (trip.chatterTimer <= 0 && trip.progress < 0.92) {
+          const boatLines = t().boat;
+          if (isDuo) {
+            const pair =
+              boatLines.npcDuoRowPairs[Math.floor(Math.random() * boatLines.npcDuoRowPairs.length)];
+            if (pair) {
+              const [lineA, lineB] = pair;
+              const firstIdx = Math.random() < 0.5 ? 0 : 1;
+              const secondIdx = 1 - firstIdx;
+              trip.riders[firstIdx].actor.dialogueCloud.showTemporaryLine(lineA, 3.6);
+              trip.pendingReplyActor = trip.riders[secondIdx].actor;
+              trip.pendingReplyLine = lineB;
+              trip.pendingReplyTimer = 1.65;
+            }
+            trip.chatterTimer = 7.5 + Math.random() * 5.0;
+          } else {
+            trip.riders[0].actor.dialogueCloud.showTemporaryLine(pickLine(boatLines.npcSoloRowLines), 3.5);
+            trip.chatterTimer = 7.0 + Math.random() * 5.0;
+          }
+        }
+
+        // Finish route and disembark cleanly!
+        if (trip.progress >= 1) {
+          boat.root.position.copy(boat.homePos);
+          boat.root.rotation.y = boat.homeYaw;
+          boat.root.rotation.x = 0;
+          boat.root.rotation.z = 0;
+          boat.setTandem(false);
+
+          const doneLines = isDuo ? t().boat.npcDuoDoneLines : t().boat.npcSoloDoneLines;
+          trip.riders[0].actor.dialogueCloud.showTemporaryLine(pickLine(doneLines), 3.6);
+
+          if (boat.id === 'pond') {
+            for (let i = 0; i < trip.riders.length; i++) {
+              const slot = trip.riders.length >= 2 ? (i === 0 ? -1 : 1) : 0;
+              this.placeActorOnSafeShore(trip.riders[i].actor, boat, slot);
+              trip.riders[i].actor.isOnBoatTrip = false;
+            }
+            this.trips.splice(tIdx, 1);
+          } else {
+            trip.phase = 'disembarking';
+            trip.timeout = 18;
+            for (let i = 0; i < trip.riders.length; i++) {
+              const r = trip.riders[i];
+              const slot = trip.riders.length >= 2 ? (i === 0 ? -1 : 1) : 0;
+              this.placeActorOnSafeShore(r.actor, boat, slot);
+              r.path = [[LAKE_DOCK.x + slot * 0.35, LAKE_DOCK.bankZ + 1.3]];
+              r.waypoint = 0;
+            }
+          }
+        }
+        continue;
+      }
+
+      if (trip.phase === 'disembarking') {
+        trip.timeout -= dt;
+        if (trip.timeout <= 0) {
+          this.cancelTrip(trip, false);
+          continue;
+        }
+        for (let i = trip.riders.length - 1; i >= 0; i--) {
+          const r = trip.riders[i];
+          const wp = r.path[r.waypoint];
+          if (!wp) {
+            r.actor.isOnBoatTrip = false;
+            trip.riders.splice(i, 1);
+            continue;
+          }
+          const [wx, wz] = wp;
+          const pos = r.actor.doll.root.position;
+          if (Math.hypot(pos.x - wx, pos.z - wz) > 0.5) {
+            walk(r.actor, wx, wz);
+          } else {
+            r.actor.isOnBoatTrip = false;
+            trip.riders.splice(i, 1);
+          }
+        }
+        if (trip.riders.length === 0) {
+          this.trips.splice(tIdx, 1);
+        }
+      }
     }
   }
 
@@ -889,7 +1579,7 @@ export class LakeBoats {
     // Gently bob every boat that isn't currently being rowed by the player, a visitor, or a returner.
     for (const b of this.boats) {
       const isPlayerBoat = this.rider && this.riderBoat === b;
-      const isVisitorRowing = this.trip && this.trip.boat === b && this.trip.waypoint >= dockPath.length;
+      const isVisitorRowing = this.trips.some((tr) => tr.boat === b && tr.phase === 'rowing');
       if (!isPlayerBoat && !isVisitorRowing && !b.returnerRowing) {
         b.stroke(dt, time, 0, 0, 0);
       }

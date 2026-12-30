@@ -17,6 +17,11 @@ import {
   createRoomPalette,
 } from './rabbitHomeDecor';
 import { buildDetailedHobbyStation } from './rabbitHomeHobbies';
+import {
+  createRabbitHomeGatheringStage,
+  type RabbitHomeGatheringStage,
+} from './rabbitHomeGatheringProps';
+import type { HomeGatheringActivity } from '../i18n/homeGatheringDialogues';
 
 export interface RabbitHomeHobbySpot {
   pos: THREE.Vector3;
@@ -48,6 +53,11 @@ export interface RabbitHomeRoomInstance {
   roomHalfW: number;
   roomHalfD: number;
   colliders: CircleCollider[];
+  /** Dynamic center-rug staging for home gatherings (chat, boardgame, tryOn, snacks). */
+  setGatheringActivity: (activity: HomeGatheringActivity | null) => void;
+  getGatheringStage: () => RabbitHomeGatheringStage | null;
+  getAllColliders: () => CircleCollider[];
+  triggerBoardGameRoll: (slotIndex: number) => void;
   update: (dt: number, elapsed: number, someoneSleeping: boolean, cameraPos?: THREE.Vector3) => void;
 }
 
@@ -528,6 +538,18 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
   // Freeze static furniture matrices for silky 60fps performance
   freezeStaticMatrices(root);
 
+  // Lazily created dynamic gathering props stage (chat / boardgame / tryOn / snacks)
+  let gatheringStage: RabbitHomeGatheringStage | null = null;
+  const combinedColliders: CircleCollider[] = [...colliders];
+
+  const ensureGatheringStage = (): RabbitHomeGatheringStage => {
+    if (!gatheringStage) {
+      gatheringStage = createRabbitHomeGatheringStage(spec.accentColor, spec.roofColor);
+      root.add(gatheringStage.root);
+    }
+    return gatheringStage;
+  };
+
   const restSpot = new THREE.Vector3(bedX + bedW / 2 + 0.65, 0, bedZ + 0.45);
   const hobbySpot = new THREE.Vector3(hx - 0.15, 0, hz + 1.25);
   const hobbyActorSpots: RabbitHomeHobbySpot[] = customHobbySpots ?? [
@@ -570,7 +592,24 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
     roomHalfW: roomW / 2 - 0.75,
     roomHalfD: roomD / 2 - 0.75,
     colliders,
+    setGatheringActivity(activity: HomeGatheringActivity | null) {
+      if (activity === null && !gatheringStage) return;
+      const stage = ensureGatheringStage();
+      stage.setActivity(activity);
+      combinedColliders.length = 0;
+      combinedColliders.push(...colliders, ...stage.getActiveColliders());
+    },
+    getGatheringStage() {
+      return gatheringStage;
+    },
+    getAllColliders() {
+      return combinedColliders;
+    },
+    triggerBoardGameRoll(slotIndex: number) {
+      gatheringStage?.triggerBoardGameRoll(slotIndex);
+    },
     update(dt: number, elapsed: number, someoneSleeping: boolean, cameraPos?: THREE.Vector3) {
+      gatheringStage?.update(dt, elapsed);
       if (cameraPos) {
         leftWallGroup.visible = cameraPos.x >= -roomW / 2 + 1.05;
         rightWallGroup.visible = cameraPos.x <= roomW / 2 - 1.05;

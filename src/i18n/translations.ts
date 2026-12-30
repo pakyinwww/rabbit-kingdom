@@ -480,6 +480,16 @@ export interface Translations {
     underBridgeHint: string;
     ridingHint: string;
     touchHint: string;
+    npcSoloBoardLines: string[];
+    npcSoloRowLines: string[];
+    npcSoloDoneLines: string[];
+    npcDuoInviteLines: string[];
+    npcDuoJoinLines: string[];
+    npcDuoWaitLines: string[];
+    npcDuoRowPairs: Array<[string, string]>;
+    npcDuoBoostLines: string[];
+    npcBridgeLines: string[];
+    npcDuoDoneLines: string[];
   };
   bike: {
     enterPrompt: string;
@@ -3092,6 +3102,63 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       underBridgeHint: '離開橋底即可按 E 落船 🚣',
       ridingHint: 'W / S 前進後退 · A / D 轉向 · Shift 加速',
       touchHint: '推搖桿划船 · 按住加速',
+      npcSoloBoardLines: [
+        '天氣咁好，自己去撐下船先～🚣✨',
+        '得閒划隻小艇吹下風先！🌊🐰',
+        '水上兜風時間！兔仔船長出發啦～⛵',
+        '想去河面撐下船睇下鴨仔～🦆💦',
+      ],
+      npcSoloRowLines: [
+        '一二、一二～自己撐船仔好寫意呀！🚣✨',
+        '微風吹過耳仔涼浸浸，好舒服～🌊',
+        '睇下我划得幾穩陣！🐰⛵',
+        '沿住水面慢慢撐，風景真係好靚～🌸💧',
+        '鴨仔借過借過，兔仔小艇嚟啦！🦆🚣',
+      ],
+      npcSoloDoneLines: [
+        '撐完一轉好寫意呀～下次再嚟划！🚣✨',
+        '安全泊岸！手臂仔當做咗運動～💪🐰',
+        '吹完湖風精神晒！🌊🌟',
+      ],
+      npcDuoInviteLines: [
+        '喂！一齊去撐船好唔好呀？🚣✨',
+        '兩隻一齊撐船一定快啲又好玩啲！快啲嚟啦～🐰🐰',
+        '行啦行啦！約埋一齊划艇仔遊湖！🌊💕',
+        '你坐前面定後面呀？我哋拍檔撐船！⛵✨',
+      ],
+      npcDuoJoinLines: [
+        '好呀好呀！我即刻跟埋嚟一齊撐！🚣💨',
+        '雙人划艇最開心！等我呀～🐰✨',
+        '一齊撐一定好合拍！出發啦！🌊',
+      ],
+      npcDuoWaitLines: [
+        '我上咗船啦～快啲上嚟一齊撐！🚣',
+        '隻艇搖下搖下等你呀！快啲啦～🌊🐰',
+        '留好個位俾你啦，快啲跳上嚟！✨',
+      ],
+      npcDuoRowPairs: [
+        ['一二！一二！我哋兩隻好合拍喎！🚣✨', '係呀！兩個人一齊撐快到飛起！💨🐰'],
+        ['前面嗰隻撐快啲得唔得呀哈哈😂', '我出盡奶力啦！後面嗰隻唔好偷懶呀！💦🚣'],
+        ['小心前面有鴨仔呀～🦆', '放心啦，我睇實水路唔會撞到佢哋！👀🌊'],
+        ['兩隻兔仔撐艇仔，呢度風景真係好靚～🌸', '吹住湖風一齊划船最chill啦！✨⛵'],
+        ['左邊一槳、右邊一槳～齊齊整整！🚣', '跟實你個節奏！一二、一二！🎵🌊'],
+        ['哇！起咗小小水花呀！💦😆', '哈哈唔好潑濕我對耳仔呀！🐰💧'],
+      ],
+      npcDuoBoostLines: [
+        '一二三衝刺！！兩隻一齊摩打手！！🌊💨',
+        '全速前進！！睇我哋雙人極速快艇！！🚣⚡',
+        '加速划呀！！起水花啦哈哈！！💦✨',
+      ],
+      npcBridgeLines: [
+        '穿過石橋底啦～好涼爽呀！🌉✨',
+        '哇！橋底個回音好好玩～「喂——！」🌉🚣',
+        '低頭過橋底！水上探險開始！🌊🌉',
+      ],
+      npcDuoDoneLines: [
+        '拍檔撐船大成功！下次再一齊划呀！🚣💕',
+        '兩隻一齊撐真係特別開心～✨🐰🐰',
+        '安全返到岸邊！我哋係最佳划船拍檔！🌟🌊',
+      ],
     },
     bike: {
       enterPrompt: '按 E 踩單車 🚲',
@@ -6518,6 +6585,63 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       underBridgeHint: 'Row clear of the bridge to disembark 🚣',
       ridingHint: 'W / S Row · A / D Turn · Shift Boost',
       touchHint: 'Steer with joystick · Hold boost',
+      npcSoloBoardLines: [
+        'Lovely weather—think I will take a boat out! 🚣✨',
+        'Time for a cozy solo paddle on the water~ 🌊🐰',
+        'Captain Bunny setting sail! ⛵',
+        'Going to row around and wave at the ducks~ 🦆💦',
+      ],
+      npcSoloRowLines: [
+        'One-two, one-two~ Solo rowing is so relaxing! 🚣✨',
+        'The breeze over the water feels amazing on my ears~ 🌊',
+        'Look how steady my rowing is! 🐰⛵',
+        'Gliding across the water—what a gorgeous view~ 🌸💧',
+        'Coming through, little duckies! 🦆🚣',
+      ],
+      npcSoloDoneLines: [
+        'What a lovely paddle~ Let’s row again soon! 🚣✨',
+        'Safely docked! That was a great paw workout~ 💪🐰',
+        'Nothing beats a refreshing breeze on the lake! 🌊🌟',
+      ],
+      npcDuoInviteLines: [
+        'Hey! Wanna go row a boat together? 🚣✨',
+        'Two bunnies rowing together is twice as fun! Come on~ 🐰🐰',
+        'Let’s team up and take a boat out on the water! 🌊💕',
+        'Front seat or back seat? Let’s be rowing buddies! ⛵✨',
+      ],
+      npcDuoJoinLines: [
+        'Ooh yes!! Wait up, I’ll row with you! 🚣💨',
+        'Tandem bunny rowing sounds awesome~ 🐰✨',
+        'We are going to be such a great rowing team! 🌊',
+      ],
+      npcDuoWaitLines: [
+        'I’m already aboard~ Hop in so we can row! 🚣',
+        'The boat’s gently bobbing for you—hurry up! 🌊🐰',
+        'Saved you a seat, jump right in! ✨',
+      ],
+      npcDuoRowPairs: [
+        ['One-two! One-two! We are totally in sync! 🚣✨', 'Yeah! Two bunnies rowing go super fast! 💨🐰'],
+        ['Hey front seat, row a bit faster haha 😂', 'I’m paddling my hardest! Don’t slack in the back! 💦🚣'],
+        ['Watch out for the ducks ahead~ 🦆', 'Got it! Keeping my eyes on the water! 👀🌊'],
+        ['Two bunnies in a rowboat—what a dreamy view~ 🌸', 'Best chill boat ride ever! ✨⛵'],
+        ['Stroke left, stroke right—nice and steady! 🚣', 'Matching your rhythm! One-two, one-two! 🎵🌊'],
+        ['Whoa, look at those little splashes! 💦😆', 'Haha don’t splash my ears! 🐰💧'],
+      ],
+      npcDuoBoostLines: [
+        'One-two-three SPRINT!! Twin turbo paws!! 🌊💨',
+        'Full speed ahead!! Tandem speed-boat bunnies!! 🚣⚡',
+        'Paddle faster!! Splashes everywhere haha!! 💦✨',
+      ],
+      npcBridgeLines: [
+        'Gliding right under the stone bridge—so cool! 🌉✨',
+        'Ooh, love the echo under the bridge~ "Hellooo!" 🌉🚣',
+        'Heads down under the arch! River adventure time! 🌊🌉',
+      ],
+      npcDuoDoneLines: [
+        'Tandem rowing mission complete! Let’s do it again soon! 🚣💕',
+        'Rowing together is always twice the fun~ ✨🐰🐰',
+        'Back at the shore! Best bunny rowing duo ever! 🌟🌊',
+      ],
     },
     bike: {
       enterPrompt: 'Press E to Ride Bike 🚲',

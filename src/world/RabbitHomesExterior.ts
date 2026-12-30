@@ -4,6 +4,11 @@ import { getTerrainHeight } from './terrain';
 import { createPlasterTexture, createRoofShingleTexture } from '../textures/proceduralTextures';
 import { RABBIT_HOME_SPECS, type RabbitHomeSpec } from './rabbitHomesData';
 import type { CircleCollider, CottageDoorSpot } from './CottageVillage';
+import {
+  HOME_GATHERING_COPY,
+  type HomeGatheringActivity,
+} from '../i18n/homeGatheringDialogues';
+import { getLocale } from '../i18n/translations';
 
 export interface RabbitHomeExteriorRecord {
   spec: RabbitHomeSpec;
@@ -14,6 +19,7 @@ export interface RabbitHomeExteriorRecord {
   yardRestYaw: number;
   yardRestSpots: Array<{ pos: THREE.Vector3; yaw: number }>;
   setOccupied: (occupied: boolean) => void;
+  setGathering: (activity: HomeGatheringActivity | null) => void;
   setLod: (visible: boolean, detailVisible: boolean) => void;
   update: (dt: number, elapsed: number, baseWindowFactor: number) => void;
 }
@@ -67,30 +73,57 @@ function createHomeSignTexture(spec: RabbitHomeSpec): THREE.CanvasTexture {
 function createOccupiedBadgeSprite(color: string): {
   sprite: THREE.Sprite;
   mat: THREE.SpriteMaterial;
+  setBadgeMode: (gathering: HomeGatheringActivity | null) => void;
 } {
-  const w = 160;
-  const h = 64;
+  const w = 240;
+  const h = 72;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
-
-  ctx.fillStyle = 'rgba(255, 250, 242, 0.94)';
-  ctx.beginPath();
-  ctx.roundRect(4, 6, w - 8, h - 12, 26);
-  ctx.fill();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 4;
-  ctx.stroke();
-
-  ctx.fillStyle = '#47362e';
-  ctx.font = '800 26px "Noto Sans TC", "Nunito", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('🏠 在家', w / 2, h / 2 + 1);
-
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+
+  const redraw = (gathering: HomeGatheringActivity | null) => {
+    ctx.clearRect(0, 0, w, h);
+    if (gathering) {
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#fff4d4');
+      grad.addColorStop(1, '#ffe4ec');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(4, 6, w - 8, h - 12, 30);
+      ctx.fill();
+      ctx.strokeStyle = '#e89038';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      const label = HOME_GATHERING_COPY[getLocale()].activities[gathering].badgeText;
+      ctx.fillStyle = '#5a2e1f';
+      ctx.font = '800 25px "Noto Sans TC", "Nunito", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`🎉 ${label}`, w / 2, h / 2 + 1);
+    } else {
+      ctx.fillStyle = 'rgba(255, 250, 242, 0.94)';
+      ctx.beginPath();
+      ctx.roundRect(38, 8, w - 76, h - 16, 26);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.fillStyle = '#47362e';
+      ctx.font = '800 26px "Noto Sans TC", "Nunito", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(getLocale() === 'zh-TW' ? '🏠 在家' : '🏠 Home', w / 2, h / 2 + 1);
+    }
+    tex.needsUpdate = true;
+  };
+
+  redraw(null);
+
   const mat = new THREE.SpriteMaterial({
     map: tex,
     transparent: true,
@@ -98,9 +131,21 @@ function createOccupiedBadgeSprite(color: string): {
     depthWrite: false,
   });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(1.55, 0.62, 1);
+  sprite.scale.set(2.2, 0.66, 1);
   sprite.raycast = () => {};
-  return { sprite, mat };
+
+  let lastKey = 'home:' + getLocale();
+  return {
+    sprite,
+    mat,
+    setBadgeMode(gathering: HomeGatheringActivity | null) {
+      const nextKey = `${gathering ?? 'home'}:${getLocale()}`;
+      if (nextKey === lastKey) return;
+      lastKey = nextKey;
+      redraw(gathering);
+      sprite.scale.set(gathering ? 2.55 : 2.1, gathering ? 0.76 : 0.64, 1);
+    },
+  };
 }
 
 function addPitchedRoof(
@@ -937,8 +982,12 @@ export function buildRabbitHomesExterior(
     // Bespoke front-yard props & architectural flourishes for THIS rabbit!
     addSignatureExteriorDetails(detailGroup, spec, accentMat, trimMat, goldMat, darkMat);
 
-    // Floating subtle "🏠 在家" badge above porch when the owner rabbit is resting inside
-    const { sprite: occupiedSprite, mat: occupiedMat } = createOccupiedBadgeSprite(spec.roofColor);
+    // Floating subtle "🏠 在家" / "🎉 聚會中" badge above porch when occupied or hosting a gathering
+    const {
+      sprite: occupiedSprite,
+      mat: occupiedMat,
+      setBadgeMode,
+    } = createOccupiedBadgeSprite(spec.roofColor);
     occupiedSprite.position.set(0, 4.15, 2.45);
     occupiedSprite.userData.dynamicMatrix = true;
     detailGroup.add(occupiedSprite);
@@ -997,6 +1046,7 @@ export function buildRabbitHomesExterior(
     ];
 
     let isOccupied = false;
+    let gatheringActivity: HomeGatheringActivity | null = null;
     let isDetailVisible = true;
 
     const record: RabbitHomeExteriorRecord = {
@@ -1010,6 +1060,10 @@ export function buildRabbitHomesExterior(
       setOccupied(occupied: boolean) {
         isOccupied = occupied;
       },
+      setGathering(activity: HomeGatheringActivity | null) {
+        gatheringActivity = activity;
+        setBadgeMode(activity);
+      },
       setLod(visible: boolean, detailVisible: boolean) {
         group.visible = visible;
         isDetailVisible = visible && detailVisible;
@@ -1017,21 +1071,30 @@ export function buildRabbitHomesExterior(
       },
       update(dt: number, elapsed: number, baseWindowFactor: number) {
         if (!group.visible) return;
-        const targetGlow = isOccupied
-          ? Math.max(0.85, baseWindowFactor * 1.15)
-          : baseWindowFactor * 0.55;
+        const isParty = gatheringActivity !== null;
+        const activeLit = isOccupied || isParty;
+        const targetGlow = isParty
+          ? Math.max(1.18, baseWindowFactor * 1.35)
+          : isOccupied
+            ? Math.max(0.85, baseWindowFactor * 1.15)
+            : baseWindowFactor * 0.55;
         windowGlowMat.emissiveIntensity = THREE.MathUtils.lerp(
           windowGlowMat.emissiveIntensity,
           targetGlow,
           Math.min(1, dt * 4)
         );
-        lanternBulbMat.emissiveIntensity = isOccupied
-          ? 1.1 + Math.sin(elapsed * 3.2 + idx) * 0.18
-          : baseWindowFactor * 0.65;
+        lanternBulbMat.emissiveIntensity = isParty
+          ? 1.45 + Math.sin(elapsed * 5.2 + idx) * 0.3
+          : isOccupied
+            ? 1.1 + Math.sin(elapsed * 3.2 + idx) * 0.18
+            : baseWindowFactor * 0.65;
 
         if (!isDetailVisible) return;
 
-        const targetOpacity = isOccupied ? 0.94 : 0;
+        // Refresh badge text automatically if locale toggled
+        setBadgeMode(gatheringActivity);
+
+        const targetOpacity = activeLit ? 0.96 : 0;
         occupiedMat.opacity = THREE.MathUtils.lerp(
           occupiedMat.opacity,
           targetOpacity,
@@ -1039,11 +1102,13 @@ export function buildRabbitHomesExterior(
         );
         occupiedSprite.visible = occupiedMat.opacity > 0.02;
         if (occupiedSprite.visible) {
-          occupiedSprite.position.y = 4.15 + Math.sin(elapsed * 2.2 + idx) * 0.08;
+          const bounceAmp = isParty ? 0.14 : 0.08;
+          const bounceSpeed = isParty ? 3.8 : 2.2;
+          occupiedSprite.position.y = 4.18 + Math.sin(elapsed * bounceSpeed + idx) * bounceAmp;
         }
 
         for (const p of chimneyPuffs) {
-          const cycle = (elapsed * (isOccupied ? 0.28 : 0.16) + p.phase) % 1;
+          const cycle = (elapsed * (isParty ? 0.36 : isOccupied ? 0.28 : 0.16) + p.phase) % 1;
           p.mesh.position.set(
             p.origin.x + Math.sin(elapsed * 0.9 + p.phase * 6) * 0.22,
             p.origin.y + cycle * 1.85,
@@ -1051,7 +1116,7 @@ export function buildRabbitHomesExterior(
           );
           const sc = 0.5 + cycle * 1.05;
           p.mesh.scale.setScalar(sc);
-          p.mat.opacity = Math.sin(cycle * Math.PI) * (isOccupied ? 0.45 : 0.18);
+          p.mat.opacity = Math.sin(cycle * Math.PI) * (isParty ? 0.55 : isOccupied ? 0.45 : 0.18);
         }
       },
     };
