@@ -565,6 +565,7 @@ export interface RabbitActor {
   isInCatwalkEvent: boolean;
   isInFounderPatrolEvent: boolean;
   isInDojoRaidEvent: boolean;
+  isInBandShowEvent: boolean;
   isInLeungKickEvent: boolean;
   indoorRoom: IndoorRoomId | null;
   isWalkingToIndoorDoor: boolean;
@@ -800,6 +801,7 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       isInCatwalkEvent: false,
       isInFounderPatrolEvent: false,
       isInDojoRaidEvent: false,
+      isInBandShowEvent: false,
       isInLeungKickEvent: false,
       indoorRoom: null,
       isWalkingToIndoorDoor: false,
@@ -1717,6 +1719,7 @@ export function updateRabbitInteractions(
         r.isInFounderPatrolEvent ||
         r.isInLeungKickEvent ||
         r.isInDojoRaidEvent ||
+        r.isInBandShowEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||
@@ -1738,6 +1741,7 @@ export function updateRabbitInteractions(
         r.isInFounderPatrolEvent ||
         r.isInLeungKickEvent ||
         r.isInDojoRaidEvent ||
+        r.isInBandShowEvent ||
         r.inRingMatch ||
         r.knockedDownTimer > 0 ||
         r.bbqState !== 'none' ||
@@ -1904,6 +1908,7 @@ export function updateRabbitInteractions(
       r.isInFounderPatrolEvent ||
         r.isInLeungKickEvent ||
       r.isInDojoRaidEvent ||
+      r.isInBandShowEvent ||
       r.vehicleTransition !== null ||
       r.inRingMatch ||
       r.clothingStallServingPlayer ||
@@ -2564,6 +2569,7 @@ export function updateRabbitInteractions(
         r.isInFounderPatrolEvent ||
         r.isInLeungKickEvent ||
         r.isInDojoRaidEvent ||
+        r.isInBandShowEvent ||
         r.indoorRoom !== null ||
         r.isWalkingToIndoorDoor ||
         r.homeRoutine !== 'out' ||

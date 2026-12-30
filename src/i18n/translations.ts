@@ -345,6 +345,17 @@ export interface Translations {
     proposeBottomBigBShockLine: string;
     proposeBottomChunChunLeaveLine: string;
   };
+  bandShow: {
+    startBtn: string;
+    stopBtn: string;
+    idleHint: string;
+    liveHint: string;
+    aibaIsPlayerHint: string;
+    entranceLines: string[];
+    stageLyrics: string[];
+    finaleLines: string[];
+    audienceCheers: string[];
+  };
   dojoRaid: {
     triggerBtn: string;
     statusHint: string;
@@ -1550,6 +1561,37 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ],
       proposeBottomBigBShockLine: '吓？！唔係呀嘛蠢蠢！！你頭先先喺上面答應咗我求婚㗎喎！！😱💍💦',
       proposeBottomChunChunLeaveLine: '哈哈唔緊要啦～有啲肚餓，我去行下搵嘢食先！🐾',
+    },
+    bandShow: {
+      startBtn: '相葉雅兔 Band Show 🎸 (B)',
+      stopBtn: '結束 Band Show ⏹️ (B)',
+      idleHint: '按下擂台側台按鍵，召喚相葉雅兔開 Live Band Show！💚🎤',
+      liveHint: '🎸 相葉雅兔 Live Band Show 進行中！一齊舉起綠色手燈！！💚✨',
+      aibaIsPlayerHint: '哈哈我而家就係你操作緊呀！換另一隻兔仔再撳掣睇我開 Show 啦～ 🎸💚',
+      entranceLines: [
+        '收到召喚！！相葉ちゃん即刻上台開 Band Show！！🎸💚🔥',
+        '各位等陣！我拎埋結他衝上擂台側台！！🎤✨',
+        'Music Start 準備好未？！相葉雅兔 Live 即刻開始！！🎶💚',
+      ],
+      stageLyrics: [
+        '各位兔兔王國嘅朋友！！今晚一齊 Rock 爆全場！！🎸💚🔥',
+        '1、2、3、GO！！舉高你哋嘅綠色應援手燈！！✨🎤',
+        '♪ A・RA・SHI～ 兔兔王國最閃亮嘅夜空～ ♪ 🎶🌟',
+        '後面擂台嘅朋友都一齊跳起佢！！Put your paws up！！🐾🔥',
+        '呢段結他 Solo 送俾全場每一位粉絲！！🎸⚡💚',
+        'Encore！！大家嘅歡呼聲我全部都聽到晒呀！！💖🎤',
+      ],
+      finaleLines: [
+        '多謝大家！！今晚真係超開心！！下次再一齊夾 Band 呀！！💚🙇‍♂️✨',
+        'Thank you Rabbit Kingdom！！相葉ちゃん愛你哋呀！！🎸💖🌟',
+      ],
+      audienceCheers: [
+        '相葉ちゃん好型呀！！💚🎸✨',
+        'Encore！！Encore！！再唱多首！！🔥🎤',
+        '綠色手燈海超靚呀！！💚🌟',
+        '結他 Solo 彈到好正呀！！🤘🎶',
+        'Wooo!! Rock on 相葉雅兔！！🎉💚',
+      ],
     },
     dojoRaid: {
       triggerBtn: '有人踢館 🥋 (E)',
@@ -4952,6 +4994,37 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       ],
       proposeBottomBigBShockLine: 'WHAT?! No way ChunChun!! You JUST said yes to my proposal at the top!! 😱💍💦',
       proposeBottomChunChunLeaveLine: 'Haha never mind~ I’m kinda hungry, gonna go wander around! 🐾',
+    },
+    bandShow: {
+      startBtn: 'Aiba-tu Band Show 🎸 (B)',
+      stopBtn: 'End Band Show ⏹️ (B)',
+      idleHint: 'Press the side-stage button to summon Aiba-tu for a live band show! 💚🎤',
+      liveHint: '🎸 Aiba-tu Live Band Show is ON! Wave your green glowsticks!! 💚✨',
+      aibaIsPlayerHint: 'Haha you’re controlling me right now! Switch to another bunny to watch my show~ 🎸💚',
+      entranceLines: [
+        'Showtime!! Aiba-chan is sprinting to the stage for a Band Show!! 🎸💚🔥',
+        'Hang tight everyone! Grabbing my guitar and heading up!! 🎤✨',
+        'Ready to rock?! Aiba-tu Live is about to kick off!! 🎶💚',
+      ],
+      stageLyrics: [
+        'What’s up Rabbit Kingdom!! Let’s rock this arena tonight!! 🎸💚🔥',
+        '1, 2, 3, GO!! Raise those emerald green glowsticks high!! ✨🎤',
+        '♪ Shining bright across the Rabbit Kingdom sky~ ♪ 🎶🌟',
+        'Everyone by the boxing ring—jump to the beat!! Put your paws up!! 🐾🔥',
+        'This guitar solo is dedicated to every single fan here!! 🎸⚡💚',
+        'ENCORE!! I can hear all your cheers from up here!! 💖🎤',
+      ],
+      finaleLines: [
+        'Thank you everyone!! Tonight was unforgettable—let’s jam again soon!! 💚🙇‍♂️✨',
+        'Thank you Rabbit Kingdom!! Aiba-chan loves you all!! 🎸💖🌟',
+      ],
+      audienceCheers: [
+        'Aiba-chan is SO cool!! 💚🎸✨',
+        'ENCORE!! ENCORE!! One more song!! 🔥🎤',
+        'The green glowstick sea looks amazing!! 💚🌟',
+        'That guitar solo is pure fire!! 🤘🎶',
+        'Wooo!! Rock on Aiba-tu!! 🎉💚',
+      ],
     },
     dojoRaid: {
       triggerBtn: 'Dojo Raid! 🥋 (E)',

@@ -4618,6 +4618,64 @@ body,
   padding-right: 6px;
 }
 
+/* --- Boxing Ring Side-Stage "相葉雅兔 Band Show" Prompt (Arashi Emerald Green Theme) --- */
+.band-show-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(242, 255, 248, 0.94);
+  border: 1.5px solid rgba(34, 181, 104, 0.48);
+  box-shadow: 0 10px 26px rgba(14, 92, 52, 0.24);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+
+.band-show-prompt.hidden {
+  display: none;
+}
+
+.band-show-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 9px 18px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #f6fff9;
+  background: linear-gradient(135deg, #2eb86b 0%, #158047 100%);
+  box-shadow: 0 4px 14px rgba(26, 152, 86, 0.38);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+
+.band-show-btn.live {
+  background: linear-gradient(135deg, #e04f5f 0%, #a82338 100%);
+  box-shadow: 0 4px 14px rgba(188, 38, 62, 0.38);
+}
+
+.band-show-btn:hover {
+  transform: translateY(-1px) scale(1.02);
+  filter: brightness(1.07);
+  box-shadow: 0 6px 18px rgba(26, 152, 86, 0.48);
+}
+
+.band-show-btn:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.band-show-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: #16653b;
+  padding-right: 6px;
+}
+
 .proposal-cinematic.dojo-raid-theme .cinema-stage-banner {
   background: linear-gradient(
     180deg,

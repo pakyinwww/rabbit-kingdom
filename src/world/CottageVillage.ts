@@ -449,6 +449,9 @@ export interface VillageWorld {
   spawnPondRipple: (x: number, z: number, color?: number, maxScale?: number) => void;
   boxingRingCenter: THREE.Vector3;
   boxingStageTopCenter: THREE.Vector3;
+  bandShowButtonPos: THREE.Vector3;
+  bandShowButtonGroup: THREE.Group;
+  setBandShowButtonActive: (active: boolean) => void;
   trampolineSpot: THREE.Vector3;
   parkPlaySpots: ParkPlaySpot[];
   slidePath: SlidePathData;
@@ -1425,6 +1428,9 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     spawnPondRipple,
     boxingRingCenter: park.boxingRingCenter,
     boxingStageTopCenter: park.boxingStageTopCenter,
+    bandShowButtonPos: park.bandShowButtonPos,
+    bandShowButtonGroup: park.bandShowButtonGroup,
+    setBandShowButtonActive: park.setBandShowButtonActive,
     trampolineSpot: park.trampolineSpot,
     parkPlaySpots: park.playSpots,
     slidePath: park.slidePath,
@@ -4813,6 +4819,9 @@ function buildPlaygroundPark(
 ): {
   boxingRingCenter: THREE.Vector3;
   boxingStageTopCenter: THREE.Vector3;
+  bandShowButtonPos: THREE.Vector3;
+  bandShowButtonGroup: THREE.Group;
+  setBandShowButtonActive: (active: boolean) => void;
   trampolineSpot: THREE.Vector3;
   playSpots: ParkPlaySpot[];
   slidePath: SlidePathData;
@@ -5482,11 +5491,138 @@ function buildPlaygroundPark(
     stageGroup.add(footPost, footFinial);
   }
 
+  // --- 6c. AIBA BAND SHOW INTERACTIVE STAGE BUTTON PEDESTAL (擂台側台 Band Show 按鍵) ---
+  const bandShowButtonGroup = new THREE.Group();
+  // Positioned right against the South-East (ring-facing) corner of the side stage
+  bandShowButtonGroup.position.set(stageW * 0.5 + 0.42, 0, stageD * 0.36);
+
+  const btnPedestalBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.34, 0.14, 14),
+    terracePlinthMat
+  );
+  btnPedestalBase.position.y = 0.07;
+  btnPedestalBase.castShadow = true;
+  btnPedestalBase.receiveShadow = true;
+
+  const btnPedestalColumn = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.22, 0.84, 14),
+    terraceNavyMat
+  );
+  btnPedestalColumn.position.y = 0.54;
+  btnPedestalColumn.castShadow = true;
+  btnPedestalColumn.receiveShadow = true;
+
+  const btnCollarBottom = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.23, 0.24, 0.06, 14),
+    terraceGoldMat
+  );
+  btnCollarBottom.position.y = 0.16;
+
+  const btnCollarTop = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.26, 0.22, 0.09, 14),
+    terraceGoldMat
+  );
+  btnCollarTop.position.y = 0.96;
+  btnCollarTop.castShadow = true;
+
+  const btnBezel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.23, 0.25, 0.08, 18),
+    terraceStoneMat
+  );
+  btnBezel.position.y = 1.03;
+  btnBezel.castShadow = true;
+
+  const bandBtnCapMat = new THREE.MeshStandardMaterial({
+    color: '#2eb86b',
+    emissive: '#22c55e',
+    emissiveIntensity: 0.72,
+    roughness: 0.25,
+    metalness: 0.15,
+  });
+  const btnCapBaseY = 1.1;
+  const btnCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.175, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    bandBtnCapMat
+  );
+  btnCap.scale.set(1, 0.72, 1);
+  btnCap.position.y = btnCapBaseY;
+  btnCap.castShadow = true;
+
+  // Glowing emerald halo ring around the button
+  const bandBtnHaloMat = new THREE.MeshBasicMaterial({
+    color: '#5cff9d',
+    transparent: true,
+    opacity: 0.48,
+    side: THREE.DoubleSide,
+  });
+  const btnHalo = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.27, 20), bandBtnHaloMat);
+  btnHalo.rotation.x = -Math.PI / 2;
+  btnHalo.position.y = 1.08;
+
+  // Crisp "🎸 BAND SHOW" sign plaque facing East toward players approaching from the ring
+  const btnSignCanvas = document.createElement('canvas');
+  btnSignCanvas.width = 256;
+  btnSignCanvas.height = 128;
+  const bCtx = btnSignCanvas.getContext('2d');
+  if (bCtx) {
+    bCtx.fillStyle = '#142238';
+    bCtx.fillRect(0, 0, 256, 128);
+    bCtx.strokeStyle = '#e8c15a';
+    bCtx.lineWidth = 8;
+    bCtx.strokeRect(6, 6, 244, 116);
+    bCtx.fillStyle = '#5cff9d';
+    bCtx.font = 'bold 34px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    bCtx.textAlign = 'center';
+    bCtx.textBaseline = 'middle';
+    bCtx.fillText('🎸 BAND', 128, 46);
+    bCtx.fillStyle = '#fff6dc';
+    bCtx.font = 'bold 30px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    bCtx.fillText('SHOW!', 128, 88);
+  }
+  const btnSignTex = new THREE.CanvasTexture(btnSignCanvas);
+  btnSignTex.colorSpace = THREE.SRGBColorSpace;
+  const btnSignPlaque = new THREE.Mesh(
+    new THREE.BoxGeometry(0.04, 0.26, 0.48),
+    new THREE.MeshStandardMaterial({
+      map: btnSignTex,
+      roughness: 0.4,
+      emissive: '#1e6b43',
+      emissiveIntensity: 0.28,
+    })
+  );
+  btnSignPlaque.position.set(0.21, 0.62, 0);
+  btnSignPlaque.castShadow = true;
+
+  bandShowButtonGroup.add(
+    btnPedestalBase,
+    btnPedestalColumn,
+    btnCollarBottom,
+    btnCollarTop,
+    btnBezel,
+    btnCap,
+    btnHalo,
+    btnSignPlaque
+  );
+  bandShowButtonGroup.traverse((obj) => {
+    obj.userData.bandShowButton = true;
+  });
+  stageGroup.add(bandShowButtonGroup);
+
+  let bandShowButtonActive = false;
+  const setBandShowButtonActive = (active: boolean): void => {
+    bandShowButtonActive = active;
+  };
+
   park.add(stageGroup);
   const boxingStageTopCenter = new THREE.Vector3(
     px + stageLocal.x,
     py + stageHeight,
     pz + stageLocal.z
+  );
+  const bandShowButtonPos = new THREE.Vector3(
+    px + stageLocal.x + bandShowButtonGroup.position.x,
+    py,
+    pz + stageLocal.z + bandShowButtonGroup.position.z
   );
   _colliders.push({ x: boxingStageTopCenter.x, z: boxingStageTopCenter.z, radius: 3.0 });
 
@@ -5747,6 +5883,9 @@ function buildPlaygroundPark(
   return {
     boxingRingCenter,
     boxingStageTopCenter,
+    bandShowButtonPos,
+    bandShowButtonGroup,
+    setBandShowButtonActive,
     trampolineSpot,
     playSpots,
     slidePath,
@@ -5754,6 +5893,16 @@ function buildPlaygroundPark(
     swingSet,
     seesaw,
     update(dt: number, elapsed: number) {
+      // Animate the Band Show button glow & depressed cap state
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * (bandShowButtonActive ? 9.5 : 3.2));
+      btnCap.position.y = bandShowButtonActive ? btnCapBaseY - 0.032 : btnCapBaseY;
+      bandBtnCapMat.emissiveIntensity = bandShowButtonActive
+        ? 0.95 + pulse * 0.65
+        : 0.48 + pulse * 0.42;
+      bandBtnHaloMat.opacity = bandShowButtonActive ? 0.55 + pulse * 0.35 : 0.28 + pulse * 0.24;
+      const haloScale = bandShowButtonActive ? 1.05 + pulse * 0.22 : 1.0 + pulse * 0.08;
+      btnHalo.scale.set(haloScale, haloScale, 1);
+
       // Pendulum physics for both swings (smooth 360° loops decay back into gentle idle sway)
       const substeps = dt > 0.02 ? 2 : 1;
       const subDt = dt / substeps;

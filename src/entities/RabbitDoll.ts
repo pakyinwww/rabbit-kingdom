@@ -198,6 +198,8 @@ export interface RabbitAnimationInput {
   screaming?: boolean;
   /** True when cheerfully waving hello (e.g. between Ferris wheel capsules & passing hot air balloons!). */
   waving?: boolean;
+  /** True when rocking out on electric guitar during 相葉雅兔's Band Show! */
+  rockGuitar?: boolean;
   /** Firework launching choreography: carrying crate, setting it down, lighting fuse, covering ears, or tossing crate to plaza! */
   fireworkAction?: 'none' | 'carry' | 'place' | 'lightFuse' | 'coverEars' | 'throw';
   /** Handheld ice cream cone or bubble tea carried and eaten/sipped while walking! */
@@ -277,6 +279,12 @@ export class RabbitDoll {
 
   // Lazily created 3D repair wrench held in right paw (used by 大B when fixing lampposts)
   private wrenchGroup: THREE.Group | null = null;
+
+  // Lazily created 3D Arashi-green electric guitar (slung across torso for 相葉雅兔's Band Show)
+  private electricGuitarGroup: THREE.Group | null = null;
+
+  // Lazily created 3D glowing Arashi-green concert glowstick held in right paw by cheering fans
+  private glowstickGroup: THREE.Group | null = null;
 
   // Lazily created 3D fresh BBQ food tray held in right paw (used by 木咀兔 when replacing burnt grill food)
   private bbqTrayGroup: THREE.Group | null = null;
@@ -3704,6 +3712,158 @@ export class RabbitDoll {
     }
   }
 
+  /** Shows or hides a cute 3D Arashi-green electric guitar slung across the chest for Band Show! */
+  public setElectricGuitarVisible(visible: boolean): void {
+    if (!visible) {
+      if (this.electricGuitarGroup) this.electricGuitarGroup.visible = false;
+      return;
+    }
+    if (!this.electricGuitarGroup) {
+      const group = new THREE.Group();
+      // Slung diagonally across the front torso, neck pointing up-left
+      group.position.set(0.02, 0.42, 0.25);
+      group.rotation.set(0.08, 0.05, 0.42);
+
+      const bodyGreenMat = new THREE.MeshStandardMaterial({
+        color: '#22b568',
+        emissive: '#0e4d2c',
+        emissiveIntensity: 0.25,
+        roughness: 0.22,
+        metalness: 0.35,
+      });
+      const pickguardMat = new THREE.MeshStandardMaterial({
+        color: '#f8f9fa',
+        roughness: 0.3,
+        metalness: 0.1,
+      });
+      const mapleNeckMat = new THREE.MeshStandardMaterial({
+        color: '#e6c38d',
+        roughness: 0.55,
+      });
+      const fretboardMat = new THREE.MeshStandardMaterial({
+        color: '#2d231e',
+        roughness: 0.72,
+      });
+      const chromeMat = new THREE.MeshStandardMaterial({
+        color: '#e3e8ef',
+        roughness: 0.2,
+        metalness: 0.85,
+      });
+      const strapMat = new THREE.MeshStandardMaterial({
+        color: '#1b222c',
+        roughness: 0.78,
+      });
+
+      // Lower & upper guitar body bouts (classic Strat-style silhouette)
+      const lowerBout = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.16, 0.16, 0.055, 16),
+        bodyGreenMat
+      );
+      lowerBout.rotation.x = Math.PI / 2;
+      lowerBout.position.set(-0.08, 0, 0);
+      lowerBout.castShadow = true;
+
+      const upperBout = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.12, 0.055, 14),
+        bodyGreenMat
+      );
+      upperBout.rotation.x = Math.PI / 2;
+      upperBout.position.set(0.07, 0.02, 0);
+      upperBout.castShadow = true;
+
+      // Upper & lower cutaway horns
+      const hornTop = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.06, 0.05), bodyGreenMat);
+      hornTop.position.set(0.14, 0.08, 0);
+      hornTop.rotation.z = 0.28;
+      const hornBottom = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.055, 0.05), bodyGreenMat);
+      hornBottom.position.set(0.13, -0.06, 0);
+      hornBottom.rotation.z = -0.22;
+
+      // Pearl white pickguard + chrome pickups + bridge
+      const pickguard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.012), pickguardMat);
+      pickguard.position.set(-0.01, -0.01, 0.03);
+
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.11, 0.018), chromeMat);
+      bridge.position.set(-0.11, 0, 0.036);
+
+      const pickup1 = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.095, 0.018), chromeMat);
+      pickup1.position.set(-0.03, 0, 0.036);
+      const pickup2 = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.095, 0.018), chromeMat);
+      pickup2.position.set(0.04, 0, 0.036);
+
+      // Maple neck + dark fretboard + headstock
+      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.058, 0.028), mapleNeckMat);
+      neck.position.set(0.36, 0.01, -0.005);
+      neck.castShadow = true;
+
+      const fretboard = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.052, 0.012), fretboardMat);
+      fretboard.position.set(0.36, 0.01, 0.014);
+
+      const headstock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.085, 0.026), bodyGreenMat);
+      headstock.position.set(0.64, 0.022, -0.004);
+      headstock.rotation.z = 0.12;
+      headstock.castShadow = true;
+
+      // Guitar strap looping toward shoulder
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.016, 6, 16, Math.PI * 1.1), strapMat);
+      strap.position.set(0.03, 0.05, -0.11);
+      strap.rotation.set(0.35, 0.15, 0.2);
+
+      group.add(
+        lowerBout,
+        upperBout,
+        hornTop,
+        hornBottom,
+        pickguard,
+        bridge,
+        pickup1,
+        pickup2,
+        neck,
+        fretboard,
+        headstock,
+        strap
+      );
+      this.bodyGroup.add(group);
+      this.electricGuitarGroup = group;
+    }
+    this.electricGuitarGroup.visible = true;
+  }
+
+  /** Shows or hides a glowing Arashi-green concert glowstick held in the right paw! */
+  public setGlowstickVisible(visible: boolean): void {
+    if (!visible) {
+      if (this.glowstickGroup) this.glowstickGroup.visible = false;
+      return;
+    }
+    if (!this.glowstickGroup) {
+      const group = new THREE.Group();
+      group.position.set(0.05, -0.48, 0.12);
+      group.rotation.set(Math.PI * 0.45, 0, -0.15);
+
+      const handleMat = new THREE.MeshStandardMaterial({
+        color: '#f2f4f8',
+        roughness: 0.4,
+      });
+      const glowMat = new THREE.MeshStandardMaterial({
+        color: '#4dff9a',
+        emissive: '#22e574',
+        emissiveIntensity: 1.45,
+        roughness: 0.2,
+      });
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.022, 0.14, 10), handleMat);
+      handle.position.y = 0.06;
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.026, 0.28, 12), glowMat);
+      tube.position.y = 0.27;
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), glowMat);
+      tip.position.y = 0.41;
+
+      group.add(handle, tube, tip);
+      this.rightArmPivot.add(group);
+      this.glowstickGroup = group;
+    }
+    this.glowstickGroup.visible = true;
+  }
+
   /** Shows or hides a cute 3D silver wrench held in the right paw (lazily built). */
   public setWrenchVisible(visible: boolean): void {
     if (!visible) {
@@ -5638,6 +5798,7 @@ export class RabbitDoll {
       bathing = false,
       screaming = false,
       waving = false,
+      rockGuitar = false,
       fireworkAction = 'none',
       walkTreat = null,
       walkTreatProgress = 0,
@@ -6664,6 +6825,22 @@ export class RabbitDoll {
       rightArmZ = 0.58 + wave * 0.42;
       headRoll = Math.sin(elapsed * 5.2 + this.idleOffset) * 0.14;
       headPitch = -0.08;
+    }
+
+    if (rockGuitar && !knockedDown && !sleeping && !proposing) {
+      // Energetic 128 BPM guitar strumming + fretting + rockstar head-bob!
+      const beatFreq = (128 / 60) * Math.PI * 2;
+      const strum = Math.sin(elapsed * beatFreq * 2);
+      const groove = Math.sin(elapsed * beatFreq * 0.5);
+      // Right paw strums rapidly across the guitar strings
+      rightArmX = -1.18 + strum * 0.34;
+      rightArmZ = -0.42 + strum * 0.16;
+      // Left paw holds & slides along the guitar neck
+      leftArmX = -1.28 + groove * 0.18;
+      leftArmZ = 0.28 + groove * 0.14;
+      // Passionate rock head-bobbing
+      headPitch = 0.08 + Math.sin(elapsed * beatFreq) * 0.16;
+      headRoll = groove * 0.15;
     }
 
     const limbLerp = 1 - Math.exp(-(16 + sprintBoost * 14) * dt);

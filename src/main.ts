@@ -97,6 +97,7 @@ import { FounderIndoorManager, type FounderIndoorSpot } from './entities/Founder
 import { BathroomShowerManager, type BathroomActivity } from './entities/BathroomShowerManager';
 import { ChiefLectureEvent } from './entities/ChiefLectureEvent';
 import { DojoRaidEvent, type DojoRaidCameraDirective } from './entities/DojoRaidEvent';
+import { AibaBandShowEvent } from './entities/AibaBandShowEvent';
 import { OrbitFollowCamera } from './controls/OrbitFollowCamera';
 import { PlayerController } from './controls/PlayerController';
 import {
@@ -841,6 +842,14 @@ function init(): void {
       window.setTimeout(() => cameraFlashEl.classList.remove('active'), 160);
     }
   );
+  const aibaBandShowEvent = new AibaBandShowEvent(
+    scene,
+    village.boxingStageTopCenter,
+    rabbits,
+    village.colliders,
+    () => bgmSystem.isEnabled(),
+    () => bgmSystem.getVolume()
+  );
   const eventCoordinator = new EventCoordinator(undefined, {
     initialDelay: 12,
     rollInterval: [14, 24],
@@ -851,6 +860,11 @@ function init(): void {
     id: 'dojoRaid',
     lane: 'cinematic',
     isActive: () => dojoRaidEvent.isActive(),
+  });
+  eventCoordinator.register({
+    id: 'aibaBandShow',
+    lane: 'ambient',
+    isActive: () => aibaBandShowEvent.isActive(),
   });
   eventCoordinator.register({
     id: 'weddingPhoto',
@@ -1244,6 +1258,14 @@ function init(): void {
     sfxSystem.playKungFuPunch(0.75);
   };
 
+  aibaBandShowEvent.onApplause = () => {
+    sfxSystem.playApplause();
+  };
+  aibaBandShowEvent.onShowStateChange = (active) => {
+    village.setBandShowButtonActive(active);
+    updateBandShowHudText();
+  };
+
   dojoRaidEvent.onSoundCue = (cue) => {
     if (cue === 'gong') {
       sfxSystem.playKungFuGong();
@@ -1410,6 +1432,9 @@ function init(): void {
   const dojoRaidPromptEl = document.getElementById('dojo-raid-prompt') as HTMLElement;
   const dojoRaidBtn = document.getElementById('dojo-raid-btn') as HTMLButtonElement;
   const dojoRaidStatusEl = document.getElementById('dojo-raid-status') as HTMLElement;
+  const bandShowPromptEl = document.getElementById('band-show-prompt') as HTMLElement;
+  const bandShowBtn = document.getElementById('band-show-btn') as HTMLButtonElement;
+  const bandShowStatusEl = document.getElementById('band-show-status') as HTMLElement;
   const cottagePromptEl = document.getElementById('cottage-prompt') as HTMLElement;
   const cottageActionBtn = document.getElementById('cottage-action-btn') as HTMLButtonElement;
   const cottageStatusEl = document.getElementById('cottage-status') as HTMLElement;
@@ -6871,6 +6896,7 @@ function init(): void {
     closeGiftPicker();
     if (isWeddingPhotoActive) exitWeddingPhoto();
     if (ferrisProposal.phase !== 'idle') cancelFerrisProposal(false);
+    aibaBandShowEvent.stop();
     catwalkEvent.cancelAll();
     founderPatrolEvent.cancelAll();
     lastLoggedDojoBeat = -1;
@@ -6917,6 +6943,35 @@ function init(): void {
   }
 
   dojoRaidBtn.addEventListener('click', startDojoRaid);
+
+  // --- Boxing Ring Side Stage "相葉雅兔 Band Show" Interactive Button ---
+  let nearBandShowStage = false;
+
+  function updateBandShowHudText(): void {
+    const tr = t().bandShow;
+    const live = aibaBandShowEvent.isActive();
+    bandShowBtn.textContent = live ? tr.stopBtn : tr.startBtn;
+    bandShowBtn.classList.toggle('live', live);
+    bandShowStatusEl.textContent = live ? tr.liveHint : tr.idleHint;
+  }
+
+  function toggleBandShow(): void {
+    if (dojoRaidEvent.isActive() || isProposalCinematicActive() || isIndoors) return;
+    sfxSystem.playUiClick();
+    if (aibaBandShowEvent.isActive()) {
+      aibaBandShowEvent.stop();
+      return;
+    }
+    aibaBandShowEvent.start(rabbits[activeIndex], (actor) => {
+      village.releaseSnowPianoRabbit();
+      boatReturn.cancel(actor);
+      lampRepair.cancel(actor);
+      bbqReplace.cancel(actor);
+      indoorOccupancy.exitIndoorToOutdoor(actor, false, village.colliders);
+    });
+  }
+
+  bandShowBtn.addEventListener('click', toggleBandShow);
 
   function isCapsuleAtTop(capsuleIndex: number, toleranceRad = 0.34): boolean {
     const ang = village.londonEye.getCapsuleWorldAngle(capsuleIndex);
@@ -10055,6 +10110,7 @@ function init(): void {
     updateFerrisHudText();
     updateBalloonHudText();
     updateDojoRaidHudText();
+    updateBandShowHudText();
     if (dojoRaidEvent.isActive()) {
       syncDojoRaidOverlay();
     }
@@ -10183,6 +10239,7 @@ function init(): void {
     updateFerrisHudText();
     updateBalloonHudText();
     updateDojoRaidHudText();
+    updateBandShowHudText();
     if (dojoRaidEvent.isActive()) {
       syncDojoRaidOverlay();
     }
@@ -13485,6 +13542,7 @@ function init(): void {
     updateFerrisHudText();
     updateBalloonHudText();
     updateDojoRaidHudText();
+    updateBandShowHudText();
     if (dojoRaidEvent.isActive()) {
       syncDojoRaidOverlay();
     }
@@ -13893,7 +13951,11 @@ function init(): void {
     } else if (e.code === 'KeyH' && !e.repeat) {
       toggleFishing();
     } else if (e.code === 'KeyB' && !e.repeat) {
-      triggerFeedDuck();
+      if (nearBandShowStage) {
+        toggleBandShow();
+      } else {
+        triggerFeedDuck();
+      }
     } else if (e.code === 'KeyV' && !e.repeat) {
       setLockBackMode(!isLockBackMode);
     } else if (e.code === 'KeyI' && !e.repeat) {
@@ -13957,6 +14019,17 @@ function init(): void {
         return;
       }
     }
+    if (!isIndoors && !dojoRaidEvent.isActive() && !isProposalCinematicActive()) {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const bandBtnHits = raycaster.intersectObject(village.bandShowButtonGroup, true);
+      if (bandBtnHits.length > 0) {
+        toggleBandShow();
+        return;
+      }
+    }
     const picked = pickRabbitAtEvent(e);
     if (picked !== -1 && picked !== activeIndex) {
       startTalkingTo(rabbits[picked]);
@@ -13965,6 +14038,17 @@ function init(): void {
 
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;
+    if (!isIndoors && !dojoRaidEvent.isActive() && !isProposalCinematicActive()) {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const bandBtnHits = raycaster.intersectObject(village.bandShowButtonGroup, true);
+      if (bandBtnHits.length > 0) {
+        canvas.classList.add('hovering-rabbit');
+        return;
+      }
+    }
     const picked = pickRabbitAtEvent(e);
     const canHoverTalk =
       picked !== -1 &&
@@ -14043,24 +14127,26 @@ function init(): void {
       queueNightFerrisRabbits();
     }
     prevIsNightForFerris = isNight;
-    const desiredBgmTrack: BgmTrackId =
-      ferrisProposal.phase !== 'idle'
-        ? 'proposal'
-        : dojoRaidEvent.isActive()
-          ? 'dojoRaid'
-          : isWeddingPhotoActive
-            ? 'chapel'
-            : isIndoors
-              ? currentIndoorKind === 'chapel'
-                ? 'chapel'
-                : currentIndoorKind === 'gym'
-                  ? 'gym'
-                  : currentIndoorKind === 'office'
-                    ? 'office'
-                    : 'cozyIndoor'
-              : isNight
-                ? 'nightOutdoor'
-                : 'dayOutdoor';
+    const desiredBgmTrack: BgmTrackId | null =
+      aibaBandShowEvent.isPlayingMusic()
+        ? null
+        : ferrisProposal.phase !== 'idle'
+          ? 'proposal'
+          : dojoRaidEvent.isActive()
+            ? 'dojoRaid'
+            : isWeddingPhotoActive
+              ? 'chapel'
+              : isIndoors
+                ? currentIndoorKind === 'chapel'
+                  ? 'chapel'
+                  : currentIndoorKind === 'gym'
+                    ? 'gym'
+                    : currentIndoorKind === 'office'
+                      ? 'office'
+                      : 'cozyIndoor'
+                : isNight
+                  ? 'nightOutdoor'
+                  : 'dayOutdoor';
     bgmSystem.update(dt, desiredBgmTrack);
 
     // Advance post-dismount collision immunity timers & sync night-time gear for all bunnies
@@ -14161,6 +14247,10 @@ function init(): void {
       busPromptEl.classList.add('hidden');
       talkPromptEl.classList.add('hidden');
       photoPromptEl.classList.add('hidden');
+      bandShowPromptEl.classList.add('hidden');
+      if (aibaBandShowEvent.isActive()) {
+        aibaBandShowEvent.stop();
+      }
 
       if (isSleeping) {
         activeActor.doll.updateAnimation({
@@ -17323,6 +17413,31 @@ function init(): void {
       distToBoxingRing < 11.2;
     dojoRaidPromptEl.classList.toggle('hidden', !nearBoxingRingRaid);
 
+    // Boxing Ring Side Stage "相葉雅兔 Band Show" button proximity
+    const distToBandBtn = Math.hypot(
+      activePos.x - village.bandShowButtonPos.x,
+      activePos.z - village.bandShowButtonPos.z
+    );
+    const distToBandStage = Math.hypot(
+      activePos.x - village.boxingStageTopCenter.x,
+      activePos.z - village.boxingStageTopCenter.z
+    );
+    const bandShowRadius = aibaBandShowEvent.isActive() ? 14.5 : 7.8;
+    nearBandShowStage =
+      !isIndoors &&
+      !dojoRaidEvent.isActive() &&
+      !isProposalCinematicActive() &&
+      !isWeddingPhotoActive &&
+      !isTalking &&
+      !isDriving &&
+      !isBiking &&
+      !onBusAsPlayer &&
+      !playerBusyTransition &&
+      !onPlaygroundRide &&
+      !playerOnFerris &&
+      (distToBandBtn < 5.6 || distToBandStage < bandShowRadius);
+    bandShowPromptEl.classList.toggle('hidden', !nearBandShowStage);
+
     // Cottage front-door proximity (hidden while riding or near vehicle/BBQ)
     let closestDoor: CottageDoorSpot | null = null;
     if (
@@ -17592,6 +17707,9 @@ function init(): void {
       lastDojoRaidCam = dojoRaidEvent.update(dt, elapsed);
       syncDojoRaidOverlay();
     }
+    if (aibaBandShowEvent.isActive()) {
+      aibaBandShowEvent.update(dt, elapsed);
+    }
 
     // Coordinate turn-by-turn seated conversations across ALL outdoor sitting spots!
     const outdoorSeatedGroups: SeatedGroup[] = [];
@@ -17721,6 +17839,8 @@ function init(): void {
       }
       if (dojoRaidEvent.isActiveFor(actor)) {
         dojoRaidEvent.updateActor(actor, dt, elapsed);
+      } else if (aibaBandShowEvent.isActiveFor(actor)) {
+        aibaBandShowEvent.updateActor(actor, dt, elapsed);
       } else if (!isPlayer) {
         if (
           (actor.talkingToPlayer || actor.giftingWithPlayer || actor.giftReactionTimer > 0) &&
@@ -17860,7 +17980,7 @@ function init(): void {
         elapsed,
         hideCloud,
         distToPlayer,
-        actor.photoPoseActive || dojoRaidEvent.isActiveFor(actor),
+        actor.photoPoseActive || dojoRaidEvent.isActiveFor(actor) || aibaBandShowEvent.isActiveFor(actor),
         isNight
       );
     }
