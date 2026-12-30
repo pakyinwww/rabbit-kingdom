@@ -1,18 +1,21 @@
 ---
 name: clp
 description: >-
-  Commit and push local changes, then deploy by running scripts/deploy.sh on
-  macOS/Linux or scripts/deploy.ps1 on Windows based on the current environment.
-  Use this skill when the user invokes "clp" or asks to commit, push, and deploy.
+  Pull all remote updates first, commit and push local changes, then deploy by
+  running scripts/deploy.sh on macOS/Linux or scripts/deploy.ps1 on Windows
+  based on the current environment. Use this skill when the user invokes "clp"
+  or asks to commit, push, and deploy.
 ---
 
 # Commit, Push, and Deploy (`clp`)
 
-Commit local changes, push to the remote branch, and deploy to the VPS using the appropriate script for the current OS/shell environment.
+Pull all remote updates, commit local changes, push to the remote branch, and deploy to the VPS using the appropriate script for the current OS/shell environment.
 
 ## Steps
 
-1. **Commit and push**
+1. **Pull all, commit, and push**
+   - Run `git pull --all` first to fetch all remotes and integrate upstream changes into the current branch.
+   - If `git pull --all` fails (for example, due to merge conflicts, uncommitted local changes conflicting with upstream, or auth/network issues), stop and report the error—do not proceed to committing or deploying.
    - Inspect `git status`, `git diff`, `git diff --staged`, and `git log -n 5 --oneline`.
    - Ensure no secrets or local-only files (such as `deploy.env.local`, `.env*`, or credentials) will be committed.
    - If there are uncommitted changes, stage them and commit with a clear, concise commit message (matching the repo's style or using a message provided by the user).
