@@ -1570,20 +1570,20 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       for (const mat of lampGlowMats) {
         mat.color.copy(lampOffColor).lerp(lampOnColor, lampFactor);
         mat.emissive.copy(lampEmissiveColor);
-        mat.emissiveIntensity = lampFactor * 2.3;
+        mat.emissiveIntensity = lampFactor * 1.725;
       }
       for (const mat of lampHaloMats) {
-        mat.opacity = lampFactor * 0.58;
+        mat.opacity = lampFactor * 0.435;
         mat.visible = lampsActive;
       }
       for (const mat of lampPoolMats) {
-        mat.opacity = lampFactor * 0.26;
+        mat.opacity = lampFactor * 0.195;
         mat.visible = lampsActive;
       }
       for (let i = 0; i < lampPointLights.length; i++) {
         const active = lampsActive && i < maxActiveLampLights;
         lampPointLights[i].visible = active;
-        lampPointLights[i].intensity = active ? lampFactor * 9.5 : 0;
+        lampPointLights[i].intensity = active ? lampFactor * 7.125 : 0;
       }
       for (const mat of windowGlowMats) {
         mat.emissiveIntensity = 0.14 + windowFactor * 1.1;
@@ -2355,7 +2355,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
           light.visible = true;
           light.position.copy(anchor.pos);
           const pulse = 0.96 + Math.sin(elapsed * 2.4 + anchorIdx * 1.7) * 0.04;
-          light.intensity = currentLampFactor * 9.5 * pulse;
+          light.intensity = currentLampFactor * 7.125 * pulse;
         }
       }
     },
