@@ -4013,8 +4013,8 @@ export function buildCottageInterior(): CottageInterior {
   const bedSleepPos = getBedSleepPos(1);
   const bedSpot = new THREE.Vector3(-1.7, 0, -0.6);
   const sofaSpot = new THREE.Vector3(-2.35, 0, 0.25);
-  const sofaSeatPlayer = new THREE.Vector3(-3.62, 0.76, 1.05);
-  const sofaSeatNpc = new THREE.Vector3(-3.62, 0.76, -0.65);
+  const sofaSeatPlayer = new THREE.Vector3(-3.62, 0.75, 1.05);
+  const sofaSeatNpc = new THREE.Vector3(-3.62, 0.75, -0.65);
   const tvSpot = new THREE.Vector3(2.65, 0, -0.35);
   const macbookSpot = new THREE.Vector3(-1.02, 0, -0.07);
   // Top surface of the living room rug (livingRug.position.y = 0.016)

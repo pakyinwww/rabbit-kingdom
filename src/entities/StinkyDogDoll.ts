@@ -310,6 +310,7 @@ export class StinkyDogDoll {
       0.86,
       isBlack ? 1 : 2
     );
+    this.dialogueCloud.setAutoChatter(false);
     this.dialogueCloud.sprite.position.set(0, 2.25, 0);
     this.root.add(this.dialogueCloud.sprite);
   }
@@ -457,6 +458,6 @@ export class StinkyDogDoll {
       this.stinkGroup.visible = false;
     }
 
-    this.dialogueCloud.update(dt, elapsed, false, 0, true, false);
+    this.dialogueCloud.update(dt, elapsed, false, 0, false, false, true);
   }
 }

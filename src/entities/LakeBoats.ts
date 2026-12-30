@@ -1081,6 +1081,7 @@ export class LakeBoats {
       actor.isInBandShowEvent ||
       actor.isInLeungKickEvent ||
       actor.isInHomeGathering ||
+      actor.isOnPicnic ||
       actor.isNpcDriving ||
       actor.isNpcBiking ||
       actor.isOnBus

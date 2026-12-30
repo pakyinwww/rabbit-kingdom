@@ -13,7 +13,8 @@ export type SeatedSpotKind =
   | 'bus'
   | 'cottageSofa'
   | 'cottageDining'
-  | 'lobbySofa';
+  | 'lobbySofa'
+  | 'picnic';
 
 /**
  * Each exchange is a 2- to 4-turn back-and-forth conversation between seated bunnies:
@@ -465,6 +466,69 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
         [
           '{other}，喺外面逛完返嚟坐低唞下好寫意～ 🌿',
           '係呀，同你坐喺大堂傾計時間過得特別快！ ✨',
+        ],
+      ],
+      picnic: [
+        [
+          '{other}，呢件士多啤梨忌廉三文治超好食呀！快啲試一啖！ 🍓🥪',
+          '嘩真係好香甜！個忌廉仲滑嘟嘟添～ 😋',
+          '我仲沖咗蜜糖花茶，一人斟一杯啦！ 🫖✨',
+        ],
+        [
+          '大家抬頭睇下！上面舊白雲好似一隻肥嘟嘟嘅兔仔呀～ ☁️🐰',
+          '哈哈真係似喎{other}！隻耳仔仲長過巨B添！ 😂',
+          '坐喺草地望住個天吹水真係最寫意～ 🌤️💛',
+        ],
+        [
+          '喂…邊個偷食咗碟上面最後一粒士多啤梨？！ 🍓👀',
+          '唔係我呀{other}！我頭先仲飲緊茶咋！ 🫖💦',
+          '哈哈大家唔好搵啦，個野餐籃入面仲有成盒呀！ 🧺🍓',
+        ],
+        [
+          '塊格仔野餐墊鋪喺草地上面好有feel呀～ 🧺🌸',
+          '係呀！仲有微風吹過，耳仔涼浸浸好舒服～ 🌿✨',
+          '{other}，下次野餐我哋整埋紅蘿蔔蛋糕嚟好唔好？ 🥕🍰',
+          '舉雙手雙腳贊成！！ 🐾💛',
+        ],
+        [
+          '{other}，你頭先有冇見到有兩隻兔仔喺河邊一齊撐船？ 🚣',
+          '有呀！佢哋划到起晒水花，好搞笑呀哈哈！ 💦😂',
+          '等陣野餐完我哋都可以去撐下船喎～ ⛵✨',
+        ],
+        [
+          '呢粒粉紅色馬卡龍脆卜卜又唔會太甜，好味到暈～ 🍬💕',
+          '留返一粒俾{other}啦，睇佢望到眼甘甘！ 😆',
+          '多謝晒～一齊野餐分嘢食最開心！ 🧺💛',
+        ],
+        [
+          '聞唔聞到陣香味呀？好似係 BBQ 爐嗰邊飄過嚟嘅！ 🔥🌽',
+          '哈哈，一邊野餐食甜品一邊聞住 BBQ 香，雙重享受～ 🤤',
+          '唔知木咀兔今日有冇又救緊啲燶咗嘅腸仔呢 😂',
+        ],
+        [
+          '{other}，坐喺草地上面傾計真係好放鬆呀～ 🌼',
+          '係呀，乜嘢煩惱都唔記得晒！淨係想食三文治同飲茶～ 🥪🫖',
+          '今日要慢慢嘆，坐夠先至起身！ ☀️🐰',
+        ],
+        [
+          '唔知訓覺兔而家係咪又喺廣場張木凳度瞓緊覺呢？ 💤',
+          '八成係啦哈哈！如果佢嚟野餐一定食兩啖就瞓著喺塊墊度！ 😂🧺',
+          '幫佢留件三文治先，陣間見佢醒咗送俾佢～ 🥪💛',
+        ],
+        [
+          '{other}，你平時最鍾意兔仔王國邊個角落呀？ 🌸',
+          '我最鍾意呢片草地，望到池塘又望到熱氣球飛過！ 🎈🌊',
+          '同班好朋友坐埋一齊，去到邊度都係最靚嘅風景～ 💕✨',
+        ],
+        [
+          '小心唔好整瀉杯果茶呀～隻草地有啲軟淋淋！ 🫖🌿',
+          '放心啦{other}，我扶實個茶壺！乾杯～ 🥂✨',
+          '乾杯！！祝全村兔仔日日開心有靚紅蘿蔔食！ 🥕🎉',
+        ],
+        [
+          '嘩～有隻蝴蝶飛過我哋個野餐籃呀！ 🦋🧺',
+          '佢一定係聞到士多啤梨同花茶陣香味啦～ 🍓🌸',
+          '連蝴蝶都想加入我哋嘅草地野餐派對！ ✨🐰',
         ],
       ],
     },
@@ -994,6 +1058,69 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
         [
           'Nice to take a quiet lounge break after exploring outside~ 🌿',
           'Time flies whenever I’m chatting with you here! ✨',
+        ],
+      ],
+      picnic: [
+        [
+          '{other}, these strawberry cream sandwiches are heavenly! Try one! 🍓🥪',
+          'Ooh so sweet and fluffy! The cream melts right away~ 😋',
+          'I brewed honey flower tea too—let me pour everyone a cup! 🫖✨',
+        ],
+        [
+          'Look up everyone! That fluffy cloud looks just like a chubby bunny~ ☁️🐰',
+          'Haha it really does, {other}! Its ears are even bigger than Barnaby’s! 😂',
+          'Cloud-watching and chatting on the grass is pure bliss~ 🌤️💛',
+        ],
+        [
+          'Hey… who snuck the very last strawberry off the plate?! 🍓👀',
+          'Not me, {other}! I was busy sipping my tea! 🫖💦',
+          'Haha don’t worry, there’s a whole extra box tucked in the picnic basket! 🧺🍓',
+        ],
+        [
+          'This checkered blanket looks so cozy out on the sunny lawn~ 🧺🌸',
+          'Right? And the breeze feels amazing on my ears~ 🌿✨',
+          '{other}, should we bring homemade carrot cake to our next picnic? 🥕🍰',
+          'All paws up in favor!! 🐾💛',
+        ],
+        [
+          '{other}, did you spot two bunnies rowing a boat together earlier? 🚣',
+          'Yes! They were splashing water everywhere—so adorable haha! 💦😂',
+          'Maybe we should go for a boat ride after our picnic~ ⛵✨',
+        ],
+        [
+          'These pink macarons are crisp outside and chewy inside—so dreamy~ 🍬💕',
+          'Save one for {other}, look at those sparkling eyes! 😆',
+          'Thank you~ Sharing treats at a picnic is the best! 🧺💛',
+        ],
+        [
+          'Do you smell that? The BBQ grill aroma is drifting right over here! 🔥🌽',
+          'Haha, eating picnic pastries while smelling campfire corn—double treat~ 🤤',
+          'Wonder if Tiny Muzui is rescuing burnt sausages again today 😂',
+        ],
+        [
+          '{other}, sitting on the grass chatting like this is so relaxing~ 🌼',
+          'Total zen! All I need is sandwiches, tea, and good bunny company~ 🥪🫖',
+          'Let’s linger here as long as we want! ☀️🐰',
+        ],
+        [
+          'Bet Sleepy Rabbit is snoozing on the plaza bench right now~ 💤',
+          'Definitely haha! If she came to the picnic she’d nap right on the blanket! 😂🧺',
+          'Let’s save her a sandwich for when she wakes up~ 🥪💛',
+        ],
+        [
+          '{other}, what’s your favorite cozy spot in Rabbit Kingdom? 🌸',
+          'Right here on the meadow—you can see the pond and hot air balloons drifting by! 🎈🌊',
+          'Anywhere feels like the best view when we’re picnicking together~ 💕✨',
+        ],
+        [
+          'Careful not to tip the tea cups on the soft grass! 🫖🌿',
+          'Got the teapot steady, {other}! Cheers everyone~ 🥂✨',
+          'Cheers!! To endless sunny days and crunchy carrots! 🥕🎉',
+        ],
+        [
+          'Ooh, a little butterfly just fluttered past our picnic basket! 🦋🧺',
+          'It must have smelled the strawberries and flower tea~ 🍓🌸',
+          'Even the butterflies want to join our meadow picnic party! ✨🐰',
         ],
       ],
     },

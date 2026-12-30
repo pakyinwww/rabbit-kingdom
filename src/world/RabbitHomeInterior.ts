@@ -1,5 +1,13 @@
 import * as THREE from 'three';
 import { addIndoorShadowSpotLight, freezeStaticMatrices } from '../config/performance';
+import { DialogueCloud } from '../entities/DialogueCloud';
+import { RabbitDoll } from '../entities/RabbitDoll';
+import { getLocale } from '../i18n/translations';
+import {
+  CANOLA_OIL_KING_CONFIG,
+  PEANUT_OIL_KING_CONFIG,
+  type LobbyDialogueCloudEntry,
+} from './Apartment256LobbyInterior';
 import type { CircleCollider } from './CottageVillage';
 import {
   getHomeBedBlanketStyle,
@@ -58,6 +66,7 @@ export interface RabbitHomeRoomInstance {
   getGatheringStage: () => RabbitHomeGatheringStage | null;
   getAllColliders: () => CircleCollider[];
   triggerBoardGameRoll: (slotIndex: number) => void;
+  getDialogueClouds?: () => LobbyDialogueCloudEntry[];
   update: (dt: number, elapsed: number, someoneSleeping: boolean, cameraPos?: THREE.Vector3) => void;
 }
 
@@ -538,6 +547,90 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
   // Freeze static furniture matrices for silky 60fps performance
   freezeStaticMatrices(root);
 
+  // Resident Middle Eastern Oil Kings (芥花籽油王 & 花生油王) lounging inside their Golden Palace!
+  const OIL_KINGS_PALACE_CHAT: Record<
+    'zh-TW' | 'en',
+    Array<{ speaker: 'canola' | 'peanut'; text: string }>
+  > = {
+    'zh-TW': [
+      { speaker: 'canola', text: '阿薩拉姆～歡迎光臨油王黃金宮殿！快坐前面張皇室軟墊飲杯薄荷茶！👑🫖' },
+      { speaker: 'peanut', text: '哈比比！呢櫃金條同特級花生油隨便睇，唔使客氣呀～ 💰🥜' },
+      { speaker: 'canola', text: '講真，我支冷壓黃金芥花籽油色澤清透，係全村最尊貴嘅靚油！🛢️✨' },
+      { speaker: 'peanut', text: '唓～講起炒菜鑊氣同濃香，一定係我頂級花生油贏晒！🔥🥜' },
+      { speaker: 'canola', text: '算啦唔好嘈～我哋合住呢座黃金宮殿，兩種靚油缺一不可！👑💛' },
+      { speaker: 'peanut', text: '講得啱！客人攰嘅話，隔籬張皇家金紗大床隨時借你瞓陣～ 🛏️👑' },
+    ],
+    en: [
+      { speaker: 'canola', text: 'Salaam~ Welcome to the Oil Kings’ Golden Palace! Sit on the royal cushion for mint tea! 👑🫖' },
+      { speaker: 'peanut', text: 'Habibi! Admire our gold bullion vault and vintage peanut oil—make yourself at home~ 💰🥜' },
+      { speaker: 'canola', text: 'Honestly, my cold-pressed golden canola oil gleams like liquid sunlight! 🛢️✨' },
+      { speaker: 'peanut', text: 'Please~ For sizzling wok aroma, my roasted peanut oil wears the crown! 🔥🥜' },
+      { speaker: 'canola', text: 'Haha no need to argue—two great oils make one legendary Golden Palace! 👑💛' },
+      { speaker: 'peanut', text: 'True! And guests are welcome to nap in our gilded canopy bed anytime~ 🛏️👑' },
+    ],
+  };
+
+  let palaceResidents: {
+    canolaDoll: RabbitDoll;
+    peanutDoll: RabbitDoll;
+    canolaCloud: DialogueCloud;
+    peanutCloud: DialogueCloud;
+    chatTimer: number;
+    chatStep: number;
+  } | null = null;
+
+  if (spec.archStyle === 'oilKingsPalace') {
+    const canolaDoll = new RabbitDoll(CANOLA_OIL_KING_CONFIG);
+    const peanutDoll = new RabbitDoll(PEANUT_OIL_KING_CONFIG);
+    canolaDoll.setSelected(false);
+    peanutDoll.setSelected(false);
+    canolaDoll.root.position.set(
+      hx - 1.05,
+      0.18 - canolaDoll.getSeatedRootOffset(),
+      hz + 0.18
+    );
+    canolaDoll.root.rotation.set(0, 0.72, 0);
+    peanutDoll.root.position.set(
+      hx + 1.05,
+      0.18 - peanutDoll.getSeatedRootOffset(),
+      hz + 0.18
+    );
+    peanutDoll.root.rotation.set(0, -0.72, 0);
+    root.add(canolaDoll.root, peanutDoll.root);
+
+    const canolaCloud = new DialogueCloud(
+      'canolaOilKing',
+      CANOLA_OIL_KING_CONFIG.capeColor ?? '#c41e18',
+      CANOLA_OIL_KING_CONFIG.scale ?? 0.92,
+      8562
+    );
+    canolaCloud.setAutoChatter(false);
+    canolaDoll.root.add(canolaCloud.sprite);
+
+    const peanutCloud = new DialogueCloud(
+      'peanutOilKing',
+      PEANUT_OIL_KING_CONFIG.capeColor ?? '#c81b1a',
+      PEANUT_OIL_KING_CONFIG.scale ?? 0.94,
+      8563
+    );
+    peanutCloud.setAutoChatter(false);
+    peanutDoll.root.add(peanutCloud.sprite);
+
+    colliders.push(
+      { x: hx - 1.05, z: hz + 0.18, radius: 0.48 },
+      { x: hx + 1.05, z: hz + 0.18, radius: 0.48 }
+    );
+
+    palaceResidents = {
+      canolaDoll,
+      peanutDoll,
+      canolaCloud,
+      peanutCloud,
+      chatTimer: 1.2,
+      chatStep: 0,
+    };
+  }
+
   // Lazily created dynamic gathering props stage (chat / boardgame / tryOn / snacks)
   let gatheringStage: RabbitHomeGatheringStage | null = null;
   const combinedColliders: CircleCollider[] = [...colliders];
@@ -608,8 +701,67 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
     triggerBoardGameRoll(slotIndex: number) {
       gatheringStage?.triggerBoardGameRoll(slotIndex);
     },
+    getDialogueClouds(): LobbyDialogueCloudEntry[] {
+      if (!palaceResidents) return [];
+      return [
+        {
+          id: 'canolaOilKing',
+          name: CANOLA_OIL_KING_CONFIG.name,
+          furColor: CANOLA_OIL_KING_CONFIG.furColor,
+          shirtColor: CANOLA_OIL_KING_CONFIG.capeColor ?? '#c41e18',
+          visible: true,
+          cloud: palaceResidents.canolaCloud,
+        },
+        {
+          id: 'peanutOilKing',
+          name: PEANUT_OIL_KING_CONFIG.name,
+          furColor: PEANUT_OIL_KING_CONFIG.furColor,
+          shirtColor: PEANUT_OIL_KING_CONFIG.capeColor ?? '#c81b1a',
+          visible: true,
+          cloud: palaceResidents.peanutCloud,
+        },
+      ];
+    },
     update(dt: number, elapsed: number, someoneSleeping: boolean, cameraPos?: THREE.Vector3) {
       gatheringStage?.update(dt, elapsed);
+      if (palaceResidents) {
+        palaceResidents.canolaDoll.updateAnimation({
+          dt,
+          elapsed,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+          expression: 'happy',
+        });
+        palaceResidents.peanutDoll.updateAnimation({
+          dt,
+          elapsed: elapsed + 0.75,
+          speed: 0,
+          maxSpeed: 4.5,
+          verticalVelocity: 0,
+          isGrounded: true,
+          justLanded: false,
+          sitting: true,
+          expression: 'happy',
+        });
+        palaceResidents.chatTimer -= dt;
+        if (palaceResidents.chatTimer <= 0) {
+          const script = OIL_KINGS_PALACE_CHAT[getLocale()];
+          const entry = script[palaceResidents.chatStep % script.length];
+          palaceResidents.chatStep = (palaceResidents.chatStep + 1) % script.length;
+          if (entry.speaker === 'canola') {
+            palaceResidents.canolaCloud.showTemporaryLine(entry.text, 4.6);
+          } else {
+            palaceResidents.peanutCloud.showTemporaryLine(entry.text, 4.6);
+          }
+          palaceResidents.chatTimer = 5.2;
+        }
+        palaceResidents.canolaCloud.update(dt, elapsed, false, 0, false, false);
+        palaceResidents.peanutCloud.update(dt, elapsed, false, 0, false, false);
+      }
       if (cameraPos) {
         leftWallGroup.visible = cameraPos.x >= -roomW / 2 + 1.05;
         rightWallGroup.visible = cameraPos.x <= roomW / 2 - 1.05;

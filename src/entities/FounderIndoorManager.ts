@@ -675,7 +675,7 @@ export class FounderIndoorManager {
       this.founder.dialogueCloud.update(dt, elapsed, true, 0, false, isNight);
     } else if (this.spot === 'kitchenDining') {
       this.updateKitchenDiningChat(dt, kitchenSeatedActors, playerActor, isPlayerSeatedAtDining);
-      this.founder.dialogueCloud.update(dt, elapsed, false, 0, true, isNight);
+      this.founder.dialogueCloud.update(dt, elapsed, false, 0, false, isNight, true);
     } else if (this.spot === 'kitchenWeirdCook') {
       this.updateKitchenWeirdCooking(
         dt,
@@ -683,7 +683,7 @@ export class FounderIndoorManager {
         playerActor,
         isPlayerSeatedAtDining
       );
-      this.founder.dialogueCloud.update(dt, elapsed, false, 0, true, isNight);
+      this.founder.dialogueCloud.update(dt, elapsed, false, 0, false, isNight, true);
     } else {
       if (this.pendingFounderReplyTimer >= 0) {
         this.pendingFounderReplyTimer -= dt;
@@ -705,7 +705,7 @@ export class FounderIndoorManager {
         this.soloLineTimer = 7.5 + Math.random() * 4.0;
       }
 
-      this.founder.dialogueCloud.update(dt, elapsed, false, 0, true, isNight);
+      this.founder.dialogueCloud.update(dt, elapsed, false, 0, false, isNight, true);
     }
 
     this.updateExtraKitchenCompanions(dt, elapsed, isNight);
@@ -726,7 +726,7 @@ export class FounderIndoorManager {
       allCompanions.push(playerActor);
     }
     for (const m of allCompanions) {
-      m.dialogueCloud.deferRandomLine(2.2);
+      m.dialogueCloud.deferRandomLine(2.2, true);
     }
 
     if (this.pendingKitchenRabbitReply) {
@@ -801,7 +801,7 @@ export class FounderIndoorManager {
 
     let staggerIdx = 0;
     for (const actor of activeDiners) {
-      actor.dialogueCloud.deferRandomLine(2.2);
+      actor.dialogueCloud.deferRandomLine(2.2, true);
       let st = this.weirdDinerStates.get(actor);
       if (!st) {
         const startStyleIdx = (staggerIdx + Math.floor(Math.random() * WEIRD_FACE_STYLES.length)) % WEIRD_FACE_STYLES.length;
@@ -922,7 +922,8 @@ export class FounderIndoorManager {
         weirdFace: wf,
         dizzy: wf !== 'none' ? 0.18 : 0,
       });
-      c.actor.dialogueCloud.update(dt, elapsed, false, 0, true, isNight);
+      c.actor.dialogueCloud.deferRandomLine(2.5, true);
+      c.actor.dialogueCloud.update(dt, elapsed, false, 0, false, isNight, true);
     }
   }
 
@@ -1065,6 +1066,7 @@ export class FounderIndoorManager {
       pushing,
       expression: isLunge ? 'happy' : 'blush',
     });
-    pest.dialogueCloud.update(dt, elapsed, this.talkingToPlayer, 0, true, isNight);
+    pest.dialogueCloud.deferRandomLine(2.5, true);
+    pest.dialogueCloud.update(dt, elapsed, this.talkingToPlayer, 0, false, isNight, true);
   }
 }

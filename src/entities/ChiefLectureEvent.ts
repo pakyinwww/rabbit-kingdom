@@ -411,8 +411,8 @@ export class ChiefLectureEvent {
     }
 
     // Keep both speakers strictly on the lecture script (never blurt unrelated solo/photo lines!)
-    this.chief.dialogueCloud.deferRandomLine(2.5);
-    this.sleepy.dialogueCloud.deferRandomLine(2.5);
+    this.chief.dialogueCloud.deferRandomLine(2.5, true);
+    this.sleepy.dialogueCloud.deferRandomLine(2.5, true);
 
     this.chief.doll.updateAnimation({
       dt,
@@ -543,8 +543,8 @@ export class ChiefLectureEvent {
     const sleepy = this.sleepy;
 
     // Keep both speakers focused on the chase / lecture script outdoors
-    chief.dialogueCloud.deferRandomLine(2.2);
-    sleepy.dialogueCloud.deferRandomLine(2.2);
+    chief.dialogueCloud.deferRandomLine(2.2, true);
+    sleepy.dialogueCloud.deferRandomLine(2.2, true);
 
     if (this.phase === 'chasing') {
       const cPos = chief.doll.root.position;

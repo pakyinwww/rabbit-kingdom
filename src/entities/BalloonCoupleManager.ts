@@ -332,6 +332,7 @@ export class BalloonCoupleManager {
   private fireworkSweetCooldown = 0;
   private waitNextBalloonLineCooldown = 0;
   private wangArriveSpoke = false;
+  private wangArriveStartDist = 0;
   private wangArriveWaypoints: THREE.Vector3[] = [];
   private wangFenceVaultActive = false;
   private wangFenceVaultProgress = 0;
@@ -1825,10 +1826,10 @@ export class BalloonCoupleManager {
     const leftX = Math.cos(yaw);
     const leftZ = -Math.sin(yaw);
 
-    // 王柏然 sits on the left (driver) side of the open-top roadster cockpit
+    // 王柏然 sits flush on the left (driver) side of the open-top roadster seat (seatBase top = 0.44, Wang seated bottom = 0.43 -> +0.01)
     this.wang.root.position.set(
       carPos.x + leftX * 0.28 - fx * 0.16,
-      carPos.y + 0.3,
+      carPos.y + 0.01,
       carPos.z + leftZ * 0.28 - fz * 0.16
     );
     this.wang.root.rotation.set(
@@ -1838,10 +1839,10 @@ export class BalloonCoupleManager {
     );
 
     if (includeLeung) {
-      // 梁敏嬋 sits right beside him on the passenger side enjoying the breeze!
+      // 梁敏嬋 sits flush beside him on the passenger side (seatBase top = 0.44, Leung seated hip = 0.36 -> +0.08)
       this.leung.root.position.set(
         carPos.x - leftX * 0.28 - fx * 0.16,
-        carPos.y + 0.3,
+        carPos.y + 0.08,
         carPos.z - leftZ * 0.28 - fz * 0.16
       );
       this.leung.root.rotation.set(
@@ -2047,18 +2048,18 @@ export class BalloonCoupleManager {
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
 
-    // 王柏然 sits at the center-rear bench rowing forward
+    // 王柏然 sits flush on the center-rear bench (bench top = 0.34, Wang seated bottom = 0.43 -> -0.09)
     this.wang.root.position.set(
       boat.position.x - fx * 0.34,
-      boat.position.y + 0.2,
+      boat.position.y - 0.09,
       boat.position.z - fz * 0.34
     );
     this.wang.root.rotation.set(boat.rotation.x * 0.5, yaw, boat.rotation.z * 0.6);
 
-    // 梁敏嬋 sits at the front bow bench facing slightly back/outward admiring the starry lake
+    // 梁敏嬋 sits flush on the front bow bench (bench top = 0.34, Leung seated hip = 0.36 -> -0.02)
     this.leung.root.position.set(
       boat.position.x + fx * 0.54,
-      boat.position.y + 0.22,
+      boat.position.y - 0.02,
       boat.position.z + fz * 0.54
     );
     this.leung.root.rotation.set(boat.rotation.x * 0.5, yaw, boat.rotation.z * 0.6);
@@ -2795,6 +2796,7 @@ export class BalloonCoupleManager {
               wPos.x - this.leung.root.position.x,
               wPos.z - this.leung.root.position.z
             );
+            this.wangArriveStartDist = distFromCenter;
             if (distFromCenter > 13.5) {
               const gateXZ = balloonFieldLocalToWorldXZ(0.6, -15.2);
               this.wangArriveWaypoints.push(
@@ -2802,7 +2804,16 @@ export class BalloonCoupleManager {
               );
             }
             if (distFromCenter <= 18.0) {
-              this.wang.dialogueCloud.showTemporaryLine(pickRandom(tr.wangArriveLines), 3.8);
+              if (distFromCenter >= 2.2) {
+                const arrivePool =
+                  distFromCenter >= 6.0
+                    ? tr.wangArriveLines
+                    : tr.wangArriveLines.filter(
+                        (l) => !/(跑過|衝緊|趕到|sprinting|ran so fast|top speed)/i.test(l)
+                      );
+                const chosenPool = arrivePool.length > 0 ? arrivePool : tr.wangArriveLines;
+                this.wang.dialogueCloud.showTemporaryLine(pickRandom(chosenPool), 3.8);
+              }
               this.wangArriveSpoke = true;
             }
           }
@@ -2907,7 +2918,16 @@ export class BalloonCoupleManager {
         this.phase = 'groundScold';
         this.phaseTimer = 0;
         this.scoldAnimTimer = 3.8;
-        const pair = pickRandom(tr.groundScoldPairs);
+        const scoldPool =
+          this.wangArriveStartDist >= 6.0
+            ? tr.groundScoldPairs
+            : tr.groundScoldPairs.filter(
+                (pair) =>
+                  !/(跑到喘|飛奔過|行過嚟|jogging over|sprinting over|stroll over)/i.test(
+                    `${pair.leung} ${pair.wang}`
+                  )
+              );
+        const pair = pickRandom(scoldPool.length > 0 ? scoldPool : tr.groundScoldPairs);
         this.leung.dialogueCloud.showTemporaryLine(pair.leung, 4.0);
         this.leung.triggerScoldBurst();
         this.pendingWangReplyTimer = 2.3;
@@ -3725,13 +3745,13 @@ export class BalloonCoupleManager {
           const fz = Math.cos(boat.rotation.y);
           this.wang.root.position.set(
             boat.position.x - fx * 0.34,
-            boat.position.y + 0.2,
+            boat.position.y - 0.09,
             boat.position.z - fz * 0.34
           );
           this.wang.root.rotation.set(boat.rotation.x * 0.5, boat.rotation.y, boat.rotation.z * 0.6);
           this.leung.root.position.set(
             boat.position.x + fx * 0.54,
-            boat.position.y + 0.22,
+            boat.position.y - 0.02,
             boat.position.z + fz * 0.54
           );
           this.leung.root.rotation.set(boat.rotation.x * 0.5, boat.rotation.y, boat.rotation.z * 0.6);

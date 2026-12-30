@@ -491,6 +491,12 @@ export interface Translations {
     npcBridgeLines: string[];
     npcDuoDoneLines: string[];
   };
+  picnic: {
+    inviteLines: string[];
+    joinLines: string[];
+    arriveLines: string[];
+    doneLines: string[];
+  };
   bike: {
     enterPrompt: string;
     exitPrompt: string;
@@ -600,6 +606,9 @@ export interface Translations {
     elevatorFloor8Label: string;
     elevatorFloor7Label: string;
     elevatorFloor6Label: string;
+    elevatorFloor5Label: string;
+    elevatorFloor4Label: string;
+    elevatorFloor3Label: string;
     elevatorFloorGLabel: string;
     raiseDesk11Prompt: string;
     lowerDesk11Prompt: string;
@@ -620,6 +629,16 @@ export interface Translations {
     sitFloor6Prompt: string;
     standFloor6Prompt: string;
     floor6DineStatus: string;
+    sitRes256SofaPrompt: string;
+    standRes256SofaPrompt: string;
+    sleepRes256BedPrompt: string;
+    wakeRes256BedPrompt: string;
+    floor5SofaStatus: string;
+    floor4SofaStatus: string;
+    floor3SofaStatus: string;
+    floor5BedStatus: string;
+    floor4BedStatus: string;
+    floor3BedStatus: string;
     enterRabbitHomePrefix: string;
     enterRabbitHomeSuffix: string;
     exitRabbitHomePrompt: string;
@@ -3160,6 +3179,30 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         '安全返到岸邊！我哋係最佳划船拍檔！🌟🌊',
       ],
     },
+    picnic: {
+      inviteLines: [
+        '今日草地咁靚～一齊鋪塊墊去野餐傾計啦！🧺🍓',
+        '我帶咗三文治同花茶，一齊去草地開野餐派對！🥪🫖',
+        '天氣咁舒服，約埋大家去草地野餐吹水先～🌸🧺',
+        '野餐時間到！快啲拎埋零食一齊坐草地啦！🍬🐰',
+      ],
+      joinLines: [
+        '好呀好呀！我即刻過嚟一齊野餐傾計！🧺💨',
+        '有士多啤梨三文治？等我呀～🍓✨',
+        '最鍾意草地野餐啦！我即刻行過去～🌿🐰',
+        '正呀！一齊坐喺野餐墊吹水最開心！💛',
+      ],
+      arriveLines: [
+        '鋪好野餐墊啦！大家快啲坐低食嘢傾計～🧺✨',
+        '擺好晒茶壺同士多啤梨，野餐正式開始！🍓🫖',
+        '呢片草地又軟又舒服，快啲過嚟坐啦！🌸🐰',
+      ],
+      doneLines: [
+        '食飽傾夠好滿足～執返好塊野餐墊下次再約！🧺💛',
+        '今日野餐超開心呀！大家返去散下步先～🌿✨',
+        '收好個野餐籃先！下次再帶多啲甜品一齊野餐～🍓🐰',
+      ],
+    },
     bike: {
       enterPrompt: '按 E 踩單車 🚲',
       exitPrompt: '按 E 落單車',
@@ -3389,6 +3432,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       elevatorFloor8Label: '8/F · 甜品舖（楊枝甘露・蛋糕）🍮🍓',
       elevatorFloor7Label: '7/F · 火鍋店（鴛鴦麻辣鍋）🍲🔥',
       elevatorFloor6Label: '6/F · 桂花樓（中華料理・炒飯春卷）🍜🥟',
+      elevatorFloor5Label: '5/F · 景觀輕奢住宅套房（王柏然＆梁敏嬋）🏙️🛋️',
+      elevatorFloor4Label: '4/F · 日系無印溫馨住宅（Lo-Fi 抹茶居）🍵🌿',
+      elevatorFloor3Label: '3/F · 北歐共享公寓（打機合租樓層）🎮🏡',
       elevatorFloorGLabel: 'G/F · 256 Residence 大堂 🏢',
       raiseDesk11Prompt: '按 E 升起電動升降枱 ⬆️🖥️',
       lowerDesk11Prompt: '按 E 降返低電動升降枱 ⬇️🖥️',
@@ -3409,6 +3455,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sitFloor6Prompt: '按 E 坐低歎桂花樓炒飯同春卷 🍜🥟',
       standFloor6Prompt: '按 E 起身離開餐枱 🍜',
       floor6DineStatus: '喺 6/F 桂花樓歎緊相葉雅兔招牌炒飯、春卷同麻婆豆腐～ 🍜🥟✨',
+      sitRes256SofaPrompt: '按 E 坐上客廳梳化睇電視攤抖 🛋️📺',
+      standRes256SofaPrompt: '按 E 起身離開梳化 🛋️',
+      sleepRes256BedPrompt: '按 E 喺住宅大床瞓覺休息 🛏️💤',
+      wakeRes256BedPrompt: '按 E 起身落床 🛏️',
+      floor5SofaStatus: '喺 5/F 景觀套房吹住冷氣、坐住梳化睇日落電視～ ❄️📺✨',
+      floor4SofaStatus: '喺 4/F 日系無印蝸居聽住 Lo-Fi 音樂嘆抹茶～ 🍵🌿✨',
+      floor3SofaStatus: '喺 3/F 北歐共享公寓坐住芥末黃梳化打機吹水～ 🎮🛋️✨',
+      floor5BedStatus: '喺 5/F 景觀套房張軟綿綿大床度休息充電中… zZz 🛏️🏙️',
+      floor4BedStatus: '喺 4/F 日系無印格仔被窩度靜靜午睡… zZz 🛏️🌿',
+      floor3BedStatus: '喺 3/F 北歐公寓暖笠笠波點棉被度發甜夢… zZz 🛏️🏡',
       greetChiefPrompt: '按 E 向吊頸兔村長匯報 📋🐰',
       sitChiefChairPrompt: '按 E 坐上村長寶座 🪑👑',
       standChiefChairPrompt: '按 E 離開村長寶座 🪑',
@@ -6643,6 +6699,30 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
         'Back at the shore! Best bunny rowing duo ever! 🌟🌊',
       ],
     },
+    picnic: {
+      inviteLines: [
+        'The meadow looks so lovely—let’s lay out a blanket and picnic together! 🧺🍓',
+        'I packed sandwiches and flower tea—meadow picnic party time! 🥪🫖',
+        'Such cozy weather! Who wants to picnic and chat on the grass? 🌸🧺',
+        'Picnic time!! Grab some snacks and let’s lounge on the lawn! 🍬🐰',
+      ],
+      joinLines: [
+        'Ooh yes!! On my way to join the picnic! 🧺💨',
+        'Strawberry sandwiches? Wait up for me~ 🍓✨',
+        'I love meadow picnics! Hopping right over~ 🌿🐰',
+        'Yay! Sitting on a picnic blanket chatting is the best! 💛',
+      ],
+      arriveLines: [
+        'Blanket is all spread out! Come sit down and chat~ 🧺✨',
+        'Teapot and strawberries are ready—picnic officially begins! 🍓🫖',
+        'This grass is so soft and sunny, hop onto a cushion! 🌸🐰',
+      ],
+      doneLines: [
+        'So full and happy~ Packing up the blanket—let’s picnic again soon! 🧺💛',
+        'What a wonderful picnic! Time for a little stroll~ 🌿✨',
+        'Basket all packed! Next time we’ll bring even more pastries~ 🍓🐰',
+      ],
+    },
     bike: {
       enterPrompt: 'Press E to Ride Bike 🚲',
       exitPrompt: 'Press E to Dismount',
@@ -6868,6 +6948,9 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       elevatorFloor8Label: '8/F · Dessert Shop (Sweets & Cakes) 🍮🍓',
       elevatorFloor7Label: '7/F · Hotpot Restaurant (Yin-Yang Pot) 🍲🔥',
       elevatorFloor6Label: '6/F · Keikarou Chinese Restaurant (Fried Rice & Spring Rolls) 🍜🥟',
+      elevatorFloor5Label: '5/F · Skyview Luxury Suite (Founders’ Residence) 🏙️🛋️',
+      elevatorFloor4Label: '4/F · Japandi Cozy Apartment (Matcha & Lo-Fi Flat) 🍵🌿',
+      elevatorFloor3Label: '3/F · Nordic Co-Living Loft (Roommates & Gaming) 🎮🏡',
       elevatorFloorGLabel: 'G/F · 256 Residence Lobby 🏢',
       raiseDesk11Prompt: 'Press E to Raise Standing Desk ⬆️🖥️',
       lowerDesk11Prompt: 'Press E to Lower Standing Desk ⬇️🖥️',
@@ -6889,6 +6972,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       sitFloor6Prompt: 'Press E to Enjoy Keikarou Fried Rice & Spring Rolls 🍜🥟',
       standFloor6Prompt: 'Press E to Stand Up 🍜',
       floor6DineStatus: 'Enjoying Aiba-tu’s signature fried rice, spring rolls & mapo tofu at 6/F Keikarou~ 🍜🥟✨',
+      sitRes256SofaPrompt: 'Press E to Lounge on Living Room Sofa 🛋️📺',
+      standRes256SofaPrompt: 'Press E to Stand Up from Sofa 🛋️',
+      sleepRes256BedPrompt: 'Press E to Nap in the Apartment Bed 🛏️💤',
+      wakeRes256BedPrompt: 'Press E to Get Out of Bed 🛏️',
+      floor5SofaStatus: 'Chilling in 24°C AC on the 5/F Skyview sofa watching sunset TV~ ❄️📺✨',
+      floor4SofaStatus: 'Unwinding with lo-fi beats & matcha on the 4/F Japandi sofa~ 🍵🌿✨',
+      floor3SofaStatus: 'Lounging on the 3/F Nordic co-living sofa playing bunny games~ 🎮🛋️✨',
+      floor5BedStatus: 'Recharging in the plush 5/F Skyview suite bed… zZz 🛏️🏙️',
+      floor4BedStatus: 'Napping peacefully under the 4/F sage gingham duvet… zZz 🛏️🌿',
+      floor3BedStatus: 'Sweet dreams under the 3/F Nordic polka-dot quilt… zZz 🛏️🏡',
       greetChiefPrompt: 'Press E to Report to Chief Bean 📋🐰',
       sitChiefChairPrompt: "Press E to Sit in Chief's Chair 🪑👑",
       standChiefChairPrompt: 'Press E to Stand Up 🪑',

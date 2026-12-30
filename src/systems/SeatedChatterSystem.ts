@@ -152,7 +152,7 @@ export class SeatedChatterSystem {
 
       // Prevent non-speaking seated companions from blurting out unrelated solo lines
       for (const m of group.members) {
-        m.dialogueCloud.deferRandomLine(2.2);
+        m.dialogueCloud.deferRandomLine(2.2, true);
       }
 
       if (state.active) {

@@ -93,7 +93,7 @@ export class LeungShopKickEvent {
     balloonCouple: BalloonCoupleManager,
     colliders: CircleCollider[],
     listenerPos: THREE.Vector3,
-    isNight: boolean,
+    _isNight: boolean,
     isGlobalBusy: boolean,
     callbacks: LeungShopKickCallbacks
   ): void {
@@ -193,7 +193,6 @@ export class LeungShopKickEvent {
           expression: 'sleepy',
         });
       }
-      actor.dialogueCloud.update(dt, elapsed, false, pos.distanceTo(listenerPos), false, isNight);
       return;
     }
 
@@ -219,7 +218,6 @@ export class LeungShopKickEvent {
         justLanded: false,
         expression: this.scoldTriggered ? 'surprised' : 'sleepy',
       });
-      actor.dialogueCloud.update(dt, elapsed, false, pos.distanceTo(listenerPos), false, isNight);
 
       if (this.phaseTimer >= 2.2) {
         this.phase = 'kicking';
@@ -245,7 +243,6 @@ export class LeungShopKickEvent {
         justLanded: false,
         expression: 'surprised',
       });
-      actor.dialogueCloud.update(dt, elapsed, false, pos.distanceTo(listenerPos), false, isNight);
 
       if (this.phaseTimer >= this.kickImpactTime) {
         // Impact frame! Launch 訓覺兔 far up into the high sky!
@@ -297,7 +294,6 @@ export class LeungShopKickEvent {
         expression: 'surprised',
         dizzy: 1.0,
       });
-      actor.dialogueCloud.update(dt, elapsed, false, pos.distanceTo(listenerPos), false, isNight);
 
       if (u >= 1) {
         pos.copy(this.flightEnd);
@@ -335,7 +331,6 @@ export class LeungShopKickEvent {
         dizzy: 0.95,
         expression: 'surprised',
       });
-      actor.dialogueCloud.update(dt, elapsed, false, pos.distanceTo(listenerPos), false, isNight);
 
       if (u >= 1) {
         pos.copy(this.flightEnd);

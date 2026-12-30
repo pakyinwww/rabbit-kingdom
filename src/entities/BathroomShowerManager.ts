@@ -367,7 +367,8 @@ export class BathroomShowerManager {
       justLanded: false,
       expression: w.activity === 'toilet' ? 'blush' : 'happy',
     });
-    w.actor.dialogueCloud.update(dt, elapsed, false, 0, true, isNight);
+    w.actor.dialogueCloud.deferRandomLine(2.5, true);
+    w.actor.dialogueCloud.update(dt, elapsed, false, 0, false, isNight, true);
   }
 
   private cleanupWalkout(): void {
@@ -471,7 +472,8 @@ export class BathroomShowerManager {
       bathing: isShower,
       screaming: true,
     });
-    bather.dialogueCloud.update(dt, elapsed, false, 0, true, isNight);
+    bather.dialogueCloud.deferRandomLine(2.5, true);
+    bather.dialogueCloud.update(dt, elapsed, false, 0, false, isNight, true);
   }
 
   private cleanupBather(): void {

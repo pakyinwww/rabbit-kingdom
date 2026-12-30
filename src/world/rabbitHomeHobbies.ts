@@ -2389,6 +2389,449 @@ export function buildDetailedHobbyStation(options: {
       hobbyIsSeated = false;
       break;
     }
+
+    // =========================================================================
+    // 17. AIBA STUDIO (相葉雅兔陽光綠星屋) — Emerald Idol Guitar Corner, Green Penlights & Chiba 桂花樓 Table!
+    // =========================================================================
+    case 'aibaStudio': {
+      const emeraldGlowMat = new THREE.MeshStandardMaterial({
+        color: '#2eb86b',
+        emissive: '#38e884',
+        emissiveIntensity: 0.85,
+        roughness: 0.25,
+      });
+      festiveLights.push(emeraldGlowMat);
+
+      // Left corner: Mini Idol Rehearsal Stage with Amp, Mic Stand, Emerald Electric Guitar & Green Penlights!
+      const stageBase = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.12, 1.15), darkMat);
+      stageBase.position.set(-0.78, 0.06, -0.58);
+      stageBase.receiveShadow = true;
+      const stageTrim = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.035, 1.19), emeraldGlowMat);
+      stageTrim.position.set(-0.78, 0.125, -0.58);
+      hobbyGroup.add(stageBase, stageTrim);
+
+      // Guitar Amp on stage back-left
+      const amp = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.58, 0.38), darkMat);
+      amp.position.set(-1.12, 0.41, -0.84);
+      amp.castShadow = true;
+      const ampFace = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.03), emeraldGlowMat);
+      ampFace.position.set(-1.12, 0.38, -0.64);
+      const ampKnobs = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.06, 0.03), goldMat);
+      ampKnobs.position.set(-1.12, 0.62, -0.64);
+      hobbyGroup.add(amp, ampFace, ampKnobs);
+
+      // Sleek Emerald Electric Guitar on stand!
+      const eGuitar = new THREE.Group();
+      eGuitar.position.set(-0.48, 0.12, -0.8);
+      eGuitar.rotation.y = -0.25;
+      hobbyGroup.add(eGuitar);
+      const egBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.075), emeraldGlowMat);
+      egBody.position.set(0, 0.32, 0);
+      egBody.castShadow = true;
+      const egPickguard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.082), sheetMat);
+      egPickguard.position.set(0.02, 0.3, 0);
+      const egNeck = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.58, 0.04), woodMat);
+      egNeck.position.set(0, 0.78, 0);
+      const egHead = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.15, 0.04), darkMat);
+      egHead.position.set(0.02, 1.12, 0);
+      eGuitar.add(egBody, egPickguard, egNeck, egHead);
+
+      // Stage Mic Stand + 3 Glowing Green Concert Penlights along front edge of mini-stage!
+      const micBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.035, 14), darkMat);
+      micBase.position.set(-0.78, 0.14, -0.35);
+      const micPole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 1.24, 8), chromeMat);
+      micPole.position.set(-0.78, 0.76, -0.35);
+      const micHead = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), chromeMat);
+      micHead.position.set(-0.78, 1.38, -0.3);
+      hobbyGroup.add(micBase, micPole, micHead);
+
+      for (let i = 0; i < 3; i++) {
+        const penHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.09, 8), sheetMat);
+        penHandle.position.set(-1.2 + i * 0.42, 0.17, -0.1);
+        const penGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.19, 8), emeraldGlowMat);
+        penGlow.position.set(-1.2 + i * 0.42, 0.3, -0.1);
+        hobbyGroup.add(penHandle, penGlow);
+      }
+
+      // Baseball + Wooden Bat resting against the stage side
+      const bat = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.02, 0.76, 10), woodMat);
+      bat.position.set(-1.46, 0.42, -0.45);
+      bat.rotation.z = -0.16;
+      const baseball = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 8), sheetMat);
+      baseball.position.set(-1.38, 0.19, -0.2);
+      hobbyGroup.add(bat, baseball);
+
+      // Right side: Cozy Chiba "桂花樓" (Keikarou) Dining Table with Golden Fried Rice, Gyoza & Oolong Tea!
+      const diningTable = buildDetailedTable({
+        width: 1.26,
+        height: 0.64,
+        depth: 0.88,
+        topMat: woodMat,
+        frameMat: darkWoodMat,
+        knobMat: goldMat,
+        splayed: true,
+      });
+      diningTable.position.set(0.88, 0, -0.35);
+      hobbyGroup.add(diningTable);
+
+      // Red Chinese restaurant plate with golden egg fried rice mound & scallions
+      const ricePlate = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.18, 0.055, 16),
+        new THREE.MeshStandardMaterial({ color: '#c4312d', roughness: 0.45 })
+      );
+      ricePlate.position.set(0.68, 0.67, -0.32);
+      const friedRice = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 12, 10),
+        new THREE.MeshStandardMaterial({ color: '#f3cf76', roughness: 0.82 })
+      );
+      friedRice.scale.set(1.05, 0.52, 1.05);
+      friedRice.position.set(0.68, 0.71, -0.32);
+      hobbyGroup.add(ricePlate, friedRice);
+
+      // Gyoza plate & hot oolong teacup
+      const gyozaPlate = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.18), sheetMat);
+      gyozaPlate.position.set(1.16, 0.655, -0.45);
+      for (let g = 0; g < 3; g++) {
+        const gyoza = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.032, 0.055, 6, 8),
+          new THREE.MeshStandardMaterial({ color: '#e5b363', roughness: 0.68 })
+        );
+        gyoza.rotation.z = Math.PI / 2;
+        gyoza.position.set(1.07 + g * 0.09, 0.685, -0.45);
+        hobbyGroup.add(gyoza);
+      }
+      const teaCup = buildDetailedCup({ cupMat: sheetMat, liquidColor: '#8c5327', withSaucer: false, scale: 0.95 });
+      teaCup.position.set(1.16, 0.64, -0.15);
+      hobbyGroup.add(gyozaPlate, teaCup);
+
+      // Dining chair for Keikarou fried rice spot (exact seat top y = 0.42!)
+      const diningChair = buildDetailedStool({
+        seatRadius: 0.36,
+        seatHeight: 0.42,
+        cushionMat: roofTintMat,
+        legMat: darkWoodMat,
+        trimMat: goldMat,
+        withBackrest: true,
+      });
+      diningChair.position.set(0.88, 0, 0.66);
+      hobbyGroup.add(diningChair);
+      colliders.push({ x: hx + 0.88, z: hz - 0.35, radius: 0.68 });
+
+      hobbyActorPos.set(hx - 0.78, 0, hz + 0.52);
+      hobbyActorYaw = Math.PI;
+      hobbyIsSeated = false;
+      customHobbySpots = [
+        {
+          pos: new THREE.Vector3(hx - 0.78, 0, hz + 0.52),
+          standPos: new THREE.Vector3(hx - 0.78, 0, hz + 0.92),
+          yaw: Math.PI,
+          isSeated: false,
+          anim: 'pose',
+          actionZh: '按 E 喺綠星舞台拎電結他彩排 🎸💚',
+          actionEn: 'Press E — Rehearse on the Emerald Star Stage 🎸💚',
+          statusZh: '企喺閃閃發光嘅綠星舞台前練電結他，準備開 Show！🎸💚✨',
+          statusEn: 'Rehearsing electric guitar on the glowing emerald mini-stage! 🎸💚✨',
+        },
+        {
+          pos: new THREE.Vector3(hx + 0.88, 0.42, hz + 0.66),
+          standPos: new THREE.Vector3(hx + 0.88, 0, hz + 1.38),
+          yaw: Math.PI,
+          isSeated: true,
+          anim: 'eating',
+          actionZh: '按 E 坐低嘆相葉家「桂花樓」炒飯 🍜💚',
+          actionEn: 'Press E — Enjoy Keikarou Signature Fried Rice 🍜💚',
+          statusZh: '坐喺飯枱嘆住香噴噴黃金炒飯同煎餃，好有家嘅味道～ 🍜✨',
+          statusEn: 'Enjoying sizzling golden fried rice & gyoza at the dining table~ 🍜✨',
+        },
+      ];
+      break;
+    }
+
+    // =========================================================================
+    // 18. OIL KINGS PALACE (油王黃金宮殿) — Golden Oil & Bullion Vault, Majlis Lounge & Tasting Bar!
+    // =========================================================================
+    case 'oilKingsPalace': {
+      const canolaMat = new THREE.MeshStandardMaterial({ color: '#154132', roughness: 0.62 });
+      const peanutMat = new THREE.MeshStandardMaterial({ color: '#731d29', roughness: 0.62 });
+      const oilGlowMat = new THREE.MeshStandardMaterial({
+        color: '#ffd966',
+        emissive: '#f5b82e',
+        emissiveIntensity: 0.55,
+        roughness: 0.16,
+        metalness: 0.25,
+      });
+      festiveLights.push(oilGlowMat);
+
+      // 1. Back Illuminated Royal Oil & Gold Bullion Vault Cabinet!
+      const vault = new THREE.Group();
+      vault.position.set(0, 0, -1.02);
+      hobbyGroup.add(vault);
+
+      const vW = 2.28;
+      const vH = 1.88;
+      const vD = 0.48;
+      const vBack = new THREE.Mesh(new THREE.BoxGeometry(vW, vH, 0.06), peanutMat);
+      vBack.position.set(0, vH / 2, -vD / 2);
+      const vCrown = new THREE.Mesh(new THREE.BoxGeometry(vW + 0.14, 0.1, vD + 0.08), goldMat);
+      vCrown.position.y = vH;
+      vault.add(vBack, vCrown);
+      for (const sx of [-vW / 2, vW / 2]) {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, vH, 10), goldMat);
+        pillar.position.set(sx, vH / 2, vD / 2 - 0.04);
+        vault.add(pillar);
+      }
+      for (const sy of [0.22, 0.82, 1.38]) {
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(vW, 0.048, vD), goldMat);
+        sh.position.y = sy;
+        vault.add(sh);
+      }
+      // Top shelf: Glowing Reserve Canola & Peanut Oil Decanters!
+      for (let i = 0; i < 5; i++) {
+        const bx = -0.82 + i * 0.41;
+        const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.28, 12), oilGlowMat);
+        bottle.position.set(bx, 1.54, 0.02);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.036, 0.11, 10), goldMat);
+        neck.position.set(bx, 1.72, 0.02);
+        const band = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.088, 0.092, 0.07, 12),
+          i % 2 === 0 ? canolaMat : peanutMat
+        );
+        band.position.set(bx, 1.53, 0.02);
+        vault.add(bottle, neck, band);
+      }
+      // Middle shelf: Gleaming Solid-Gold Bullion Pyramid!
+      const bullionOffsets: Array<[number, number, number]> = [
+        [-0.45, 0.89, 0.02],
+        [-0.15, 0.89, 0.02],
+        [0.15, 0.89, 0.02],
+        [0.45, 0.89, 0.02],
+        [-0.3, 1.0, 0.02],
+        [0, 1.0, 0.02],
+        [0.3, 1.0, 0.02],
+        [0, 1.11, 0.02],
+      ];
+      for (const [gx, gy, gz] of bullionOffsets) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.18), goldMat);
+        bar.position.set(gx, gy, gz);
+        bar.castShadow = true;
+        vault.add(bar);
+      }
+
+      // 2. Center Brass Arabian Majlis Low Table with Moroccan Teapot, Golden Oil Goblets & Dates!
+      const majlisTable = new THREE.Group();
+      majlisTable.position.set(0, 0, 0.08);
+      hobbyGroup.add(majlisTable);
+
+      const mTop = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.64, 0.055, 24), goldMat);
+      mTop.position.y = 0.42;
+      mTop.castShadow = true;
+      const mLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 0.4, 12), peanutMat);
+      mLeg.position.y = 0.2;
+      majlisTable.add(mTop, mLeg);
+
+      const moroccanPot = buildDetailedTeapot(goldMat, canolaMat, 1.15);
+      moroccanPot.position.set(-0.2, 0.45, -0.08);
+      majlisTable.add(moroccanPot);
+
+      for (const [gx, gz] of [
+        [0.2, -0.14],
+        [0.26, 0.12],
+        [-0.08, 0.24],
+      ]) {
+        const goblet = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.024, 0.11, 12), goldMat);
+        goblet.position.set(gx, 0.5, gz);
+        const oilTop = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.014, 10), oilGlowMat);
+        oilTop.position.set(gx, 0.555, gz);
+        majlisTable.add(goblet, oilTop);
+      }
+
+      // 3. Royal Velvet Floor Cushions: Left (Canola Oil King), Right (Peanut Oil King), Front (VIP Guest!)
+      const canolaCushion = buildDetailedFloorCushion(0.46, 0.18, canolaMat, goldMat);
+      canolaCushion.position.set(-1.05, 0, 0.18);
+      const peanutCushion = buildDetailedFloorCushion(0.46, 0.18, peanutMat, goldMat);
+      peanutCushion.position.set(1.05, 0, 0.18);
+      const guestCushion = buildDetailedFloorCushion(0.48, 0.18, roofTintMat, goldMat);
+      guestCushion.position.set(0, 0, 1.12);
+      hobbyGroup.add(canolaCushion, peanutCushion, guestCushion);
+      colliders.push({ x: hx, z: hz + 0.08, radius: 0.72 });
+
+      hobbyActorPos.set(hx, 0.18, hz + 1.12);
+      hobbyActorYaw = Math.PI;
+      hobbyIsSeated = true;
+      customHobbySpots = [
+        {
+          pos: new THREE.Vector3(hx, 0.18, hz + 1.12),
+          standPos: new THREE.Vector3(hx, 0, hz + 1.85),
+          yaw: Math.PI,
+          isSeated: true,
+          anim: 'mulledWine',
+          actionZh: '按 E 坐皇室軟墊嘆頂級靚油同薄荷茶 👑🫖',
+          actionEn: 'Press E — Sit on Royal Cushion for Oil & Mint Tea 👑🫖',
+          statusZh: '同兩位油王圍埋坐喺天鵝絨軟墊飲薄荷茶、品嚐黃金靚油～ 👑🛢️✨',
+          statusEn: 'Lounging on the royal cushion with the Oil Kings sipping mint tea~ 👑🛢️✨',
+        },
+      ];
+      break;
+    }
+
+    // =========================================================================
+    // 19. BROTHER HOUSE (哥哥 & 皓皓兄弟小屋) — 皓皓兔's 256 Parcel Desk & 哥哥兔's Home Sushi Counter!
+    // =========================================================================
+    case 'brotherHouse': {
+      // 1. Left side: 皓皓兔's Cozy 256 Concierge & Parcel Desk with Shiny Brass Reception Bell!
+      const desk = buildDetailedTable({
+        width: 1.38,
+        height: 0.72,
+        depth: 0.76,
+        topMat: woodMat,
+        frameMat: darkWoodMat,
+        knobMat: goldMat,
+        drawers: 2,
+      });
+      desk.position.set(-0.92, 0, -0.45);
+      hobbyGroup.add(desk);
+
+      // Shiny brass reception service bell (that GeGe loves to ring!)
+      const bellRim = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.025, 16), darkMat);
+      bellRim.position.set(-0.56, 0.735, -0.24);
+      const bellDome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.095, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62),
+        goldMat
+      );
+      bellDome.position.set(-0.56, 0.745, -0.24);
+      const bellPlunger = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.032, 10), goldMat);
+      bellPlunger.position.set(-0.56, 0.845, -0.24);
+      hobbyGroup.add(bellRim, bellDome, bellPlunger);
+
+      // Open 256 Parcel Logbook + stacked cardboard parcels + warm cocoa mug!
+      const logTex = createCanvasTex(256, 160, (ctx, w, h) => {
+        ctx.fillStyle = '#fffaf0';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#1b3149';
+        ctx.fillRect(0, 0, w, 30);
+        ctx.fillStyle = '#ffe599';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('256 RESIDENCE PARCEL LOG', 16, 20);
+        ctx.fillStyle = '#5c4d42';
+        for (let y = 48; y <= 136; y += 22) {
+          ctx.fillRect(16, y, 160, 6);
+          ctx.fillStyle = '#2eb86b';
+          ctx.fillRect(190, y - 2, 46, 10);
+          ctx.fillStyle = '#5c4d42';
+        }
+      });
+      const logBook = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.024, 0.28),
+        new THREE.MeshStandardMaterial({ map: logTex, roughness: 0.8 })
+      );
+      logBook.position.set(-1.02, 0.735, -0.34);
+      const parcelMat = new THREE.MeshStandardMaterial({ color: '#d4a672', roughness: 0.85 });
+      const parcel1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.24), parcelMat);
+      parcel1.position.set(-1.38, 0.83, -0.58);
+      const parcel2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.2), parcelMat);
+      parcel2.position.set(-1.36, 1.02, -0.58);
+      parcel2.rotation.y = 0.24;
+      const cocoa = buildDetailedCup({ cupMat: sheetMat, liquidColor: '#5c331c', scale: 0.9 });
+      cocoa.position.set(-0.62, 0.72, -0.62);
+      hobbyGroup.add(logBook, parcel1, parcel2, cocoa);
+
+      // HaoHao's red-cushioned study chair (exact seat top y = 0.44!)
+      const haohaoSeat = buildDetailedStool({
+        seatRadius: 0.35,
+        seatHeight: 0.44,
+        cushionMat: new THREE.MeshStandardMaterial({ color: '#b91d2b', roughness: 0.8 }),
+        legMat: darkWoodMat,
+        trimMat: goldMat,
+        withBackrest: true,
+      });
+      haohaoSeat.position.set(-0.92, 0, 0.56);
+      hobbyGroup.add(haohaoSeat);
+
+      // 2. Right side: 哥哥兔's Cedar Home Sushi Counter with Nigiri Platter, Knife & Sweeping Broom!
+      const cedarMat = new THREE.MeshStandardMaterial({ color: '#c89b6a', roughness: 0.62 });
+      const sushiBar = buildDetailedTable({
+        width: 1.34,
+        height: 0.78,
+        depth: 0.78,
+        topMat: cedarMat,
+        frameMat: darkWoodMat,
+        knobMat: goldMat,
+        lowerShelf: true,
+      });
+      sushiBar.position.set(0.86, 0, -0.45);
+      hobbyGroup.add(sushiBar);
+
+      // Wooden sushi geta platter with salmon, tuna & tamago nigiri!
+      const geta = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.04, 0.3), cedarMat);
+      geta.position.set(0.76, 0.8, -0.36);
+      hobbyGroup.add(geta);
+      const riceMat = new THREE.MeshStandardMaterial({ color: '#faf8f2', roughness: 0.78 });
+      const fishColors = ['#f27957', '#d13d42', '#f7cf60', '#f59272'];
+      for (let i = 0; i < 4; i++) {
+        const sx = 0.57 + i * 0.125;
+        const rice = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.042, 0.14), riceMat);
+        rice.position.set(sx, 0.84, -0.36);
+        const fish = new THREE.Mesh(
+          new THREE.BoxGeometry(0.086, 0.024, 0.16),
+          new THREE.MeshStandardMaterial({ color: fishColors[i], roughness: 0.32 })
+        );
+        fish.position.set(sx, 0.87, -0.36);
+        hobbyGroup.add(rice, fish);
+      }
+
+      // Chef knife, soy dish & matcha cup on sushi counter
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.01, 0.055), chromeMat);
+      blade.position.set(1.22, 0.79, -0.52);
+      blade.rotation.y = -0.35;
+      const kHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.12, 8), darkWoodMat);
+      kHandle.rotation.z = Math.PI / 2;
+      kHandle.rotation.y = -0.35;
+      kHandle.position.set(1.38, 0.795, -0.46);
+      const matchaCup = buildDetailedCup({ cupMat: roofTintMat, liquidColor: '#679c4c', withSaucer: false, scale: 0.9 });
+      matchaCup.position.set(1.24, 0.78, -0.2);
+      hobbyGroup.add(blade, kHandle, matchaCup);
+
+      // GeGe's signature tidy sweeping broom leaning beside the counter!
+      const broomStick = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 1.32, 8), woodMat);
+      broomStick.position.set(1.64, 0.66, -0.6);
+      broomStick.rotation.z = -0.15;
+      const broomBristles = new THREE.Mesh(
+        new THREE.ConeGeometry(0.14, 0.32, 8),
+        new THREE.MeshStandardMaterial({ color: '#dec37c', roughness: 0.9 })
+      );
+      broomBristles.position.set(1.54, 0.16, -0.6);
+      hobbyGroup.add(broomStick, broomBristles);
+      colliders.push({ x: hx + 0.86, z: hz - 0.45, radius: 0.68 });
+
+      hobbyActorPos.set(hx - 0.92, 0.44, hz + 0.56);
+      hobbyActorYaw = Math.PI;
+      hobbyIsSeated = true;
+      customHobbySpots = [
+        {
+          pos: new THREE.Vector3(hx - 0.92, 0.44, hz + 0.56),
+          standPos: new THREE.Vector3(hx - 0.92, 0, hz + 1.32),
+          yaw: Math.PI,
+          isSeated: true,
+          anim: 'typing',
+          actionZh: '按 E 坐皓皓書枱整理 256 包裹登記簿 🔔📦',
+          actionEn: "Press E — Log 256 Parcels at HaoHao's Desk 🔔📦",
+          statusZh: '坐喺皓皓張書枱整理 256 包裹單，仲忍唔住輕輕叮咗一下前台鐘～ 🔔📦',
+          statusEn: 'Tidying 256 parcel logs at HaoHao’s desk (and giving the brass bell a gentle tap)~ 🔔📦',
+        },
+        {
+          pos: new THREE.Vector3(hx + 0.86, 0, hz + 0.52),
+          standPos: new THREE.Vector3(hx + 0.86, 0, hz + 0.95),
+          yaw: Math.PI,
+          isSeated: false,
+          anim: 'cooking',
+          actionZh: '按 E 喺哥哥壽司吧練習握三文魚壽司 🍣🔪',
+          actionEn: "Press E — Practice Salmon Nigiri at GeGe's Counter 🍣🔪",
+          statusZh: '喺哥哥兔嘅家庭壽司吧握緊新鮮三文魚同玉子壽司！🍣✨',
+          statusEn: 'Hand-pressing fresh salmon & tamago nigiri at GeGe’s home sushi counter! 🍣✨',
+        },
+      ];
+      break;
+    }
   }
 
   return {

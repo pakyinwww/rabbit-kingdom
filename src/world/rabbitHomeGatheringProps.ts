@@ -24,7 +24,7 @@ export interface RabbitHomeGatheringStage {
 
 const CENTER_X = 0;
 const CENTER_Z = 0.52;
-const CUSHION_SEAT_Y = 0.13;
+const CUSHION_SEAT_Y = 0.12;
 
 function createBoardGameTexture(): THREE.CanvasTexture {
   const size = 512;

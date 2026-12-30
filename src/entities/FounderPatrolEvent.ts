@@ -414,7 +414,7 @@ export class FounderPatrolEvent {
         this.leung.root.visible = true;
         this.leung.update({ dt, elapsed, pose: 'idle', moveSpeed: 0 });
         const distL = this.leung.root.position.distanceTo(activeActor.doll.root.position);
-        this.leung.dialogueCloud.update(dt, elapsed, false, distL, distL < 28, isNight);
+        this.leung.dialogueCloud.update(dt, elapsed, false, distL, false, isNight, distL < 28);
       }
       return;
     }
@@ -622,7 +622,7 @@ export class FounderPatrolEvent {
     });
 
     const distToPlayer = fPos.distanceTo(activeActor.doll.root.position);
-    this.founder.dialogueCloud.update(dt, elapsed, false, distToPlayer, distToPlayer < 28, isNight);
+    this.founder.dialogueCloud.update(dt, elapsed, false, distToPlayer, false, isNight, distToPlayer < 28);
 
     // Update 梁敏嬋: enters together with 王柏然, stands OUTSIDE the rabbit circle cheering kicks, then leaves together!
     if (this.leung) {
@@ -775,7 +775,7 @@ export class FounderPatrolEvent {
       moveSpeed: this.leungMoveSpeed,
     });
     const distToPlayer = lPos.distanceTo(activeActor.doll.root.position);
-    leung.dialogueCloud.update(dt, elapsed, false, distToPlayer, distToPlayer < 28, isNight);
+    leung.dialogueCloud.update(dt, elapsed, false, distToPlayer, false, isNight, distToPlayer < 28);
   }
 
   /** Drives movement, circling dance, and turn-by-turn kick-to-say-hi animation for each rabbit. */

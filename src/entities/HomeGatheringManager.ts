@@ -759,6 +759,7 @@ export class HomeGatheringManager {
         eating: eatingSnack,
         expression: expr,
       });
+      actor.dialogueCloud.deferRandomLine(2.5, true);
       actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
     }
 

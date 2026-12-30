@@ -219,6 +219,7 @@ export class DialogueCloud {
   private lyingBlend = 0;
   private suppressedFor2dHud = false;
   private autoChatter = true;
+  private isTemporaryLine = false;
   private suppressProximityGreetTimer = 0;
 
   constructor(rabbitId: string, accentHex: string, scale = 1, seed = 1) {
@@ -359,12 +360,13 @@ export class DialogueCloud {
       this.lineQueue = bag;
     }
     this.lineIndex = this.lineQueue.shift() ?? 0;
+    this.isTemporaryLine = false;
     this.setText(lines[this.lineIndex]);
   }
 
   /** Re-renders the dialogue cloud immediately when the UI language changes. */
   public refreshLocale(): void {
-    if (!this.autoChatter) return;
+    if (!this.autoChatter || this.isTemporaryLine) return;
     const lines = this.getLines();
     this.setText(lines[this.lineIndex % lines.length], false);
   }
@@ -384,6 +386,7 @@ export class DialogueCloud {
 
   /** Immediately pops up a custom line (e.g. during a hug or playful plushie fight). */
   public showTemporaryLine(text: string, duration = 3.8): void {
+    this.isTemporaryLine = true;
     this.setText(text, true);
     this.visiblePhase = true;
     this.phaseTimer = duration;
@@ -391,6 +394,7 @@ export class DialogueCloud {
 
   /** Immediately pops up a startled line using the regular cozy cloud & font style. */
   public showScreamLine(text: string, duration = 4.2): void {
+    this.isTemporaryLine = true;
     this.setText(text, true);
     this.visiblePhase = true;
     this.phaseTimer = duration;
@@ -400,6 +404,7 @@ export class DialogueCloud {
   /** Immediately hides the dialogue cloud and keeps it quiet for `quietDuration` seconds. */
   public hideImmediately(quietDuration = 5.0): void {
     this.visiblePhase = false;
+    this.isTemporaryLine = false;
     this.phaseTimer = quietDuration;
     this.currentScale = 0;
     this.sprite.visible = false;
@@ -408,10 +413,14 @@ export class DialogueCloud {
 
   /**
    * Keeps the cloud from spontaneously popping up a random solo idle line while this rabbit
-   * is listening in an active seated conversation (without cutting off an already-visible line).
+   * is in a scripted event or seated conversation (without cutting off an already-visible scripted line).
+   * When `clearAmbient` is true, any lingering non-scripted ambient line fades out immediately.
    */
-  public deferRandomLine(minQuietSeconds = 2.0): void {
+  public deferRandomLine(minQuietSeconds = 2.0, clearAmbient = false): void {
     this.suppressProximityGreetTimer = Math.max(this.suppressProximityGreetTimer, minQuietSeconds);
+    if (clearAmbient && this.visiblePhase && !this.isTemporaryLine) {
+      this.visiblePhase = false;
+    }
     if (!this.visiblePhase) {
       this.phaseTimer = Math.max(this.phaseTimer, minQuietSeconds);
     }
@@ -420,6 +429,8 @@ export class DialogueCloud {
   /**
    * Updates visibility, pop-in/out animation, gentle float, and proximity greetings.
    * When `isPlayerControlled` is true, the cloud smoothly hides.
+   * Set `ignoreHearingRange` to keep scripted event clouds visible beyond the normal 18m gate
+   * without switching the random pool to `photoMode` pose lines.
    */
   public update(
     dt: number,
@@ -427,7 +438,8 @@ export class DialogueCloud {
     isPlayerControlled: boolean,
     distanceToPlayer: number,
     photoMode = false,
-    isNight = false
+    isNight = false,
+    ignoreHearingRange = false
   ): void {
     this.inPhotoMode = photoMode;
     if (isNight !== this.isNight) {
@@ -438,10 +450,10 @@ export class DialogueCloud {
           this.lineQueue = [];
           const nightLines = this.getLines();
           this.lineIndex = Math.floor(Math.random() * nightLines.length);
-          if (this.visiblePhase) {
+          if (this.visiblePhase && !this.isTemporaryLine && this.suppressProximityGreetTimer <= 0) {
             this.setText(nightLines[this.lineIndex]);
             this.phaseTimer = Math.max(this.phaseTimer, 4.0);
-          } else {
+          } else if (!this.visiblePhase) {
             this.greetedNearby = false;
           }
         }
@@ -460,7 +472,7 @@ export class DialogueCloud {
     }
 
     // Distance gate with hysteresis so distant rabbits stay uncluttered and skip off-range redraws
-    if (photoMode) {
+    if (photoMode || ignoreHearingRange) {
       this.inHearingRange = true;
     } else if (this.inHearingRange && distanceToPlayer > CLOUD_HIDE_DISTANCE) {
       this.inHearingRange = false;
@@ -473,6 +485,7 @@ export class DialogueCloud {
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
         this.visiblePhase = false;
+        this.isTemporaryLine = false;
         this.phaseTimer = 0.8;
       }
       this.currentScale = THREE.MathUtils.lerp(this.currentScale, 0, 1 - Math.exp(-10 * dt));
@@ -490,7 +503,7 @@ export class DialogueCloud {
     }
 
     if (this.autoChatter) {
-      // If the player walks close, immediately pop up a friendly dialogue cloud (unless suppressed by group chatter)
+      // If the player walks close, immediately pop up a friendly dialogue cloud (unless suppressed by event/group chatter)
       if (this.suppressProximityGreetTimer <= 0 && distanceToPlayer < 4.5 && !this.greetedNearby) {
         this.greetedNearby = true;
         if (!this.visiblePhase) {
@@ -509,6 +522,7 @@ export class DialogueCloud {
           this.setNextLine();
           this.phaseTimer = 4.2 + Math.random() * 2.6;
         } else {
+          this.isTemporaryLine = false;
           this.phaseTimer = 2.6 + Math.random() * 3.4;
         }
       }
@@ -516,6 +530,7 @@ export class DialogueCloud {
       this.phaseTimer -= dt;
       if (this.phaseTimer <= 0) {
         this.visiblePhase = false;
+        this.isTemporaryLine = false;
         this.phaseTimer = 0;
       }
     }

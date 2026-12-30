@@ -590,17 +590,17 @@ export class CozyLamborghini implements LaunchableRoadVehicle {
    */
   public fitDriverSeat(actorScale: number): void {
     const t = THREE.MathUtils.clamp((actorScale - 0.42) / (1.28 - 0.42), 0, 1);
-    const seatY = THREE.MathUtils.lerp(0.70, 0.42, t);
+    const cushionBaseY = 0.44;
+    const seatY = THREE.MathUtils.lerp(0.70, cushionBaseY, t);
     const seatZ = THREE.MathUtils.lerp(0.06, -0.25, t);
     this.driverSeat.position.set(0, seatY, seatZ);
 
     // Telescoping steering column subtly adapts to driver reach
     this.steeringWheel.position.set(0, THREE.MathUtils.lerp(0.84, 0.88, t), THREE.MathUtils.lerp(0.32, 0.38, t));
 
-    // Show luxury quilted racing booster cushion when a smaller bunny (like 吊頸兔) drives!
-    const cushionBaseY = 0.42;
+    // Show luxury quilted racing booster cushion whenever seatY sits above seatBase top (0.44)
     const boosterHeight = seatY - cushionBaseY;
-    if (boosterHeight > 0.05) {
+    if (boosterHeight > 0.01) {
       this.boosterCushion.visible = true;
       this.boosterCushion.position.set(0, cushionBaseY, seatZ - 0.04);
       this.boosterCushion.scale.set(1, boosterHeight, 1);
@@ -611,7 +611,7 @@ export class CozyLamborghini implements LaunchableRoadVehicle {
 
   /** Resets the cockpit seat & hides the booster cushion when no one is driving. */
   public resetDriverSeat(): void {
-    this.driverSeat.position.set(0, 0.50, -0.16);
+    this.driverSeat.position.set(0, 0.44, -0.16);
     this.steeringWheel.position.set(0, 0.86, 0.35);
     this.boosterCushion.visible = false;
   }

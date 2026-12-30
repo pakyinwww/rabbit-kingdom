@@ -999,6 +999,7 @@ export class FounderWangDoll {
 
     // --- FLOATING DIALOGUE CLOUD ---
     this.dialogueCloud = new DialogueCloud('founderWang', '#232730', 1.1, 7);
+    this.dialogueCloud.setAutoChatter(false);
     this.dialogueCloud.sprite.position.set(0, 2.88, 0);
     this.root.add(this.dialogueCloud.sprite);
 
@@ -1358,7 +1359,7 @@ export class FounderWangDoll {
       rightLegX = 0.06;
     } else if (pose === 'boatRow') {
       // Seated in the Big Lake rowboat pulling both oars smoothly in rhythm!
-      bodyY = 0.78 + Math.abs(rowingPull) * 0.018;
+      bodyY = 0.78;
       bodyRotX = 0.08 - rowingPull * 0.16;
       headRotY = Math.sin(elapsed * 1.1) * 0.24;
       headRotX = -0.04 + rowingPull * 0.06;
@@ -1403,7 +1404,7 @@ export class FounderWangDoll {
           ? Math.sin(((eatCycle - 0.16) / 0.46) * Math.PI)
           : 0;
       const chatGesture = Math.sin(elapsed * 3.4);
-      bodyY = 0.78 + Math.sin(elapsed * 2.2) * 0.012;
+      bodyY = 0.78;
       bodyRotX = 0.08 + lift * 0.05;
       headRotY = Math.sin(elapsed * 1.45) * 0.34;
       headRotX = 0.06 - lift * 0.1;

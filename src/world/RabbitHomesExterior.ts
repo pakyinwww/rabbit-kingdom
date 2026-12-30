@@ -70,71 +70,214 @@ function createHomeSignTexture(spec: RabbitHomeSpec): THREE.CanvasTexture {
   return tex;
 }
 
+const GATHERING_THEME_COLORS: Record<
+  HomeGatheringActivity,
+  { bgInner: string; bgOuter: string; rim: string; banner: string }
+> = {
+  chat: { bgInner: '#fffaf0', bgOuter: '#ffe4c4', rim: '#e08b3e', banner: '#c96828' },
+  boardgame: { bgInner: '#fffdf2', bgOuter: '#d9ecff', rim: '#4d88d6', banner: '#2d62a8' },
+  tryOn: { bgInner: '#fff7fb', bgOuter: '#ffd9e8', rim: '#e0648f', banner: '#c24270' },
+  snacks: { bgInner: '#fff9f2', bgOuter: '#ffe0d4', rim: '#e67856', banner: '#c95238' },
+};
+
+const gatheringMedallionTexCache = new Map<string, THREE.CanvasTexture>();
+const gatheringBannerTexCache = new Map<string, THREE.CanvasTexture>();
+const homeBadgeTexCache = new Map<string, THREE.CanvasTexture>();
+
+function getGatheringMedallionTexture(activity: HomeGatheringActivity): THREE.CanvasTexture {
+  const locale = getLocale();
+  const key = `${activity}:${locale}`;
+  const cached = gatheringMedallionTexCache.get(key);
+  if (cached) return cached;
+
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const theme = GATHERING_THEME_COLORS[activity];
+  const actCopy = HOME_GATHERING_COPY[locale].activities[activity];
+
+  // Radial pastel sunburst circle
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size / 2 - 10;
+  const grad = ctx.createRadialGradient(cx, cy - 12, 16, cx, cy, r);
+  grad.addColorStop(0, theme.bgInner);
+  grad.addColorStop(1, theme.bgOuter);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm golden double border
+  ctx.strokeStyle = theme.rim;
+  ctx.lineWidth = 11;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 11, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Cute twin-bunny silhouette ears at top (gathering logo emblem)
+  ctx.fillStyle = theme.rim;
+  ctx.globalAlpha = 0.24;
+  for (const bx of [-34, 34]) {
+    ctx.beginPath();
+    ctx.ellipse(cx + bx - 9, 54, 7, 19, -0.18, 0, Math.PI * 2);
+    ctx.ellipse(cx + bx + 9, 54, 7, 19, 0.18, 0, Math.PI * 2);
+    ctx.arc(cx + bx, 74, 15, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Sparkle dots
+  ctx.fillStyle = '#f5b83d';
+  for (const [sx, sy] of [
+    [52, 92],
+    [204, 92],
+    [128, 36],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Big vivid activity icon in center
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 92px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  ctx.fillText(actCopy.icon, cx, cy - 6);
+
+  // Festive curved pill ribbon at bottom
+  ctx.fillStyle = theme.banner;
+  ctx.beginPath();
+  ctx.roundRect(38, 174, size - 76, 42, 21);
+  ctx.fill();
+  ctx.strokeStyle = '#fff9ee';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 24px "Noto Sans TC", "Nunito", sans-serif';
+  ctx.fillText(locale === 'zh-TW' ? '🎉 聚會中' : '🎉 PARTY!', cx, 196);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  gatheringMedallionTexCache.set(key, tex);
+  return tex;
+}
+
+function getGatheringFloatingTexture(activity: HomeGatheringActivity): THREE.CanvasTexture {
+  const locale = getLocale();
+  const key = `${activity}:${locale}`;
+  const cached = gatheringBannerTexCache.get(key);
+  if (cached) return cached;
+
+  const w = 384;
+  const h = 116;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const theme = GATHERING_THEME_COLORS[activity];
+  const actCopy = HOME_GATHERING_COPY[locale].activities[activity];
+
+  // Pill body (slightly inset so anti-aliased border never clips canvas edge)
+  const grad = ctx.createLinearGradient(0, 0, w, h);
+  grad.addColorStop(0, theme.bgInner);
+  grad.addColorStop(1, theme.bgOuter);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(22, 16, w - 34, h - 32, 42);
+  ctx.fill();
+  ctx.strokeStyle = theme.rim;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  // Left circular logo medallion overlapping pill edge
+  const lx = 58;
+  const ly = h / 2;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(lx, ly, 44, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = theme.rim;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 46px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  ctx.fillText(actCopy.icon, lx, ly + 2);
+
+  // Right text stack: small "🎉 聚會中" kicker + crisp activity label
+  const textX = 228;
+  ctx.fillStyle = theme.banner;
+  ctx.font = '800 21px "Noto Sans TC", "Nunito", sans-serif';
+  ctx.fillText(locale === 'zh-TW' ? '🎉 屋企聚會中' : '🎉 HOME GATHERING', textX, 41);
+
+  ctx.fillStyle = '#3b241c';
+  ctx.font = '900 31px "Noto Sans TC", "Nunito", sans-serif';
+  ctx.fillText(actCopy.shortTitle, textX, 76);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  gatheringBannerTexCache.set(key, tex);
+  return tex;
+}
+
+function getHomeOccupiedTexture(color: string): THREE.CanvasTexture {
+  const locale = getLocale();
+  const key = `${color}:${locale}`;
+  const cached = homeBadgeTexCache.get(key);
+  if (cached) return cached;
+
+  const w = 280;
+  const h = 96;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // Clean high-DPI pill with generous outer padding so edges never crop
+  ctx.fillStyle = 'rgba(255, 251, 244, 0.96)';
+  ctx.beginPath();
+  ctx.roundRect(14, 12, w - 28, h - 24, 36);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  ctx.fillStyle = '#3f2e26';
+  ctx.font = '900 36px "Noto Sans TC", "Nunito", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(locale === 'zh-TW' ? '🏠 在家' : '🏠 Home', w / 2, h / 2 + 2);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  homeBadgeTexCache.set(key, tex);
+  return tex;
+}
+
 function createOccupiedBadgeSprite(color: string): {
   sprite: THREE.Sprite;
   mat: THREE.SpriteMaterial;
   setBadgeMode: (gathering: HomeGatheringActivity | null) => void;
 } {
-  const w = 240;
-  const h = 72;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d')!;
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-
-  const redraw = (gathering: HomeGatheringActivity | null) => {
-    ctx.clearRect(0, 0, w, h);
-    if (gathering) {
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#fff4d4');
-      grad.addColorStop(1, '#ffe4ec');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.roundRect(4, 6, w - 8, h - 12, 30);
-      ctx.fill();
-      ctx.strokeStyle = '#e89038';
-      ctx.lineWidth = 5;
-      ctx.stroke();
-
-      const label = HOME_GATHERING_COPY[getLocale()].activities[gathering].badgeText;
-      ctx.fillStyle = '#5a2e1f';
-      ctx.font = '800 25px "Noto Sans TC", "Nunito", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`🎉 ${label}`, w / 2, h / 2 + 1);
-    } else {
-      ctx.fillStyle = 'rgba(255, 250, 242, 0.94)';
-      ctx.beginPath();
-      ctx.roundRect(38, 8, w - 76, h - 16, 26);
-      ctx.fill();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 4;
-      ctx.stroke();
-
-      ctx.fillStyle = '#47362e';
-      ctx.font = '800 26px "Noto Sans TC", "Nunito", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(getLocale() === 'zh-TW' ? '🏠 在家' : '🏠 Home', w / 2, h / 2 + 1);
-    }
-    tex.needsUpdate = true;
-  };
-
-  redraw(null);
-
   const mat = new THREE.SpriteMaterial({
-    map: tex,
+    map: getHomeOccupiedTexture(color),
     transparent: true,
     opacity: 0,
     depthWrite: false,
   });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(2.2, 0.66, 1);
+  sprite.scale.set(1.62, 0.56, 1);
   sprite.raycast = () => {};
 
-  let lastKey = 'home:' + getLocale();
+  let lastKey = `home:${getLocale()}`;
   return {
     sprite,
     mat,
@@ -142,8 +285,122 @@ function createOccupiedBadgeSprite(color: string): {
       const nextKey = `${gathering ?? 'home'}:${getLocale()}`;
       if (nextKey === lastKey) return;
       lastKey = nextKey;
-      redraw(gathering);
-      sprite.scale.set(gathering ? 2.55 : 2.1, gathering ? 0.76 : 0.64, 1);
+      if (gathering) {
+        mat.map = getGatheringFloatingTexture(gathering);
+        sprite.scale.set(2.38, 0.72, 1);
+      } else {
+        mat.map = getHomeOccupiedTexture(color);
+        sprite.scale.set(1.62, 0.56, 1);
+      }
+      mat.needsUpdate = true;
+    },
+  };
+}
+
+/**
+ * Creates a charming golden circular Gathering Logo Medallion Stand right beside
+ * the front doorway plus festive awning fairy bulbs when rabbits gather inside!
+ */
+function createDoorwayGatheringLogo(goldMat: THREE.Material): {
+  root: THREE.Group;
+  medallionPivot: THREE.Group;
+  bulbMats: THREE.MeshStandardMaterial[];
+  setActivity: (activity: HomeGatheringActivity | null) => void;
+} {
+  const root = new THREE.Group();
+  root.visible = false;
+  root.userData.dynamicMatrix = true;
+
+  // 1. Porch entrance Logo Medallion Stand (to the right of the stone doorstep)
+  const stand = new THREE.Group();
+  stand.position.set(1.24, 0, 2.94);
+  stand.rotation.y = -0.16;
+  root.add(stand);
+
+  const creamMat = new THREE.MeshStandardMaterial({ color: '#fff8ee', roughness: 0.72 });
+  const basePed = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.14, 12), goldMat);
+  basePed.position.y = 0.07;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.32, 10), creamMat);
+  pole.position.y = 0.76;
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.022, 6, 12), goldMat);
+  collar.rotation.x = Math.PI / 2;
+  collar.position.y = 1.4;
+  stand.add(basePed, pole, collar);
+
+  const medallionPivot = new THREE.Group();
+  medallionPivot.position.set(0, 1.88, 0);
+  stand.add(medallionPivot);
+
+  const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.045, 10, 24), goldMat);
+  const discBacking = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.055, 22), goldMat);
+  discBacking.rotation.x = Math.PI / 2;
+
+  const faceMat = new THREE.MeshStandardMaterial({
+    map: getGatheringMedallionTexture('chat'),
+    roughness: 0.34,
+    emissive: '#fff4de',
+    emissiveIntensity: 0.22,
+  });
+  const frontFace = new THREE.Mesh(new THREE.CircleGeometry(0.43, 24), faceMat);
+  frontFace.position.z = 0.032;
+  const backFace = new THREE.Mesh(new THREE.CircleGeometry(0.43, 24), faceMat);
+  backFace.rotation.y = Math.PI;
+  backFace.position.z = -0.032;
+  medallionPivot.add(haloRing, discBacking, frontFace, backFace);
+
+  // Cute tiny twin golden bunny ears on top of the circular logo medallion!
+  for (const sx of [-0.14, 0.14]) {
+    const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.17, 6, 8), goldMat);
+    ear.position.set(sx, 0.56, 0);
+    ear.rotation.z = -sx * 1.1;
+    medallionPivot.add(ear);
+  }
+
+  // 6 twinkling fairy bulbs around the medallion halo + 5 festive party bulbs along the front awning!
+  const bulbColors = ['#ffd166', '#ff8fab', '#8ecae6', '#95d5b2', '#ffb703', '#cdb4db'];
+  const bulbMats: THREE.MeshStandardMaterial[] = [];
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2;
+    const bMat = new THREE.MeshStandardMaterial({
+      color: bulbColors[i % bulbColors.length],
+      emissive: bulbColors[i % bulbColors.length],
+      emissiveIntensity: 0.9,
+      roughness: 0.25,
+    });
+    bulbMats.push(bMat);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), bMat);
+    bulb.position.set(Math.cos(ang) * 0.49, Math.sin(ang) * 0.49, 0.02);
+    medallionPivot.add(bulb);
+  }
+
+  // Awning party string lights directly over the doorway
+  for (let i = -2; i <= 2; i++) {
+    const bMat = new THREE.MeshStandardMaterial({
+      color: bulbColors[(i + 5) % bulbColors.length],
+      emissive: bulbColors[(i + 5) % bulbColors.length],
+      emissiveIntensity: 0.95,
+      roughness: 0.25,
+    });
+    bulbMats.push(bMat);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 8), bMat);
+    const sag = -Math.cos((i / 2) * 1.1) * 0.08;
+    bulb.position.set(i * 0.42, 2.44 + sag, 2.79);
+    root.add(bulb);
+  }
+
+  let lastKey = '';
+  return {
+    root,
+    medallionPivot,
+    bulbMats,
+    setActivity(activity: HomeGatheringActivity | null) {
+      root.visible = activity !== null;
+      if (!activity) return;
+      const key = `${activity}:${getLocale()}`;
+      if (key === lastKey) return;
+      lastKey = key;
+      faceMat.map = getGatheringMedallionTexture(activity);
+      faceMat.needsUpdate = true;
     },
   };
 }
@@ -212,6 +469,51 @@ function addPagodaRoof(
       tip.rotation.z = -sx * 0.48;
       tip.rotation.x = sz * 0.48;
       group.add(tip);
+    }
+  }
+}
+
+function addPalaceDomeRoof(
+  group: THREE.Group,
+  roofMat: THREE.Material,
+  goldMat: THREE.Material,
+  y: number
+): void {
+  // Ornate crimson & gold crenellated parapet deck
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(5.35, 0.34, 4.55), roofMat);
+  deck.position.y = y + 0.17;
+  deck.castShadow = true;
+  deck.receiveShadow = true;
+  group.add(deck);
+
+  const goldTrim = new THREE.Mesh(new THREE.BoxGeometry(5.48, 0.12, 4.68), goldMat);
+  goldTrim.position.y = y + 0.38;
+  group.add(goldTrim);
+
+  // Central gleaming golden onion dome
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.65, 0.52, 16), roofMat);
+  drum.position.y = y + 0.66;
+  drum.castShadow = true;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.58, 18, 14), goldMat);
+  dome.scale.set(1, 0.95, 1);
+  dome.position.y = y + 1.48;
+  dome.castShadow = true;
+  const spireTip = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.82, 12), goldMat);
+  spireTip.position.y = y + 3.0;
+  const spireOrb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), goldMat);
+  spireOrb.position.y = y + 3.45;
+  group.add(drum, dome, spireTip, spireOrb);
+
+  // Four corner mini palace turrets with golden domes
+  for (const sx of [-2.38, 2.38]) {
+    for (const sz of [-1.98, 1.98]) {
+      const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.72, 10), roofMat);
+      turret.position.set(sx, y + 0.74, sz);
+      const miniDome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), goldMat);
+      miniDome.position.set(sx, y + 1.18, sz);
+      const pin = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.3, 8), goldMat);
+      pin.position.set(sx, y + 1.56, sz);
+      group.add(turret, miniDome, pin);
     }
   }
 }
@@ -780,6 +1082,168 @@ function addSignatureExteriorDetails(
       group.add(gift1, gift2);
       break;
     }
+
+    case 'aibaStudio': {
+      // Glowing 3D Arashi emerald-green star crest above the roof gable!
+      const emeraldGlowMat = new THREE.MeshStandardMaterial({
+        color: '#2eb86b',
+        emissive: '#38e884',
+        emissiveIntensity: 0.78,
+        roughness: 0.26,
+      });
+      const starCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), emeraldGlowMat);
+      starCore.scale.set(1.15, 1.15, 0.45);
+      starCore.position.set(0, 4.35, 2.4);
+      const starRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.045, 8, 18), goldMat);
+      starRing.position.set(0, 4.35, 2.38);
+      group.add(starCore, starRing);
+
+      // Left porch: warm red "桂花樓" Chinese lantern hanging beside the door!
+      const lanternRedMat = new THREE.MeshStandardMaterial({
+        color: '#d43535',
+        emissive: '#ff6b4a',
+        emissiveIntensity: 0.62,
+        roughness: 0.45,
+      });
+      const lArm = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.05), darkMat);
+      lArm.position.set(1.04, 2.45, 2.28);
+      const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), lanternRedMat);
+      lantern.scale.set(0.95, 1.25, 0.95);
+      lantern.position.set(1.14, 2.18, 2.28);
+      const lCap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 10), goldMat);
+      lCap.position.set(1.14, 2.42, 2.28);
+      group.add(lArm, lantern, lCap);
+
+      // Right lawn: mini stage amp + emerald electric guitar + glowing green penlights!
+      const amp = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.72, 0.52), darkMat);
+      amp.position.set(2.05, 0.36, 3.15);
+      amp.castShadow = true;
+      const ampGrill = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 0.04), emeraldGlowMat);
+      ampGrill.position.set(2.05, 0.32, 3.41);
+      const gBody = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.09), emeraldGlowMat);
+      gBody.position.set(2.58, 0.42, 3.15);
+      gBody.rotation.z = -0.18;
+      const gNeck = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.68, 0.05), woodMat);
+      gNeck.position.set(2.68, 0.94, 3.15);
+      gNeck.rotation.z = -0.18;
+      group.add(amp, ampGrill, gBody, gNeck);
+
+      // Left lawn: Baseball bat + white baseball & basketball corner!
+      const bat = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.03, 1.02, 10), woodMat);
+      bat.position.set(-2.05, 0.52, 3.2);
+      bat.rotation.z = 0.28;
+      const bball = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 10, 10),
+        new THREE.MeshStandardMaterial({ color: '#e67832', roughness: 0.75 })
+      );
+      bball.position.set(-1.68, 0.24, 3.45);
+      const baseball = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 10, 10),
+        new THREE.MeshStandardMaterial({ color: '#fffaf4', roughness: 0.65 })
+      );
+      baseball.position.set(-2.22, 0.11, 3.48);
+      group.add(bat, bball, baseball);
+      break;
+    }
+
+    case 'oilKingsPalace': {
+      // Twin royal emerald & burgundy banners flanking the palace door
+      const canolaBannerMat = new THREE.MeshStandardMaterial({ color: '#154132', roughness: 0.68 });
+      const peanutBannerMat = new THREE.MeshStandardMaterial({ color: '#731d29', roughness: 0.68 });
+      const bannerL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.38, 0.06), canolaBannerMat);
+      bannerL.position.set(-1.08, 1.75, 2.16);
+      const bannerR = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.38, 0.06), peanutBannerMat);
+      bannerR.position.set(1.08, 1.75, 2.16);
+      const trimL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 0.08), goldMat);
+      trimL.position.set(-1.08, 2.42, 2.17);
+      const trimR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 0.08), goldMat);
+      trimR.position.set(1.08, 2.42, 2.17);
+      group.add(bannerL, bannerR, trimL, trimR);
+
+      // Left lawn: Monumental Solid-Gold Oil Barrel ("CANOLA GOLD")!
+      const barrelPed = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.22, 1.05), canolaBannerMat);
+      barrelPed.position.set(-2.1, 0.11, 3.25);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.12, 16), goldMat);
+      barrel.position.set(-2.1, 0.78, 3.25);
+      barrel.castShadow = true;
+      for (const ry of [0.46, 0.78, 1.1]) {
+        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.435, 0.032, 8, 18), darkMat);
+        hoop.rotation.x = Math.PI / 2;
+        hoop.position.set(-2.1, ry, 3.25);
+        group.add(hoop);
+      }
+      group.add(barrelPed, barrel);
+
+      // Right lawn: Royal Gold Bullion Pyramid & Golden Oil Amphora on burgundy velvet plinth!
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.28, 0.92), peanutBannerMat);
+      plinth.position.set(2.1, 0.14, 3.25);
+      group.add(plinth);
+      const barCoords: Array<[number, number, number]> = [
+        [-0.24, 0.36, 0.1],
+        [0.24, 0.36, 0.1],
+        [0, 0.36, -0.18],
+        [0, 0.52, -0.02],
+      ];
+      for (const [bx, by, bz] of barCoords) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.15, 0.22), goldMat);
+        bar.position.set(2.1 + bx, by, 3.25 + bz);
+        bar.castShadow = true;
+        group.add(bar);
+      }
+      const amphora = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), goldMat);
+      amphora.scale.set(0.9, 1.35, 0.9);
+      amphora.position.set(2.55, 0.56, 3.15);
+      group.add(amphora);
+      break;
+    }
+
+    case 'brotherHouse': {
+      // Gable emblem: 256 brass concierge bell + twin knit heart badge!
+      const bellCrest = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), goldMat);
+      bellCrest.position.set(0, 4.22, 2.4);
+      const bellBase = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.3, 0.06, 14), darkMat);
+      bellBase.position.set(0, 4.2, 2.4);
+      const bellBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 10), goldMat);
+      bellBtn.position.set(0, 4.48, 2.4);
+      group.add(bellCrest, bellBase, bellBtn);
+
+      // Left lawn: 皓皓兔's tidy 256 Parcel Rack + brass service bell pedestal!
+      const parcelStand = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.58, 0.62), woodMat);
+      parcelStand.position.set(-2.05, 0.29, 3.2);
+      parcelStand.castShadow = true;
+      const boxMat = new THREE.MeshStandardMaterial({ color: '#cfa26d', roughness: 0.85 });
+      const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.36), boxMat);
+      p1.position.set(-2.22, 0.74, 3.18);
+      const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.3), boxMat);
+      p2.position.set(-2.18, 1.02, 3.18);
+      p2.rotation.y = 0.22;
+      const miniBell = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.65), goldMat);
+      miniBell.position.set(-1.74, 0.6, 3.26);
+      group.add(parcelStand, p1, p2, miniBell);
+
+      // Right lawn: 哥哥兔's wooden 10/F Sushi Noren Signpost + neat sweeping broom!
+      const sPost = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.68, 8), woodMat);
+      sPost.position.set(2.0, 0.84, 3.2);
+      const sBar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.92, 8), woodMat);
+      sBar.rotation.z = Math.PI / 2;
+      sBar.position.set(2.38, 1.56, 3.2);
+      const norenMat = new THREE.MeshStandardMaterial({ color: '#1b3149', roughness: 0.82 });
+      for (let i = 0; i < 3; i++) {
+        const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.52, 0.04), norenMat);
+        cloth.position.set(2.1 + i * 0.28, 1.28, 3.2);
+        group.add(cloth);
+      }
+      const broomStick = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.38, 8), woodMat);
+      broomStick.position.set(1.66, 0.72, 3.06);
+      broomStick.rotation.z = -0.18;
+      const broomHead = new THREE.Mesh(
+        new THREE.ConeGeometry(0.16, 0.34, 8),
+        new THREE.MeshStandardMaterial({ color: '#dec37c', roughness: 0.9 })
+      );
+      broomHead.position.set(1.54, 0.17, 3.06);
+      group.add(sPost, sBar, broomStick, broomHead);
+      break;
+    }
   }
 }
 
@@ -843,6 +1307,8 @@ export function buildRabbitHomesExterior(
     // Roof tailored to architectural style
     if (spec.archStyle === 'thickFootDojo') {
       addPagodaRoof(group, roofMat, goldMat, 3.3);
+    } else if (spec.archStyle === 'oilKingsPalace') {
+      addPalaceDomeRoof(group, roofMat, goldMat, 3.32);
     } else if (spec.archStyle === 'velvetLoft') {
       // Sleek modern flat roof with overhang & accent coping
       const flatRoof = new THREE.Mesh(new THREE.BoxGeometry(5.45, 0.34, 4.65), roofMat);
@@ -865,7 +1331,11 @@ export function buildRabbitHomesExterior(
 
     // Chimney + gentle animated smoke puffs (stronger when rabbit is home!)
     const chimneyPuffs: ChimneyPuff[] = [];
-    if (spec.archStyle !== 'velvetLoft' && spec.archStyle !== 'fashionStudio') {
+    if (
+      spec.archStyle !== 'velvetLoft' &&
+      spec.archStyle !== 'fashionStudio' &&
+      spec.archStyle !== 'oilKingsPalace'
+    ) {
       const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.85, 0.72), stoneMat);
       chimney.position.set(1.48, 4.5, -0.85);
       chimney.castShadow = true;
@@ -982,15 +1452,20 @@ export function buildRabbitHomesExterior(
     // Bespoke front-yard props & architectural flourishes for THIS rabbit!
     addSignatureExteriorDetails(detailGroup, spec, accentMat, trimMat, goldMat, darkMat);
 
-    // Floating subtle "🏠 在家" / "🎉 聚會中" badge above porch when occupied or hosting a gathering
+    // Floating "🏠 在家" / "🎉 聚會中" badge positioned cleanly forward of porch & clear of all roofs/arches!
+    // Placed on `group` (not `detailGroup`) so it stays legible from the ring road without clipping!
     const {
       sprite: occupiedSprite,
       mat: occupiedMat,
       setBadgeMode,
     } = createOccupiedBadgeSprite(spec.roofColor);
-    occupiedSprite.position.set(0, 4.15, 2.45);
+    occupiedSprite.position.set(0, 4.3, 3.72);
     occupiedSprite.userData.dynamicMatrix = true;
-    detailGroup.add(occupiedSprite);
+    group.add(occupiedSprite);
+
+    // Dedicated circular Gathering Logo Medallion Stand + awning party lights at the doorway!
+    const doorGatheringLogo = createDoorwayGatheringLogo(goldMat);
+    group.add(doorGatheringLogo.root);
 
     parent.add(group);
     freezeStaticMatrices(group);
@@ -1063,6 +1538,7 @@ export function buildRabbitHomesExterior(
       setGathering(activity: HomeGatheringActivity | null) {
         gatheringActivity = activity;
         setBadgeMode(activity);
+        doorGatheringLogo.setActivity(activity);
       },
       setLod(visible: boolean, detailVisible: boolean) {
         group.visible = visible;
@@ -1089,12 +1565,11 @@ export function buildRabbitHomesExterior(
             ? 1.1 + Math.sin(elapsed * 3.2 + idx) * 0.18
             : baseWindowFactor * 0.65;
 
-        if (!isDetailVisible) return;
-
-        // Refresh badge text automatically if locale toggled
+        // Keep floating status & doorway gathering logo smooth even at medium LOD distance!
         setBadgeMode(gatheringActivity);
+        doorGatheringLogo.setActivity(gatheringActivity);
 
-        const targetOpacity = activeLit ? 0.96 : 0;
+        const targetOpacity = activeLit ? 0.98 : 0;
         occupiedMat.opacity = THREE.MathUtils.lerp(
           occupiedMat.opacity,
           targetOpacity,
@@ -1102,10 +1577,22 @@ export function buildRabbitHomesExterior(
         );
         occupiedSprite.visible = occupiedMat.opacity > 0.02;
         if (occupiedSprite.visible) {
-          const bounceAmp = isParty ? 0.14 : 0.08;
-          const bounceSpeed = isParty ? 3.8 : 2.2;
-          occupiedSprite.position.y = 4.18 + Math.sin(elapsed * bounceSpeed + idx) * bounceAmp;
+          const bounceAmp = isParty ? 0.12 : 0.07;
+          const bounceSpeed = isParty ? 3.6 : 2.1;
+          occupiedSprite.position.y = (isParty ? 4.38 : 4.3) + Math.sin(elapsed * bounceSpeed + idx) * bounceAmp;
+          occupiedSprite.position.z = isParty ? 3.76 : 3.68;
         }
+
+        if (isParty) {
+          doorGatheringLogo.medallionPivot.position.y = 1.88 + Math.sin(elapsed * 3.2 + idx) * 0.07;
+          doorGatheringLogo.medallionPivot.rotation.y = Math.sin(elapsed * 1.6 + idx) * 0.28;
+          for (let b = 0; b < doorGatheringLogo.bulbMats.length; b++) {
+            doorGatheringLogo.bulbMats[b].emissiveIntensity =
+              0.75 + Math.sin(elapsed * 5.0 + b * 1.05 + idx) * 0.45;
+          }
+        }
+
+        if (!isDetailVisible) return;
 
         for (const p of chimneyPuffs) {
           const cycle = (elapsed * (isParty ? 0.36 : isOccupied ? 0.28 : 0.16) + p.phase) % 1;

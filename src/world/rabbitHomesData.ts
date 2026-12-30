@@ -17,7 +17,10 @@ export type RabbitHomeArchStyle =
   | 'heartCottage'
   | 'velvetLoft'
   | 'handbagBoutique'
-  | 'christmasCabin';
+  | 'christmasCabin'
+  | 'aibaStudio'
+  | 'oilKingsPalace'
+  | 'brotherHouse';
 
 export type RabbitHomeFloorStyle = 'wood' | 'tatami' | 'marble' | 'pastel' | 'checker' | 'slate';
 
@@ -118,7 +121,7 @@ interface RawHomeBlueprint extends Omit<RabbitHomeSpec, 'homeId' | 'ownerIds' | 
 }
 
 /**
- * 18 lovingly personalized home blueprints — one for every member of Rabbit Kingdom!
+ * 19 lovingly personalized home blueprints — covering every village rabbit PLUS the two Oil Kings!
  * Ordered smoothly along the scenic outer arc of the Ring Road (ESE -> East -> NE -> North -> NW -> West -> WSW).
  */
 const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
@@ -979,23 +982,325 @@ const RAW_HOME_BLUEPRINTS: RawHomeBlueprint[] = [
     leavingHomeLinesZh: ['禮物包好啦！返聖誕小攤繼續請大家飲熱紅酒！🎄🍷', 'Ho Ho Ho～ 聖誕兔開工啦！✨'],
     leavingHomeLinesEn: ['Gifts wrapped! Heading back to serve warm mulled wine! 🎄🍷', 'Ho Ho Ho~ Noel back on festive duty! ✨'],
   },
+  {
+    homeId: 'aibaStudio',
+    rabbitId: 'aiba',
+    archStyle: 'aibaStudio',
+    exteriorScale: 1.06,
+    colliderRadius: 3.75,
+    wallColor: '#f6f4ec',
+    roofColor: '#2eb86b',
+    trimColor: '#1e2835',
+    doorColor: '#218c52',
+    accentColor: '#f6d354',
+    interiorWallColor: '#f4f8f3',
+    interiorFloorStyle: 'wood',
+    rugColor: '#2eb86b',
+    rugAccentColor: '#f6d354',
+    bedColor: '#2eb86b',
+    bedAccentColor: '#f6f7f9',
+    bedPattern: 'stripes',
+    homebodyBias: 0.48,
+    hobbyAnim: 'pose',
+    yardAnim: 'pose',
+    homeNameZh: '相葉雅兔陽光綠星屋',
+    homeNameEn: "Aiba-tu's Sunshine Star House",
+    signSubEn: 'AIBA STAR HOUSE',
+    hobbyActionZh: '按 E 拎電結他配綠燈彩排兼嘆炒飯 🎸💚',
+    hobbyActionEn: 'Press E — Rehearse with Guitar & Green Lights 🎸💚',
+    hobbyStatusZh: '喺閃亮綠星角落彩排電結他，隨時準備開 Band Show！🎸💚✨',
+    hobbyStatusEn: 'Rehearsing electric guitar under emerald star lights for the next show! 🎸💚✨',
+    restActionZh: '按 E 喺翡翠綠條紋大床休息 🛏️',
+    restActionEn: 'Press E — Rest on Emerald Striped Bed 🛏️',
+    restStatusZh: '喺陽光綠星屋嘅軟綿綿翡翠綠大床充電中… 💚💤',
+    restStatusEn: 'Recharging on Aiba-tu’s cozy emerald-striped bed… 💚💤',
+    headingHomeLinesZh: [
+      '散完步啦，返陽光綠星屋練下電結他準備下次開 Show！🎸💚',
+      '突然好掛住屋企炒飯香味，返綠星屋抖下先～ 🍜🏠',
+    ],
+    headingHomeLinesEn: [
+      'Great stroll! Heading back to my Star House to rehearse guitar! 🎸💚',
+      'Craving some Keikarou fried rice — popping home for a break~ 🍜🏠',
+    ],
+    insideHobbyLinesZh: [
+      '噹噹噹～ 呢段電結他 Solo 練熟啲，下次喺擂台側邊開 Show 就更型啦！🎸💚',
+      '喺屋企試多一次單眼 Wink……（兩隻眼又一齊合埋咗）哈哈算啦開心就好！😆✨',
+      '千葉老家「桂花樓」風味炒飯炒好啦，一陣一定要請梁敏嬋同王柏然試下！🍜🔥',
+    ],
+    insideHobbyLinesEn: [
+      'Strum strum~ Tightening this guitar solo for the next Ring Side Stage show! 🎸💚',
+      'Practicing my one-eye wink in the mirror… (both eyes blink shut) haha oh well! 😆✨',
+      'Keikarou-style fried rice is hot off the wok — gotta share with everyone! 🍜🔥',
+    ],
+    insideRestLinesZh: [
+      '拍完外景返屋企攤一陣最治癒啦～ 💚💤',
+      'zZz… 夢見全村兔仔一齊揮綠色應援燈打棒球… ⚾💚',
+    ],
+    insideRestLinesEn: [
+      'Nothing beats a cozy rest after a sunny day out~ 💚💤',
+      'zZz… dreaming of the whole village waving green penlights at baseball… ⚾💚',
+    ],
+    yardLinesZh: [
+      '喺門前草地揮兩棒棒球熱下身先～ ⚾💚',
+      '綠色應援燈閃閃下，經過我屋企隨時入嚟坐呀大家！✨🏠',
+    ],
+    yardLinesEn: [
+      'Taking a few practice baseball swings on my front lawn~ ⚾💚',
+      'Green star lights glowing bright — drop by anytime, everyone! ✨🏠',
+    ],
+    leavingHomeLinesZh: [
+      '充夠陽光正能量啦！相葉ちゃん出街同大家玩囉～ 😊💚',
+      '結他練好啦，出村睇下有冇兔仔想一齊打波或者 BBQ！⚾🔥',
+    ],
+    leavingHomeLinesEn: [
+      'Charged up with sunshine energy! Aiba-chan heading out to say hi~ 😊💚',
+      'Rehearsal done — off to see who wants to play ball or BBQ! ⚾🔥',
+    ],
+  },
+  {
+    homeId: 'oilKingsPalace',
+    rabbitId: 'canolaOilKing',
+    ownerIds: ['canolaOilKing', 'peanutOilKing'],
+    archStyle: 'oilKingsPalace',
+    exteriorScale: 1.15,
+    colliderRadius: 4.05,
+    wallColor: '#fbf4e4',
+    roofColor: '#c41e18',
+    trimColor: '#e8c468',
+    doorColor: '#154132',
+    accentColor: '#f4cf62',
+    interiorWallColor: '#fcf6e8',
+    interiorFloorStyle: 'marble',
+    rugColor: '#731d29',
+    rugAccentColor: '#e8c468',
+    bedColor: '#c41e18',
+    bedAccentColor: '#f4cf62',
+    bedPattern: 'quilted',
+    homebodyBias: 0.72,
+    hobbyAnim: 'mulledWine',
+    yardAnim: 'laisee',
+    homeNameZh: '油王黃金宮殿',
+    homeNameEn: "Oil Kings' Golden Palace",
+    signSubEn: 'OIL KINGS PALACE',
+    hobbyActionZh: '按 E 喺黃金品油吧嘆靚油薄荷茶 👑🛢️',
+    hobbyActionEn: 'Press E — Sip Golden Oil & Mint Tea at VIP Bar 👑🛢️',
+    hobbyStatusZh: '喺油王黃金宮殿坐住天鵝絨軟墊品嚐特級靚油同薄荷茶～ 👑🫖✨',
+    hobbyStatusEn: 'Lounging on royal velvet cushions tasting vintage oils & Moroccan mint tea~ 👑🫖✨',
+    restActionZh: '按 E 喺皇家金紗大床休息 🛏️👑',
+    restActionEn: 'Press E — Rest in Royal Golden Canopy Bed 🛏️👑',
+    restStatusZh: '喺兩位油王張金碧輝煌四柱大床度享受皇室午睡… 👑💤',
+    restStatusEn: 'Enjoying a royal nap in the Oil Kings’ gilded four-poster canopy bed… 👑💤',
+    headingHomeLinesZh: [
+      '傾完十億桶油生意，返油王黃金宮殿歎薄荷茶！👑🛢️',
+      '阿薩拉姆～ 返宮殿檢查下啲金條同頂級油庫！💰🏰',
+    ],
+    headingHomeLinesEn: [
+      'Wrapped up a billion-barrel deal — back to the Golden Palace! 👑🛢️',
+      'Salaam~ Returning to our palace to inspect the gold vault! 💰🏰',
+    ],
+    insideHobbyLinesZh: [
+      '阿薩拉姆～ 飲啖我珍藏嘅冷壓特級芥花籽油，順滑到發光！👑🛢️',
+      '呢櫃金條淨係今朝嘅零用錢啫，隨便參觀唔使客氣～ 💰✨',
+      '喺黃金宮殿開冷氣嘆摩洛哥薄荷茶，人生一大享受！🫖👑',
+    ],
+    insideHobbyLinesEn: [
+      'Salaam~ Taste my reserve cold-pressed golden canola oil — liquid silk! 👑🛢️',
+      'This shelf of gold bars is just morning pocket change — make yourself at home~ 💰✨',
+      'Moroccan mint tea inside our gilded palace is peak royal bliss! 🫖👑',
+    ],
+    insideRestLinesZh: [
+      '皇室天鵝絨被窩真係夠晒尊貴… 👑💤',
+      'zZz… 國際油價又創新高… 💰',
+    ],
+    insideRestLinesEn: [
+      'Royal velvet canopy sheets feel truly majestic… 👑💤',
+      'zZz… golden oil futures hitting record highs… 💰',
+    ],
+    yardLinesZh: [
+      '門前個純金油桶雕像夠晒霸氣呀嘛，哈比比！🛢️✨',
+      '歡迎光臨油王黃金宮殿，入嚟飲杯茶先走啦～ 👑',
+    ],
+    yardLinesEn: [
+      'Behold our solid-gold oil barrel monument by the gate, Habibi! 🛢️✨',
+      'Welcome to the Oil Kings’ Golden Palace — step inside for tea! 👑',
+    ],
+    leavingHomeLinesZh: [
+      '出發去 256 大廈 9/F 食中東菜同大堂梳化抖暑！👑✨',
+      '紅帽斗篷著好晒，油王巡視兔國！🛢️🐾',
+    ],
+    leavingHomeLinesEn: [
+      'Off to 256 Residence 9/F for Middle Eastern delicacies! 👑✨',
+      'Red fur capes immaculate — oil royalty stepping out! 🛢️🐾',
+    ],
+    perOwnerOverrides: {
+      peanutOilKing: {
+        hobbyAnim: 'laisee',
+        yardAnim: 'laisee',
+        insideHobbyLinesZh: [
+          '哈比比！聞下我呢壺極品濃香花生油，全村隔三條街都聞到！👑🥜',
+          '一箱金條、兩箱金條… 聽日繼續請全個 256 大堂食大餐！💰✨',
+          '芥花籽油係清爽，但講到鑊氣香，一定係我花生油王稱霸！🔥🥜',
+        ],
+        insideHobbyLinesEn: [
+          'Habibi! Smell this reserve roasted peanut oil — pure aromatic royalty! 👑🥜',
+          'One crate of gold, two crates of gold… treating all of 256 tomorrow! 💰✨',
+          'Canola is silky, sure, but wok aroma belongs to the Peanut Oil King! 🔥🥜',
+        ],
+      },
+    },
+  },
+  {
+    homeId: 'brotherHouse',
+    rabbitId: 'haohao',
+    ownerIds: ['haohao', 'gege'],
+    archStyle: 'brotherHouse',
+    exteriorScale: 1.08,
+    colliderRadius: 3.85,
+    wallColor: '#f5f0e6',
+    roofColor: '#1b3149',
+    trimColor: '#ede8db',
+    doorColor: '#b91d2b',
+    accentColor: '#d8b464',
+    interiorWallColor: '#f7f3ea',
+    interiorFloorStyle: 'wood',
+    rugColor: '#1b3149',
+    rugAccentColor: '#d8b464',
+    bedColor: '#1b3149',
+    bedAccentColor: '#ede8db',
+    bedPattern: 'hearts',
+    homebodyBias: 0.56,
+    hobbyAnim: 'typing',
+    yardAnim: 'tidying',
+    homeNameZh: '哥哥 & 皓皓兄弟小屋',
+    homeNameEn: "GeGe & HaoHao's Brothers House",
+    signSubEn: 'BROTHERS HOUSE',
+    hobbyActionZh: '按 E 喺皓皓書枱整理 256 包裹登記簿 🔔📦',
+    hobbyActionEn: "Press E — Log 256 Parcels at HaoHao's Desk 🔔📦",
+    hobbyStatusZh: '喺兄弟小屋幫皓皓核對 256 包裹清單，順便輕輕叮一下前台鐘～ 🔔📦',
+    hobbyStatusEn: 'Checking 256 parcel logs at HaoHao’s neat desk (and giving the brass bell a tap)~ 🔔📦',
+    restActionZh: '按 E 喺暖心藍白大床休息 🛏️',
+    restActionEn: 'Press E — Rest on Navy Heart-Knit Bed 🛏️',
+    restStatusZh: '喺哥哥同皓皓張暖笠笠深藍心心棉被床休息… 💙💤',
+    restStatusEn: 'Cozying up on the brothers’ warm navy heart-knit double bed… 💙💤',
+    headingHomeLinesZh: [
+      '256 前台剛交完更，行幾步就返到兄弟小屋好方便呀！🏠🔔',
+      '返兄弟小屋睇下哥哥有冇偷食我收埋嘅紅蘿蔔乾！🥕🐰',
+    ],
+    headingHomeLinesEn: [
+      'Just off 256 reception shift — so nice living right next door! 🏠🔔',
+      'Heading home to make sure GeGe didn’t raid my carrot snacks! 🥕🐰',
+    ],
+    insideHobbyLinesZh: [
+      '核對晒今日 256 Residence 全部包裹單，一個都冇漏！📦✨',
+      '呢個備用前台鐘擺喺書枱面，唔准哥哥又走過嚟狂叮呀！😤🔔',
+      '返屋企聞到哥哥喺隔離練習握壽司嘅醋飯香，好幸福呀～ 🍣💛',
+    ],
+    insideHobbyLinesEn: [
+      'Every single 256 Residence parcel accounted for — spotless logbook! 📦✨',
+      'Keeping my spare brass reception bell here — GeGe, hands off! 😤🔔',
+      'Smelling GeGe’s fresh sushi rice from the counter next door is the best~ 🍣💛',
+    ],
+    insideRestLinesZh: [
+      '企喺矮凳守咗成日 256 櫃檯，返屋企攤一陣先… 🐰💤',
+      '有哥哥住埋一間屋真係好安心呀… 💙💤',
+    ],
+    insideRestLinesEn: [
+      'Standing on my reception step-stool all day is tiring… cozy nap time… 🐰💤',
+      'Sharing a house right beside 256 with my big brother feels so safe… 💙💤',
+    ],
+    yardLinesZh: [
+      '我哋兄弟小屋行兩步就係 256 大廈，返工完全唔怕遲到！🏢✨',
+      '整齊擺好門口個包裹架，乾淨企理滿分！📦🔔',
+    ],
+    yardLinesEn: [
+      'Two steps from 256 Residence — shortest commute in Rabbit Kingdom! 🏢✨',
+      'Keeping our porch parcel stand tidy and gleaming! 📦🔔',
+    ],
+    leavingHomeLinesZh: [
+      '休息夠啦！返 256 大堂睇下有冇新包裹，順便去公園行個圈！🔔🐾',
+      '出街啦～ 哥哥記得唔好又喺門口叮我個鐘呀！🐰✨',
+    ],
+    leavingHomeLinesEn: [
+      'All rested! Heading back toward 256 and the village plaza! 🔔🐾',
+      'Stepping out~ GeGe, behave while I’m gone! 🐰✨',
+    ],
+    perOwnerOverrides: {
+      gege: {
+        hobbyAnim: 'cooking',
+        yardAnim: 'tidying',
+        headingHomeLinesZh: [
+          '喺公園行夠啦，返兄弟小屋練習握三文魚壽司俾細佬食！🍣🏠',
+          '返屋企順手掃乾淨間兄弟小屋，一陣再叮下細佬個鐘！😜🧹',
+        ],
+        headingHomeLinesEn: [
+          'Done strolling the park — heading home to prep salmon sushi for HaoHao! 🍣🏠',
+          'Going back to sweep our house spotless (and maybe ring HaoHao’s bell)! 😜🧹',
+        ],
+        insideHobbyLinesZh: [
+          '握好呢碟特厚三文魚同玉子壽司，等細佬皓皓放工返嚟加餸！🍣🔪',
+          '屋企個迷你壽司吧練習手感一流，聽日上 256 十樓開工更加掂！✨🍣',
+          '（偷偷伸手叮一下細佬張書枱個鐘）叮！哈哈細佬唔會發現嘅～ 😜🔔',
+        ],
+        insideHobbyLinesEn: [
+          'Pressing thick-cut salmon & tamago nigiri for HaoHao’s dinner! 🍣🔪',
+          'My home sushi counter keeps my 10/F chef skills razor sharp! ✨🍣',
+          '(Sneaks a tiny tap on HaoHao’s desk bell) Ding! Haha couldn’t resist~ 😜🔔',
+        ],
+        insideRestLinesZh: [
+          '掃完大堂又握完壽司，喺深藍心心被度抖一抖先… 💙💤',
+          '夢見細佬話我握嘅壽司係全宇宙第一名… 🍣💤',
+        ],
+        insideRestLinesEn: [
+          'Sweeping marble floors and making sushi all day — well-earned nap… 💙💤',
+          'Dreaming HaoHao voted my salmon nigiri #1 in the galaxy… 🍣💤',
+        ],
+        yardLinesZh: [
+          '幫兄弟小屋門口掃到一粒葉都冇，哥哥出品必屬佳品！🧹✨',
+          '睇下我門前塊木製壽司招牌，係咪好有十樓主廚氣勢呢？🍣',
+        ],
+        yardLinesEn: [
+          'Swept our front steps spotless — big brother pride! 🧹✨',
+          'Check out my porch sushi sign — 10/F chef vibes right at home! 🍣',
+        ],
+        leavingHomeLinesZh: [
+          '壽司收工啦！出去公園散下步，順便落 256 大堂睇下細佬！🍣🌳',
+          '哥哥兔出發！有事隨時嗌哥哥！💙🐾',
+        ],
+        leavingHomeLinesEn: [
+          'Sushi prep done! Off to the park and to check on HaoHao at 256! 🍣🌳',
+          'GeGe stepping out! Call big bro if you need anything! 💙🐾',
+        ],
+      },
+    },
+  },
 ];
 
 /**
  * Compute world positions along the outer scenic arc of the Ring Road:
- * Skips the South zone (Apartment 256, Parking Lot, London Eye) so the homes
- * wrap smoothly from ESE (0.70 rad) counterclockwise through East, North, and West to WSW (-3.84 rad).
+ * Keeps 巨B (barnaby) and 木咀兔 (clover) anchored cleanly on either bank of the Ring Road River Bridge,
+ * and distributes the remaining 17 homes smoothly counterclockwise from East (0.115 rad) through North & West
+ * to WSW (-3.96 rad, right next to 256 Residence) — leaving clear room for the South landmarks.
  */
-const ARC_START_THETA = 0.7;
-const ARC_END_THETA = -3.84;
+const BARNABY_THETA = 0.7 + 0.036;
+const CLOVER_THETA = 0.7 + (-3.84 - 0.7) * (1 / 15) - 0.036;
+const ARC_AFTER_BRIDGE_START_THETA = 0.115;
+const ARC_END_THETA = -3.96;
 const HOUSE_RADIAL_OFFSET = 9.4;
 
 export const RABBIT_HOME_SPECS: readonly RabbitHomeSpec[] = RAW_HOME_BLUEPRINTS.map((bp, idx) => {
-  const frac = RAW_HOME_BLUEPRINTS.length > 1 ? idx / (RAW_HOME_BLUEPRINTS.length - 1) : 0;
-  // Move the two bridge neighbours about 2.2 units apart on each bank
-  // and turn their garden paths 5 degrees away from the end pillars.
   const bridgeSide = bp.rabbitId === 'barnaby' ? 1 : bp.rabbitId === 'clover' ? -1 : 0;
-  const theta = ARC_START_THETA + (ARC_END_THETA - ARC_START_THETA) * frac + bridgeSide * 0.036;
+  let theta: number;
+  if (bp.rabbitId === 'barnaby') {
+    theta = BARNABY_THETA;
+  } else if (bp.rabbitId === 'clover') {
+    theta = CLOVER_THETA;
+  } else {
+    const restCount = RAW_HOME_BLUEPRINTS.length - 2;
+    const restIdx = idx - 2;
+    const frac = restCount > 1 ? restIdx / (restCount - 1) : 0;
+    theta =
+      ARC_AFTER_BRIDGE_START_THETA + (ARC_END_THETA - ARC_AFTER_BRIDGE_START_THETA) * frac;
+  }
   const pt = sampleRingRoadPoint(theta, HOUSE_RADIAL_OFFSET);
   // Face INWARD toward the ring road & village center (-nx, -nz)
   const rotY = Math.atan2(-pt.nx, -pt.nz) + bridgeSide * (Math.PI / 36);

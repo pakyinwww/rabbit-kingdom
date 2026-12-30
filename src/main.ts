@@ -27,7 +27,11 @@ import {
   buildApartment256Floor8Interior,
   buildApartment256Floor7Interior,
   buildApartment256Floor6Interior,
+  buildApartment256Floor5Interior,
+  buildApartment256Floor4Interior,
+  buildApartment256Floor3Interior,
   type Apartment256FloorId,
+  type Apartment256ResidentialFloorInterior,
 } from './world/Apartment256Floors';
 import { LOBBY_RECEPTION_DIALOGUES } from './i18n/lobbyReceptionDialogues';
 import {
@@ -146,6 +150,7 @@ import { CozyCar } from './entities/CozyCar';
 import { CozyLamborghini } from './entities/CozyLamborghini';
 import { IceCreamTruck } from './entities/IceCreamTruck';
 import { LakeBoats } from './entities/LakeBoats';
+import { PicnicGatheringManager } from './entities/PicnicGatheringManager';
 import { CozyBike } from './entities/CozyBike';
 import { CozyBus } from './entities/CozyBus';
 import {
@@ -351,20 +356,42 @@ function init(): void {
     { group: 'apartment256', onLeave: (inst) => inst.onLeave() }
   );
   const floor6Interior = floor6InteriorLazy.proxy;
+  const floor5InteriorLazy = interiorRegistry.register(
+    'floor5',
+    buildApartment256Floor5Interior,
+    { group: 'apartment256', onLeave: (inst) => inst.onLeave() }
+  );
+  const floor5Interior = floor5InteriorLazy.proxy;
+  const floor4InteriorLazy = interiorRegistry.register(
+    'floor4',
+    buildApartment256Floor4Interior,
+    { group: 'apartment256', onLeave: (inst) => inst.onLeave() }
+  );
+  const floor4Interior = floor4InteriorLazy.proxy;
+  const floor3InteriorLazy = interiorRegistry.register(
+    'floor3',
+    buildApartment256Floor3Interior,
+    { group: 'apartment256', onLeave: (inst) => inst.onLeave() }
+  );
+  const floor3Interior = floor3InteriorLazy.proxy;
   const rabbitHomeInteriors = createRabbitHomeInteriorManager();
   scene.add(rabbitHomeInteriors.root);
   const rabbits: RabbitActor[] = createRabbitFamily(scene);
   bindRabbitHomes(rabbits, village.rabbitHomes, 0);
   const homeGathering = new HomeGatheringManager(rabbits, village.rabbitHomes);
+  const picnicGathering = new PicnicGatheringManager(rabbits);
+  scene.add(picnicGathering.root);
   const lastOccupiedHomes = new Map<string, boolean>();
   const lastGatheringHomes = new Map<string, HomeGatheringActivity | null>();
   const lastAtHomeFlags: boolean[] = rabbits.map(() => false);
   const lastAtGatheringFlags: boolean[] = rabbits.map(() => false);
   let lastGatheringPillKey = '';
   for (const spec of RABBIT_HOME_SPECS) {
-    const anyInside = rabbits.some(
-      (r) => r.homeRoutine === 'atHomeInside' && r.currentHomeTargetId === spec.homeId
-    );
+    const anyInside =
+      spec.homeId === 'oilKingsPalace' ||
+      rabbits.some(
+        (r) => r.homeRoutine === 'atHomeInside' && r.currentHomeTargetId === spec.homeId
+      );
     lastOccupiedHomes.set(spec.homeId, anyInside);
     lastGatheringHomes.set(spec.homeId, null);
     village.setRabbitHomeOccupied(spec.homeId, anyInside);
@@ -933,6 +960,7 @@ function init(): void {
     balloonFireworks.cancel(actor);
     village.releaseSnowPianoRabbit(actor);
     homeGathering.releaseActor(actor, false);
+    picnicGathering.releaseActor(actor);
     cancelNpcPlazaBench(actor, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
   };
   catwalkEvent.externalScheduling = true;
@@ -1742,6 +1770,7 @@ function init(): void {
 
   function detachNpcForPhoto(actor: RabbitActor): void {
     boats.release(actor);
+    picnicGathering.releaseActor(actor);
     if (boatReturn.isActiveFor(actor)) {
       boatReturn.cancel(actor);
     }
@@ -2253,7 +2282,10 @@ function init(): void {
         currentIndoorKind === 'floor9' ||
         currentIndoorKind === 'floor8' ||
         currentIndoorKind === 'floor7' ||
-        currentIndoorKind === 'floor6')
+        currentIndoorKind === 'floor6' ||
+        currentIndoorKind === 'floor5' ||
+        currentIndoorKind === 'floor4' ||
+        currentIndoorKind === 'floor3')
     ) {
       const indoorClouds =
         currentIndoorKind === 'lobby256'
@@ -2266,8 +2298,34 @@ function init(): void {
                 ? floor8Interior.getDialogueClouds()
                 : currentIndoorKind === 'floor7'
                   ? floor7Interior.getDialogueClouds()
-                  : floor6Interior.getDialogueClouds();
+                  : currentIndoorKind === 'floor6'
+                    ? floor6Interior.getDialogueClouds()
+                    : currentIndoorKind === 'floor5'
+                      ? floor5Interior.getDialogueClouds()
+                      : currentIndoorKind === 'floor4'
+                        ? floor4Interior.getDialogueClouds()
+                        : floor3Interior.getDialogueClouds();
       for (const entry of indoorClouds) {
+        if (!entry.visible || !entry.cloud.isVisiblyShowing()) continue;
+        const line = entry.cloud.consumeUnloggedLine();
+        if (line) {
+          dialogueLog.addEntry({
+            rabbitId: entry.id,
+            fallbackName: entry.name,
+            furColor: entry.furColor,
+            shirtColor: entry.shirtColor,
+            text: line,
+            kind: 'cloud',
+          });
+        }
+      }
+    }
+    if (
+      isIndoors &&
+      currentIndoorKind === 'rabbitHome' &&
+      currentRabbitHomeRoom?.getDialogueClouds
+    ) {
+      for (const entry of currentRabbitHomeRoom.getDialogueClouds()) {
         if (!entry.visible || !entry.cloud.isVisiblyShowing()) continue;
         const line = entry.cloud.consumeUnloggedLine();
         if (line) {
@@ -2730,6 +2788,9 @@ function init(): void {
     | 'floor8'
     | 'floor7'
     | 'floor6'
+    | 'floor5'
+    | 'floor4'
+    | 'floor3'
     | 'rabbitHome' = 'cottage';
   let currentRabbitHomeId: string | null = null;
   let currentRabbitHomeRoom: RabbitHomeRoomInstance | null = null;
@@ -2780,6 +2841,17 @@ function init(): void {
   let isSittingFloor8 = false;
   let isSittingFloor7 = false;
   let isSittingFloor6 = false;
+  let isSittingRes256 = false;
+  let isSleepingRes256 = false;
+  let nearRes256Sofa = false;
+  let nearRes256Bed = false;
+
+  function getActiveRes256Floor(): Apartment256ResidentialFloorInterior | null {
+    if (currentIndoorKind === 'floor5') return floor5Interior;
+    if (currentIndoorKind === 'floor4') return floor4Interior;
+    if (currentIndoorKind === 'floor3') return floor3Interior;
+    return null;
+  }
   let lobbyNpcSleeping = false;
   let lobbyNpcSleepLineTimer = 0;
   let lobbyBluebellDisturbedTimer = 0;
@@ -2822,6 +2894,9 @@ function init(): void {
       { id: 'floor8', label: tr.elevatorFloor8Label },
       { id: 'floor7', label: tr.elevatorFloor7Label },
       { id: 'floor6', label: tr.elevatorFloor6Label },
+      { id: 'floor5', label: tr.elevatorFloor5Label },
+      { id: 'floor4', label: tr.elevatorFloor4Label },
+      { id: 'floor3', label: tr.elevatorFloor3Label },
     ];
     if (currentIndoorKind !== 'lobby256') {
       floors.push({ id: 'lobby256', label: tr.elevatorFloorGLabel });
@@ -2924,6 +2999,12 @@ function init(): void {
     isSittingFloor8 = false;
     isSittingFloor7 = false;
     isSittingFloor6 = false;
+    isSittingRes256 = false;
+    if (isSleepingRes256) {
+      isSleepingRes256 = false;
+      isSleeping = false;
+      rabbits[activeIndex]?.doll.setSleepBlanketStyle(null);
+    }
     if (lobbyNpcIndex >= 0 && lobbyNpcIndex !== activeIndex) {
       rabbits[lobbyNpcIndex].doll.root.visible = false;
       rabbits[lobbyNpcIndex].doll.root.rotation.set(0, 0, 0);
@@ -2982,6 +3063,21 @@ function init(): void {
       floor6Interior.onEnter(actor.doll.config.id, rabbits);
       actor.doll.root.position.copy(floor6Interior.spawnPos);
       actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+    } else if (targetFloor === 'floor5') {
+      floor5Interior.root.visible = true;
+      floor5Interior.onEnter(actor.doll.config.id, rabbits);
+      actor.doll.root.position.copy(floor5Interior.spawnPos);
+      actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+    } else if (targetFloor === 'floor4') {
+      floor4Interior.root.visible = true;
+      floor4Interior.onEnter(actor.doll.config.id, rabbits);
+      actor.doll.root.position.copy(floor4Interior.spawnPos);
+      actor.doll.root.rotation.set(0, Math.PI / 2, 0);
+    } else if (targetFloor === 'floor3') {
+      floor3Interior.root.visible = true;
+      floor3Interior.onEnter(actor.doll.config.id, rabbits);
+      actor.doll.root.position.copy(floor3Interior.spawnPos);
+      actor.doll.root.rotation.set(0, Math.PI / 2, 0);
     }
 
     nearLobbyReception = false;
@@ -2996,6 +3092,8 @@ function init(): void {
     nearFloor8Dine = false;
     nearFloor7Dine = false;
     nearFloor6Dine = false;
+    nearRes256Sofa = false;
+    nearRes256Bed = false;
     nearIndoorExit = false;
     updateCottageHudText();
   }
@@ -3179,6 +3277,61 @@ function init(): void {
     actor.doll.setSelected(true);
     updateCottageHudText();
   }
+
+  function sitRes256Sofa(): void {
+    const resFloor = getActiveRes256Floor();
+    if (!isIndoors || !resFloor || isSittingRes256 || isSleepingRes256) return;
+    isSittingRes256 = true;
+    const actor = rabbits[activeIndex];
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    const seat = resFloor.sofaSeatSurface;
+    actor.doll.root.position.set(seat.x, seat.y - actor.doll.getSeatedRootOffset(), seat.z);
+    actor.doll.root.rotation.set(0, resFloor.sofaSeatYaw, 0);
+    actor.doll.setSelected(false);
+    updateCottageHudText();
+  }
+
+  function standRes256Sofa(): void {
+    const resFloor = getActiveRes256Floor();
+    if (!isSittingRes256 || !resFloor) return;
+    isSittingRes256 = false;
+    const actor = rabbits[activeIndex];
+    actor.doll.root.position.copy(resFloor.sofaSpot);
+    actor.doll.root.rotation.set(0, 0, 0);
+    actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
+
+  function sleepRes256Bed(): void {
+    const resFloor = getActiveRes256Floor();
+    if (!isIndoors || !resFloor || isSleepingRes256 || isSittingRes256) return;
+    isSleepingRes256 = true;
+    isSleeping = true;
+    const actor = rabbits[activeIndex];
+    actor.velocity.set(0, 0, 0);
+    actor.verticalVelocity = 0;
+    actor.isGrounded = true;
+    actor.doll.setSleepBlanketStyle(resFloor.bedBlanketStyle);
+    resFloor.getBedSleepPos(actor.doll.config.scale ?? 1, actor.doll.root.position);
+    actor.doll.root.rotation.set(0, 0, 0);
+    actor.doll.setSelected(false);
+    updateCottageHudText();
+  }
+
+  function wakeRes256Bed(): void {
+    const resFloor = getActiveRes256Floor();
+    if (!isSleepingRes256 || !resFloor) return;
+    isSleepingRes256 = false;
+    isSleeping = false;
+    const actor = rabbits[activeIndex];
+    actor.doll.setSleepBlanketStyle(null);
+    actor.doll.root.position.copy(resFloor.bedSpot);
+    actor.doll.root.rotation.set(0, Math.PI, 0);
+    actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
   let isUsingToilet = false;
   let isTakingBath = false;
   let playerDiningSeatIndex = -1;
@@ -3337,6 +3490,8 @@ function init(): void {
     isSittingFloor8 = false;
     isSittingFloor7 = false;
     isSittingFloor6 = false;
+    isSittingRes256 = false;
+    isSleepingRes256 = false;
     lobbyNpcSleeping = false;
     closeElevator256Modal();
     const actor = rabbits[activeIndex];
@@ -4143,6 +4298,10 @@ function init(): void {
     isSittingFloor8 = false;
     isSittingFloor7 = false;
     isSittingFloor6 = false;
+    isSittingRes256 = false;
+    isSleepingRes256 = false;
+    nearRes256Sofa = false;
+    nearRes256Bed = false;
     lobbyNpcSleeping = false;
     closeElevator256Modal();
     isUsingToilet = false;
@@ -4600,6 +4759,14 @@ function init(): void {
     isSittingFloor8 = false;
     isSittingFloor7 = false;
     isSittingFloor6 = false;
+    isSittingRes256 = false;
+    if (isSleepingRes256) {
+      isSleepingRes256 = false;
+      isSleeping = false;
+      rabbits[activeIndex]?.doll.setSleepBlanketStyle(null);
+    }
+    nearRes256Sofa = false;
+    nearRes256Bed = false;
     if (lobbyNpcIndex >= 0 && lobbyNpcSleeping) {
       rabbits[lobbyNpcIndex].doll.root.rotation.set(0, 0, 0);
     }
@@ -4751,6 +4918,24 @@ function init(): void {
           openElevator256Modal();
         } else if (nearFloor6Dine) {
           sitFloor6();
+        }
+      } else if (
+        currentIndoorKind === 'floor5' ||
+        currentIndoorKind === 'floor4' ||
+        currentIndoorKind === 'floor3'
+      ) {
+        if (elevator256Open) {
+          closeElevator256Modal();
+        } else if (isSleepingRes256) {
+          wakeRes256Bed();
+        } else if (isSittingRes256) {
+          standRes256Sofa();
+        } else if (nearLobbyElevator) {
+          openElevator256Modal();
+        } else if (nearRes256Bed) {
+          sleepRes256Bed();
+        } else if (nearRes256Sofa) {
+          sitRes256Sofa();
         }
       } else if (currentIndoorKind === 'office') {
         if (isSittingInChiefChair) {
@@ -4987,6 +5172,37 @@ function init(): void {
           cottageActionBtn.textContent = tr.cottage.sitFloor6Prompt;
           cottageStatusEl.textContent = '';
         }
+      } else if (
+        currentIndoorKind === 'floor5' ||
+        currentIndoorKind === 'floor4' ||
+        currentIndoorKind === 'floor3'
+      ) {
+        if (isSleepingRes256) {
+          cottageActionBtn.textContent = tr.cottage.wakeRes256BedPrompt;
+          cottageStatusEl.textContent =
+            currentIndoorKind === 'floor5'
+              ? tr.cottage.floor5BedStatus
+              : currentIndoorKind === 'floor4'
+                ? tr.cottage.floor4BedStatus
+                : tr.cottage.floor3BedStatus;
+        } else if (isSittingRes256) {
+          cottageActionBtn.textContent = tr.cottage.standRes256SofaPrompt;
+          cottageStatusEl.textContent =
+            currentIndoorKind === 'floor5'
+              ? tr.cottage.floor5SofaStatus
+              : currentIndoorKind === 'floor4'
+                ? tr.cottage.floor4SofaStatus
+                : tr.cottage.floor3SofaStatus;
+        } else if (nearLobbyElevator) {
+          cottageActionBtn.textContent = tr.cottage.useElevator256Prompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearRes256Bed) {
+          cottageActionBtn.textContent = tr.cottage.sleepRes256BedPrompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearRes256Sofa) {
+          cottageActionBtn.textContent = tr.cottage.sitRes256SofaPrompt;
+          cottageStatusEl.textContent = '';
+        }
       } else if (currentIndoorKind === 'office') {
         if (isSittingInChiefChair) {
           cottageActionBtn.textContent = tr.cottage.standChiefChairPrompt;
@@ -5110,7 +5326,12 @@ function init(): void {
           const yardNames = otherOwners
             .filter((r) => r.homeRoutine === 'atHomeYard')
             .map((r) => tr.rabbitNames[r.doll.config.id] ?? r.doll.config.name);
-          if (otherOwners.length === 0) {
+          if (spec?.homeId === 'oilKingsPalace') {
+            cottageStatusEl.textContent =
+              getLocale() === 'zh-TW'
+                ? '芥花籽油王、花生油王喺黃金宮殿嘆緊靚油同薄荷茶 👑🛢️'
+                : 'Canola & Peanut Oil Kings are lounging in the Golden Palace 👑🛢️';
+          } else if (otherOwners.length === 0) {
             cottageStatusEl.textContent = '';
           } else if (insideNames.length > 0) {
             cottageStatusEl.textContent = `${insideNames.join(ownerSep)}${tr.cottage.rabbitHomeInsideStatusSuffix}`;
@@ -5270,7 +5491,7 @@ function init(): void {
       }
       village.nightMarket.buyBoba();
       sfxSystem.playUiChime();
-      startRabbitWalkTreat(active, 'boba', 28);
+      startRabbitWalkTreat(active, 'boba', 42);
       const added = inventory.addItem(active.doll.config.id, 'food_bubble_tea', 1);
       updateInventoryHud();
       backpackModal.refresh();
@@ -5301,7 +5522,7 @@ function init(): void {
         active.isGrounded = false;
       }
       sfxSystem.playUiChime();
-      startRabbitWalkTreat(active, 'iceCream', 26);
+      startRabbitWalkTreat(active, 'iceCream', 40);
       const added = inventory.addItem(active.doll.config.id, 'food_ice_cream', 1);
       updateInventoryHud();
       backpackModal.refresh();
@@ -5510,6 +5731,7 @@ function init(): void {
       !actor.isInCatwalkEvent &&
       !actor.isInFounderPatrolEvent &&
       !actor.isInDojoRaidEvent &&
+      !actor.isOnPicnic &&
       !actor.clothingStallServingPlayer &&
       !actor.clothingStallServingLeung &&
       actor.vehicleTransition === null &&
@@ -5600,6 +5822,8 @@ function init(): void {
       actor.mulledWineState === 'none' &&
       actor.clothingStallState === 'none' &&
       actor.plazaBenchState === 'none' &&
+      actor.treatShopState === 'none' &&
+      actor.walkTreatKind === null &&
       !actor.isNpcDriving &&
       !actor.isNpcBiking &&
       !actor.isOnBus &&
@@ -5611,6 +5835,7 @@ function init(): void {
       !actor.isInCatwalkEvent &&
       !actor.isInFounderPatrolEvent &&
       !actor.isInDojoRaidEvent &&
+      !actor.isOnPicnic &&
       !actor.clothingStallServingPlayer &&
       !actor.clothingStallServingLeung &&
       actor.vehicleTransition === null &&
@@ -5652,6 +5877,7 @@ function init(): void {
       !actor.isInCatwalkEvent &&
       !actor.isInFounderPatrolEvent &&
       !actor.isInDojoRaidEvent &&
+      !actor.isOnPicnic &&
       !actor.clothingStallServingPlayer &&
       !actor.clothingStallServingLeung &&
       actor.vehicleTransition === null &&
@@ -10211,7 +10437,7 @@ function init(): void {
       });
 
       // Keep balloon riders on scene-fitting sky dialogue instead of unrelated ground chatter
-      actor.dialogueCloud.deferRandomLine(2.6);
+      actor.dialogueCloud.deferRandomLine(2.6, true);
 
       if (wavingAtFerris && !balloonCinemaCamEnabled) {
         const nextWaveAt = balloonWaveCooldowns.get(actor) ?? 0;
@@ -12478,6 +12704,7 @@ function init(): void {
       exitCottage();
     }
     boats.release(rabbits[index]);
+    picnicGathering.releaseActor(rabbits[index]);
     const prevActor = rabbits[activeIndex];
     if (prevWasHaohaoInLobby) {
       prevActor.indoorRoom = 'lobby256';
@@ -14382,6 +14609,7 @@ function init(): void {
 
     const activeActor = rabbits[activeIndex];
     boats.root.visible = !isIndoors;
+    picnicGathering.root.visible = !isIndoors;
     if (isIndoors) {
       nearBoat = false;
       boatPrompt.classList.add('hidden');
@@ -14585,7 +14813,8 @@ function init(): void {
         isSittingFloor9 ||
         isSittingFloor8 ||
         isSittingFloor7 ||
-        isSittingFloor6
+        isSittingFloor6 ||
+        isSittingRes256
       ) {
         activeActor.doll.updateAnimation({
           dt,
@@ -14801,6 +15030,23 @@ function init(): void {
             floor6Interior.colliders,
             false,
             { halfW: floor6Interior.roomHalfW, halfD: floor6Interior.roomHalfD }
+          );
+        }
+      } else if (
+        currentIndoorKind === 'floor5' ||
+        currentIndoorKind === 'floor4' ||
+        currentIndoorKind === 'floor3'
+      ) {
+        const resFloor = getActiveRes256Floor();
+        if (resFloor && !elevator256Open) {
+          playerController.update(
+            activeActor,
+            followCamera.yaw,
+            dt,
+            elapsed,
+            resFloor.colliders,
+            false,
+            { halfW: resFloor.roomHalfW, halfD: resFloor.roomHalfD }
           );
         }
       } else if (currentIndoorKind === 'office') {
@@ -15105,6 +15351,7 @@ function init(): void {
           return;
         }
 
+        const onExitMat = room.isOnExitMat(p);
         let closestHostIdx = -1;
         let closestHostDist = 2.25;
         if (
@@ -15120,11 +15367,13 @@ function init(): void {
               closestHostIdx = h.rabbitIndex;
             }
           }
-          for (const gp of gatheringParticipants) {
-            const d = p.distanceTo(gp.actor.doll.root.position);
-            if (d < 1.45 && d < closestHostDist) {
-              closestHostDist = d;
-              closestHostIdx = gp.rabbitIndex;
+          if (!onExitMat) {
+            for (const gp of gatheringParticipants) {
+              const d = p.distanceTo(gp.actor.doll.root.position);
+              if (d < 1.45 && d < closestHostDist) {
+                closestHostDist = d;
+                closestHostIdx = gp.rabbitIndex;
+              }
             }
           }
         }
@@ -15139,15 +15388,17 @@ function init(): void {
               p.z - gatheringStage.getPlayerSeat().pos.z
             )
           : Infinity;
-        const minGatherDist = Math.min(distToGatheringCenter, distToGatheringPlayerSeat);
+        const inGatheringZone =
+          distToGatheringCenter < 1.6 || distToGatheringPlayerSeat < 0.55;
         nearRabbitHomeGathering =
           gatheringActiveHere &&
           gatheringStage !== null &&
+          !onExitMat &&
           !isRestingInRabbitHome &&
           !isDoingRabbitHomeHobby &&
           !isJoiningRabbitHomeGathering &&
           !homeEviction &&
-          minGatherDist < 2.05 &&
+          inGatheringZone &&
           !(closestHostIdx >= 0 && closestHostDist < 1.15 && closestHostDist < distToGatheringPlayerSeat);
         nearRabbitHomeRest =
           !isRestingInRabbitHome &&
@@ -15196,7 +15447,7 @@ function init(): void {
           !nearRabbitHomeGathering &&
           !nearRabbitHomeRest &&
           nearRabbitHomeHobbyIndex < 0 &&
-          room.isOnExitMat(p);
+          onExitMat;
 
         if (
           prevNearRest !== nearRabbitHomeRest ||
@@ -15233,6 +15484,7 @@ function init(): void {
                 homeEviction.intruderIndex === h.rabbitIndex &&
                 homeEviction.phase === 'fleeing'))
           ) {
+            host.dialogueCloud.deferRandomLine(2.5, true);
             host.dialogueCloud.update(dt, elapsed, false, 0, false, false);
             continue;
           }
@@ -15279,6 +15531,7 @@ function init(): void {
               h.lineTimer = 6.5 + Math.random() * 4.0;
             }
           }
+          host.dialogueCloud.deferRandomLine(2.5, true);
           host.dialogueCloud.update(dt, elapsed, false, 0, false, false);
         }
 
@@ -15452,6 +15705,7 @@ function init(): void {
               lobbyNpcSleepLineTimer = 6.5 + Math.random() * 2.5;
             }
           }
+          lounger.dialogueCloud.deferRandomLine(2.5, true);
           lounger.dialogueCloud.update(dt, elapsed, false, 0, false, false);
         }
         activeActor.dialogueCloud.update(
@@ -15567,6 +15821,52 @@ function init(): void {
         );
         activeActor.dialogueCloud.update(dt, elapsed, true, 0, false, false);
         floor6Interior.update(dt, elapsed, camera.position);
+      } else if (
+        currentIndoorKind === 'floor5' ||
+        currentIndoorKind === 'floor4' ||
+        currentIndoorKind === 'floor3'
+      ) {
+        const resFloor = getActiveRes256Floor();
+        if (resFloor) {
+          const prevNearElev = nearLobbyElevator;
+          const prevNearSofa = nearRes256Sofa;
+          const prevNearBed = nearRes256Bed;
+          nearLobbyElevator =
+            !isSittingRes256 &&
+            !isSleepingRes256 &&
+            p.distanceTo(resFloor.elevatorSpot) < 1.95;
+          nearRes256Bed =
+            !isSittingRes256 &&
+            !isSleepingRes256 &&
+            !nearLobbyElevator &&
+            p.distanceTo(resFloor.bedSpot) < 2.05;
+          nearRes256Sofa =
+            !isSittingRes256 &&
+            !isSleepingRes256 &&
+            !nearLobbyElevator &&
+            !nearRes256Bed &&
+            p.distanceTo(resFloor.sofaSpot) < 2.05;
+          if (
+            prevNearElev !== nearLobbyElevator ||
+            prevNearSofa !== nearRes256Sofa ||
+            prevNearBed !== nearRes256Bed
+          ) {
+            updateCottageHudText();
+          }
+          cottagePromptEl.classList.toggle(
+            'hidden',
+            elevator256Open ||
+              !(
+                isSittingRes256 ||
+                isSleepingRes256 ||
+                nearLobbyElevator ||
+                nearRes256Sofa ||
+                nearRes256Bed
+              )
+          );
+          activeActor.dialogueCloud.update(dt, elapsed, !isSleepingRes256, 0, false, false);
+          resFloor.update(dt, elapsed, isSleepingRes256, camera.position);
+        }
       } else if (currentIndoorKind === 'office') {
         const prevNearDesk = nearChiefDesk;
         const prevNearExit = nearIndoorExit;
@@ -15619,6 +15919,7 @@ function init(): void {
               chiefNpcLineTimer = 7.0 + Math.random() * 3.0;
             }
           }
+          chief.dialogueCloud.deferRandomLine(2.5, true);
           chief.dialogueCloud.update(dt, elapsed, false, 0, false, false);
         }
 
@@ -15706,6 +16007,7 @@ function init(): void {
             trainee.lineIndex = (trainee.lineIndex + 1) % npcLines.length;
             trainee.lineTimer = 6.2 + Math.random() * 3.4;
           }
+          master.dialogueCloud.deferRandomLine(2.5, true);
           master.dialogueCloud.update(dt, elapsed, false, 0, false, false);
         }
 
@@ -15903,6 +16205,7 @@ function init(): void {
               sofaNpcLineTimer = 6.5 + Math.random() * 3.5;
             }
           }
+          chloe.dialogueCloud.deferRandomLine(2.5, true);
           chloe.dialogueCloud.update(dt, elapsed, false, 0, false, false);
         }
 
@@ -15931,6 +16234,7 @@ function init(): void {
               macbookNpcLineTimer = 6.8 + Math.random() * 3.8;
             }
           }
+          rose.dialogueCloud.deferRandomLine(2.5, true);
           rose.dialogueCloud.update(dt, elapsed, false, 0, false, false);
         }
 
@@ -15965,7 +16269,8 @@ function init(): void {
                 diner.lineTimer = 6.2 + Math.random() * 4.2;
               }
             }
-            bunny.dialogueCloud.update(dt, elapsed, false, 0, founderLeadingKitchen, false);
+            bunny.dialogueCloud.deferRandomLine(2.5, true);
+            bunny.dialogueCloud.update(dt, elapsed, false, 0, false, false, founderLeadingKitchen);
           }
         }
 
@@ -16020,13 +16325,17 @@ function init(): void {
           (currentCottageIsKitchen &&
             playerDiningSeatIndex >= 0 &&
             founderIndoor.isPlayerInSameRoom());
+        if (showPlayerIndoorCloud) {
+          activeActor.dialogueCloud.deferRandomLine(2.5, true);
+        }
         activeActor.dialogueCloud.update(
           dt,
           elapsed,
           !showPlayerIndoorCloud,
           0,
-          showPlayerIndoorCloud,
-          false
+          false,
+          false,
+          showPlayerIndoorCloud
         );
 
         if (currentCottageIsKitchen && kitchenChefCooking && kitchenChefIndex >= 0) {
@@ -16049,6 +16358,7 @@ function init(): void {
             chef.dialogueCloud.showTemporaryLine(line, 4.4);
             kitchenChefLineTimer = 6.0 + Math.random() * 3.8;
           }
+          chef.dialogueCloud.deferRandomLine(2.5, true);
           chef.dialogueCloud.update(dt, elapsed, false, 0, false, false);
         }
 
@@ -16839,6 +17149,7 @@ function init(): void {
         const p = Math.min(1, playerSlideProgress);
         const eased = p * p * (1.8 - 0.8 * p);
         activeActor.doll.root.position.lerpVectors(sp.chuteTop, sp.chuteBottom, eased);
+        activeActor.doll.root.position.y -= activeActor.doll.getSeatedRootOffset();
         activeActor.doll.updateAnimation({
           dt,
           elapsed,
@@ -16853,6 +17164,13 @@ function init(): void {
           playerSlidePhase = 'none';
           playerSlideProgress = 0;
           playerSlideCooldown = 2.0;
+          const landY = getTerrainHeight(
+            activeActor.doll.root.position.x,
+            activeActor.doll.root.position.z
+          );
+          if (activeActor.doll.root.position.y < landY) {
+            activeActor.doll.root.position.y = landY;
+          }
           activeActor.verticalVelocity = 4.5;
           activeActor.isGrounded = false;
         }
@@ -18052,14 +18370,17 @@ function init(): void {
         bbqReplace.cancel(actor);
         balloonFireworks.cancel(actor);
         village.releaseSnowPianoRabbit(actor);
+        picnicGathering.releaseActor(actor);
       },
     });
 
     // Sync occupied & gathering porch badges, HUD gathering pill, and rabbit switcher pills (dirty-checked!)
     for (const spec of RABBIT_HOME_SPECS) {
-      const anyInside = rabbits.some(
-        (r) => r.homeRoutine === 'atHomeInside' && r.currentHomeTargetId === spec.homeId
-      );
+      const anyInside =
+        spec.homeId === 'oilKingsPalace' ||
+        rabbits.some(
+          (r) => r.homeRoutine === 'atHomeInside' && r.currentHomeTargetId === spec.homeId
+        );
       if (lastOccupiedHomes.get(spec.homeId) !== anyInside) {
         lastOccupiedHomes.set(spec.homeId, anyInside);
         village.setRabbitHomeOccupied(spec.homeId, anyInside);
@@ -18220,6 +18541,33 @@ function init(): void {
         });
       }
     }
+    picnicGathering.update({
+      dt,
+      elapsed,
+      isIndoors,
+      isNight,
+      isBlockedByEvent: isWeddingPhotoActive || dojoRaidEvent.isActive(),
+      activeActor,
+      colliders: village.colliders,
+      isActorFreeForPicnic: (r) =>
+        isActorFreeToGoIndoors(r) &&
+        !boatReturn.isActiveFor(r) &&
+        !r.isInHomeGathering &&
+        !r.isInBandShowEvent &&
+        !r.isInLeungKickEvent,
+      activeChatTurn: seatedChatter.getActiveConversationTurn('meadowPicnic'),
+    });
+    const picnicSitters = picnicGathering.getSeatedMembersForChatter(activeActor, isIndoors);
+    if (picnicSitters.length >= 2) {
+      outdoorSeatedGroups.push({
+        groupId: 'meadowPicnic',
+        kind: 'picnic',
+        members: picnicSitters,
+        initialDelayRange: [0.85, 1.85],
+        idleGapRange: [2.2, 4.2],
+      });
+    }
+
     seatedChatter.update(
       dt,
       outdoorSeatedGroups,
@@ -18333,6 +18681,8 @@ function init(): void {
           // Animated & launched into the high sky by LeungShopKickEvent
         } else if (actor.isOnBoatTrip) {
           // Walking and rowing are handled by LakeBoats.
+        } else if (actor.isOnPicnic) {
+          // Walking and seated meadow picnic choreography are handled by PicnicGatheringManager.
         } else if (actor.isOnFerrisWheel) {
           // Managed by London Eye queue & capsule sync
         } else if (actor.isOnHotAirBalloon) {
@@ -18372,6 +18722,28 @@ function init(): void {
         const dz = actorWorldPos.z - activePos.z;
         distToPlayer = Math.min(distToPlayer, Math.hypot(dx, dy, dz));
       }
+      // Suppress unrelated ambient walking/jogging lines while participating in scripted events or group activities
+      const isInScriptedEvent =
+        dojoRaidEvent.isActiveFor(actor) ||
+        aibaBandShowEvent.isActiveFor(actor) ||
+        stallEvent.isActiveFor(actor) ||
+        catwalkEvent.isActiveFor(actor) ||
+        founderPatrolEvent.isActiveFor(actor) ||
+        balloonFireworks.isActiveFor(actor) ||
+        leungShopKickEvent.isActiveFor(actor) ||
+        thorScarf.isActiveFor(actor) ||
+        chiefLecture.isActiveFor(actor) ||
+        boatReturn.isActiveFor(actor) ||
+        lampRepair.isActiveFor(actor) ||
+        bbqReplace.isActiveFor(actor) ||
+        actor.isOnBoatTrip ||
+        actor.isOnPicnic ||
+        actor.isInHomeGathering ||
+        actor.isPlayingSnowPiano;
+      if (isInScriptedEvent) {
+        actor.dialogueCloud.deferRandomLine(2.6, true);
+      }
+
       // Keep dialogue cloud visible for player during Thor Shawl chant, wedding photo, dojo raid, seated chats, or spinner dizziness!
       const hideCloud =
         (isPlayer &&
@@ -18389,13 +18761,18 @@ function init(): void {
           !seatedChatter.isPlayerSpeaking(actor)) ||
         actor.talkingToPlayer ||
         isPolaroidOpen();
+      const ignoreRange =
+        dojoRaidEvent.isActiveFor(actor) ||
+        aibaBandShowEvent.isActiveFor(actor) ||
+        leungShopKickEvent.isActiveFor(actor);
       actor.dialogueCloud.update(
         dt,
         elapsed,
         hideCloud,
         distToPlayer,
-        actor.photoPoseActive || dojoRaidEvent.isActiveFor(actor) || aibaBandShowEvent.isActiveFor(actor),
-        isNight
+        actor.photoPoseActive,
+        isNight,
+        ignoreRange
       );
     }
 

@@ -1053,13 +1053,14 @@ export function buildDetailedBed(options: {
     }
   }
 
-  // Bridal four-poster canopy with sheer draped curtains & fairy lights for Wedding Villa
-  if (spec.archStyle === 'weddingVilla') {
+  // Four-poster golden canopy with draped curtains for Wedding Villa & Oil Kings' Golden Palace
+  if (spec.archStyle === 'weddingVilla' || spec.archStyle === 'oilKingsPalace') {
+    const isPalace = spec.archStyle === 'oilKingsPalace';
     const sheerMat = new THREE.MeshStandardMaterial({
-      color: '#fff4f8',
+      color: isPalace ? '#fbe9ba' : '#fff4f8',
       transparent: true,
-      opacity: 0.68,
-      roughness: 0.85,
+      opacity: isPalace ? 0.78 : 0.68,
+      roughness: isPalace ? 0.65 : 0.85,
     });
     for (const sx of [-bedW / 2 - 0.04, bedW / 2 + 0.04]) {
       for (const sz of [-bedL / 2 - 0.04, bedL / 2 + 0.04]) {
@@ -1410,8 +1411,16 @@ export function buildRoomStorytellingDecor(options: {
 
   // 5. Lush corner potted floor plant (front-left corner, safely tucked out of walking path)
   const cornerPlant = buildDetailedPottedPlant({
-    potColor: spec.archStyle === 'velvetLoft' ? '#2c2b33' : '#cf7c55',
-    leafColor: spec.archStyle === 'christmasCabin' ? '#2a6f46' : '#4a8b55',
+    potColor:
+      spec.archStyle === 'velvetLoft'
+        ? '#2c2b33'
+        : spec.archStyle === 'oilKingsPalace'
+          ? '#d8b464'
+          : '#cf7c55',
+    leafColor:
+      spec.archStyle === 'christmasCabin' || spec.archStyle === 'aibaStudio'
+        ? '#2a6f46'
+        : '#4a8b55',
     flowerColor:
       spec.archStyle === 'velvetLoft'
         ? undefined

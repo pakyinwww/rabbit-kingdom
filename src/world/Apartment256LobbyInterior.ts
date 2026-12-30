@@ -1238,7 +1238,7 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   const sofaFwdZ = Math.cos(secondSofaRotY);
   canolaSofaDoll.root.position.set(
     secondSofaX + sofaFwdX * 0.12 - sofaRightX * 0.44,
-    0.45 - canolaSofaDoll.getSeatedRootOffset(),
+    0.44 - canolaSofaDoll.getSeatedRootOffset(),
     secondSofaZ + sofaFwdZ * 0.12 - sofaRightZ * 0.44
   );
   canolaSofaDoll.root.rotation.set(0, secondSofaRotY + 0.12, 0);
@@ -1247,7 +1247,7 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
 
   peanutSofaDoll.root.position.set(
     secondSofaX + sofaFwdX * 0.12 + sofaRightX * 0.44,
-    0.45 - peanutSofaDoll.getSeatedRootOffset(),
+    0.44 - peanutSofaDoll.getSeatedRootOffset(),
     secondSofaZ + sofaFwdZ * 0.12 + sofaRightZ * 0.44
   );
   peanutSofaDoll.root.rotation.set(0, secondSofaRotY - 0.12, 0);
@@ -1573,11 +1573,11 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
   const elevatorSpot = new THREE.Vector3(-roomW / 2 + 1.35, 0, 0.85);
   const loungeSofaSpot = new THREE.Vector3(2.85, 0, 0.15);
   const statueSpot = new THREE.Vector3(statueX - 1.38, 0, statueZ);
-  const loungeSeatSurface = new THREE.Vector3(primarySofaX + 0.12, 0.45, primarySofaZ + 0.05);
+  const loungeSeatSurface = new THREE.Vector3(primarySofaX + 0.12, 0.44, primarySofaZ + 0.05);
   const loungeSeatYaw = primarySofaRotY;
   const loungeNpcSeatSurface = new THREE.Vector3(
     secondSofaX + Math.sin(secondSofaRotY) * 0.12,
-    0.45,
+    0.44,
     secondSofaZ + Math.cos(secondSofaRotY) * 0.12
   );
   const loungeNpcSeatYaw = secondSofaRotY;
@@ -1906,6 +1906,7 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
           justLanded: false,
           expression: receptionistExpr,
         });
+        haohaoBorrowed.actor.dialogueCloud.deferRandomLine(2.5, true);
         haohaoBorrowed.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
 
@@ -1957,6 +1958,7 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
           }
           gegeChatTimer = 4.9;
         }
+        gegeBorrowed.actor.dialogueCloud.deferRandomLine(2.5, true);
         gegeBorrowed.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       } else if (gegeLobbyMode === 'clean' && gegeBorrowed) {
         gegeSweepPhase += dt * 0.72;
@@ -2007,6 +2009,7 @@ export function buildApartment256LobbyInterior(): Apartment256LobbyInterior {
           }
           gegeChatTimer = 5.1;
         }
+        gegeBorrowed.actor.dialogueCloud.deferRandomLine(2.5, true);
         gegeBorrowed.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
 

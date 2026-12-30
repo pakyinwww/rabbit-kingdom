@@ -466,6 +466,7 @@ export class RabbitDoll {
   private equippedHandId: string | null = null;
   private hidesRightEarForHat = false;
   private seatedButtLocalY = 0.48;
+  private isCurrentlySeatedPose = false;
 
   private walkPhase = 0;
   private earBounce = 0;
@@ -1689,6 +1690,7 @@ export class RabbitDoll {
   }
 
   private buildOutfitFromSpec(spec: OutfitSpec | null): void {
+    const prevSeatedOffset = this.getSeatedRootOffset();
     this.outfitBodySlot.clear();
     this.outfitHeadSlot.clear();
     this.leftLegOutfitSlot.clear();
@@ -1700,6 +1702,9 @@ export class RabbitDoll {
       // Bare plush bunny!
       this.bareTorsoGroup.visible = true;
       this.seatedButtLocalY = 0.48;
+      if (this.isCurrentlySeatedPose && this.root.visible) {
+        this.root.position.y += prevSeatedOffset - this.getSeatedRootOffset();
+      }
       return;
     }
 
@@ -2109,6 +2114,7 @@ export class RabbitDoll {
       }
       const isBallGown = isRoyalWomen || isHanbokWomen || isIndianWomen || isFlamencoWomen;
       const isKilt = isKiltMen || isCowboyWomen;
+      this.seatedButtLocalY = isKilt ? 0.52 : 0.49;
       const topR = isHanbokWomen ? 0.31 : 0.285;
       const hemR = isRoyalWomen || isHanbokWomen
         ? 0.51
@@ -2172,7 +2178,7 @@ export class RabbitDoll {
       tunicHem.receiveShadow = true;
       this.outfitBodySlot.add(tunicHem);
     } else if (!isRibbon) {
-      this.seatedButtLocalY = 0.585;
+      this.seatedButtLocalY = 0.595;
       const pelvis = new THREE.Mesh(
         new THREE.CylinderGeometry(0.245, 0.275, 0.22, 20),
         shortsMaterial
@@ -3271,6 +3277,9 @@ export class RabbitDoll {
     }
 
     this.tagEquippedGroup(this.outfitBodySlot);
+    if (this.isCurrentlySeatedPose && this.root.visible) {
+      this.root.position.y += prevSeatedOffset - this.getSeatedRootOffset();
+    }
   }
 
   private tagEquippedGroup(group: THREE.Object3D): void {
@@ -4373,61 +4382,70 @@ export class RabbitDoll {
 
       if (!this.walkTreatIceCreamGroup) {
         const coneGroup = new THREE.Group();
-        coneGroup.position.set(-0.02, -0.5, 0.13);
+        coneGroup.position.set(-0.02, -0.51, 0.16);
         coneGroup.rotation.set(Math.PI * 0.34, 0, 0.12);
+        coneGroup.scale.setScalar(1.36);
 
-        const waffleMat = new THREE.MeshStandardMaterial({ color: '#d89b52', roughness: 0.72 });
-        const wrapperMat = new THREE.MeshStandardMaterial({ color: '#fff6eb', roughness: 0.6 });
-        const wrapperStripeMat = new THREE.MeshStandardMaterial({ color: '#e64c65', roughness: 0.5 });
+        const waffleMat = new THREE.MeshStandardMaterial({ color: '#d89b52', roughness: 0.7 });
+        const wrapperMat = new THREE.MeshStandardMaterial({ color: '#fff6eb', roughness: 0.55 });
+        const wrapperStripeMat = new THREE.MeshStandardMaterial({ color: '#e64c65', roughness: 0.45 });
 
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.21, 12), waffleMat);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.22, 12), waffleMat);
         cone.rotation.x = Math.PI;
         cone.position.y = 0.04;
         cone.castShadow = true;
 
-        const wrapper = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.12, 12), wrapperMat);
+        const wrapper = new THREE.Mesh(new THREE.ConeGeometry(0.059, 0.125, 12), wrapperMat);
         wrapper.rotation.x = Math.PI;
         wrapper.position.y = -0.01;
-        const wrapperRim = new THREE.Mesh(new THREE.TorusGeometry(0.053, 0.006, 6, 14), wrapperStripeMat);
+        const wrapperRim = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.007, 6, 14), wrapperStripeMat);
         wrapperRim.rotation.x = Math.PI / 2;
-        wrapperRim.position.y = 0.048;
+        wrapperRim.position.y = 0.05;
 
-        const matA = new THREE.MeshStandardMaterial({ color: colA, roughness: 0.32 });
-        const matB = new THREE.MeshStandardMaterial({ color: colB, roughness: 0.32 });
+        const matA = new THREE.MeshStandardMaterial({ color: colA, roughness: 0.28 });
+        const matB = new THREE.MeshStandardMaterial({ color: colB, roughness: 0.28 });
         this.walkTreatIceCreamMatA = matA;
         this.walkTreatIceCreamMatB = matB;
 
         const swirls = new THREE.Group();
-        swirls.position.y = 0.145;
+        swirls.position.y = 0.15;
 
-        const tier1 = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 10), matA);
-        tier1.scale.set(1.05, 0.72, 1.05);
-        tier1.position.y = 0.03;
+        const tier1 = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), matA);
+        tier1.scale.set(1.06, 0.72, 1.06);
+        tier1.position.y = 0.032;
         tier1.castShadow = true;
 
-        const tier2 = new THREE.Mesh(new THREE.SphereGeometry(0.066, 12, 10), matB);
-        tier2.scale.set(1.04, 0.75, 1.04);
-        tier2.position.y = 0.095;
+        const tier2 = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), matB);
+        tier2.scale.set(1.05, 0.75, 1.05);
+        tier2.position.y = 0.1;
         tier2.castShadow = true;
 
-        const tier3 = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), matA);
-        tier3.position.y = 0.15;
+        const tier3 = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), matA);
+        tier3.position.y = 0.158;
 
-        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.065, 10), matB);
-        tip.position.set(0.006, 0.205, 0);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.07, 10), matB);
+        tip.position.set(0.006, 0.214, 0);
         tip.rotation.z = -0.18;
+
+        // Glossy red cherry perched beside the soft-serve tip so it pops visually!
+        const cherry = new THREE.Mesh(
+          new THREE.SphereGeometry(0.024, 10, 8),
+          new THREE.MeshStandardMaterial({ color: '#e62246', roughness: 0.18, metalness: 0.08 })
+        );
+        cherry.position.set(-0.038, 0.175, 0.034);
+        swirls.add(cherry);
 
         // Cute colorful sprinkles dotted around the swirls
         const sprinkleColors = ['#ff5c8a', '#ffd166', '#4cc9f0', '#70e000', '#ff9f1c'];
-        const sprinkleGeo = new THREE.SphereGeometry(0.009, 6, 6);
+        const sprinkleGeo = new THREE.SphereGeometry(0.011, 6, 6);
         for (let i = 0; i < 6; i++) {
           const angle = (i / 6) * Math.PI * 2 + 0.3;
           const sp = new THREE.Mesh(
             sprinkleGeo,
-            new THREE.MeshStandardMaterial({ color: sprinkleColors[i % sprinkleColors.length], roughness: 0.35 })
+            new THREE.MeshStandardMaterial({ color: sprinkleColors[i % sprinkleColors.length], roughness: 0.32 })
           );
-          const r = i % 2 === 0 ? 0.075 : 0.06;
-          const sy = i % 2 === 0 ? 0.045 : 0.11;
+          const r = i % 2 === 0 ? 0.082 : 0.065;
+          const sy = i % 2 === 0 ? 0.048 : 0.115;
           sp.position.set(Math.cos(angle) * r, sy, Math.sin(angle) * r);
           swirls.add(sp);
         }
@@ -4455,59 +4473,67 @@ export class RabbitDoll {
 
     if (!this.walkTreatBobaGroup) {
       const cupGroup = new THREE.Group();
-      cupGroup.position.set(-0.03, -0.49, 0.13);
+      cupGroup.position.set(-0.03, -0.5, 0.16);
       cupGroup.rotation.set(Math.PI * 0.35, 0, 0.12);
+      cupGroup.scale.setScalar(1.36);
 
       const shellMat = new THREE.MeshStandardMaterial({
         color: '#fffdf8',
         transparent: true,
-        opacity: 0.42,
-        roughness: 0.18,
+        opacity: 0.44,
+        roughness: 0.16,
       });
-      const teaMat = new THREE.MeshStandardMaterial({ color: '#d8ab79', roughness: 0.35 });
-      const pearlMat = new THREE.MeshStandardMaterial({ color: '#24140e', roughness: 0.28 });
+      const teaMat = new THREE.MeshStandardMaterial({ color: '#d8a670', roughness: 0.32 });
+      const caramelMat = new THREE.MeshStandardMaterial({ color: '#6b3315', roughness: 0.25 });
+      const pearlMat = new THREE.MeshStandardMaterial({ color: '#20100a', roughness: 0.22 });
       const lidMat = new THREE.MeshStandardMaterial({
         color: '#ffffff',
         transparent: true,
-        opacity: 0.64,
-        roughness: 0.15,
+        opacity: 0.68,
+        roughness: 0.14,
       });
-      const strawMat = new THREE.MeshStandardMaterial({ color: strawHex, roughness: 0.42 });
+      const strawMat = new THREE.MeshStandardMaterial({ color: strawHex, roughness: 0.36 });
       this.walkTreatBobaStrawMat = strawMat;
 
-      const outerCup = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.062, 0.24, 14), shellMat);
-      outerCup.position.y = 0.10;
+      const outerCup = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.064, 0.25, 14), shellMat);
+      outerCup.position.y = 0.105;
       outerCup.castShadow = true;
 
-      const teaFill = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.057, 0.18, 14), teaMat);
-      teaFill.position.y = 0.103;
+      const teaFill = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.059, 0.19, 14), teaMat);
+      teaFill.position.y = 0.108;
       this.walkTreatBobaTeaMesh = teaFill;
 
-      // Rich brown-sugar tapioca pearl base + individual shiny pearls visible through the cup
-      const pearlBase = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.057, 0.064, 14), pearlMat);
-      pearlBase.position.y = 0.015;
-      const pearlGeo = new THREE.SphereGeometry(0.014, 7, 7);
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
+      // Iconic brown-sugar caramel tiger-stripe rings around the cup
+      const tigerRing = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.008, 6, 16), caramelMat);
+      tigerRing.rotation.set(Math.PI / 2 + 0.18, 0, 0.12);
+      tigerRing.position.y = 0.085;
+      cupGroup.add(tigerRing);
+
+      // Rich brown-sugar tapioca pearl base + bold glossy pearls clearly visible through the cup
+      const pearlBase = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.058, 0.068, 14), pearlMat);
+      pearlBase.position.y = 0.016;
+      const pearlGeo = new THREE.SphereGeometry(0.017, 7, 7);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
         const p = new THREE.Mesh(pearlGeo, pearlMat);
-        p.position.set(Math.cos(a) * 0.05, 0.03 + (i % 2) * 0.022, Math.sin(a) * 0.05);
+        p.position.set(Math.cos(a) * 0.053, 0.032 + (i % 2) * 0.025, Math.sin(a) * 0.053);
         cupGroup.add(p);
       }
 
       const lid = new THREE.Mesh(
-        new THREE.SphereGeometry(0.086, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        new THREE.SphereGeometry(0.088, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
         lidMat
       );
-      lid.position.y = 0.22;
+      lid.position.y = 0.23;
       const lidRim = new THREE.Mesh(
-        new THREE.TorusGeometry(0.086, 0.008, 6, 16),
-        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 })
+        new THREE.TorusGeometry(0.088, 0.009, 6, 16),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.32 })
       );
       lidRim.rotation.x = Math.PI / 2;
-      lidRim.position.y = 0.22;
+      lidRim.position.y = 0.23;
 
-      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.34, 8), strawMat);
-      straw.position.set(0.01, 0.21, 0);
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.37, 8), strawMat);
+      straw.position.set(0.01, 0.225, 0);
       straw.rotation.z = -0.1;
 
       cupGroup.add(outerCup, teaFill, pearlBase, lid, lidRim, straw);
@@ -6617,20 +6643,20 @@ export class RabbitDoll {
       }
     } else if (walkTreat) {
       // Carry soft-serve ice cream or boba milk tea in right paw and sip/lick happily while walking OR standing!
-      const cycle = (elapsed * 0.30 + this.idleOffset * 0.19) % 1;
+      const cycle = (elapsed * 0.36 + this.idleOffset * 0.19) % 1;
       const action =
-        cycle > 0.5 && cycle < 0.86
-          ? Math.sin(((cycle - 0.5) / 0.36) * Math.PI)
+        cycle > 0.46 && cycle < 0.86
+          ? Math.sin(((cycle - 0.46) / 0.4) * Math.PI)
           : 0;
       const holdBob = isMoving
         ? Math.sin(this.walkPhase * 2) * 0.045
         : Math.sin(elapsed * 2.4 + this.idleOffset) * 0.025;
       const lickWiggle =
         walkTreat === 'iceCream' ? Math.sin(elapsed * 14 + this.idleOffset) * 0.045 * action : 0;
-      const baseArmX = (walkTreat === 'iceCream' ? -1.08 : -1.04) + holdBob;
-      const liftArmX = walkTreat === 'iceCream' ? -1.66 : -1.62;
+      const baseArmX = (walkTreat === 'iceCream' ? -1.12 : -1.08) + holdBob;
+      const liftArmX = walkTreat === 'iceCream' ? -1.68 : -1.64;
       rightArmX = THREE.MathUtils.lerp(baseArmX, liftArmX, action) + lickWiggle;
-      rightArmZ = THREE.MathUtils.lerp(-0.14, -0.45, action);
+      rightArmZ = THREE.MathUtils.lerp(-0.1, -0.45, action);
       headPitch += action * 0.07 + lickWiggle;
       headRoll += Math.sin(elapsed * 3.8 + this.idleOffset) * 0.06 * action;
       if (!isMoving) {
@@ -6878,6 +6904,9 @@ export class RabbitDoll {
       }
     }
 
+    const isSeatedPose =
+      !sleeping && !knockedDown && (sitting || driving || biking || sliding || roasting);
+    this.isCurrentlySeatedPose = isSeatedPose;
     const sneakCrouch =
       fireworkAction === 'place'
         ? -0.14
@@ -6888,11 +6917,12 @@ export class RabbitDoll {
             : tidying
               ? -0.11
               : 0;
-    const targetBodyY =
-      0.66 +
-      sneakCrouch +
-      bounce * (0.08 * Math.min(moveFactor, 1.2) + sprintBoost * 0.14) +
-      breath * 0.012;
+    const targetBodyY = isSeatedPose
+      ? 0.66
+      : 0.66 +
+        sneakCrouch +
+        bounce * (0.08 * Math.min(moveFactor, 1.2) + sprintBoost * 0.14) +
+        breath * 0.012;
     this.bodyGroup.position.y = THREE.MathUtils.lerp(this.bodyGroup.position.y, targetBodyY, 1 - Math.exp(-(18 + sprintBoost * 10) * dt));
     this.bodyGroup.rotation.x = THREE.MathUtils.lerp(this.bodyGroup.rotation.x, bodyPitch, 1 - Math.exp(-12 * dt));
     this.bodyGroup.rotation.z = THREE.MathUtils.lerp(this.bodyGroup.rotation.z, bodyRoll, 1 - Math.exp(-12 * dt));
@@ -7649,11 +7679,13 @@ export class RabbitDoll {
       Math.sin(elapsed * (6 + sprintBoost * 8) + this.idleOffset) *
       (0.12 + Math.min(moveFactor, 1.5) * 0.2 + sprintBoost * 0.25);
 
-    // Squash & stretch on hop / land
+    // Squash & stretch on hop / land (suppressed when seated so butt stays locked flush on the seat!)
     const baseScale = this.config.scale ?? 1;
     let sy = 1;
     let sxz = 1;
-    if (this.squashTimer > 0) {
+    if (isSeatedPose) {
+      this.squashTimer = 0;
+    } else if (this.squashTimer > 0) {
       this.squashTimer = Math.max(0, this.squashTimer - dt);
       const t = Math.sin((this.squashTimer / 0.22) * Math.PI);
       sy = 1 - t * 0.14;
@@ -7808,8 +7840,8 @@ export class RabbitDoll {
         this.mouthOpen.visible = chompOpen;
         this.mouthOpen.scale.set(1.06, 0.92 + Math.max(0, chompWave) * 0.48, 0.55);
       } else if (walkTreat !== null && !sleeping && !knockedDown) {
-        const treatCycle = (elapsed * 0.30 + this.idleOffset * 0.19) % 1;
-        const activeSipOrLick = treatCycle > 0.54 && treatCycle < 0.82;
+        const treatCycle = (elapsed * 0.36 + this.idleOffset * 0.19) % 1;
+        const activeSipOrLick = treatCycle > 0.50 && treatCycle < 0.82;
         if (activeSipOrLick && walkTreat === 'boba') {
           this.mouthDash.visible = false;
           this.mouthSmile.visible = false;

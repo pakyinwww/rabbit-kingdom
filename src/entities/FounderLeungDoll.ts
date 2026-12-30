@@ -907,6 +907,7 @@ export class FounderLeungDoll {
 
     // --- FLOATING DIALOGUE CLOUD ---
     this.dialogueCloud = new DialogueCloud('founderLeung', '#f28fa8', 1.08, 11);
+    this.dialogueCloud.setAutoChatter(false);
     this.dialogueCloud.sprite.position.set(0, 2.75, 0);
     this.root.add(this.dialogueCloud.sprite);
 
@@ -1471,7 +1472,7 @@ export class FounderLeungDoll {
       rightLegX = 0.05;
     } else if (pose === 'boatSit') {
       // Seated gracefully in the Big Lake rowboat admiring the starry water!
-      bodyY = 0.74 + Math.sin(elapsed * 2.2) * 0.015;
+      bodyY = 0.74;
       bodyRotX = 0.04;
       headRotX = -0.05 + Math.sin(elapsed * 1.0) * 0.06;
       headRotY = Math.sin(elapsed * 0.9) * 0.42;

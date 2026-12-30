@@ -20,7 +20,18 @@ export type Apartment256FloorId =
   | 'floor9'
   | 'floor8'
   | 'floor7'
-  | 'floor6';
+  | 'floor6'
+  | 'floor5'
+  | 'floor4'
+  | 'floor3';
+
+export {
+  buildApartment256Floor5Interior,
+  buildApartment256Floor4Interior,
+  buildApartment256Floor3Interior,
+  type Apartment256ResidentialFloorId,
+  type Apartment256ResidentialFloorInterior,
+} from './Apartment256ResidentialFloors';
 
 export interface Apartment256Floor11Interior {
   root: THREE.Group;
@@ -1130,6 +1141,7 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
           gegeChefActor.dialogueCloud.showTemporaryLine(text, 4.6);
           gegeChefLineTimer = 5.8 + Math.random() * 2.4;
         }
+        gegeChefActor.dialogueCloud.deferRandomLine(2.5, true);
         gegeChefActor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
       for (const diner of activeDiners) {
@@ -1153,6 +1165,7 @@ export function buildApartment256Floor10Interior(): Apartment256Floor10Interior 
           diner.actor.dialogueCloud.showTemporaryLine(text, 4.4);
           diner.lineTimer = 6.2 + Math.random() * 2.8;
         }
+        diner.actor.dialogueCloud.deferRandomLine(2.5, true);
         diner.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
     },
@@ -1397,12 +1410,12 @@ export function buildApartment256Floor9Interior(): Apartment256Floor9Interior {
   const peanutDiner = new RabbitDoll(PEANUT_OIL_KING_CONFIG);
   canolaDiner.setSelected(false);
   peanutDiner.setSelected(false);
-  canolaDiner.root.position.set(3.96, 0.44 - canolaDiner.getSeatedRootOffset(), 0.16);
+  canolaDiner.root.position.set(3.96, 0.42 - canolaDiner.getSeatedRootOffset(), 0.16);
   canolaDiner.root.rotation.set(0, -Math.PI / 2 - 0.12, 0);
   canolaDiner.root.visible = false;
   root.add(canolaDiner.root);
 
-  peanutDiner.root.position.set(3.96, 0.44 - peanutDiner.getSeatedRootOffset(), 1.14);
+  peanutDiner.root.position.set(3.96, 0.42 - peanutDiner.getSeatedRootOffset(), 1.14);
   peanutDiner.root.rotation.set(0, -Math.PI / 2 + 0.12, 0);
   peanutDiner.root.visible = false;
   root.add(peanutDiner.root);
@@ -1467,7 +1480,7 @@ export function buildApartment256Floor9Interior(): Apartment256Floor9Interior {
     spawnPos: new THREE.Vector3(-roomW / 2 + 1.85, 0, 0.8),
     elevatorSpot,
     dineSpot: new THREE.Vector3(1.2, 0, -0.05),
-    dineSeatSurface: new THREE.Vector3(1.2, 0.44, -2.35),
+    dineSeatSurface: new THREE.Vector3(1.2, 0.42, -2.35),
     dineSeatYaw: 0,
     roomHalfW: roomW / 2 - 0.65,
     roomHalfD: roomD / 2 - 0.65,
@@ -2005,6 +2018,7 @@ export function buildApartment256Floor7Interior(): Apartment256Floor7Interior {
           diner.actor.dialogueCloud.showTemporaryLine(text, 4.5);
           diner.lineTimer = 6.0 + Math.random() * 2.6;
         }
+        diner.actor.dialogueCloud.deferRandomLine(2.5, true);
         diner.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
     },
@@ -2566,6 +2580,7 @@ export function buildApartment256Floor8Interior(): Apartment256Floor8Interior {
           diner.actor.dialogueCloud.showTemporaryLine(text, 4.5);
           diner.lineTimer = 6.0 + Math.random() * 2.6;
         }
+        diner.actor.dialogueCloud.deferRandomLine(2.5, true);
         diner.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
     },
@@ -2968,16 +2983,16 @@ export function buildApartment256Floor6Interior(): Apartment256Floor6Interior {
   spatulaGroup.position.set(0.32, 0.88, 0.26);
   spatulaGroup.rotation.set(0.75, -0.2, -0.25);
 
-  // Indoor 王柏然 & 梁敏嬋 couple diners (dining together at the left round table!)
+  // Indoor 王柏然 & 梁敏嬋 couple diners (seated flush on 0.49-high stools: Wang 0.49 - 0.43 = 0.06, Leung 0.49 - 0.36 = 0.13)
   const wangDiner = new FounderWangDoll();
   wangDiner.root.visible = false;
-  wangDiner.root.position.set(-1.35, 0.48, 2.37);
+  wangDiner.root.position.set(-1.35, 0.06, 2.37);
   wangDiner.root.rotation.set(0, Math.PI, 0);
   root.add(wangDiner.root);
 
   const leungDiner = new FounderLeungDoll();
   leungDiner.root.visible = false;
-  leungDiner.root.position.set(-2.77, 0.48, 0.95);
+  leungDiner.root.position.set(-2.77, 0.13, 0.95);
   leungDiner.root.rotation.set(0, Math.PI / 2, 0);
   root.add(leungDiner.root);
 
@@ -3061,7 +3076,7 @@ export function buildApartment256Floor6Interior(): Apartment256Floor6Interior {
       const actor = picked[i];
       const seat = dinerSeats[i];
       borrowActor(actor);
-      actor.doll.root.position.set(seat.x, 0.47, seat.z);
+      actor.doll.root.position.set(seat.x, 0.49 - actor.doll.getSeatedRootOffset(), seat.z);
       actor.doll.root.rotation.set(0, seat.yaw, 0);
       activeDiners.push({
         actor,
@@ -3086,7 +3101,7 @@ export function buildApartment256Floor6Interior(): Apartment256Floor6Interior {
     spawnPos: new THREE.Vector3(-roomW / 2 + 1.85, 0, 0.8),
     elevatorSpot,
     dineSpot: new THREE.Vector3(2.75, 0, 3.05),
-    dineSeatSurface: new THREE.Vector3(2.75, 0.47, 2.37),
+    dineSeatSurface: new THREE.Vector3(2.75, 0.48, 2.37),
     dineSeatYaw: Math.PI,
     roomHalfW: roomW / 2 - 0.65,
     roomHalfD: roomD / 2 - 0.65,
@@ -3230,6 +3245,7 @@ export function buildApartment256Floor6Interior(): Apartment256Floor6Interior {
             aibaChefLineTimer = 5.8 + Math.random() * 2.4;
           }
         }
+        aibaChefActor.dialogueCloud.deferRandomLine(2.5, true);
         aibaChefActor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
 
@@ -3293,6 +3309,7 @@ export function buildApartment256Floor6Interior(): Apartment256Floor6Interior {
           diner.actor.dialogueCloud.showTemporaryLine(text, 4.5);
           diner.lineTimer = 6.2 + Math.random() * 2.8;
         }
+        diner.actor.dialogueCloud.deferRandomLine(2.5, true);
         diner.actor.dialogueCloud.update(dt, elapsed, false, 0, false, false);
       }
     },
