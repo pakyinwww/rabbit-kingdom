@@ -1382,7 +1382,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   const lampLightPoolSize = Math.min(12, lampLightAnchors.length);
   const lampPointLights: THREE.PointLight[] = [];
   for (let i = 0; i < lampLightPoolSize; i++) {
-    const pointLight = new THREE.PointLight('#ffe0a3', 0, 36, 0.85);
+    const pointLight = new THREE.PointLight('#ffe5b0', 0, 42, 0.75);
     pointLight.visible = false;
     root.add(pointLight);
     lampPointLights.push(pointLight);
@@ -1577,7 +1577,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       for (let i = 0; i < lampPointLights.length; i++) {
         const active = lampsActive && i < maxActiveLampLights;
         lampPointLights[i].visible = active;
-        lampPointLights[i].intensity = active ? lampFactor * 26.0 : 0;
+        lampPointLights[i].intensity = active ? lampFactor * 34.0 : 0;
       }
       for (const mat of windowGlowMats) {
         mat.emissiveIntensity = 0.16 + windowFactor * 1.35;
@@ -2349,7 +2349,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
           light.visible = true;
           light.position.copy(anchor.pos);
           const pulse = 0.96 + Math.sin(elapsed * 2.4 + anchorIdx * 1.7) * 0.04;
-          light.intensity = currentLampFactor * 26.0 * pulse;
+          light.intensity = currentLampFactor * 34.0 * pulse;
         }
       }
     },
