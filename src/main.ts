@@ -381,10 +381,30 @@ function init(): void {
     village.parkingSpots.bus.yaw
   );
   scene.add(bus.root);
+  // Cooldown between autonomous NPC crashes into 聖誕兔's Christmas stall (player-driven crashes always work)
+  let npcStallCrashCooldown = 75 + Math.random() * 45;
   const heavyVehicleImpactSpecs: VehicleImpactSpec[] = [
-    { vehicle: car, radius: 1.35, lampSpeedRetention: 0.72, stallSpeedRetention: 0.55 },
-    { vehicle: lambo, radius: 1.45, lampSpeedRetention: 0.72, stallSpeedRetention: 0.55 },
-    { vehicle: bus, radius: 1.75, lampSpeedRetention: 0.86, stallSpeedRetention: 0.72 },
+    {
+      vehicle: car,
+      radius: 1.35,
+      lampSpeedRetention: 0.72,
+      stallSpeedRetention: 0.55,
+      canSmashStall: () => (isDriving && drivenCarKind === 'car') || npcStallCrashCooldown <= 0,
+    },
+    {
+      vehicle: lambo,
+      radius: 1.45,
+      lampSpeedRetention: 0.72,
+      stallSpeedRetention: 0.55,
+      canSmashStall: () => (isDriving && drivenCarKind === 'lambo') || npcStallCrashCooldown <= 0,
+    },
+    {
+      vehicle: bus,
+      radius: 1.75,
+      lampSpeedRetention: 0.86,
+      stallSpeedRetention: 0.72,
+      canSmashStall: () => playerBusRole === 'driver' || npcStallCrashCooldown <= 0,
+    },
   ];
   const thorScarf = new ThorScarfEvent(scene);
   const inventory = new InventorySystem(rabbits.map((r) => r.doll.config));
@@ -721,7 +741,7 @@ function init(): void {
         isWeddingPhotoActive ||
         dojoRaidEvent.isActive() ||
         isProposalCinematicActive(),
-      canStartChief: isActorFreeToGoIndoors,
+      canStartChief: canStartChiefLectureActor,
       prepareActor: (actor) => {
         founderPatrolEvent.releaseActor(actor);
         boatReturn.cancel(actor);
@@ -917,9 +937,9 @@ function init(): void {
   eventCoordinator.registerDirectorEvent({
     id: 'chiefLecture',
     lane: 'ambient',
-    baseWeight: 0.9,
-    cooldownRange: [75, 120],
-    initialDelay: 30,
+    baseWeight: 1.6,
+    cooldownRange: [45, 75],
+    initialDelay: 14,
     getFocusPoint: () => chiefLecture.getFocusPoint(),
     canStart: () =>
       !isIndoors &&
@@ -928,7 +948,8 @@ function init(): void {
     tryStart: () =>
       chiefLecture.tryStartFromDirector({
         activeActor: rabbits[activeIndex],
-        canStartForActor: isActorFreeToGoIndoors,
+        playerPos: rabbits[activeIndex].doll.root.position,
+        canStartForActor: canStartChiefLectureActor,
         prepareActorForChase: (actor) => {
           founderPatrolEvent.releaseActor(actor);
           cancelNpcRoutinesForEvent(actor);
@@ -5354,6 +5375,45 @@ function init(): void {
     );
   }
 
+  /**
+   * Eligibility for Village Chief 吊頸兔 (`bean`) catching & lecturing 訓覺兔 (`bluebell`):
+   * Allows pulling them out of casual outdoor ambient activities (plaza bench naps, BBQ, pond,
+   * park, stall browsing, or walking toward a door) so the chase & lecture reliably appear!
+   */
+  function canStartChiefLectureActor(actor: RabbitActor): boolean {
+    if (rabbits[activeIndex] === actor) return false;
+    if (chiefLecture.isActiveFor(actor)) return false;
+    if (ferrisProposal.phase !== 'idle' && actor === ferrisProposal.chunchun) return false;
+    if (balloonRiders.has(actor)) return false;
+    return (
+      !actor.staysAtHome &&
+      actor.homeRoutine === 'out' &&
+      (actor.indoorRoom === null || actor.indoorRoom === 'office') &&
+      !actor.photoPoseActive &&
+      !actor.chapelDutyActive &&
+      !actor.talkingToPlayer &&
+      !actor.giftingWithPlayer &&
+      actor.giftReactionTimer <= 0 &&
+      !actor.inRingMatch &&
+      !actor.isNpcDriving &&
+      !actor.isNpcBiking &&
+      !actor.isOnBus &&
+      !actor.isOnOutdoorRide &&
+      !actor.isOnHotAirBalloon &&
+      !actor.isOnFerrisWheel &&
+      !actor.isOnBoatTrip &&
+      !actor.isInStallEvent &&
+      !actor.isInCatwalkEvent &&
+      !actor.isInFounderPatrolEvent &&
+      !actor.isInDojoRaidEvent &&
+      !actor.clothingStallServingPlayer &&
+      !actor.clothingStallServingLeung &&
+      actor.vehicleTransition === null &&
+      actor.knockedDownTimer <= 0 &&
+      actor.flyTimer <= 0
+    );
+  }
+
   type ValetPhase = 'route' | 'lineup' | 'reverse';
   const valetPhaseByVehicle: Record<VehicleKind, ValetPhase> = {
     car: 'route',
@@ -5773,7 +5833,11 @@ function init(): void {
       npcCarReturningToPark = actor === heartieActor && isVehicleAwayFromParking('car');
       valetPhaseByVehicle.car = 'route';
       npcCarReckless = !npcCarReturningToPark && (isRecklessDriver(actor) || Math.random() < 0.08);
-      npcCarStallTarget = npcCarReckless && village.christmasStall.canSmash() && Math.random() < 0.35;
+      npcCarStallTarget =
+        npcCarReckless &&
+        npcStallCrashCooldown <= 0 &&
+        village.christmasStall.canSmash() &&
+        Math.random() < 0.14;
       npcDriveTimer = npcCarReturningToPark
         ? 42
         : npcCarReckless
@@ -5809,7 +5873,11 @@ function init(): void {
           playerBusRole !== 'passenger' && actor === heartieActor && isVehicleAwayFromParking('bus');
         valetPhaseByVehicle.bus = 'route';
         npcBusReckless = !npcBusReturningToPark && (isRecklessDriver(actor) || Math.random() < 0.08);
-        npcBusStallTarget = npcBusReckless && village.christmasStall.canSmash() && Math.random() < 0.35;
+        npcBusStallTarget =
+          npcBusReckless &&
+          npcStallCrashCooldown <= 0 &&
+          village.christmasStall.canSmash() &&
+          Math.random() < 0.14;
         npcBusTimer = npcBusReturningToPark
           ? 46
           : npcBusReckless
@@ -13952,7 +14020,7 @@ function init(): void {
         activeActor,
         isBusyGlobal: false,
         isNight,
-        canStartForActor: isActorFreeToGoIndoors,
+        canStartForActor: canStartChiefLectureActor,
         prepareActorForChase: (actor) => {
           cancelRoutines(actor);
           indoorOccupancy.exitIndoorToOutdoor(actor, true, village.colliders, 45);
@@ -15453,10 +15521,15 @@ function init(): void {
       return;
     }
 
+    if (npcStallCrashCooldown > 0) {
+      npcStallCrashCooldown = Math.max(0, npcStallCrashCooldown - dt);
+    }
+
     // Moving cars & bus can snap lampposts and smash 聖誕兔's Christmas stall before collision pushback
     processVehicleWorldImpacts(heavyVehicleImpactSpecs, village, dt, () => {
       npcCarStallTarget = false;
       npcBusStallTarget = false;
+      npcStallCrashCooldown = 180 + Math.random() * 90;
       stallEvent.trigger(rabbits[activeIndex], (actor) => {
         activityLeases.forceCancelAll(actor.doll.config.id);
         boatReturn.cancel(actor);
@@ -17980,7 +18053,7 @@ function init(): void {
         isProposalCinematicActive() ||
         (stallEvent.isActive() && !chiefLecture.isActiveOutdoors() && !chiefLecture.isLecturingInside()),
       isNight,
-      canStartForActor: isActorFreeToGoIndoors,
+      canStartForActor: canStartChiefLectureActor,
       prepareActorForChase: (actor) => {
         founderPatrolEvent.releaseActor(actor);
         cancelRoutines(actor);

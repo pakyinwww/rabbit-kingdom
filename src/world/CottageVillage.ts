@@ -22,6 +22,7 @@ import {
   getRingRoadBridgeParam,
   getRingRoadDistance,
   getRiverOrLakeSignedDistance,
+  getScenicEastPathDistance,
   getTerrainHeight,
   getWaterBankFactor,
   GIANT_B_PARKING_LOT,
@@ -1185,7 +1186,15 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
   const park = buildPlaygroundPark(root, colliders);
 
   // 12. Scenic Outer Ring Road (環村外圍馬路), Roadside Parking Lot, Stepped Apartment Building No. 256 & London Eye Ferris Wheel
-  buildRingRoad(root, colliders, lampGlowMats, lampHaloMats, lampPosts);
+  buildRingRoad(
+    root,
+    colliders,
+    lampGlowMats,
+    lampHaloMats,
+    lampPoolMats,
+    lampLightAnchors,
+    lampPosts
+  );
   // 12b. Winding River from the Village Pond under the Ring Road Bridge to the Big Lake behind 木咀兔
   const sharedLampGlowTexture = createLampGlowTexture();
   const riverAndLake = buildRiverAndLake(
@@ -1286,7 +1295,12 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
 
     rec.halo.visible = isIntact;
     if (rec.poolInst && rec.poolIndex !== undefined) {
-      lampPartObj.position.set(rec.x, rec.y + 0.055, rec.z);
+      const fwdOffset = rec.kind === 'road' ? 0.65 : 0;
+      lampPartObj.position.set(
+        rec.x + Math.sin(rec.yaw) * fwdOffset,
+        rec.y + (rec.kind === 'road' ? 0.06 : 0.055),
+        rec.z + Math.cos(rec.yaw) * fwdOffset
+      );
       lampPartObj.rotation.set(-Math.PI / 2, 0, 0);
       lampPartObj.scale.setScalar(isIntact ? 1 : 0);
       lampPartObj.updateMatrix();
@@ -1363,17 +1377,17 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     lampBurstInst.visible = true;
   };
 
-  // Reusable pool of up to 4 dynamic PointLights that follow the closest street lamps to the player.
-  // Quality presets control how many are active at once (0 on low, 2 on medium, 4 on high).
-  const lampLightPoolSize = Math.min(4, lampLightAnchors.length);
+  // Reusable pool of up to 8 dynamic PointLights that follow the closest street lamps to the player.
+  // Quality presets control how many are active at once (2 on low, 4/6 on medium, 6/8 on high).
+  const lampLightPoolSize = Math.min(8, lampLightAnchors.length);
   const lampPointLights: THREE.PointLight[] = [];
   for (let i = 0; i < lampLightPoolSize; i++) {
-    const pointLight = new THREE.PointLight('#ffbe6b', 0, 15, 1.85);
+    const pointLight = new THREE.PointLight('#ffd28c', 0, 26, 1.35);
     pointLight.visible = false;
     root.add(pointLight);
     lampPointLights.push(pointLight);
   }
-  let maxActiveLampLights = Math.min(IS_MOBILE ? 2 : 4, lampPointLights.length);
+  let maxActiveLampLights = Math.min(IS_MOBILE ? 4 : 6, lampPointLights.length);
   const lampAnchorOrder = lampLightAnchors.map((_, idx) => idx);
 
   const lampOffColor = new THREE.Color('#efe9dc');
@@ -1550,23 +1564,23 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       for (const mat of lampGlowMats) {
         mat.color.copy(lampOffColor).lerp(lampOnColor, lampFactor);
         mat.emissive.copy(lampEmissiveColor);
-        mat.emissiveIntensity = lampFactor * 2.1;
+        mat.emissiveIntensity = lampFactor * 2.6;
       }
       for (const mat of lampHaloMats) {
-        mat.opacity = lampFactor * 0.72;
+        mat.opacity = lampFactor * 0.85;
         mat.visible = lampsActive;
       }
       for (const mat of lampPoolMats) {
-        mat.opacity = lampFactor * 0.34;
+        mat.opacity = lampFactor * 0.52;
         mat.visible = lampsActive;
       }
       for (let i = 0; i < lampPointLights.length; i++) {
         const active = lampsActive && i < maxActiveLampLights;
         lampPointLights[i].visible = active;
-        lampPointLights[i].intensity = active ? lampFactor * 8.5 : 0;
+        lampPointLights[i].intensity = active ? lampFactor * 14.0 : 0;
       }
       for (const mat of windowGlowMats) {
-        mat.emissiveIntensity = 0.12 + windowFactor * 0.95;
+        mat.emissiveIntensity = 0.14 + windowFactor * 1.15;
       }
       cloudMat.color.copy(cloudColor);
       cloudMat.emissive.copy(cloudEmissive);
@@ -2335,7 +2349,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
           light.visible = true;
           light.position.copy(anchor.pos);
           const pulse = 0.96 + Math.sin(elapsed * 2.4 + anchorIdx * 1.7) * 0.04;
-          light.intensity = currentLampFactor * 8.5 * pulse;
+          light.intensity = currentLampFactor * 14.0 * pulse;
         }
       }
     },
@@ -3036,7 +3050,7 @@ function buildChristmasStall(
       if (p.state !== 'intact') return;
     }
     broken = false;
-    smashCooldown = 5.0;
+    smashCooldown = 15.0;
     setCollidersDisabled(false);
     spawnBurst(
       x,
@@ -5871,6 +5885,8 @@ function buildRingRoad(
   colliders: CircleCollider[],
   lampGlowMats: THREE.MeshStandardMaterial[],
   lampHaloMats: THREE.SpriteMaterial[],
+  lampPoolMats: THREE.MeshBasicMaterial[],
+  lampLightAnchors: LampLightAnchor[],
   lampPosts: LampPostRecord[]
 ): void {
   const roadGroup = new THREE.Group();
@@ -5890,9 +5906,10 @@ function buildRingRoad(
     roughness: 0.25,
   });
   lampGlowMats.push(lampGlowMat);
+  const roadGlowTex = createLampGlowTexture();
   const roadHaloMat = new THREE.SpriteMaterial({
-    map: createLampGlowTexture(),
-    color: '#ffd27d',
+    map: roadGlowTex,
+    color: '#ffd68a',
     transparent: true,
     opacity: 0,
     blending: THREE.AdditiveBlending,
@@ -5900,6 +5917,18 @@ function buildRingRoad(
   });
   roadHaloMat.visible = false;
   lampHaloMats.push(roadHaloMat);
+  const roadPoolMat = new THREE.MeshBasicMaterial({
+    map: roadGlowTex,
+    color: '#ffd280',
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  roadPoolMat.visible = false;
+  lampPoolMats.push(roadPoolMat);
 
   const segments = 144;
   const halfW = RING_ROAD.width * 0.5;
@@ -6031,16 +6060,17 @@ function buildRingRoad(
   roadGroup.add(stripeInst);
 
   // Storybook roadside lantern posts along the outer edge of the ring road (instanced)
-  const lampCount = 18;
+  const lampCount = 28;
   const stumpGeo = new THREE.CylinderGeometry(0.105, 0.115, 0.46, 8);
   const postGeo = new THREE.CylinderGeometry(0.08, 0.105, 2.31, 8);
   const armGeo = new THREE.BoxGeometry(0.08, 0.08, 0.55);
   const bulbGeo = new THREE.SphereGeometry(0.18, 10, 8);
   const capGeo = new THREE.ConeGeometry(0.24, 0.18, 8);
+  const roadPoolGeo = new THREE.PlaneGeometry(7.8, 7.8);
 
   const roadLamps: Array<{ x: number; y: number; z: number; yaw: number; collider: CircleCollider }> = [];
   for (let i = 0; i < lampCount; i++) {
-    // Place the first lamp east of the bridge between Clover and Bluebell, clear of Clover's path.
+    // Keep lamp #1 clear of Clover's garden path east of the river bridge
     const theta = i === 1 ? 0.23 : (i / lampCount) * Math.PI * 2;
     if (getRingRoadBridgeParam(theta) !== null) continue;
     const p = sampleRingRoadPoint(theta, halfW + 1.05);
@@ -6086,6 +6116,7 @@ function buildRingRoad(
     const armInst = new THREE.InstancedMesh(armGeo, woodMat, roadLamps.length);
     const bulbInst = new THREE.InstancedMesh(bulbGeo, lampGlowMat, roadLamps.length);
     const capInst = new THREE.InstancedMesh(capGeo, woodMat, roadLamps.length);
+    const roadPoolInst = new THREE.InstancedMesh(roadPoolGeo, roadPoolMat, roadLamps.length);
 
     const lampObj = new THREE.Object3D();
     const partObj = new THREE.Object3D();
@@ -6127,14 +6158,26 @@ function buildRingRoad(
       mat.multiplyMatrices(lampObj.matrix, partObj.matrix);
       capInst.setMatrixAt(i, mat);
 
+      partObj.position.set(0, 0.06, 0.65);
+      partObj.rotation.set(-Math.PI / 2, 0, 0);
+      partObj.updateMatrix();
+      mat.multiplyMatrices(lampObj.matrix, partObj.matrix);
+      roadPoolInst.setMatrixAt(i, mat);
+
       haloPos.set(0, 2.5, 0.48).applyMatrix4(lampObj.matrix);
       const halo = new THREE.Sprite(roadHaloMat);
       halo.position.copy(haloPos);
-      halo.scale.set(2.1, 2.1, 1);
+      halo.scale.set(2.6, 2.6, 1);
       roadGroup.add(halo);
 
+      const lampId = lampPosts.length;
+      lampLightAnchors.push({
+        pos: new THREE.Vector3(haloPos.x, haloPos.y + 0.35, haloPos.z),
+        lampId,
+      });
+
       lampPosts.push({
-        id: lampPosts.length,
+        id: lampId,
         kind: 'road',
         x: l.x,
         y: l.y,
@@ -6151,6 +6194,8 @@ function buildRingRoad(
           { inst: capInst, index: i, px: 0, py: 2.7, pz: 0.48 },
         ],
         halo,
+        poolInst: roadPoolInst,
+        poolIndex: i,
         fallYaw: 0,
         fallAngle: 0,
         fallVel: 0,
@@ -6167,7 +6212,8 @@ function buildRingRoad(
     armInst.instanceMatrix.needsUpdate = true;
     bulbInst.instanceMatrix.needsUpdate = true;
     capInst.instanceMatrix.needsUpdate = true;
-    roadGroup.add(stumpInst, postInst, armInst, bulbInst, capInst);
+    roadPoolInst.instanceMatrix.needsUpdate = true;
+    roadGroup.add(stumpInst, postInst, armInst, bulbInst, capInst, roadPoolInst);
   }
 
   parent.add(roadGroup);
@@ -6657,37 +6703,97 @@ function buildVillageStreetLamps(
   const lanternGlassGeo = new THREE.CylinderGeometry(0.22, 0.15, 0.36, 6);
   const lanternCapGeo = new THREE.ConeGeometry(0.3, 0.22, 6);
   const finialGeo = new THREE.SphereGeometry(0.055, 7, 6);
-  const poolGeo = new THREE.PlaneGeometry(5.6, 5.6);
+  const poolGeo = new THREE.PlaneGeometry(8.2, 8.2);
 
-  // [x, z, yaw, hasPointLight]
+  // [x, z, yaw, hasPointLight] — every village & scenic street lamp now supplies a pooled light anchor!
   const spots: Array<[number, number, number, boolean]> = [
-    // Central plaza
+    // Central plaza (all 4 corners warmly lit)
     [-4.1, -3.5, Math.PI * 0.25, true],
     [4.2, 3.3, -Math.PI * 0.75, true],
+    [4.2, -3.5, -Math.PI * 0.25, true],
+    [-4.1, 3.5, Math.PI * 0.75, true],
     // North-south main lane
     [3.1, -10.5, -Math.PI / 2, true],
-    [-3.1, -18.0, Math.PI / 2, false],
+    [-3.1, -18.0, Math.PI / 2, true],
     [-3.8, -24.8, Math.PI / 2, true],
-    [3.8, -24.8, -Math.PI / 2, false],
+    [3.8, -24.8, -Math.PI / 2, true],
     [-3.1, 10.5, Math.PI / 2, true],
-    [3.1, 18.8, -Math.PI / 2, false],
+    [3.1, 18.8, -Math.PI / 2, true],
     [-3.1, 27.6, Math.PI / 2, true],
     [-3.1, 36.2, Math.PI / 2, true],
-    [3.1, 36.2, -Math.PI / 2, false],
-    // East-west main lane
+    [3.1, 36.2, -Math.PI / 2, true],
+    // East-west main lane & Wedding Chapel red carpet
     [-11.2, -3.1, 0, true],
-    [-20.8, 3.1, Math.PI, false],
+    [-20.8, 3.1, Math.PI, true],
+    [-24.2, -3.4, 0, true],
     [11.2, -3.1, 0, true],
-    [20.8, 3.1, Math.PI, false],
+    [15.8, 3.2, Math.PI, true],
+    [20.8, 3.1, Math.PI, true],
     [24.4, -3.4, 0, true],
-    // Diagonal cottage spurs, gym, pond & parking entrance
-    [-13.6, -11.4, Math.PI * 0.25, false],
-    [13.6, -11.2, -Math.PI * 0.25, false],
-    [-13.6, 13.8, Math.PI * 0.75, false],
-    [15.4, 17.6, -Math.PI * 0.75, false],
-    [6.6, 11.2, Math.PI * 0.3, false],
-    [-9.6, 47.2, Math.PI, false],
-    [9.6, 47.2, Math.PI, false],
+    // Diagonal cottage spurs, Boxing Gym, Chief's Office, BBQ, Pond & Stalls
+    [-13.6, -11.4, Math.PI * 0.25, true],
+    [-16.2, -16.2, Math.PI * 0.25, true],
+    [13.6, -11.2, -Math.PI * 0.25, true],
+    [16.2, -14.8, -Math.PI * 0.25, true],
+    [-13.6, 13.8, Math.PI * 0.75, true],
+    [-16.4, 15.6, Math.PI * 0.75, true],
+    [15.4, 17.6, -Math.PI * 0.75, true],
+    [6.6, 11.2, Math.PI * 0.3, true],
+    [14.2, 8.2, -Math.PI * 0.5, true],
+    [-14.6, 9.4, Math.PI * 0.5, true],
+    // Christmas Stall (-9.5, 28) & Clothing Stall (9.5, 28) promenade
+    [-14.4, 26.8, Math.PI * 0.5, true],
+    [-5.8, 31.8, Math.PI, true],
+    [5.8, 31.8, Math.PI, true],
+    [14.4, 26.8, -Math.PI * 0.5, true],
+    // North Playground Park perimeter (center 0, -39.5, radius ~18)
+    [-11.8, -26.8, Math.PI * 0.25, true],
+    [11.8, -26.8, -Math.PI * 0.25, true],
+    [-19.2, -36.5, Math.PI * 0.5, true],
+    [19.2, -36.5, -Math.PI * 0.5, true],
+    [-16.4, -49.6, Math.PI * 0.75, true],
+    [16.4, -49.6, -Math.PI * 0.75, true],
+    [0.0, -58.6, 0, true],
+    // Outer inner-meadow corners (NW, NE, SW, SE inside ring road)
+    [-29.5, -24.0, Math.PI * 0.25, true],
+    [29.5, -24.0, -Math.PI * 0.25, true],
+    [-31.5, 16.0, Math.PI * 0.75, true],
+    [28.5, 21.5, -Math.PI * 0.75, true],
+    // South promenade: Apartment 256, Parking Lot & London Eye Ferris Wheel
+    [-33.5, 46.8, Math.PI, true],
+    [-22.8, 45.2, Math.PI, true],
+    [-13.5, 46.8, Math.PI, true],
+    [-9.6, 47.2, Math.PI, true],
+    [9.6, 47.2, Math.PI, true],
+    [-9.6, 55.2, 0, true],
+    [9.6, 55.2, 0, true],
+    [14.5, 44.8, Math.PI, true],
+    [26.8, 44.8, Math.PI, true],
+    [32.4, 52.4, -Math.PI * 0.5, true],
+    [20.5, 61.2, 0, true],
+    // Scenic East Path, Night Market, Hot Air Balloon Field, Aurora Igloos & Big Lake Pier
+    [31.8, 40.4, -Math.PI * 0.25, true],
+    [38.2, 46.4, -Math.PI * 0.25, true],
+    [44.6, 49.4, -Math.PI * 0.25, true],
+    [51.2, 52.0, -Math.PI * 0.25, true],
+    [56.4, 58.0, Math.PI * 0.25, true],
+    [60.2, 47.2, -Math.PI * 0.5, true],
+    [65.6, 40.4, -Math.PI * 0.5, true],
+    [67.6, 33.8, Math.PI * 0.5, true],
+    [71.6, 26.8, Math.PI * 0.4, true],
+    [75.4, 21.8, Math.PI * 0.2, true],
+    [81.8, 22.8, -Math.PI * 0.2, true],
+    // Hot Air Balloon Field outer apron & Aurora Igloos courtyard edge
+    [50.4, 65.2, Math.PI * 0.25, true],
+    [63.5, 76.4, 0, true],
+    [76.2, 62.6, -Math.PI * 0.5, true],
+    [73.2, 46.2, Math.PI * 0.5, true],
+    // Outer ring behind northern/western/eastern Rabbit Homes for cozy night strolls
+    [-60.5, -11.0, Math.PI * 0.5, true],
+    [-46.5, -52.5, Math.PI * 0.25, true],
+    [0.0, -76.5, 0, true],
+    [46.5, -52.5, -Math.PI * 0.25, true],
+    [61.0, -11.0, -Math.PI * 0.5, true],
   ];
 
   const placedLamps: Array<{
@@ -6700,10 +6806,11 @@ function buildVillageStreetLamps(
   }> = [];
 
   for (const [x, z, yaw, hasPointLight] of spots) {
-    // Keep clear of pond basin, river, big lake & existing buildings/trees/props
+    // Keep clear of pond basin, river, big lake, ring road, scenic footpath & existing buildings/trees/props
     if (Math.hypot(x - POND_CENTER.x, z - POND_CENTER.z) < POND_RADIUS + 1.0) continue;
     if (getRiverOrLakeSignedDistance(x, z) < 1.5) continue;
     if (getRingRoadDistance(x, z) < RING_ROAD.width * 0.5 + 0.65) continue;
+    if (getScenicEastPathDistance(x, z) < 1.35) continue;
     let blocked = false;
     for (const col of colliders) {
       if (Math.hypot(x - col.x, z - col.z) < col.radius + 0.55) {
@@ -6779,7 +6886,7 @@ function buildVillageStreetLamps(
 
     const halo = new THREE.Sprite(haloMat);
     halo.position.set(l.x, l.y + 3.28, l.z);
-    halo.scale.set(2.5, 2.5, 1);
+    halo.scale.set(3.2, 3.2, 1);
     lampsGroup.add(halo);
 
     const lampId = lampPosts.length;

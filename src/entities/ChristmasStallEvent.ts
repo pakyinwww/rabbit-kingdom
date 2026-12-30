@@ -237,7 +237,7 @@ export class ChristmasStallEvent {
       // Don't re-recruit 訓覺兔, 木咀兔, or 花裙兔 once the stealing spree is over or late in the event
       if (
         (role === 'bluebell' || role === 'clover' || role === 'maple') &&
-        (this.bluebellFinished || this.eventTimer > 60)
+        (this.bluebellFinished || this.eventTimer > 30)
       ) {
         continue;
       }
@@ -804,7 +804,8 @@ export class ChristmasStallEvent {
     let expr: RabbitExpression = 'sleepy';
 
     if (st.sub === 'seek') {
-      if (this.eventTimer > MAX_EVENT_DURATION - 12) {
+      // Cap 訓覺兔's stealing spree so he frees up quickly for other activities instead of looping all event
+      if (st.counter >= 2 || this.eventTimer > 36 || this.eventTimer > MAX_EVENT_DURATION - 12) {
         this.bluebellFinished = true;
         st.done = true;
         return;
@@ -812,7 +813,7 @@ export class ChristmasStallEvent {
       sneaking = true;
       let id = this.findNearestScattered(pos, (_h, k) => k === 'parcel');
       // If all parcels were put back already, swipe one off the counter!
-      if (id < 0 && this.eventTimer < MAX_EVENT_DURATION - 20 && this.countUnrestored() >= 2) {
+      if (id < 0 && st.counter < 1 && this.eventTimer < 26 && this.countUnrestored() >= 2) {
         const intactParcel = this.stall.pieces.find((p) => p.state === 'intact' && p.kind === 'parcel');
         if (intactParcel) id = intactParcel.id;
       }
@@ -916,10 +917,10 @@ export class ChristmasStallEvent {
       st.timer -= dt;
       speed = this.stepToward(st, actor, st.targetPos.x, st.targetPos.z, 7.6, dt);
       if (st.timer <= 0) {
-        if (this.eventTimer < MAX_EVENT_DURATION - 14) {
-          // Lay low for 5–10 seconds before sneaking back to try stealing again!
+        if (st.counter < 1 && this.eventTimer < 28) {
+          // Lay low briefly before sneaking back once more
           st.sub = 'cooldown';
-          st.timer = 5.0 + Math.random() * 5.0;
+          st.timer = 5.0 + Math.random() * 4.0;
         } else {
           this.bluebellFinished = true;
           st.done = true;

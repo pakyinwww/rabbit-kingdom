@@ -6,6 +6,8 @@ export interface VehicleImpactSpec {
   readonly radius: number;
   readonly lampSpeedRetention: number;
   readonly stallSpeedRetention: number;
+  /** Optional gate to allow or suppress smashing the Christmas stall (e.g. NPC cooldown). */
+  readonly canSmashStall?: () => boolean;
 }
 
 /**
@@ -51,7 +53,12 @@ export function processVehicleWorldImpacts(
       }
     }
 
-    if (stall.canSmash() && absSpeed >= 2.2 && Math.abs(vPos.y - stall.y) <= 2.4) {
+    if (
+      stall.canSmash() &&
+      (!spec.canSmashStall || spec.canSmashStall()) &&
+      absSpeed >= 2.2 &&
+      Math.abs(vPos.y - stall.y) <= 2.4
+    ) {
       const fwdX = Math.sin(vYaw);
       const fwdZ = Math.cos(vYaw);
       const predX = vPos.x + fwdX * vSpeed * dt;

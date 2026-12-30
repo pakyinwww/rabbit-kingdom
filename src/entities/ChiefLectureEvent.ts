@@ -20,7 +20,12 @@ import {
   type RabbitActor,
 } from './rabbitFamily';
 
-export type ChiefLecturePhase = 'idle' | 'chasing' | 'escorting' | 'lecturingInside';
+export type ChiefLecturePhase =
+  | 'idle'
+  | 'chasing'
+  | 'lecturingOutdoors'
+  | 'escorting'
+  | 'lecturingInside';
 
 interface SavedActorState {
   pos: THREE.Vector3;
@@ -30,10 +35,12 @@ interface SavedActorState {
 
 const PLAZA_CENTER_X = 0;
 const PLAZA_CENTER_Z = 0;
-/** 訓覺兔 must be near the central village plaza before a natural outdoor chase starts. */
-const PLAZA_TRIGGER_RADIUS = 14;
-/** Keep the outdoor chase looping around the central plaza instead of fleeing to the map edge. */
-const PLAZA_CHASE_RADIUS = 9.5;
+/** 訓覺兔 can trigger an outdoor chase anywhere across the village & ring road (or near the player). */
+const PLAZA_TRIGGER_RADIUS = 48;
+/** Keep the outdoor chase looping neatly around its anchor instead of fleeing to the map edge. */
+const PLAZA_CHASE_RADIUS = 11.5;
+/** Number of public scolding exchanges outdoors before escorting 訓覺兔 into the Chief's Office. */
+const OUTDOOR_LECTURE_EXCHANGES = 3;
 
 /**
  * Coordinates the comedic event where Village Chief 吊頸兔 (`bean`) catches naughty
@@ -54,45 +61,36 @@ export class ChiefLectureEvent {
   private phaseElapsed = 0;
   private lineTimer = 0;
 
-  // Indoor lecture state (when player visits the Chief's Office during 'lecturingInside')
+  // Indoor & outdoor lecture animation state
   private playerInOffice = false;
   private sleepySavedForOffice: SavedActorState | null = null;
   private exchangeIndex = 0;
   private exchangeStep: 'chief' | 'sleepy' | 'pause' = 'chief';
   private exchangeTimer = 1.6;
+  private outdoorExchangesDone = 0;
   private chiefScoldPulse = 0;
+  private chiefHopOffset = 0;
+  private chiefHopVel = 0;
   private sleepyDozeMode = false;
   private sleepyHopOffset = 0;
   private sleepyHopVel = 0;
+  private chaseAnchorX = PLAZA_CENTER_X;
+  private chaseAnchorZ = PLAZA_CENTER_Z;
 
   constructor(
     rabbits: RabbitActor[],
     doors: CottageDoorSpot[],
     colliders: CircleCollider[],
-    initialActiveIndex = 0
+    _initialActiveIndex = 0
   ) {
     this.chief = rabbits.find((r) => r.doll.config.id === 'bean') ?? null;
     this.sleepy = rabbits.find((r) => r.doll.config.id === 'bluebell') ?? null;
     this.officeDoor = doors.find((d) => d.kind === 'office') ?? null;
     this.colliders = colliders;
 
-    const chiefIdx = this.chief ? rabbits.indexOf(this.chief) : -1;
-    const sleepyIdx = this.sleepy ? rabbits.indexOf(this.sleepy) : -1;
-
-    // Seed with ~50% chance 訓覺兔 is already being lectured inside the Chief's Office so players can discover it right away!
-    if (
-      this.chief &&
-      this.sleepy &&
-      this.officeDoor &&
-      chiefIdx !== initialActiveIndex &&
-      sleepyIdx !== initialActiveIndex &&
-      Math.random() < 0.5
-    ) {
-      this.enterLecturingInside(false);
-    } else {
-      this.phase = 'idle';
-      this.timer = 38 + Math.random() * 28;
-    }
+    // Always start idle outdoors so players actually get to witness the chase, catching & lecturing!
+    this.phase = 'idle';
+    this.timer = 18 + Math.random() * 14;
   }
 
   public getPhase(): ChiefLecturePhase {
@@ -100,12 +98,19 @@ export class ChiefLectureEvent {
   }
 
   public getFocusPoint(): { x: number; z: number } {
+    if (this.sleepy && this.sleepy.indoorRoom === null && this.sleepy.doll.root.visible) {
+      return {
+        x: this.sleepy.doll.root.position.x,
+        z: this.sleepy.doll.root.position.z,
+      };
+    }
     return { x: PLAZA_CENTER_X, z: PLAZA_CENTER_Z };
   }
 
   /** Attempts to start an autonomous outdoor catch when triggered by the EventCoordinator Director. */
   public tryStartFromDirector(opts: {
     activeActor: RabbitActor;
+    playerPos?: THREE.Vector3;
     canStartForActor: (actor: RabbitActor) => boolean;
     prepareActorForChase: (actor: RabbitActor) => void;
   }): boolean {
@@ -126,7 +131,10 @@ export class ChiefLectureEvent {
       sPos.x - PLAZA_CENTER_X,
       sPos.z - PLAZA_CENTER_Z
     );
-    if (sleepyDistFromPlaza > PLAZA_TRIGGER_RADIUS) {
+    const sleepyDistFromPlayer = opts.playerPos
+      ? Math.hypot(sPos.x - opts.playerPos.x, sPos.z - opts.playerPos.z)
+      : Infinity;
+    if (sleepyDistFromPlaza > PLAZA_TRIGGER_RADIUS && sleepyDistFromPlayer > 34) {
       // Gently guide 訓覺兔 toward the central plaza so the next roll can start the chase near town center
       const angle = Math.random() * Math.PI * 2;
       const r = 2.5 + Math.random() * 5.0;
@@ -148,7 +156,11 @@ export class ChiefLectureEvent {
   }
 
   public isActiveOutdoors(): boolean {
-    return this.phase === 'chasing' || this.phase === 'escorting';
+    return (
+      this.phase === 'chasing' ||
+      this.phase === 'lecturingOutdoors' ||
+      this.phase === 'escorting'
+    );
   }
 
   public isActiveFor(actor: RabbitActor): boolean {
@@ -215,6 +227,11 @@ export class ChiefLectureEvent {
       this.chief.doll.setSweating(false);
       if (this.phase === 'lecturingInside' && this.officeDoor) {
         this.placeOutsideOfficeDoor(this.chief, -0.55, isPlayerIndoors);
+      } else if (this.chiefHopOffset > 0) {
+        this.chief.doll.root.position.y = getTerrainHeight(
+          this.chief.doll.root.position.x,
+          this.chief.doll.root.position.z
+        );
       }
       if (this.chief.indoorRoom === 'office' && this.phase === 'lecturingInside') {
         this.chief.indoorRoom = null;
@@ -224,6 +241,11 @@ export class ChiefLectureEvent {
       this.sleepy.doll.setSweating(false);
       if (this.phase === 'lecturingInside' && this.officeDoor) {
         this.placeOutsideOfficeDoor(this.sleepy, 0.55, isPlayerIndoors);
+      } else if (this.sleepyHopOffset > 0) {
+        this.sleepy.doll.root.position.y = getTerrainHeight(
+          this.sleepy.doll.root.position.x,
+          this.sleepy.doll.root.position.z
+        );
       }
       if (this.sleepy.indoorRoom === 'office') {
         this.sleepy.indoorRoom = null;
@@ -231,8 +253,14 @@ export class ChiefLectureEvent {
     }
     this.phase = 'idle';
     this.lectureReason = 'default';
-    this.timer = 55 + Math.random() * 35;
+    this.timer = 45 + Math.random() * 25;
     this.phaseElapsed = 0;
+    this.chiefHopOffset = 0;
+    this.chiefHopVel = 0;
+    this.sleepyHopOffset = 0;
+    this.sleepyHopVel = 0;
+    this.chiefScoldPulse = 0;
+    this.sleepyDozeMode = false;
   }
 
   /** Called right when the player enters the Chief's Office! */
@@ -500,14 +528,23 @@ export class ChiefLectureEvent {
     }
 
     this.phaseElapsed += dt;
-    if (this.phaseElapsed > 42) {
+    const phaseTimeout = this.phase === 'lecturingOutdoors' ? 38 : 42;
+    if (this.phaseElapsed > phaseTimeout) {
       // Safety timeout so nobody ever gets stuck on an obstacle
-      this.enterLecturingInside(false);
+      if (this.phase === 'lecturingOutdoors') {
+        this.beginEscortToOffice();
+      } else {
+        this.enterLecturingInside(false);
+      }
       return;
     }
 
     const chief = this.chief;
     const sleepy = this.sleepy;
+
+    // Keep both speakers focused on the chase / lecture script outdoors
+    chief.dialogueCloud.deferRandomLine(2.2);
+    sleepy.dialogueCloud.deferRandomLine(2.2);
 
     if (this.phase === 'chasing') {
       const cPos = chief.doll.root.position;
@@ -516,26 +553,27 @@ export class ChiefLectureEvent {
       const dz = sPos.z - cPos.z;
       const dist = Math.hypot(dx, dz);
 
-      if (dist <= 1.55) {
-        // Caught 訓覺兔!! Transition to escorting back to the Chief's Office!
-        this.phase = 'escorting';
-        this.phaseElapsed = 0;
-        this.lineTimer = 3.8;
-        const tr = t().chiefLecture;
-        chief.dialogueCloud.showTemporaryLine(pickLine(tr.catchLines), 4.0);
-        sleepy.dialogueCloud.showTemporaryLine(pickLine(tr.caughtLines), 4.0);
+      // Give at least ~3.5s of lively visible chasing before catching 訓覺兔!
+      if (dist <= 1.65 && this.phaseElapsed >= 3.5) {
+        this.beginOutdoorLecture();
         return;
       }
 
-      // 吊頸兔 sprints energetically after 訓覺兔!
-      const chiefChaseSpeed = getActivityApproachSpeed('chiefLecture', 4.15, chief.doll.config.id);
+      // 吊頸兔 sprints quickly to close big gaps, then chases energetically!
+      const baseChiefSpeed =
+        dist > 11 ? 6.6 : this.phaseElapsed < 3.5 && dist < 3.4 ? 3.55 : 4.45;
+      const chiefChaseSpeed = getActivityApproachSpeed(
+        'chiefLecture',
+        baseChiefSpeed,
+        chief.doll.config.id
+      );
       const chiefSpeed = stepRabbitTowardTarget(
         chief,
         sPos.x,
         sPos.z,
         chiefChaseSpeed,
         dt,
-        8.5,
+        9.0,
         this.colliders
       );
       cPos.y = getTerrainHeight(cPos.x, cPos.z);
@@ -543,18 +581,18 @@ export class ChiefLectureEvent {
         dt,
         elapsed,
         speed: chiefSpeed,
-        maxSpeed: 3.4,
+        maxSpeed: 3.6,
         verticalVelocity: 0,
         isGrounded: true,
         justLanded: false,
         expression: 'angry',
       });
 
-      // 訓覺兔 shuffles away nervously, curving around the central plaza so the chase stays in town center!
+      // 訓覺兔 dashes around the chase anchor energetically at first, then tires out so Chief catches him!
       const awayX = dist > 0.01 ? dx / dist : 1;
       const awayZ = dist > 0.01 ? dz / dist : 0;
-      const px = sPos.x - PLAZA_CENTER_X;
-      const pz = sPos.z - PLAZA_CENTER_Z;
+      const px = sPos.x - this.chaseAnchorX;
+      const pz = sPos.z - this.chaseAnchorZ;
       const pDist = Math.hypot(px, pz);
       let steerX = awayX;
       let steerZ = awayZ;
@@ -571,24 +609,31 @@ export class ChiefLectureEvent {
           steerZ = inZ * 0.85 + tanZ * 0.45;
         } else {
           const edgeT = THREE.MathUtils.clamp(
-            (pDist - PLAZA_CHASE_RADIUS * 0.5) / (PLAZA_CHASE_RADIUS * 0.5),
+            (pDist - PLAZA_CHASE_RADIUS * 0.45) / (PLAZA_CHASE_RADIUS * 0.55),
             0,
             1
           );
-          steerX = awayX * (1 - edgeT) + (tanX * 0.65 + inX * 0.75) * edgeT;
-          steerZ = awayZ * (1 - edgeT) + (tanZ * 0.65 + inZ * 0.75) * edgeT;
+          steerX = awayX * (1 - edgeT) + (tanX * 0.7 + inX * 0.7) * edgeT;
+          steerZ = awayZ * (1 - edgeT) + (tanZ * 0.7 + inZ * 0.7) * edgeT;
         }
         const sLen = Math.hypot(steerX, steerZ) || 1;
         steerX /= sLen;
         steerZ /= sLen;
       }
+      // Run briskly for the first ~7s so players have plenty of time to spot the chase, then tire out!
+      const sleepyFleeTargetSpeed =
+        this.phaseElapsed < 3.5 && dist < 3.8
+          ? 3.7
+          : this.phaseElapsed < 7.5
+            ? 2.95
+            : 1.85;
       const fleeSpeed = stepRabbitTowardTarget(
         sleepy,
-        sPos.x + steerX * 3.0,
-        sPos.z + steerZ * 3.0,
-        1.85,
+        sPos.x + steerX * 3.2,
+        sPos.z + steerZ * 3.2,
+        sleepyFleeTargetSpeed,
         dt,
-        6.5,
+        7.5,
         this.colliders
       );
       sPos.y = getTerrainHeight(sPos.x, sPos.z);
@@ -613,8 +658,154 @@ export class ChiefLectureEvent {
           this.lectureReason === 'stallTheft' ? tr.stallTheftChaseSleepyLines : tr.chaseSleepyLines;
         chief.dialogueCloud.showTemporaryLine(pickLine(chiefPool), 3.6);
         sleepy.dialogueCloud.showTemporaryLine(pickLine(sleepyPool), 3.6);
-        this.lineTimer = 4.6;
+        this.lineTimer = 4.2;
       }
+      return;
+    }
+
+    if (this.phase === 'lecturingOutdoors') {
+      const cPos = chief.doll.root.position;
+      const sPos = sleepy.doll.root.position;
+      const dx = sPos.x - cPos.x;
+      const dz = sPos.z - cPos.z;
+      const dist = Math.hypot(dx, dz) || 0.001;
+      const dirX = dx / dist;
+      const dirZ = dz / dist;
+
+      // Gently adjust Chief's stance to a clear ~1.7m face-to-face lecturing distance
+      let chiefStepSpeed = 0;
+      if (dist > 2.05) {
+        chiefStepSpeed = stepRabbitTowardTarget(
+          chief,
+          sPos.x - dirX * 1.65,
+          sPos.z - dirZ * 1.65,
+          2.2,
+          dt,
+          8.0,
+          this.colliders
+        );
+      } else if (dist < 1.3) {
+        chiefStepSpeed = stepRabbitTowardTarget(
+          chief,
+          sPos.x - dirX * 1.65,
+          sPos.z - dirZ * 1.65,
+          1.8,
+          dt,
+          8.0,
+          this.colliders
+        );
+      }
+
+      // Face each other sternly
+      const chiefYaw = Math.atan2(sPos.x - cPos.x, sPos.z - cPos.z);
+      const sleepyYaw = Math.atan2(cPos.x - sPos.x, cPos.z - sPos.z);
+      const turnAlpha = 1 - Math.exp(-10 * dt);
+      chief.doll.root.rotation.y +=
+        Math.atan2(
+          Math.sin(chiefYaw - chief.doll.root.rotation.y),
+          Math.cos(chiefYaw - chief.doll.root.rotation.y)
+        ) * turnAlpha;
+      const nervousWobble = this.sleepyDozeMode ? 0 : Math.sin(elapsed * 2.5) * 0.09;
+      const targetSleepyYaw = sleepyYaw + nervousWobble;
+      sleepy.doll.root.rotation.y +=
+        Math.atan2(
+          Math.sin(targetSleepyYaw - sleepy.doll.root.rotation.y),
+          Math.cos(targetSleepyYaw - sleepy.doll.root.rotation.y)
+        ) * turnAlpha;
+
+      // Animated hops when Chief yells & when 訓覺兔 gets startled!
+      if (this.chiefHopOffset > 0 || this.chiefHopVel > 0) {
+        this.chiefHopVel -= 22 * dt;
+        this.chiefHopOffset += this.chiefHopVel * dt;
+        if (this.chiefHopOffset <= 0) {
+          this.chiefHopOffset = 0;
+          this.chiefHopVel = 0;
+        }
+      }
+      if (this.sleepyHopOffset > 0 || this.sleepyHopVel > 0) {
+        this.sleepyHopVel -= 22 * dt;
+        this.sleepyHopOffset += this.sleepyHopVel * dt;
+        if (this.sleepyHopOffset <= 0) {
+          this.sleepyHopOffset = 0;
+          this.sleepyHopVel = 0;
+        }
+      }
+      if (this.chiefScoldPulse > 0) {
+        this.chiefScoldPulse = Math.max(0, this.chiefScoldPulse - dt);
+      }
+
+      cPos.y = getTerrainHeight(cPos.x, cPos.z) + this.chiefHopOffset;
+      sPos.y = getTerrainHeight(sPos.x, sPos.z) + this.sleepyHopOffset;
+
+      // Run back-and-forth public lecturing exchanges right outdoors!
+      this.exchangeTimer -= dt;
+      if (this.exchangeTimer <= 0) {
+        const exchanges = t().chiefLecture.officeExchanges;
+        const ex = exchanges[this.exchangeIndex % exchanges.length];
+        if (ex) {
+          if (this.exchangeStep === 'chief') {
+            chief.dialogueCloud.showTemporaryLine(ex.chiefLine, 4.1);
+            this.chiefScoldPulse = 1.65;
+            this.chiefHopVel = ex.startlesSleepy ? 3.2 : 2.1;
+            this.sleepyDozeMode = Boolean(ex.sleepyDozes);
+            if (ex.startlesSleepy) {
+              this.sleepyHopVel = 3.4;
+            }
+            this.exchangeStep = 'sleepy';
+            this.exchangeTimer = 3.1;
+          } else if (this.exchangeStep === 'sleepy') {
+            sleepy.dialogueCloud.showTemporaryLine(ex.sleepyReply, 3.9);
+            if (ex.sleepyDozes) {
+              this.sleepyDozeMode = true;
+            } else {
+              this.sleepyDozeMode = false;
+              this.sleepyHopVel = 2.0;
+            }
+            this.exchangeStep = 'pause';
+            this.exchangeTimer = 3.2;
+          } else {
+            this.outdoorExchangesDone++;
+            this.exchangeIndex = (this.exchangeIndex + 1) % exchanges.length;
+            this.sleepyDozeMode = false;
+            if (this.outdoorExchangesDone >= OUTDOOR_LECTURE_EXCHANGES) {
+              this.beginEscortToOffice();
+              return;
+            }
+            this.exchangeStep = 'chief';
+            this.exchangeTimer = 0.85;
+          }
+        } else {
+          this.beginEscortToOffice();
+          return;
+        }
+      }
+
+      chief.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: chiefStepSpeed,
+        maxSpeed: 3.4,
+        verticalVelocity: this.chiefHopVel,
+        isGrounded: this.chiefHopOffset <= 0.01,
+        justLanded: false,
+        pushing: this.chiefScoldPulse > 0,
+        expression: 'angry',
+      });
+      sleepy.doll.updateAnimation({
+        dt,
+        elapsed,
+        speed: 0,
+        maxSpeed: 3.4,
+        verticalVelocity: this.sleepyHopVel,
+        isGrounded: this.sleepyHopOffset <= 0.01,
+        justLanded: false,
+        expression:
+          this.sleepyHopOffset > 0.04
+            ? 'surprised'
+            : this.sleepyDozeMode
+              ? 'sleepy'
+              : 'blush',
+      });
       return;
     }
 
@@ -717,10 +908,26 @@ export class ChiefLectureEvent {
     this.sleepy.doll.root.visible = !isPlayerIndoors;
     this.sleepy.doll.setSweating(true);
 
+    // Anchor the chase loop near the plaza when close, or near where 訓覺兔 was spotted
+    const sPos = this.sleepy.doll.root.position;
+    if (Math.hypot(sPos.x - PLAZA_CENTER_X, sPos.z - PLAZA_CENTER_Z) <= 22) {
+      this.chaseAnchorX = PLAZA_CENTER_X;
+      this.chaseAnchorZ = PLAZA_CENTER_Z;
+    } else {
+      this.chaseAnchorX = sPos.x;
+      this.chaseAnchorZ = sPos.z;
+    }
+
     this.lectureReason = reason;
     this.phase = 'chasing';
     this.phaseElapsed = 0;
-    this.lineTimer = 4.2;
+    this.lineTimer = 4.0;
+    this.chiefHopOffset = 0;
+    this.chiefHopVel = 0;
+    this.sleepyHopOffset = 0;
+    this.sleepyHopVel = 0;
+    this.chiefScoldPulse = 0;
+    this.sleepyDozeMode = false;
 
     const tr = t().chiefLecture;
     const chiefPool =
@@ -731,11 +938,53 @@ export class ChiefLectureEvent {
     this.sleepy.dialogueCloud.showTemporaryLine(pickLine(sleepyPool), 4.0);
   }
 
+  private beginOutdoorLecture(): void {
+    if (!this.chief || !this.sleepy) return;
+    this.phase = 'lecturingOutdoors';
+    this.phaseElapsed = 0;
+    this.outdoorExchangesDone = 0;
+    const exchanges = t().chiefLecture.officeExchanges;
+    this.exchangeIndex =
+      this.lectureReason === 'stallTheft'
+        ? 0
+        : Math.floor(Math.random() * Math.max(1, exchanges.length));
+    this.exchangeStep = 'chief';
+    this.exchangeTimer = 3.2;
+    this.chiefScoldPulse = 1.8;
+    this.chiefHopOffset = 0;
+    this.chiefHopVel = 2.6;
+    this.sleepyHopOffset = 0;
+    this.sleepyHopVel = 3.4;
+    this.sleepyDozeMode = false;
+    this.sleepy.doll.setSweating(true);
+
+    const tr = t().chiefLecture;
+    this.chief.dialogueCloud.showTemporaryLine(pickLine(tr.catchLines), 3.6);
+    this.sleepy.dialogueCloud.showTemporaryLine(pickLine(tr.caughtLines), 3.6);
+  }
+
+  private beginEscortToOffice(): void {
+    if (!this.chief || !this.sleepy) return;
+    this.phase = 'escorting';
+    this.phaseElapsed = 0;
+    this.lineTimer = 4.2;
+    this.chiefHopOffset = 0;
+    this.chiefHopVel = 0;
+    this.sleepyHopOffset = 0;
+    this.sleepyHopVel = 0;
+    this.chiefScoldPulse = 0;
+    this.sleepyDozeMode = false;
+
+    const tr = t().chiefLecture;
+    this.chief.dialogueCloud.showTemporaryLine(pickLine(tr.escortChiefLines), 3.8);
+    this.sleepy.dialogueCloud.showTemporaryLine(pickLine(tr.escortSleepyLines), 3.8);
+  }
+
   private enterLecturingInside(_isPlayerIndoors: boolean): void {
     if (!this.chief || !this.sleepy || !this.officeDoor) return;
     this.phase = 'lecturingInside';
     this.phaseElapsed = 0;
-    this.timer = 65 + Math.random() * 35;
+    this.timer = 42 + Math.random() * 20;
 
     for (const actor of [this.chief, this.sleepy]) {
       cancelNpcBbq(actor);
