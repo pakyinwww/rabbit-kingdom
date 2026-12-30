@@ -984,9 +984,10 @@ function init(): void {
   eventCoordinator.registerDirectorEvent({
     id: 'founderPatrol',
     lane: 'ambient',
-    baseWeight: 1.0,
-    cooldownRange: [65, 105],
-    initialDelay: 28,
+    baseWeight: 0.45,
+    starvationBoostRate: 0.35,
+    cooldownRange: [210, 330],
+    initialDelay: 120,
     getFocusPoint: () => founderPatrolEvent.getFocusPoint(),
     canStart: () =>
       !isIndoors &&
@@ -4134,6 +4135,10 @@ function init(): void {
       actor.doll.root.position.copy(stage.tryOnModelPos);
       actor.doll.root.rotation.set(0, stage.tryOnModelYaw, 0);
       homeGathering.playerTryNextOutfit(actor);
+    } else if (activeGathering.activity === 'karaoke') {
+      actor.doll.root.position.copy(stage.tryOnModelPos);
+      actor.doll.root.rotation.set(0, stage.tryOnModelYaw, 0);
+      homeGathering.playerTriggerGatheringAction(currentRabbitHomeRoom, actor);
     } else {
       const seat = stage.getPlayerSeat(activeGathering.activity);
       const seatY = seat.pos.y - actor.doll.getSeatedRootOffset();
@@ -4141,6 +4146,12 @@ function init(): void {
       actor.doll.root.rotation.set(0, seat.yaw, 0);
       if (activeGathering.activity === 'boardgame') {
         homeGathering.playerRollBoardGame(currentRabbitHomeRoom, actor);
+      } else if (
+        activeGathering.activity === 'hotpot' ||
+        activeGathering.activity === 'mahjong' ||
+        activeGathering.activity === 'movie'
+      ) {
+        homeGathering.playerTriggerGatheringAction(currentRabbitHomeRoom, actor);
       }
     }
     sfxSystem.playUiOpen();
@@ -4156,7 +4167,7 @@ function init(): void {
       const stage = currentRabbitHomeRoom.getGatheringStage();
       const activeGathering = homeGathering.getActiveGathering();
       if (stage && activeGathering) {
-        if (activeGathering.activity === 'tryOn') {
+        if (activeGathering.activity === 'tryOn' || activeGathering.activity === 'karaoke') {
           actor.doll.root.position.set(0, 0, 2.05);
         } else {
           const seat = stage.getPlayerSeat(activeGathering.activity);
@@ -4189,6 +4200,14 @@ function init(): void {
     } else if (activeGathering.activity === 'tryOn') {
       sfxSystem.playUiOpen();
       homeGathering.playerTryNextOutfit(actor);
+    } else if (
+      activeGathering.activity === 'hotpot' ||
+      activeGathering.activity === 'mahjong' ||
+      activeGathering.activity === 'karaoke' ||
+      activeGathering.activity === 'movie'
+    ) {
+      sfxSystem.playUiClick();
+      homeGathering.playerTriggerGatheringAction(currentRabbitHomeRoom, actor);
     }
   }
 
@@ -14938,13 +14957,15 @@ function init(): void {
         applyHomeActivityAnimation(activeActor, spot.anim, dt, elapsed, spot.isSeated);
       } else if (isJoiningRabbitHomeGathering && currentRabbitHomeRoom) {
         const activeG = homeGathering.getActiveGathering();
-        const isTryOn = activeG?.activity === 'tryOn';
-        if (isTryOn) {
+        const isStageStanding = activeG?.activity === 'tryOn' || activeG?.activity === 'karaoke';
+        if (isStageStanding) {
           const stage = currentRabbitHomeRoom.getGatheringStage();
           if (stage) {
+            const swaySpeed = activeG?.activity === 'karaoke' ? 1.45 : 0.95;
+            const swayAmp = activeG?.activity === 'karaoke' ? 0.36 : 0.52;
             activeActor.doll.root.rotation.set(
               0,
-              stage.tryOnModelYaw + Math.sin(elapsed * 0.95) * 0.52,
+              stage.tryOnModelYaw + Math.sin(elapsed * swaySpeed) * swayAmp,
               0
             );
           }
@@ -14957,9 +14978,14 @@ function init(): void {
           verticalVelocity: 0,
           isGrounded: true,
           justLanded: false,
-          sitting: !isTryOn,
-          catwalk: isTryOn ? 'pose' : 'none',
-          eating: activeG?.activity === 'snacks' && (elapsed * 0.4) % 6 < 2.2,
+          sitting: !isStageStanding,
+          catwalk: isStageStanding ? 'pose' : 'none',
+          waving: activeG?.activity === 'karaoke' && Math.sin(elapsed * 2.4) > 0.2,
+          eating:
+            (activeG?.activity === 'snacks' ||
+              activeG?.activity === 'hotpot' ||
+              activeG?.activity === 'movie') &&
+            (elapsed * 0.4) % 6 < 2.2,
           expression: 'happy',
         });
       } else if (currentIndoorKind === 'rabbitHome' && currentRabbitHomeRoom) {

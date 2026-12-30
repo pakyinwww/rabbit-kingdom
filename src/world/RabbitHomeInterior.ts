@@ -66,6 +66,7 @@ export interface RabbitHomeRoomInstance {
   getGatheringStage: () => RabbitHomeGatheringStage | null;
   getAllColliders: () => CircleCollider[];
   triggerBoardGameRoll: (slotIndex: number) => void;
+  triggerGatheringAction: (slotIndex?: number) => void;
   getDialogueClouds?: () => LobbyDialogueCloudEntry[];
   update: (dt: number, elapsed: number, someoneSleeping: boolean, cameraPos?: THREE.Vector3) => void;
 }
@@ -700,6 +701,9 @@ function buildSingleRabbitRoom(spec: RabbitHomeSpec): RabbitHomeRoomInstance {
     },
     triggerBoardGameRoll(slotIndex: number) {
       gatheringStage?.triggerBoardGameRoll(slotIndex);
+    },
+    triggerGatheringAction(slotIndex = 0) {
+      gatheringStage?.triggerActivityAction(slotIndex);
     },
     getDialogueClouds(): LobbyDialogueCloudEntry[] {
       if (!palaceResidents) return [];

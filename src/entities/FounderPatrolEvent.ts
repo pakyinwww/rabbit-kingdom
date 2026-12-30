@@ -76,7 +76,7 @@ export class FounderPatrolEvent {
   public onPatrolFinished: (() => void) | null = null;
 
   private phase: FounderPatrolPhase = 'idle';
-  private cooldownTimer = 38 + Math.random() * 18;
+  private cooldownTimer = 120 + Math.random() * 60;
   /** When true, patrol starts are driven by EventCoordinator's Director dice roll. */
   public externalScheduling = false;
   private phaseTimer = 0;
@@ -283,7 +283,7 @@ export class FounderPatrolEvent {
     this.leungCheerTimer = 0;
     this.pendingFounderReplyTimer = -1;
     this.pendingFounderReplyText = '';
-    this.cooldownTimer = 45 + Math.random() * 25;
+    this.cooldownTimer = 150 + Math.random() * 60;
     this.onPatrolFinished?.();
   }
 
@@ -1135,7 +1135,7 @@ export class FounderPatrolEvent {
     this.leungCheerTimer = 0;
     this.pendingFounderReplyTimer = -1;
     this.pendingFounderReplyText = '';
-    this.cooldownTimer = 75 + Math.random() * 45;
+    this.cooldownTimer = 210 + Math.random() * 120;
     this.onPatrolFinished?.();
   }
 
