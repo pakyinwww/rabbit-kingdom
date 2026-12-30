@@ -5,6 +5,7 @@ import {
   type KungFuPose,
   type RabbitDollConfig,
   type RabbitInteractionMode,
+  type WalkTreatKind,
 } from './RabbitDoll';
 import { DialogueCloud } from './DialogueCloud';
 import { BOUTIQUE_OUTFIT_IDS, getItemName } from '../data/items';
@@ -457,6 +458,18 @@ export interface RabbitActor {
   snackEatTimer: number;
   snackEatDuration: number;
   snackEatIsDrink: boolean;
+  // Handheld walk-and-eat/drink treat (soft-serve ice cream cone or Taiwanese boba milk tea)
+  walkTreatKind: WalkTreatKind | null;
+  walkTreatTimer: number;
+  walkTreatDuration: number;
+  walkTreatFlavorIdx: number;
+  // Autonomous visit to Taiwanese night market boba stall or Ice Cream Truck
+  treatShopState: 'none' | 'walkingToBoba' | 'buyingBoba' | 'walkingToIceCream' | 'buyingIceCream';
+  treatShopTarget: THREE.Vector3;
+  treatShopYaw: number;
+  treatShopTimer: number;
+  treatShopCooldown: number;
+  treatShopJustBought: WalkTreatKind | null;
   // Autonomous sunny plaza wooden bench (sit for normal bunnies, nap for 訓覺兔!)
   plazaBenchState: 'none' | 'walking' | 'sitting' | 'sleeping';
   plazaBenchSeatIndex: number;
@@ -677,6 +690,16 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       snackEatTimer: 0,
       snackEatDuration: 0,
       snackEatIsDrink: false,
+      walkTreatKind: null,
+      walkTreatTimer: 0,
+      walkTreatDuration: 0,
+      walkTreatFlavorIdx: idx % 3,
+      treatShopState: 'none',
+      treatShopTarget: new THREE.Vector3(),
+      treatShopYaw: 0,
+      treatShopTimer: 0,
+      treatShopCooldown: idx % 4 === 0 ? 4.5 + idx * 0.6 : 12.0 + idx * 2.1,
+      treatShopJustBought: null,
       plazaBenchState: 'none',
       plazaBenchSeatIndex: -1,
       plazaBenchTimer: 0,
@@ -1039,12 +1062,49 @@ export function applyHomeActivityAnimation(
   });
 }
 
+export function startRabbitWalkTreat(
+  actor: RabbitActor,
+  kind: WalkTreatKind,
+  duration = 26,
+  flavorIdx?: number
+): void {
+  cancelRabbitSnackEat(actor);
+  const chosenFlavor = flavorIdx ?? Math.floor(Math.random() * 3);
+  actor.walkTreatKind = kind;
+  actor.walkTreatTimer = duration;
+  actor.walkTreatDuration = duration;
+  actor.walkTreatFlavorIdx = chosenFlavor;
+  actor.doll.setWalkTreat(kind, chosenFlavor);
+}
+
+export function cancelRabbitWalkTreat(actor: RabbitActor): void {
+  if (actor.walkTreatKind === null && actor.walkTreatTimer <= 0) return;
+  actor.walkTreatKind = null;
+  actor.walkTreatTimer = 0;
+  actor.walkTreatDuration = 0;
+  actor.doll.setWalkTreat(null);
+}
+
+export function cancelNpcTreatShop(actor: RabbitActor): void {
+  if (actor.treatShopState !== 'none') {
+    actor.treatShopState = 'none';
+    actor.treatShopTimer = 0;
+    actor.treatShopCooldown = 16 + Math.random() * 14;
+  }
+}
+
 export function startRabbitSnackEat(
   actor: RabbitActor,
   itemId: string,
   duration = 3.8,
   fishColor?: string | null
 ): void {
+  if (itemId === 'food_bubble_tea' || itemId === 'food_ice_cream') {
+    const kind: WalkTreatKind = itemId === 'food_bubble_tea' ? 'boba' : 'iceCream';
+    startRabbitWalkTreat(actor, kind, Math.max(duration, 24));
+    return;
+  }
+  cancelRabbitWalkTreat(actor);
   const isDrink = itemId === 'food_mulled_wine';
   actor.snackEatTimer = duration;
   actor.snackEatDuration = duration;
@@ -1228,6 +1288,7 @@ export function cancelAllNpcOutdoorActivities(
   cancelNpcPond(actor);
   cancelNpcMulledWine(actor);
   cancelNpcClothingStall(actor);
+  cancelNpcTreatShop(actor);
   cancelNpcPlazaBench(actor, options?.benchStandPos, options?.benchFaceYaw);
   clearInteraction(actor, options?.gracefulRingExit ?? true);
 }
@@ -1287,6 +1348,8 @@ export function prepareRabbitForPhoto(
   cancelNpcPond(actor);
   cancelNpcMulledWine(actor);
   cancelNpcClothingStall(actor);
+  cancelNpcTreatShop(actor);
+  cancelRabbitWalkTreat(actor);
   if (actor.interactionMode !== 'none' || actor.inRingMatch) {
     clearInteraction(actor, false);
   }
@@ -1504,6 +1567,16 @@ export function resolveRabbitCollisions(
 /**
  * Checks proximity between non-controlled rabbits and triggers hugs or playful plushie fights.
  */
+export interface TreatShopContext {
+  bobaSpot: THREE.Vector3;
+  bobaYaw: number;
+  onBuyBoba: () => void;
+  iceCreamOpen: boolean;
+  iceCreamSpot: THREE.Vector3;
+  iceCreamYaw: number;
+  iceCreamOperator: RabbitActor | null;
+}
+
 export function updateRabbitInteractions(
   rabbits: RabbitActor[],
   activeIndex: number,
@@ -1526,7 +1599,8 @@ export function updateRabbitInteractions(
   playerPlazaBenchSeatIndex = -1,
   playerPlazaBenchSleeping = false,
   nightFactor = 0,
-  playerIndoorRabbitHomeId: string | null = null
+  playerIndoorRabbitHomeId: string | null = null,
+  treatShopContext?: TreatShopContext
 ): void {
   // Cancel interaction / BBQ / Park if participant became player-controlled
   const activeActor = rabbits[activeIndex];
@@ -1552,6 +1626,9 @@ export function updateRabbitInteractions(
     if (activeActor.clothingStallState !== 'none') {
       cancelNpcClothingStall(activeActor);
     }
+    if (activeActor.treatShopState !== 'none') {
+      cancelNpcTreatShop(activeActor);
+    }
     if (activeActor.clothingShoppingBagTimer > 0) {
       activeActor.clothingShoppingBagTimer = 0;
       activeActor.doll.setShoppingBagVisible(false);
@@ -1573,6 +1650,9 @@ export function updateRabbitInteractions(
   let activeParkCount = 0;
   let activePondCount = 0;
   let activeMulledWineCount = 0;
+  let activeBobaShopperCount = 0;
+  let activeIceCreamShopperCount = 0;
+  let activeWalkTreatCount = 0;
   let activeClothingSeller: RabbitActor | null = null;
   let activeClothingBrowserCount = 0;
   let noelActor: RabbitActor | null = null;
@@ -1597,6 +1677,77 @@ export function updateRabbitInteractions(
     }
     if (r.clothingStallCooldown > 0) {
       r.clothingStallCooldown = Math.max(0, r.clothingStallCooldown - dt);
+    }
+    if (r.treatShopCooldown > 0) {
+      r.treatShopCooldown = Math.max(0, r.treatShopCooldown - dt);
+    }
+    if (r.treatShopJustBought) {
+      const bought = r.treatShopJustBought;
+      r.treatShopJustBought = null;
+      if (bought === 'boba') {
+        treatShopContext?.onBuyBoba();
+      } else if (bought === 'iceCream' && treatShopContext?.iceCreamOperator && Math.random() < 0.7) {
+        const isZh = getLocale() === 'zh-TW';
+        treatShopContext.iceCreamOperator.dialogueCloud.showTemporaryLine(
+          isZh
+            ? '多謝幫襯！新鮮軟雪糕拎住一路行一路食，小心唔好溶呀～ 🍦💛'
+            : 'Enjoy your fresh soft-serve on your stroll—don’t let it melt~ 🍦💛',
+          3.6
+        );
+      }
+    }
+    if (r.treatShopState !== 'none') {
+      const iceCreamClosed =
+        (r.treatShopState === 'walkingToIceCream' || r.treatShopState === 'buyingIceCream') &&
+        !treatShopContext?.iceCreamOpen;
+      if (
+        iceCreamClosed ||
+        r.talkingToPlayer ||
+        r.giftingWithPlayer ||
+        r.giftReactionTimer > 0 ||
+        r.photoPoseActive ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.isOnOutdoorRide ||
+        r.isRepairingLamp ||
+        r.isReplacingBbqFood ||
+        r.isInStallEvent ||
+        r.isInCatwalkEvent ||
+        r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
+        r.isInDojoRaidEvent ||
+        r.indoorRoom !== null ||
+        r.isWalkingToIndoorDoor ||
+        r.homeRoutine !== 'out' ||
+        r.vehicleTransition !== null ||
+        r.inRingMatch ||
+        r.knockedDownTimer > 0
+      ) {
+        cancelNpcTreatShop(r);
+      }
+    }
+    if (i !== activeIndex && r.walkTreatKind !== null) {
+      if (
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.isOnOutdoorRide ||
+        r.isInStallEvent ||
+        r.isInCatwalkEvent ||
+        r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
+        r.isInDojoRaidEvent ||
+        r.inRingMatch ||
+        r.knockedDownTimer > 0 ||
+        r.bbqState !== 'none' ||
+        r.pondState !== 'none' ||
+        r.parkState !== 'none' ||
+        r.mulledWineState !== 'none' ||
+        r.clothingStallState !== 'none'
+      ) {
+        cancelRabbitWalkTreat(r);
+      }
     }
     if (r.clothingShoppingBagTimer > 0) {
       r.clothingShoppingBagTimer = Math.max(0, r.clothingShoppingBagTimer - dt);
@@ -1658,6 +1809,14 @@ export function updateRabbitInteractions(
       if (r.mulledWineState === 'waiting' && !waitingMulledWineNpc) {
         waitingMulledWineNpc = r;
       }
+    }
+    if (r.treatShopState === 'walkingToBoba' || r.treatShopState === 'buyingBoba') {
+      activeBobaShopperCount++;
+    } else if (r.treatShopState === 'walkingToIceCream' || r.treatShopState === 'buyingIceCream') {
+      activeIceCreamShopperCount++;
+    }
+    if (i !== activeIndex && r.walkTreatKind !== null) {
+      activeWalkTreatCount++;
     }
     if (r.clothingStallState === 'walkingToSell' || r.clothingStallState === 'selling') {
       if (
@@ -2378,6 +2537,93 @@ export function updateRabbitInteractions(
     }
   }
 
+  // Let free NPC bunnies autonomously stroll to the Ice Cream Truck (when open) & Night Market Boba Stall
+  // to buy soft-serve ice cream or bubble tea and walk around sipping/eating it!
+  if (treatShopContext && activeWalkTreatCount + activeBobaShopperCount + activeIceCreamShopperCount < 5) {
+    const startTreatIdx = Math.floor(Math.random() * rabbits.length);
+    for (let k = 0; k < rabbits.length; k++) {
+      const i = (startTreatIdx + k) % rabbits.length;
+      if (i === activeIndex) continue;
+      const r = rabbits[i];
+      if (
+        r === treatShopContext.iceCreamOperator ||
+        r.staysAtHome ||
+        r.talkingToPlayer ||
+        r.giftingWithPlayer ||
+        r.giftReactionTimer > 0 ||
+        r.photoPoseActive ||
+        r.chapelDutyActive ||
+        r.isNpcDriving ||
+        r.isNpcBiking ||
+        r.isOnBus ||
+        r.isOnOutdoorRide ||
+        r.isRepairingLamp ||
+        r.isReplacingBbqFood ||
+        r.isInStallEvent ||
+        r.isInCatwalkEvent ||
+        r.isInFounderPatrolEvent ||
+        r.isInLeungKickEvent ||
+        r.isInDojoRaidEvent ||
+        r.indoorRoom !== null ||
+        r.isWalkingToIndoorDoor ||
+        r.homeRoutine !== 'out' ||
+        r.vehicleTransition !== null ||
+        r.inRingMatch ||
+        r.interactionMode !== 'none' ||
+        r.bbqState !== 'none' ||
+        r.parkState !== 'none' ||
+        r.pondState !== 'none' ||
+        r.mulledWineState !== 'none' ||
+        r.clothingStallState !== 'none' ||
+        r.plazaBenchState !== 'none' ||
+        r.treatShopState !== 'none' ||
+        r.walkTreatKind !== null ||
+        r.snackEatTimer > 0 ||
+        r.treatShopCooldown > 0
+      ) {
+        continue;
+      }
+
+      const wantIceCream =
+        treatShopContext.iceCreamOpen &&
+        activeIceCreamShopperCount < 2 &&
+        (activeBobaShopperCount >= 1 || Math.random() < 0.62);
+      const wantBoba = !wantIceCream && activeBobaShopperCount < 2;
+
+      if (wantIceCream) {
+        const slotSign = activeIceCreamShopperCount === 0 ? -0.65 : 0.65;
+        const sideX = Math.cos(treatShopContext.iceCreamYaw) * slotSign;
+        const sideZ = -Math.sin(treatShopContext.iceCreamYaw) * slotSign;
+        r.treatShopTarget.set(
+          treatShopContext.iceCreamSpot.x + sideX,
+          0,
+          treatShopContext.iceCreamSpot.z + sideZ
+        );
+        r.treatShopTarget.y = getTerrainHeight(r.treatShopTarget.x, r.treatShopTarget.z);
+        r.treatShopYaw = treatShopContext.iceCreamYaw;
+        r.treatShopState = 'walkingToIceCream';
+        r.treatShopTimer = 30;
+        activeIceCreamShopperCount++;
+        if (activeWalkTreatCount + activeBobaShopperCount + activeIceCreamShopperCount >= 5) break;
+      } else if (wantBoba) {
+        const slotSign = activeBobaShopperCount === 0 ? -0.65 : 0.65;
+        const sideX = Math.cos(treatShopContext.bobaYaw) * slotSign;
+        const sideZ = -Math.sin(treatShopContext.bobaYaw) * slotSign;
+        r.treatShopTarget.set(
+          treatShopContext.bobaSpot.x + sideX,
+          0,
+          treatShopContext.bobaSpot.z + sideZ
+        );
+        r.treatShopTarget.y = getTerrainHeight(r.treatShopTarget.x, r.treatShopTarget.z);
+        r.treatShopYaw = treatShopContext.bobaYaw;
+        r.treatShopState = 'walkingToBoba';
+        r.treatShopTimer = 32;
+        activeBobaShopperCount++;
+        if (activeWalkTreatCount + activeBobaShopperCount + activeIceCreamShopperCount >= 5) break;
+      }
+    }
+  }
+
   // Have 聖誕兔 (noel) happily pour mulled wine whenever an NPC bunny is waiting at the counter!
   if (
     stallIntact &&
@@ -2873,6 +3119,8 @@ export function updateRabbitInteractions(
       a.pondState !== 'none' ||
       a.mulledWineState !== 'none' ||
       a.clothingStallState !== 'none' ||
+      a.treatShopState !== 'none' ||
+      a.walkTreatKind !== null ||
       a.plazaBenchState !== 'none' ||
       a.laiseeTimer > 0 ||
       a.knockedDownTimer > 0 ||
@@ -2911,6 +3159,8 @@ export function updateRabbitInteractions(
         b.pondState !== 'none' ||
         b.mulledWineState !== 'none' ||
         b.clothingStallState !== 'none' ||
+        b.treatShopState !== 'none' ||
+        b.walkTreatKind !== null ||
         b.plazaBenchState !== 'none' ||
         b.laiseeTimer > 0 ||
         b.knockedDownTimer > 0 ||
@@ -3495,6 +3745,10 @@ export function updateAutonomousRabbit(
       isSnackEating && actor.snackEatDuration > 0
         ? 1 - actor.snackEatTimer / actor.snackEatDuration
         : 0;
+    const walkTreatProgress =
+      actor.walkTreatKind !== null && actor.walkTreatDuration > 0
+        ? 1 - actor.walkTreatTimer / actor.walkTreatDuration
+        : 0;
     const giftExpression =
       actor.giftReactionTimer > 0
         ? 'happy'
@@ -3514,6 +3768,8 @@ export function updateAutonomousRabbit(
       eating: isSnackEating,
       eatProgress: snackEatProgress,
       drinkingMulledWine: isSnackDrinking,
+      walkTreat: actor.walkTreatKind,
+      walkTreatProgress,
     });
     return;
   }
@@ -3822,6 +4078,8 @@ export function updateAutonomousRabbit(
     actor.pondState === 'none' &&
     actor.mulledWineState === 'none' &&
     actor.clothingStallState === 'none' &&
+    actor.treatShopState === 'none' &&
+    actor.walkTreatKind === null &&
     actor.interactionMode === 'none' &&
     !actor.inRingMatch &&
     actor.flyTimer <= 0 &&
@@ -4518,6 +4776,103 @@ export function updateAutonomousRabbit(
     if (actor.mulledWineTimer <= 0) {
       cancelNpcMulledWine(actor);
     }
+  } else if (
+    actor.treatShopState === 'walkingToBoba' ||
+    actor.treatShopState === 'walkingToIceCream'
+  ) {
+    const dx = actor.treatShopTarget.x - pos.x;
+    const dz = actor.treatShopTarget.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    actor.treatShopTimer -= dt;
+    if (dist < 0.72) {
+      const isIceCream = actor.treatShopState === 'walkingToIceCream';
+      actor.treatShopState = isIceCream ? 'buyingIceCream' : 'buyingBoba';
+      actor.treatShopTimer = 1.65;
+      const isZh = getLocale() === 'zh-TW';
+      actor.dialogueCloud.showTemporaryLine(
+        isIceCream
+          ? isZh
+            ? '唔該要一杯雙色軟雪糕！買完拎住散步食～ 🍦✨'
+            : 'One soft-serve cone please! I’ll stroll around while eating it~ 🍦✨'
+          : isZh
+            ? '老闆！一杯半糖少冰黑糖珍珠奶茶，拎走一路行一路飲～ 🧋✨'
+            : 'One brown-sugar boba to go, half-sugar less-ice~ 🧋✨',
+        3.2
+      );
+    } else if (actor.treatShopTimer <= 0 || actor.navStuckTimer > 3.2) {
+      actor.navStuckTimer = 0;
+      cancelNpcTreatShop(actor);
+    } else {
+      const speed = 2.85;
+      horizontalSpeed = stepRabbitTowardTarget(
+        actor,
+        actor.treatShopTarget.x,
+        actor.treatShopTarget.z,
+        speed,
+        dt,
+        8,
+        colliders
+      );
+    }
+  } else if (
+    actor.treatShopState === 'buyingBoba' ||
+    actor.treatShopState === 'buyingIceCream'
+  ) {
+    pos.x = THREE.MathUtils.lerp(pos.x, actor.treatShopTarget.x, 1 - Math.exp(-8 * dt));
+    pos.z = THREE.MathUtils.lerp(pos.z, actor.treatShopTarget.z, 1 - Math.exp(-8 * dt));
+    const diff = Math.atan2(
+      Math.sin(actor.treatShopYaw - actor.doll.root.rotation.y),
+      Math.cos(actor.treatShopYaw - actor.doll.root.rotation.y)
+    );
+    actor.doll.root.rotation.y += diff * (1 - Math.exp(-9 * dt));
+    actor.treatShopTimer -= dt;
+    if (actor.treatShopTimer <= 0) {
+      const isIceCream = actor.treatShopState === 'buyingIceCream';
+      const kind: WalkTreatKind = isIceCream ? 'iceCream' : 'boba';
+      actor.treatShopState = 'none';
+      actor.treatShopCooldown = 30 + Math.random() * 20;
+      actor.treatShopJustBought = kind;
+      startRabbitWalkTreat(actor, kind, 26 + Math.random() * 14);
+      if (actor.isGrounded) {
+        actor.verticalVelocity = 3.1;
+        actor.isGrounded = false;
+      }
+      const isZh = getLocale() === 'zh-TW';
+      const walkLines = isIceCream
+        ? isZh
+          ? [
+              '買到軟雪糕啦！拎住一路行一路食超治癒～ 🍦🚶✨',
+              '好香滑呀！行去廣場一邊散步一邊嘆軟雪糕～ 🍦💛',
+            ]
+          : [
+              'Got my soft-serve cone! Strolling and licking along the meadow~ 🍦🚶✨',
+              'So creamy! Gonna walk around the village enjoying this cone~ 🍦💛',
+            ]
+        : isZh
+          ? [
+              '拎住黑糖珍珠奶茶一路行一路飲最爽啦～ 🧋🚶✨',
+              '半糖少冰超好飲！一邊散步一邊吸煙韌珍珠～ 🧋💛',
+            ]
+          : [
+              'Sipping brown-sugar boba on a sunny village stroll~ 🧋🚶✨',
+              'Chewy pearls on the go—best way to walk around! 🧋💛',
+            ];
+      actor.dialogueCloud.showTemporaryLine(
+        walkLines[Math.floor(Math.random() * walkLines.length)],
+        4.2
+      );
+      // Immediately pick a pleasant strolling destination across the village so the bunny walks right off!
+      const angle = Math.random() * Math.PI * 2;
+      const strollDist = 7.0 + Math.random() * 11.0;
+      actor.wanderTarget.set(
+        THREE.MathUtils.clamp(pos.x * 0.4 + Math.cos(angle) * strollDist, -26, 26),
+        0,
+        THREE.MathUtils.clamp(pos.z * 0.4 + Math.sin(angle) * strollDist, -34, 24)
+      );
+      resolveCircleCollisions(actor.wanderTarget, 0.75, colliders);
+      resolveBalloonPadExclusion(actor.wanderTarget, 0.75);
+      actor.pauseTimer = 0;
+    }
   } else if (actor.clothingStallState === 'walkingToSell') {
     const dx = actor.clothingStallSpotTarget.x - pos.x;
     const dz = actor.clothingStallSpotTarget.z - pos.z;
@@ -4928,6 +5283,8 @@ export function updateAutonomousRabbit(
     actor.pondState === 'none' &&
     actor.mulledWineState === 'none' &&
     actor.clothingStallState === 'none' &&
+    actor.treatShopState === 'none' &&
+    actor.walkTreatKind === null &&
     actor.interactionMode === 'none' &&
     !actor.chapelDutyActive &&
     !actor.inRingMatch &&
@@ -5006,6 +5363,29 @@ export function updateAutonomousRabbit(
     cancelRabbitSnackEat(actor);
   }
 
+  if (actor.walkTreatTimer > 0 && actor.walkTreatKind !== null) {
+    if (
+      actor.bbqState !== 'none' ||
+      actor.pondState !== 'none' ||
+      actor.parkState !== 'none' ||
+      actor.mulledWineState !== 'none' ||
+      actor.inRingMatch ||
+      actor.knockedDownTimer > 0 ||
+      isFlying
+    ) {
+      cancelRabbitWalkTreat(actor);
+    } else {
+      actor.walkTreatTimer = Math.max(0, actor.walkTreatTimer - dt);
+      if (actor.walkTreatTimer === 0) {
+        cancelRabbitWalkTreat(actor);
+        if (actor.isGrounded) {
+          actor.verticalVelocity = 2.8;
+          actor.isGrounded = false;
+        }
+      }
+    }
+  }
+
   const isBbqEating = actor.bbqState === 'eating';
   const isSnackEating = actor.snackEatTimer > 0 && !actor.snackEatIsDrink;
   const isSnackDrinking = actor.snackEatTimer > 0 && actor.snackEatIsDrink;
@@ -5015,6 +5395,10 @@ export function updateAutonomousRabbit(
       : 0
     : isSnackEating && actor.snackEatDuration > 0
       ? 1 - actor.snackEatTimer / actor.snackEatDuration
+      : 0;
+  const npcWalkTreatProgress =
+    actor.walkTreatKind !== null && actor.walkTreatDuration > 0
+      ? 1 - actor.walkTreatTimer / actor.walkTreatDuration
       : 0;
 
   actor.doll.updateAnimation({
@@ -5031,11 +5415,14 @@ export function updateAutonomousRabbit(
       (actor.mulledWineState === 'walking' && actor.mulledWineInvited) ||
       (actor.plazaBenchState === 'walking' && actor.plazaBenchInvited) ||
       actor.mulledWineState === 'waiting' ||
+      actor.treatShopState === 'buyingBoba' ||
+      actor.treatShopState === 'buyingIceCream' ||
       (actor.clothingStallState === 'selling' && actor.doll.config.id !== 'velvet') ||
       actor.clothingStallState === 'browsing' ||
       isBbqEating ||
       isSnackEating ||
       isSnackDrinking ||
+      actor.walkTreatKind !== null ||
       (actor.bbqState === 'walking' && actor.bbqFood === 'fish')
         ? 'happy'
         : undefined,
@@ -5049,6 +5436,8 @@ export function updateAutonomousRabbit(
     feedingDuck: actor.pondState === 'feeding',
     birdPecked: actor.birdPeckedTimer > 0,
     drinkingMulledWine: actor.mulledWineState === 'drinking' || isSnackDrinking,
+    walkTreat: actor.walkTreatKind,
+    walkTreatProgress: npcWalkTreatProgress,
     helicopter: isFlying,
     kungfu: actor.kungfuPose,
     laisee: actor.laiseeTimer > 0,

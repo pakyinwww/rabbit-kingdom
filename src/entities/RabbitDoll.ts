@@ -200,7 +200,13 @@ export interface RabbitAnimationInput {
   waving?: boolean;
   /** Firework launching choreography: carrying crate, setting it down, lighting fuse, covering ears, or tossing crate to plaza! */
   fireworkAction?: 'none' | 'carry' | 'place' | 'lightFuse' | 'coverEars' | 'throw';
+  /** Handheld ice cream cone or bubble tea carried and eaten/sipped while walking! */
+  walkTreat?: WalkTreatKind | null;
+  /** 0..1 consumption progress (visibly shrinks soft-serve swirl / lowers boba milk tea level). */
+  walkTreatProgress?: number;
 }
+
+export type WalkTreatKind = 'iceCream' | 'boba';
 
 /**
  * Procedural 3D Le Sucre-inspired plush rabbit doll.
@@ -345,6 +351,15 @@ export class RabbitDoll {
   private mulledWinePitcherGroup: THREE.Group | null = null;
   private mulledWineStreamMesh: THREE.Mesh | null = null;
   private mulledWinePitcherProp = false;
+  // Lazily created handheld walk-and-eat treats (soft-serve ice cream cone & Taiwanese boba milk tea)
+  private walkTreatKind: WalkTreatKind | null = null;
+  private walkTreatIceCreamGroup: THREE.Group | null = null;
+  private walkTreatIceCreamSwirls: THREE.Group | null = null;
+  private walkTreatIceCreamMatA: THREE.MeshStandardMaterial | null = null;
+  private walkTreatIceCreamMatB: THREE.MeshStandardMaterial | null = null;
+  private walkTreatBobaGroup: THREE.Group | null = null;
+  private walkTreatBobaTeaMesh: THREE.Mesh | null = null;
+  private walkTreatBobaStrawMat: THREE.MeshStandardMaterial | null = null;
   // Lazily created cute handheld retro camera with working flash for catwalk photography (大B 2 號)
   private handheldCameraGroup: THREE.Group | null = null;
   private handheldCameraFlashMat: THREE.MeshStandardMaterial | null = null;
@@ -1524,8 +1539,9 @@ export class RabbitDoll {
       return geo;
     };
 
-    // Main quilted blanket covering feet (-0.10) up to chest/shoulders (1.06)
-    const bodyMesh = new THREE.Mesh(buildArchGeo(0.49, 0.43, 0.085, -0.1, 1.06), duvetMat);
+    // Main quilted blanket covering ankles (0.22) up to chest/shoulders (1.06),
+    // leaving an open arched foot hem so the rabbit's cute pair of feet & soles peek right out!
+    const bodyMesh = new THREE.Mesh(buildArchGeo(0.49, 0.43, 0.085, 0.22, 1.06), duvetMat);
     bodyMesh.castShadow = true;
     bodyMesh.receiveShadow = true;
     group.add(bodyMesh);
@@ -1535,14 +1551,6 @@ export class RabbitDoll {
     cuffMesh.castShadow = true;
     cuffMesh.receiveShadow = true;
     group.add(cuffMesh);
-
-    // Soft rounded foot-end tuck cap so feet are completely enclosed & cozy from every angle
-    const footCap = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 10), duvetMat);
-    footCap.scale.set(1.06, 0.34, 0.72);
-    footCap.position.set(0, -0.09, 0.07);
-    footCap.castShadow = true;
-    footCap.receiveShadow = true;
-    group.add(footCap);
 
     this.visualRoot.add(group);
     this.sleepBlanketGroup = group;
@@ -4182,6 +4190,179 @@ export class RabbitDoll {
     this.mulledWineMugGroup.visible = true;
   }
 
+  /**
+   * Shows or hides a handheld soft-serve ice cream cone or Taiwanese boba milk tea cup
+   * carried in the right paw so rabbits can drink/eat while strolling around the village!
+   */
+  public setWalkTreat(kind: WalkTreatKind | null, flavorIdx = 0): void {
+    this.walkTreatKind = kind;
+    if (!kind) {
+      if (this.walkTreatIceCreamGroup) this.walkTreatIceCreamGroup.visible = false;
+      if (this.walkTreatBobaGroup) this.walkTreatBobaGroup.visible = false;
+      return;
+    }
+
+    if (kind === 'iceCream') {
+      if (this.walkTreatBobaGroup) this.walkTreatBobaGroup.visible = false;
+      const flavorPalettes: Array<[string, string]> = [
+        ['#fff8ec', '#ff9eb5'], // Classic vanilla-strawberry swirl
+        ['#95d99c', '#fff8ec'], // Matcha-cream swirl
+        ['#ffd166', '#fff8ec'], // Mango-vanilla swirl
+      ];
+      const [colA, colB] = flavorPalettes[Math.abs(flavorIdx) % flavorPalettes.length];
+
+      if (!this.walkTreatIceCreamGroup) {
+        const coneGroup = new THREE.Group();
+        coneGroup.position.set(-0.02, -0.5, 0.13);
+        coneGroup.rotation.set(Math.PI * 0.34, 0, 0.12);
+
+        const waffleMat = new THREE.MeshStandardMaterial({ color: '#d89b52', roughness: 0.72 });
+        const wrapperMat = new THREE.MeshStandardMaterial({ color: '#fff6eb', roughness: 0.6 });
+        const wrapperStripeMat = new THREE.MeshStandardMaterial({ color: '#e64c65', roughness: 0.5 });
+
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.21, 12), waffleMat);
+        cone.rotation.x = Math.PI;
+        cone.position.y = 0.04;
+        cone.castShadow = true;
+
+        const wrapper = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.12, 12), wrapperMat);
+        wrapper.rotation.x = Math.PI;
+        wrapper.position.y = -0.01;
+        const wrapperRim = new THREE.Mesh(new THREE.TorusGeometry(0.053, 0.006, 6, 14), wrapperStripeMat);
+        wrapperRim.rotation.x = Math.PI / 2;
+        wrapperRim.position.y = 0.048;
+
+        const matA = new THREE.MeshStandardMaterial({ color: colA, roughness: 0.32 });
+        const matB = new THREE.MeshStandardMaterial({ color: colB, roughness: 0.32 });
+        this.walkTreatIceCreamMatA = matA;
+        this.walkTreatIceCreamMatB = matB;
+
+        const swirls = new THREE.Group();
+        swirls.position.y = 0.145;
+
+        const tier1 = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 10), matA);
+        tier1.scale.set(1.05, 0.72, 1.05);
+        tier1.position.y = 0.03;
+        tier1.castShadow = true;
+
+        const tier2 = new THREE.Mesh(new THREE.SphereGeometry(0.066, 12, 10), matB);
+        tier2.scale.set(1.04, 0.75, 1.04);
+        tier2.position.y = 0.095;
+        tier2.castShadow = true;
+
+        const tier3 = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), matA);
+        tier3.position.y = 0.15;
+
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.065, 10), matB);
+        tip.position.set(0.006, 0.205, 0);
+        tip.rotation.z = -0.18;
+
+        // Cute colorful sprinkles dotted around the swirls
+        const sprinkleColors = ['#ff5c8a', '#ffd166', '#4cc9f0', '#70e000', '#ff9f1c'];
+        const sprinkleGeo = new THREE.SphereGeometry(0.009, 6, 6);
+        for (let i = 0; i < 6; i++) {
+          const angle = (i / 6) * Math.PI * 2 + 0.3;
+          const sp = new THREE.Mesh(
+            sprinkleGeo,
+            new THREE.MeshStandardMaterial({ color: sprinkleColors[i % sprinkleColors.length], roughness: 0.35 })
+          );
+          const r = i % 2 === 0 ? 0.075 : 0.06;
+          const sy = i % 2 === 0 ? 0.045 : 0.11;
+          sp.position.set(Math.cos(angle) * r, sy, Math.sin(angle) * r);
+          swirls.add(sp);
+        }
+
+        swirls.add(tier1, tier2, tier3, tip);
+        coneGroup.add(cone, wrapper, wrapperRim, swirls);
+        this.rightArmPivot.add(coneGroup);
+        this.walkTreatIceCreamGroup = coneGroup;
+        this.walkTreatIceCreamSwirls = swirls;
+      } else {
+        this.walkTreatIceCreamMatA?.color.set(colA);
+        this.walkTreatIceCreamMatB?.color.set(colB);
+      }
+      if (this.walkTreatIceCreamSwirls) {
+        this.walkTreatIceCreamSwirls.scale.setScalar(1);
+      }
+      this.walkTreatIceCreamGroup.visible = true;
+      return;
+    }
+
+    // kind === 'boba'
+    if (this.walkTreatIceCreamGroup) this.walkTreatIceCreamGroup.visible = false;
+    const strawPalette = ['#ff6b81', '#ffd166', '#4cc9f0'];
+    const strawHex = strawPalette[Math.abs(flavorIdx) % strawPalette.length];
+
+    if (!this.walkTreatBobaGroup) {
+      const cupGroup = new THREE.Group();
+      cupGroup.position.set(-0.03, -0.49, 0.13);
+      cupGroup.rotation.set(Math.PI * 0.35, 0, 0.12);
+
+      const shellMat = new THREE.MeshStandardMaterial({
+        color: '#fffdf8',
+        transparent: true,
+        opacity: 0.42,
+        roughness: 0.18,
+      });
+      const teaMat = new THREE.MeshStandardMaterial({ color: '#d8ab79', roughness: 0.35 });
+      const pearlMat = new THREE.MeshStandardMaterial({ color: '#24140e', roughness: 0.28 });
+      const lidMat = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.64,
+        roughness: 0.15,
+      });
+      const strawMat = new THREE.MeshStandardMaterial({ color: strawHex, roughness: 0.42 });
+      this.walkTreatBobaStrawMat = strawMat;
+
+      const outerCup = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.062, 0.24, 14), shellMat);
+      outerCup.position.y = 0.10;
+      outerCup.castShadow = true;
+
+      const teaFill = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.057, 0.18, 14), teaMat);
+      teaFill.position.y = 0.103;
+      this.walkTreatBobaTeaMesh = teaFill;
+
+      // Rich brown-sugar tapioca pearl base + individual shiny pearls visible through the cup
+      const pearlBase = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.057, 0.064, 14), pearlMat);
+      pearlBase.position.y = 0.015;
+      const pearlGeo = new THREE.SphereGeometry(0.014, 7, 7);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const p = new THREE.Mesh(pearlGeo, pearlMat);
+        p.position.set(Math.cos(a) * 0.05, 0.03 + (i % 2) * 0.022, Math.sin(a) * 0.05);
+        cupGroup.add(p);
+      }
+
+      const lid = new THREE.Mesh(
+        new THREE.SphereGeometry(0.086, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        lidMat
+      );
+      lid.position.y = 0.22;
+      const lidRim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.086, 0.008, 6, 16),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35 })
+      );
+      lidRim.rotation.x = Math.PI / 2;
+      lidRim.position.y = 0.22;
+
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.34, 8), strawMat);
+      straw.position.set(0.01, 0.21, 0);
+      straw.rotation.z = -0.1;
+
+      cupGroup.add(outerCup, teaFill, pearlBase, lid, lidRim, straw);
+      this.rightArmPivot.add(cupGroup);
+      this.walkTreatBobaGroup = cupGroup;
+    } else {
+      this.walkTreatBobaStrawMat?.color.set(strawHex);
+    }
+    if (this.walkTreatBobaTeaMesh) {
+      this.walkTreatBobaTeaMesh.scale.y = 1;
+      this.walkTreatBobaTeaMesh.position.y = 0.103;
+    }
+    this.walkTreatBobaGroup.visible = true;
+  }
+
   /** Shows or hides a festive 3D champagne bottle held in the right paw (lazily built). */
   public setChampagneBottleVisible(visible: boolean): void {
     this.champagneBottleProp = visible;
@@ -5458,6 +5639,8 @@ export class RabbitDoll {
       screaming = false,
       waving = false,
       fireworkAction = 'none',
+      walkTreat = null,
+      walkTreatProgress = 0,
     } = input;
     const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 3.5);
     const sprintBoost = THREE.MathUtils.clamp((moveFactor - 1.15) / 1.5, 0, 1);
@@ -5566,6 +5749,8 @@ export class RabbitDoll {
       bathing ||
       screaming ||
       fireworkAction !== 'none' ||
+      walkTreat !== null ||
+      this.walkTreatKind !== null ||
       (this.eatingSnackGroup !== null && this.eatingSnackGroup.visible);
 
     this.laiseeMesh.visible = laisee || (!busyWithOtherProp && this.equippedHandId === 'hand_laisee');
@@ -5865,8 +6050,12 @@ export class RabbitDoll {
         rightLegY = -(0.44 - rub * 0.14) * rubEnv;
         bodyRoll = rub * 0.035 * rubEnv;
       } else {
-        leftLegTarget = 0;
-        rightLegTarget = 0;
+        // Relaxed little feet peeking out from under the blanket with a tiny cozy wiggle!
+        const toeWiggle = Math.sin(elapsed * 1.6 + this.idleOffset) * 0.04;
+        leftLegTarget = -0.06 + toeWiggle;
+        rightLegTarget = -0.06 - toeWiggle;
+        leftLegZ = -0.05;
+        rightLegZ = 0.05;
         bodyRoll = 0;
       }
       leftArmX = -0.65;
@@ -5953,6 +6142,21 @@ export class RabbitDoll {
         bodyPitch = 0.04;
         headPitch = -0.02 - sip * 0.14;
         headRoll = 0.06 + Math.sin(elapsed * 1.8 + this.idleOffset) * 0.05;
+      } else if (walkTreat) {
+        // Relaxed seated sipping boba or licking soft-serve ice cream on a bench!
+        const cycle = (elapsed * 0.30 + this.idleOffset * 0.19) % 1;
+        const action =
+          cycle > 0.48 && cycle < 0.86
+            ? Math.sin(((cycle - 0.48) / 0.38) * Math.PI)
+            : 0;
+        const lickBob = walkTreat === 'iceCream' ? Math.sin(elapsed * 14 + this.idleOffset) * 0.045 * action : 0;
+        rightArmX = THREE.MathUtils.lerp(-1.06, walkTreat === 'iceCream' ? -1.66 : -1.62, action) + lickBob;
+        rightArmZ = THREE.MathUtils.lerp(-0.16, -0.45, action);
+        leftArmX = -0.82;
+        leftArmZ = -0.18;
+        bodyPitch = 0.04;
+        headPitch = 0.02 + action * 0.07 + lickBob;
+        headRoll = 0.05 + Math.sin(elapsed * 2.2 + this.idleOffset) * 0.05;
       } else {
         leftArmX = -1.15;
         rightArmX = -1.15;
@@ -6249,6 +6453,29 @@ export class RabbitDoll {
         headPitch = -0.04 - sip * 0.14;
         headRoll = 0.06 + Math.sin(elapsed * 1.8 + this.idleOffset) * 0.04;
         bodyRoll = Math.sin(elapsed * 1.6 + this.idleOffset) * 0.03;
+      }
+    } else if (walkTreat) {
+      // Carry soft-serve ice cream or boba milk tea in right paw and sip/lick happily while walking OR standing!
+      const cycle = (elapsed * 0.30 + this.idleOffset * 0.19) % 1;
+      const action =
+        cycle > 0.5 && cycle < 0.86
+          ? Math.sin(((cycle - 0.5) / 0.36) * Math.PI)
+          : 0;
+      const holdBob = isMoving
+        ? Math.sin(this.walkPhase * 2) * 0.045
+        : Math.sin(elapsed * 2.4 + this.idleOffset) * 0.025;
+      const lickWiggle =
+        walkTreat === 'iceCream' ? Math.sin(elapsed * 14 + this.idleOffset) * 0.045 * action : 0;
+      const baseArmX = (walkTreat === 'iceCream' ? -1.08 : -1.04) + holdBob;
+      const liftArmX = walkTreat === 'iceCream' ? -1.66 : -1.62;
+      rightArmX = THREE.MathUtils.lerp(baseArmX, liftArmX, action) + lickWiggle;
+      rightArmZ = THREE.MathUtils.lerp(-0.14, -0.45, action);
+      headPitch += action * 0.07 + lickWiggle;
+      headRoll += Math.sin(elapsed * 3.8 + this.idleOffset) * 0.06 * action;
+      if (!isMoving) {
+        leftArmX = -0.34 + Math.sin(elapsed * 2.1 + this.idleOffset) * 0.04;
+        leftArmZ = -0.22;
+        bodyRoll = Math.sin(elapsed * 1.8 + this.idleOffset) * 0.03;
       }
     } else if (sneaking) {
       // Cheeky crouched burglar walk while stealing gifts (sweeps flashlight ahead at night!)
@@ -6792,6 +7019,53 @@ export class RabbitDoll {
       this.mulledWineMugGroup.visible = false;
     }
 
+    const canShowWalkTreat =
+      this.walkTreatKind !== null &&
+      !sleeping &&
+      !knockedDown &&
+      !driving &&
+      !biking &&
+      !bathing &&
+      !screaming &&
+      !helicopter &&
+      !supermanFly &&
+      kungfu === 'none' &&
+      !roasting &&
+      !fishing &&
+      !pushing &&
+      !carrying &&
+      !tidying &&
+      !takingPhoto &&
+      champagneMode === 'none' &&
+      !drinkingMulledWine &&
+      !pouringMulledWine &&
+      !cooking &&
+      !repairing &&
+      !eating &&
+      !laisee &&
+      !smoking &&
+      !thorStrike &&
+      fireworkAction === 'none';
+
+    const clampedTreatProgress = THREE.MathUtils.clamp(walkTreatProgress, 0, 1);
+    if (this.walkTreatIceCreamGroup) {
+      const showIceCream = canShowWalkTreat && this.walkTreatKind === 'iceCream';
+      this.walkTreatIceCreamGroup.visible = showIceCream;
+      if (showIceCream && this.walkTreatIceCreamSwirls) {
+        const swirlScale = Math.max(0.24, 1 - clampedTreatProgress * 0.76);
+        this.walkTreatIceCreamSwirls.scale.setScalar(swirlScale);
+      }
+    }
+    if (this.walkTreatBobaGroup) {
+      const showBoba = canShowWalkTreat && this.walkTreatKind === 'boba';
+      this.walkTreatBobaGroup.visible = showBoba;
+      if (showBoba && this.walkTreatBobaTeaMesh) {
+        const fillRatio = Math.max(0.2, 1 - clampedTreatProgress * 0.8);
+        this.walkTreatBobaTeaMesh.scale.y = fillRatio;
+        this.walkTreatBobaTeaMesh.position.y = 0.014 + fillRatio * 0.089;
+      }
+    }
+
     if (this.mulledWinePitcherGroup && this.mulledWinePitcherProp && !sleeping) {
       this.mulledWinePitcherGroup.visible = true;
       if (this.mulledWineStreamMesh) {
@@ -7251,8 +7525,8 @@ export class RabbitDoll {
           Math.max(0.08, p),
           0.84 + 0.16 * p + breatheLift
         );
-        // Anchor gently from the foot end as the duvet smoothly pulls up over the rabbit's body
-        blanket.position.y = -0.08 * (1 - p);
+        // Anchor cleanly at the ankles (y = 0.22) as the duvet pulls up over the body, leaving feet peeking out!
+        blanket.position.y = 0.22 * (1 - p);
       }
     }
 
@@ -7312,6 +7586,7 @@ export class RabbitDoll {
       feedingDuck ||
       pouringMulledWine ||
       drinkingMulledWine ||
+      walkTreat !== null ||
       champagneMode !== 'none' ||
       cooking ||
       ((driving || biking) && moveFactor > 0.35)
@@ -7355,6 +7630,23 @@ export class RabbitDoll {
         this.mouthSmile.visible = !chompOpen;
         this.mouthOpen.visible = chompOpen;
         this.mouthOpen.scale.set(1.06, 0.92 + Math.max(0, chompWave) * 0.48, 0.55);
+      } else if (walkTreat !== null && !sleeping && !knockedDown) {
+        const treatCycle = (elapsed * 0.30 + this.idleOffset * 0.19) % 1;
+        const activeSipOrLick = treatCycle > 0.54 && treatCycle < 0.82;
+        if (activeSipOrLick && walkTreat === 'boba') {
+          this.mouthDash.visible = false;
+          this.mouthSmile.visible = false;
+          this.mouthOpen.visible = true;
+          this.mouthOpen.scale.set(0.56, 0.64, 0.45);
+        } else if (activeSipOrLick && walkTreat === 'iceCream') {
+          const lickOpen = Math.sin(elapsed * 14 + this.idleOffset) > 0.05;
+          this.mouthDash.visible = false;
+          this.mouthSmile.visible = !lickOpen;
+          this.mouthOpen.visible = lickOpen;
+          this.mouthOpen.scale.set(0.84, 0.82, 0.48);
+        } else {
+          this.mouthOpen.scale.set(0.95, 1.15, 0.45);
+        }
       } else {
         this.mouthOpen.scale.set(0.95, 1.15, 0.45);
       }

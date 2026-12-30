@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { getLocale } from '../i18n/translations';
 import { getTerrainHeight } from '../world/terrain';
-import type { RabbitActor } from './rabbitFamily';
+import { cancelNpcTreatShop, cancelRabbitWalkTreat, type RabbitActor } from './rabbitFamily';
 
 export type IceCreamTruckState =
   | 'parked'
@@ -408,7 +408,8 @@ export class IceCreamTruck {
         actor.isInDojoRaidEvent ||
         actor.isInFounderPatrolEvent ||
         actor.isInCatwalkEvent ||
-        actor.isInStallEvent
+        actor.isInStallEvent ||
+        actor.treatShopState !== 'none'
       ) {
         continue;
       }
@@ -456,6 +457,8 @@ export class IceCreamTruck {
           op.plazaBenchState = 'none';
           op.pondState = 'none';
           op.mulledWineState = 'none';
+          cancelNpcTreatShop(op);
+          cancelRabbitWalkTreat(op);
           op.interactionMode = 'none';
           op.partner = null;
           this.operator = op;

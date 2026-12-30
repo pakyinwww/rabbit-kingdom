@@ -56,8 +56,10 @@ import {
   cancelNpcPark,
   cancelNpcPlazaBench,
   cancelNpcPond,
+  cancelNpcTreatShop,
   cancelRabbitHomeRoutine,
   cancelRabbitSnackEat,
+  cancelRabbitWalkTreat,
   clearHomeActivityProps,
   clearInteraction,
   createRabbitFamily,
@@ -67,6 +69,7 @@ import {
   releaseRabbitFromPhoto,
   resolveRabbitCollisions,
   startRabbitSnackEat,
+  startRabbitWalkTreat,
   setOnBluebellHit,
   stepRabbitTowardTarget,
   triggerBunnyShove,
@@ -5036,17 +5039,18 @@ function init(): void {
       }
       village.nightMarket.buyBoba();
       sfxSystem.playUiChime();
+      startRabbitWalkTreat(active, 'boba', 28);
       const added = inventory.addItem(active.doll.config.id, 'food_bubble_tea', 1);
       updateInventoryHud();
       backpackModal.refresh();
       active.dialogueCloud.showTemporaryLine(
         added
           ? isZh
-            ? '買咗一杯台式黑糖珍珠奶茶！半糖少冰超好飲～ 🧋✨'
-            : 'Bought Taiwanese brown-sugar boba milk tea! Half-sugar less-ice~ 🧋✨'
+            ? '買咗一杯台式黑糖珍珠奶茶！拎住一路行一路飲超爽～ 🧋✨'
+            : 'Bought brown-sugar boba milk tea! Sipping as I stroll~ 🧋✨'
           : isZh
-            ? '背包滿咗，即場飲啖黑糖珍珠奶茶先～ 🧋💛'
-            : 'Backpack’s full—sipping this fresh boba right here~ 🧋💛',
+            ? '背包滿咗，直接拎住黑糖珍珠奶茶一路行一路飲～ 🧋💛'
+            : 'Backpack’s full—holding this fresh boba to sip on my walk~ 🧋💛',
         4.0
       );
     } else if (nearSnowPiano) {
@@ -5066,6 +5070,7 @@ function init(): void {
         active.isGrounded = false;
       }
       sfxSystem.playUiChime();
+      startRabbitWalkTreat(active, 'iceCream', 26);
       const added = inventory.addItem(active.doll.config.id, 'food_ice_cream', 1);
       updateInventoryHud();
       backpackModal.refresh();
@@ -5073,19 +5078,19 @@ function init(): void {
       if (seller) {
         seller.dialogueCloud.showTemporaryLine(
           isZh
-            ? '多謝幫襯！新鮮軟雪糕小心唔好溶呀～ 🍦💛'
-            : 'Thanks for stopping by! Enjoy your fresh soft-serve before it melts~ 🍦💛',
+            ? '多謝幫襯！新鮮軟雪糕拎住一路行一路食，小心唔好溶呀～ 🍦💛'
+            : 'Thanks for stopping by! Enjoy your fresh soft-serve as you stroll~ 🍦💛',
           3.8
         );
       }
       active.dialogueCloud.showTemporaryLine(
         added
           ? isZh
-            ? '買咗一杯雪糕車軟雪糕！又香又滑超好食～ 🍦✨'
-            : 'Got a fresh soft-serve cone from the Ice Cream Truck! So creamy~ 🍦✨'
+            ? '買咗一杯雪糕車軟雪糕！拎住一路行一路食又香又滑～ 🍦✨'
+            : 'Got a fresh soft-serve cone! Strolling and eating before it melts~ 🍦✨'
           : isZh
-            ? '背包滿咗，即場食返啖香滑軟雪糕先～ 🍦💛'
-            : 'Backpack’s full—enjoying this soft-serve right at the window~ 🍦💛',
+            ? '背包滿咗，直接拎住香滑軟雪糕一路散步一路食～ 🍦💛'
+            : 'Backpack’s full—enjoying this soft-serve cone as I walk~ 🍦💛',
         4.0
       );
     }
@@ -8931,6 +8936,7 @@ function init(): void {
     if (seatIdx < 0) return;
 
     cancelRabbitSnackEat(actor);
+    cancelRabbitWalkTreat(actor);
     inventory.unequipSlot(actor.doll.config.id, 'hand');
     actor.velocity.set(0, 0, 0);
     actor.verticalVelocity = 0;
@@ -10067,6 +10073,7 @@ function init(): void {
     stopFishing();
     const actor = rabbits[activeIndex];
     cancelRabbitSnackEat(actor);
+    cancelRabbitWalkTreat(actor);
     const rabbitId = actor.doll.config.id;
     syncSelectedBbqFoodForActive(false);
     const food = selectedBbqFood;
@@ -10267,6 +10274,7 @@ function init(): void {
     stopFishing();
     const actor = rabbits[activeIndex];
     cancelRabbitSnackEat(actor);
+    cancelRabbitWalkTreat(actor);
     const tr = t().mulledWine;
     const noel = rabbits.find((r) => r.doll.config.id === 'noel') ?? null;
 
@@ -10551,6 +10559,7 @@ function init(): void {
     if (isRoasting) stopRoasting();
     if (isFishing) stopFishing();
     cancelRabbitSnackEat(actor);
+    cancelRabbitWalkTreat(actor);
     let bestIdx = 0;
     let bestDist = Infinity;
     village.pondSpots.forEach((spot, idx) => {
@@ -12701,6 +12710,7 @@ function init(): void {
     cancelNpcPond(target);
     cancelNpcMulledWine(target);
     cancelNpcClothingStall(target);
+    cancelNpcTreatShop(target);
     cancelNpcPlazaBench(target, village.plazaBench.sleepStandPos, village.plazaBench.yaw);
     if (target.interactionMode !== 'none') {
       clearInteraction(target, false);
@@ -12761,6 +12771,7 @@ function init(): void {
         toActor.pondState === 'none' &&
         toActor.parkState === 'none' &&
         toActor.mulledWineState === 'none' &&
+        toActor.treatShopState === 'none' &&
         toActor.plazaBenchState === 'none';
 
       if (canEatGift) {
@@ -16321,7 +16332,17 @@ function init(): void {
         placeActorSleepingOnPlazaBench(activeActor);
       } else {
         placeActorOnPlazaBenchSeat(activeActor, playerPlazaBenchSeatIndex);
+        if (activeActor.walkTreatTimer > 0 && activeActor.walkTreatKind !== null) {
+          activeActor.walkTreatTimer = Math.max(0, activeActor.walkTreatTimer - dt);
+          if (activeActor.walkTreatTimer === 0) {
+            cancelRabbitWalkTreat(activeActor);
+          }
+        }
       }
+      const benchWalkTreatProgress =
+        !playerPlazaBenchSleeping && activeActor.walkTreatKind !== null && activeActor.walkTreatDuration > 0
+          ? 1 - activeActor.walkTreatTimer / activeActor.walkTreatDuration
+          : 0;
       activeActor.doll.updateAnimation({
         dt,
         elapsed,
@@ -16332,6 +16353,8 @@ function init(): void {
         justLanded: false,
         sitting: !playerPlazaBenchSleeping,
         sleeping: playerPlazaBenchSleeping,
+        walkTreat: playerPlazaBenchSleeping ? null : activeActor.walkTreatKind,
+        walkTreatProgress: benchWalkTreatProgress,
       });
     } else if (playerAuroraBedIndex >= 0) {
       // Lying down on the Finnish Aurora Glass Igloo bed at night:
@@ -17535,7 +17558,16 @@ function init(): void {
       playerPlazaBenchSeatIndex,
       playerPlazaBenchSleeping,
       skyAtmosphere.state.windowFactor,
-      isIndoors && currentIndoorKind === 'rabbitHome' ? currentRabbitHomeId : null
+      isIndoors && currentIndoorKind === 'rabbitHome' ? currentRabbitHomeId : null,
+      {
+        bobaSpot: village.nightMarket.bobaSpot,
+        bobaYaw: village.nightMarket.bobaYaw,
+        onBuyBoba: () => village.nightMarket.buyBoba(),
+        iceCreamOpen: iceCreamTruck.isSelling(),
+        iceCreamSpot: iceCreamServingPos,
+        iceCreamYaw: iceCreamTruck.getFaceWindowYaw(),
+        iceCreamOperator: iceCreamTruck.getOperator(),
+      }
     );
 
     // Sync occupied porch badges & rabbit switcher home pills (dirty-checked to avoid per-frame DOM churn)

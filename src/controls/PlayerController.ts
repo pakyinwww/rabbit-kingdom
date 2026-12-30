@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import type { KungFuPose } from '../entities/RabbitDoll';
-import { cancelRabbitSnackEat, type RabbitActor } from '../entities/rabbitFamily';
+import {
+  cancelRabbitSnackEat,
+  cancelRabbitWalkTreat,
+  type RabbitActor,
+} from '../entities/rabbitFamily';
+import { getLocale } from '../i18n/translations';
 import { getTerrainHeight } from '../world/terrain';
 import { getLondonEyeFloorHeight } from '../world/LondonEyeWheel';
 import { getBalloonFieldFloorHeight } from '../world/HotAirBalloonField';
@@ -406,11 +411,50 @@ export class PlayerController {
       }
     }
 
+    if (actor.walkTreatTimer > 0 && actor.walkTreatKind !== null) {
+      if (
+        isHelicopter ||
+        supermanActive ||
+        this.kungfuPose !== 'none' ||
+        pushing ||
+        feedingDuck ||
+        roasting ||
+        drinkingMulledWine
+      ) {
+        cancelRabbitWalkTreat(actor);
+      } else {
+        actor.walkTreatTimer = Math.max(0, actor.walkTreatTimer - dt);
+        if (actor.walkTreatTimer === 0) {
+          const finishedKind = actor.walkTreatKind;
+          cancelRabbitWalkTreat(actor);
+          if (actor.isGrounded) {
+            actor.verticalVelocity = 3.0;
+            actor.isGrounded = false;
+          }
+          const isZh = getLocale() === 'zh-TW';
+          actor.dialogueCloud.showTemporaryLine(
+            finishedKind === 'boba'
+              ? isZh
+                ? '飲晒啦～黑糖珍珠超煙韌好幸福！🧋✨'
+                : 'Finished my boba—chewy brown-sugar bliss! 🧋✨'
+              : isZh
+                ? '食晒成杯軟雪糕，冰涼又香滑好滿足！🍦✨'
+                : 'Finished the whole soft-serve cone—so creamy and sweet! 🍦✨',
+            3.4
+          );
+        }
+      }
+    }
+
     const isSnackEating = actor.snackEatTimer > 0 && !actor.snackEatIsDrink;
     const isSnackDrinking = actor.snackEatTimer > 0 && actor.snackEatIsDrink;
     const snackEatProgress =
       isSnackEating && actor.snackEatDuration > 0
         ? 1 - actor.snackEatTimer / actor.snackEatDuration
+        : 0;
+    const walkTreatProgress =
+      actor.walkTreatKind !== null && actor.walkTreatDuration > 0
+        ? 1 - actor.walkTreatTimer / actor.walkTreatDuration
         : 0;
 
     const horizontalSpeed = Math.hypot(actor.velocity.x, actor.velocity.z);
@@ -432,6 +476,8 @@ export class PlayerController {
       feedingDuck,
       birdPecked: actor.birdPeckedTimer > 0,
       drinkingMulledWine: drinkingMulledWine || isSnackDrinking,
+      walkTreat: actor.walkTreatKind,
+      walkTreatProgress,
       dizzy: actor.dizzy,
     });
   }
