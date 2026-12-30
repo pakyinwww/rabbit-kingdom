@@ -29,7 +29,7 @@ export interface HotAirBalloon {
   requestAscend: () => void;
   requestDescend: () => void;
   toggleFlight: () => BalloonFlightPhase;
-  setOccupancy: (riderCount: number, hasPlayer: boolean) => void;
+  setOccupancy: (riderCount: number, hasPlayer: boolean, hasPendingBoarders?: boolean) => void;
   setCenterFocusSideYaw: (localSideYaw: number | null) => void;
 }
 
@@ -933,6 +933,8 @@ export function buildHotAirBalloonField(
     centerFocusSideYaw: number | null;
     riderCount: number;
     hasPlayer: boolean;
+    hasPendingBoarders: boolean;
+    boardingWaitElapsed: number;
     controller: HotAirBalloon;
   }
 
@@ -1083,6 +1085,8 @@ export function buildHotAirBalloonField(
       centerFocusSideYaw: null,
       riderCount: 0,
       hasPlayer: false,
+      hasPendingBoarders: false,
+      boardingWaitElapsed: 0,
       controller: null as unknown as HotAirBalloon,
     };
 
@@ -1125,13 +1129,19 @@ export function buildHotAirBalloonField(
         }
         return rt.phase;
       },
-      setOccupancy: (riderCount: number, hasPlayer: boolean) => {
+      setOccupancy: (riderCount: number, hasPlayer: boolean, hasPendingBoarders = false) => {
         const hadRiders = rt.riderCount > 0;
         rt.riderCount = riderCount;
         rt.hasPlayer = hasPlayer;
-        // If NPCs just boarded a docked balloon (without player), launch after a brief 3.2s warm-up!
+        rt.hasPendingBoarders = hasPendingBoarders;
+        if (riderCount === 0) {
+          rt.boardingWaitElapsed = 0;
+        }
+        // If NPCs just boarded a docked balloon (without player), launch after a brief warm-up
+        // (and wait politely if companion bunnies are still walking over to board together!)
         if (!hadRiders && riderCount > 0 && !hasPlayer && rt.phase === 'docked') {
-          rt.stateTimer = Math.min(rt.stateTimer, 3.2);
+          rt.boardingWaitElapsed = 0;
+          rt.stateTimer = Math.min(rt.stateTimer, hasPendingBoarders ? 4.2 : 3.2);
         }
       },
       setCenterFocusSideYaw: (localSideYaw: number | null) => {
@@ -1410,7 +1420,13 @@ export function buildHotAirBalloonField(
           targetBurner = lf > 0.1 ? 0.24 : 0.08;
           // Auto-cycle scenic balloons when player isn't sitting inside waiting to launch
           if (!rt.hasPlayer) {
-            rt.stateTimer -= dt;
+            if (rt.hasPendingBoarders && rt.boardingWaitElapsed < 11.0) {
+              // Hold docked while companion bunnies finish walking over & hopping into the basket together
+              rt.boardingWaitElapsed += dt;
+              rt.stateTimer = Math.max(rt.stateTimer, 1.8);
+            } else {
+              rt.stateTimer -= dt;
+            }
             if (rt.stateTimer <= 0) {
               // Keep at least 1 balloon docked on the ground if no riders are aboard, so players can board anytime!
               const dockedCount = runtimes.filter((r) => r.phase === 'docked').length;

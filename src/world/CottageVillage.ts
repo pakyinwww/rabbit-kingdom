@@ -1380,17 +1380,17 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     lampBurstInst.visible = true;
   };
 
-  // Reusable pool of up to 12 dynamic PointLights that follow the closest street lamps to the player.
-  // Quality presets control how many are active at once (4 on low, 6/10 on medium, 8/12 on high).
-  const lampLightPoolSize = Math.min(12, lampLightAnchors.length);
+  // Reusable pool of up to 8 dynamic PointLights that follow the closest street lamps to the player.
+  // Quality presets control how many are active at once (3 on low, 5/6 on medium, 6/8 on high).
+  const lampLightPoolSize = Math.min(8, lampLightAnchors.length);
   const lampPointLights: THREE.PointLight[] = [];
   for (let i = 0; i < lampLightPoolSize; i++) {
-    const pointLight = new THREE.PointLight('#ffe5b0', 0, 42, 0.75);
+    const pointLight = new THREE.PointLight('#ffd28a', 0, 20, 1.55);
     pointLight.visible = false;
     root.add(pointLight);
     lampPointLights.push(pointLight);
   }
-  let maxActiveLampLights = Math.min(IS_MOBILE ? 6 : 10, lampPointLights.length);
+  let maxActiveLampLights = Math.min(IS_MOBILE ? 5 : 6, lampPointLights.length);
   const lampAnchorOrder = lampLightAnchors.map((_, idx) => idx);
 
   const lampOffColor = new THREE.Color('#efe9dc');
@@ -1570,23 +1570,23 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       for (const mat of lampGlowMats) {
         mat.color.copy(lampOffColor).lerp(lampOnColor, lampFactor);
         mat.emissive.copy(lampEmissiveColor);
-        mat.emissiveIntensity = lampFactor * 3.8;
+        mat.emissiveIntensity = lampFactor * 2.3;
       }
       for (const mat of lampHaloMats) {
-        mat.opacity = lampFactor * 0.95;
+        mat.opacity = lampFactor * 0.58;
         mat.visible = lampsActive;
       }
       for (const mat of lampPoolMats) {
-        mat.opacity = lampFactor * 0.72;
+        mat.opacity = lampFactor * 0.26;
         mat.visible = lampsActive;
       }
       for (let i = 0; i < lampPointLights.length; i++) {
         const active = lampsActive && i < maxActiveLampLights;
         lampPointLights[i].visible = active;
-        lampPointLights[i].intensity = active ? lampFactor * 34.0 : 0;
+        lampPointLights[i].intensity = active ? lampFactor * 9.5 : 0;
       }
       for (const mat of windowGlowMats) {
-        mat.emissiveIntensity = 0.16 + windowFactor * 1.35;
+        mat.emissiveIntensity = 0.14 + windowFactor * 1.1;
       }
       cloudMat.color.copy(cloudColor);
       cloudMat.emissive.copy(cloudEmissive);
@@ -2355,7 +2355,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
           light.visible = true;
           light.position.copy(anchor.pos);
           const pulse = 0.96 + Math.sin(elapsed * 2.4 + anchorIdx * 1.7) * 0.04;
-          light.intensity = currentLampFactor * 34.0 * pulse;
+          light.intensity = currentLampFactor * 9.5 * pulse;
         }
       }
     },
@@ -6215,7 +6215,7 @@ function buildRingRoad(
   const armGeo = new THREE.BoxGeometry(0.08, 0.08, 0.55);
   const bulbGeo = new THREE.SphereGeometry(0.18, 10, 8);
   const capGeo = new THREE.ConeGeometry(0.24, 0.18, 8);
-  const roadPoolGeo = new THREE.PlaneGeometry(12.0, 12.0);
+  const roadPoolGeo = new THREE.PlaneGeometry(6.4, 6.4);
 
   const roadLamps: Array<{ x: number; y: number; z: number; yaw: number; collider: CircleCollider }> = [];
   for (let i = 0; i < lampCount; i++) {
@@ -6316,7 +6316,7 @@ function buildRingRoad(
       haloPos.set(0, 2.5, 0.48).applyMatrix4(lampObj.matrix);
       const halo = new THREE.Sprite(roadHaloMat);
       halo.position.copy(haloPos);
-      halo.scale.set(3.8, 3.8, 1);
+      halo.scale.set(2.3, 2.3, 1);
       roadGroup.add(halo);
 
       const lampId = lampPosts.length;
@@ -6772,10 +6772,10 @@ function createLampGlowTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-    grad.addColorStop(0, 'rgba(255, 248, 214, 1.0)');
-    grad.addColorStop(0.38, 'rgba(255, 220, 140, 0.78)');
-    grad.addColorStop(0.72, 'rgba(255, 195, 102, 0.34)');
-    grad.addColorStop(1, 'rgba(255, 175, 78, 0)');
+    grad.addColorStop(0, 'rgba(255, 240, 195, 0.92)');
+    grad.addColorStop(0.32, 'rgba(255, 208, 122, 0.48)');
+    grad.addColorStop(0.68, 'rgba(255, 180, 88, 0.14)');
+    grad.addColorStop(1, 'rgba(255, 165, 65, 0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
   }
@@ -6852,7 +6852,7 @@ function buildVillageStreetLamps(
   const lanternGlassGeo = new THREE.CylinderGeometry(0.22, 0.15, 0.36, 6);
   const lanternCapGeo = new THREE.ConeGeometry(0.3, 0.22, 6);
   const finialGeo = new THREE.SphereGeometry(0.055, 7, 6);
-  const poolGeo = new THREE.PlaneGeometry(12.5, 12.5);
+  const poolGeo = new THREE.PlaneGeometry(6.8, 6.8);
 
   // [x, z, yaw, hasPointLight] — every village & scenic street lamp now supplies a pooled light anchor!
   const spots: Array<[number, number, number, boolean]> = [
@@ -7035,7 +7035,7 @@ function buildVillageStreetLamps(
 
     const halo = new THREE.Sprite(haloMat);
     halo.position.set(l.x, l.y + 3.28, l.z);
-    halo.scale.set(4.4, 4.4, 1);
+    halo.scale.set(2.6, 2.6, 1);
     lampsGroup.add(halo);
 
     const lampId = lampPosts.length;

@@ -85,6 +85,53 @@ function getCloudTemplate(side: DialogueCloudSide): HTMLCanvasElement {
   return canvas;
 }
 
+const CLOUD_FONT_FAMILY =
+  '"Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
+const CJK_BREAK_PUNCT = new Set(['，', '！', '？', '～', '、', '。', '…', '⋯', '—', '：', '；', ',', '!', '?']);
+
+function splitCloudTwoLines(text: string): [string, string] {
+  const trimmed = text.trim();
+  const words = trimmed.split(' ').filter((w) => w.length > 0);
+  // Space-separated text (e.g. English): pick the word boundary closest to the middle
+  if (words.length >= 4) {
+    const targetLen = trimmed.length / 2;
+    let bestSplit = Math.ceil(words.length / 2);
+    let bestDiff = Infinity;
+    let accLen = 0;
+    for (let i = 0; i < words.length - 1; i++) {
+      accLen += words[i].length + (i > 0 ? 1 : 0);
+      const diff = Math.abs(accLen - targetLen);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestSplit = i + 1;
+      }
+    }
+    return [words.slice(0, bestSplit).join(' '), words.slice(bestSplit).join(' ')];
+  }
+
+  // CJK / Cantonese text (few or no spaces): split safely by Unicode codepoints near natural punctuation or midpoint
+  const chars = Array.from(trimmed);
+  if (chars.length <= 2) return [trimmed, ''];
+  const mid = Math.ceil(chars.length / 2);
+  const minIdx = Math.max(3, Math.floor(chars.length * 0.34));
+  const maxIdx = Math.min(chars.length - 3, Math.ceil(chars.length * 0.68));
+
+  let bestIdx = -1;
+  let bestDist = Infinity;
+  for (let i = minIdx; i <= maxIdx; i++) {
+    const prev = chars[i - 1];
+    if (CJK_BREAK_PUNCT.has(prev) || prev === ' ') {
+      const dist = Math.abs(i - mid);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+  }
+  const splitAt = bestIdx > 0 ? bestIdx : mid;
+  return [chars.slice(0, splitAt).join('').trim(), chars.slice(splitAt).join('').trim()];
+}
+
 /**
  * Redraws text onto an existing reusable cloud canvas + CanvasTexture (zero allocations).
  */
@@ -107,22 +154,30 @@ function paintCloudCanvas(
   ctx.arc(96 + ox, 100 + oy, 6.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Cozy readable storybook text (automatically wraps long chants onto 2 crisp lines!)
+  // Cozy readable storybook text (automatically wraps long Cantonese & English lines onto 2 balanced lines!)
   ctx.fillStyle = '#4b3a32';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const textX = CLOUD_WIDTH / 2 + 6 + ox;
-  if (text.length > 26) {
-    ctx.font = '800 18px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
-    const words = text.split(' ');
-    const mid = Math.ceil(words.length / 2);
-    const line1 = words.slice(0, mid).join(' ');
-    const line2 = words.slice(mid).join(' ');
-    ctx.fillText(line1, textX, 86 + oy, 326);
-    ctx.fillText(line2, textX, 114 + oy, 326);
-  } else {
-    ctx.font = '800 28px "Nunito", "PingFang TC", "Microsoft JhengHei", "Segoe UI", sans-serif';
+  ctx.font = `800 26px ${CLOUD_FONT_FAMILY}`;
+  const singleWidth = ctx.measureText(text).width;
+  if (singleWidth <= 324) {
+    ctx.font = `800 28px ${CLOUD_FONT_FAMILY}`;
     ctx.fillText(text, textX, 101 + oy, 318);
+  } else {
+    const [line1, line2] = splitCloudTwoLines(text);
+    if (line2.length === 0) {
+      ctx.font = `800 22px ${CLOUD_FONT_FAMILY}`;
+      ctx.fillText(line1, textX, 101 + oy, 326);
+    } else {
+      ctx.font = `800 21px ${CLOUD_FONT_FAMILY}`;
+      const maxLineW = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width);
+      if (maxLineW > 346) {
+        ctx.font = `800 18.5px ${CLOUD_FONT_FAMILY}`;
+      }
+      ctx.fillText(line1, textX, 85 + oy, 326);
+      ctx.fillText(line2, textX, 116 + oy, 326);
+    }
   }
 
   texture.needsUpdate = true;
@@ -164,6 +219,7 @@ export class DialogueCloud {
   private lyingBlend = 0;
   private suppressedFor2dHud = false;
   private autoChatter = true;
+  private suppressProximityGreetTimer = 0;
 
   constructor(rabbitId: string, accentHex: string, scale = 1, seed = 1) {
     this.rabbitId = rabbitId;
@@ -355,6 +411,7 @@ export class DialogueCloud {
    * is listening in an active seated conversation (without cutting off an already-visible line).
    */
   public deferRandomLine(minQuietSeconds = 2.0): void {
+    this.suppressProximityGreetTimer = Math.max(this.suppressProximityGreetTimer, minQuietSeconds);
     if (!this.visiblePhase) {
       this.phaseTimer = Math.max(this.phaseTimer, minQuietSeconds);
     }
@@ -428,9 +485,13 @@ export class DialogueCloud {
       return;
     }
 
+    if (this.suppressProximityGreetTimer > 0) {
+      this.suppressProximityGreetTimer = Math.max(0, this.suppressProximityGreetTimer - dt);
+    }
+
     if (this.autoChatter) {
-      // If the player walks close, immediately pop up a friendly dialogue cloud
-      if (distanceToPlayer < 4.5 && !this.greetedNearby) {
+      // If the player walks close, immediately pop up a friendly dialogue cloud (unless suppressed by group chatter)
+      if (this.suppressProximityGreetTimer <= 0 && distanceToPlayer < 4.5 && !this.greetedNearby) {
         this.greetedNearby = true;
         if (!this.visiblePhase) {
           this.setNextLine();

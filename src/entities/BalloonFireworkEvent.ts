@@ -25,11 +25,23 @@ export type BalloonFireworkPhase =
   | 'launching'
   | 'celebrating';
 
-export type ShapedFireworkPattern = 'bunny' | 'money' | 'zzz';
+export type ShapedFireworkPattern =
+  | 'bunny'
+  | 'money'
+  | 'zzz'
+  | 'carrot'
+  | 'star'
+  | 'crown'
+  | 'crescent'
+  | 'butterfly'
+  | 'flower'
+  | 'smiley';
 
 export interface BalloonFireworkUpdateContext {
   isNight: boolean;
   playerOnBalloon: boolean;
+  /** True ONLY when 王柏然 & 梁敏嬋 are riding together on the hot air balloon! */
+  isCoupleOnBalloon: boolean;
   balloonWorldPos: THREE.Vector3;
   balloonAltitude: number;
   activeActor: RabbitActor;
@@ -55,9 +67,7 @@ interface FireworkRocket {
     | 'willow'
     | 'rainbow'
     | 'heart'
-    | 'bunny'
-    | 'money'
-    | 'zzz'
+    | ShapedFireworkPattern
     | 'iLoveU';
 }
 
@@ -124,6 +134,95 @@ const PATTERNS: readonly FireworkRocket['pattern'][] = [
   'rainbow',
 ];
 
+const ALL_SHAPED_PATTERNS: readonly ShapedFireworkPattern[] = [
+  'bunny',
+  'carrot',
+  'star',
+  'crown',
+  'crescent',
+  'butterfly',
+  'flower',
+  'smiley',
+  'money',
+  'zzz',
+];
+
+interface FireworkShowTheme {
+  barragePatterns: readonly FireworkRocket['pattern'][];
+  paletteIndices: readonly number[];
+  nonCoupleFinale: 'rainbowSalvo' | 'goldenWillowFan' | 'ringNovaSalvo';
+}
+
+const SHOW_THEMES: readonly FireworkShowTheme[] = [
+  {
+    barragePatterns: ['chrysanthemum', 'willow', 'ring'],
+    paletteIndices: [0, 3, 4],
+    nonCoupleFinale: 'goldenWillowFan',
+  },
+  {
+    barragePatterns: ['rainbow', 'ring', 'chrysanthemum'],
+    paletteIndices: [5, 6, 2],
+    nonCoupleFinale: 'rainbowSalvo',
+  },
+  {
+    barragePatterns: ['willow', 'chrysanthemum', 'rainbow'],
+    paletteIndices: [1, 4, 6],
+    nonCoupleFinale: 'ringNovaSalvo',
+  },
+  {
+    barragePatterns: ['ring', 'willow', 'rainbow'],
+    paletteIndices: [2, 3, 0],
+    nonCoupleFinale: 'rainbowSalvo',
+  },
+  {
+    barragePatterns: ['chrysanthemum', 'rainbow', 'willow'],
+    paletteIndices: [1, 0, 5],
+    nonCoupleFinale: 'goldenWillowFan',
+  },
+];
+
+function isShapedFireworkPattern(
+  pattern: FireworkRocket['pattern']
+): pattern is ShapedFireworkPattern {
+  return (
+    pattern === 'bunny' ||
+    pattern === 'money' ||
+    pattern === 'zzz' ||
+    pattern === 'carrot' ||
+    pattern === 'star' ||
+    pattern === 'crown' ||
+    pattern === 'crescent' ||
+    pattern === 'butterfly' ||
+    pattern === 'flower' ||
+    pattern === 'smiley'
+  );
+}
+
+function getShapedFireworkPalette(pattern: ShapedFireworkPattern): readonly [number, number, number] {
+  switch (pattern) {
+    case 'bunny':
+      return [0xff85b3, 0xffd6e8, 0xffffff];
+    case 'money':
+      return [0xffd166, 0xffe66d, 0x52e596];
+    case 'zzz':
+      return [0x818cf8, 0x7dd3fc, 0xe0f2fe];
+    case 'carrot':
+      return [0xff7b29, 0xffb703, 0x52e596];
+    case 'star':
+      return [0xffe066, 0xfff8cc, 0xffb703];
+    case 'crown':
+      return [0xffd166, 0xff5c97, 0x72efdd];
+    case 'crescent':
+      return [0xffe680, 0x7dd3fc, 0xffffff];
+    case 'butterfly':
+      return [0xc77dff, 0xff85b3, 0x72efdd];
+    case 'flower':
+      return [0xff7aa8, 0xffd6e8, 0xffe066];
+    case 'smiley':
+      return [0xffe066, 0xff99c8, 0xffffff];
+  }
+}
+
 /**
  * Coordinates the town-center firework celebration when the player rides a hot air balloon
  * near the dojo (武館) along the Ring Road at night:
@@ -165,6 +264,10 @@ export class BalloonFireworkEvent {
   private tubeCursor = 0;
   private launchRocketIndex = 0;
   private signatureQueue: FireworkRocket['pattern'][] = [];
+  private shapedDeck: ShapedFireworkPattern[] = [];
+  private lastShowThemeIndex = -1;
+  private activeShowTheme: FireworkShowTheme = SHOW_THEMES[0];
+  private showAllowsILoveU = false;
   private shapedShowcaseActive = false;
   private shapedShowcaseTimer = 0;
 
@@ -792,12 +895,57 @@ export class BalloonFireworkEvent {
     }
   }
 
+  private drawNextShapedPatterns(count: number, preferSleepyZzz: boolean): ShapedFireworkPattern[] {
+    const picked: ShapedFireworkPattern[] = [];
+    const refillDeck = (exclude: Set<ShapedFireworkPattern>) => {
+      const fresh = ALL_SHAPED_PATTERNS.filter((p) => !exclude.has(p));
+      for (let i = fresh.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
+      }
+      this.shapedDeck.push(...fresh);
+    };
+
+    // Occasional playful nod when 訓覺兔 is the launcher (not guaranteed every single time so shows stay fresh!)
+    if (preferSleepyZzz && Math.random() < 0.35) {
+      picked.push('zzz');
+      const deckIdx = this.shapedDeck.indexOf('zzz');
+      if (deckIdx >= 0) this.shapedDeck.splice(deckIdx, 1);
+    }
+
+    while (picked.length < count) {
+      if (this.shapedDeck.length === 0) {
+        refillDeck(new Set(picked));
+      }
+      const next = this.shapedDeck.shift();
+      if (next && !picked.includes(next)) {
+        picked.push(next);
+      }
+    }
+
+    // Shuffle final display order so even `zzz` doesn't always appear in the same slot
+    for (let i = picked.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [picked[i], picked[j]] = [picked[j], picked[i]];
+    }
+    return picked;
+  }
+
+  private pickNextShowTheme(): FireworkShowTheme {
+    let idx = Math.floor(Math.random() * SHOW_THEMES.length);
+    if (SHOW_THEMES.length > 1 && idx === this.lastShowThemeIndex) {
+      idx = (idx + 1 + Math.floor(Math.random() * (SHOW_THEMES.length - 1))) % SHOW_THEMES.length;
+    }
+    this.lastShowThemeIndex = idx;
+    return SHOW_THEMES[idx];
+  }
+
   private beginLaunchingPhase(
     ctx: BalloonFireworkUpdateContext,
     elapsed: number
   ): void {
     this.phase = 'launching';
-    // Opening warm-up barrage of regular fireworks (~2.6s), followed by solo shaped fireworks one by one!
+    // Opening warm-up barrage of regular fireworks (~2.6s), followed by a fresh random lineup of solo shaped fireworks!
     this.phaseTimer = 2.6;
     this.nextRocketTimer = 0.08;
     this.lineTimer = 2.8 + Math.random() * 1.2;
@@ -805,7 +953,9 @@ export class BalloonFireworkEvent {
     this.hopPhase = elapsed;
     this.riderReacted = false;
     this.launchRocketIndex = 0;
-    this.signatureQueue = ['bunny', 'money', 'zzz'];
+    this.activeShowTheme = this.pickNextShowTheme();
+    this.showAllowsILoveU = ctx.isCoupleOnBalloon;
+    this.signatureQueue = this.drawNextShapedPatterns(3, this.launcher === this.sleepy);
     this.shapedShowcaseActive = false;
     this.shapedShowcaseTimer = 0;
 
@@ -868,11 +1018,15 @@ export class BalloonFireworkEvent {
     const startY = this.crateWorldPos.y + muzzleLocal.y;
     const startZ = this.crateWorldPos.z - muzzleLocal.x * sinY + muzzleLocal.z * cosY;
 
+    const themePatterns = this.activeShowTheme.barragePatterns;
     const chosenPattern: FireworkRocket['pattern'] =
-      patternOverride ?? PATTERNS[Math.floor(Math.random() * PATTERNS.length)];
+      patternOverride ??
+      (this.showAllowsILoveU && Math.random() < 0.24
+        ? 'heart'
+        : themePatterns[Math.floor(Math.random() * themePatterns.length)] ??
+          PATTERNS[Math.floor(Math.random() * PATTERNS.length)]);
     const isFinale = chosenPattern === 'iLoveU';
-    const isShaped =
-      chosenPattern === 'bunny' || chosenPattern === 'money' || chosenPattern === 'zzz';
+    const isShaped = isShapedFireworkPattern(chosenPattern);
 
     // Aim bursts into the sky above the town center at balloon viewing altitude
     const targetAlt =
@@ -909,15 +1063,17 @@ export class BalloonFireworkEvent {
     slot.maxAge = flightTime;
     slot.burstAlt = targetAlt;
     slot.trailTimer = 0;
+    const themePalettes = this.activeShowTheme.paletteIndices;
+    const pickedThemePalette =
+      FIREWORK_PALETTES[themePalettes[Math.floor(Math.random() * themePalettes.length)] ?? 0] ??
+      FIREWORK_PALETTES[0];
     slot.palette = isFinale
       ? [0xff4d79, 0xffe066, 0xfff6cc]
-      : chosenPattern === 'bunny'
-        ? [0xff85b3, 0xffd6e8, 0xffffff]
-        : chosenPattern === 'money'
-          ? [0xffd166, 0xffe66d, 0x52e596]
-          : chosenPattern === 'zzz'
-            ? [0x818cf8, 0x7dd3fc, 0xe0f2fe]
-            : FIREWORK_PALETTES[Math.floor(Math.random() * FIREWORK_PALETTES.length)];
+      : isShaped
+        ? getShapedFireworkPalette(chosenPattern)
+        : Math.random() < 0.75
+          ? pickedThemePalette
+          : FIREWORK_PALETTES[Math.floor(Math.random() * FIREWORK_PALETTES.length)];
     slot.pattern = chosenPattern;
 
     // Distance-attenuated launch whistle (clearly audible from the Ring Road balloon route)
@@ -1080,9 +1236,9 @@ export class BalloonFireworkEvent {
         const uy = -2.8 + Math.sin(ang) * 3.4;
         spawnGlyphSpark(ux, uy, i % 2 === 0 ? 0xffffff : 0xffe66d);
       }
-    } else if (pattern === 'bunny' || pattern === 'money' || pattern === 'zzz') {
+    } else if (isShapedFireworkPattern(pattern)) {
       this.shapedBurstPending = pattern;
-      // Custom shaped fireworks facing the player's hot air balloon: 兔兔型, 錢符號 ($), Zzz!
+      // Custom shaped fireworks facing the player's hot air balloon!
       const toBx = this.lastBalloonPos.x - pos.x;
       const toBz = this.lastBalloonPos.z - pos.z;
       const faceYaw = Math.hypot(toBx, toBz) > 0.2 ? Math.atan2(toBx, toBz) : 0;
@@ -1118,6 +1274,27 @@ export class BalloonFireworkEvent {
           true,
           1.28
         );
+      };
+
+      const spawnSegment = (
+        x0: number,
+        y0: number,
+        x1: number,
+        y1: number,
+        steps: number,
+        c1: number,
+        c2: number,
+        scale = 2.3
+      ) => {
+        for (let i = 0; i <= steps; i++) {
+          const u = steps > 0 ? i / steps : 0;
+          spawnShapeSpark(
+            THREE.MathUtils.lerp(x0, x1, u),
+            THREE.MathUtils.lerp(y0, y1, u),
+            i % 2 === 0 ? c1 : c2,
+            scale
+          );
+        }
       };
 
       if (pattern === 'bunny') {
@@ -1207,6 +1384,194 @@ export class BalloonFireworkEvent {
             1.75,
             -0.75,
             2.3
+          );
+        }
+      } else if (pattern === 'carrot') {
+        // 紅蘿蔔型煙花 (🥕): plump glowing orange carrot tapered downward + lush emerald-green leafy sprout!
+        this.spawnFlash(pos, 0.9, 9.5, 0xff8a2b);
+        // Rounded orange top shoulder
+        for (let i = 0; i <= 12; i++) {
+          const ang = Math.PI * (i / 12);
+          spawnShapeSpark(
+            Math.cos(ang) * 3.35,
+            3.2 + Math.sin(ang) * 1.35,
+            i % 2 === 0 ? 0xff7b29 : 0xffa63b,
+            2.35
+          );
+        }
+        // Tapered left & right sides down to the pointy tip at (0, -7.8)
+        spawnSegment(-3.35, 3.2, 0, -7.8, 16, 0xff6d1f, 0xffb703, 2.35);
+        spawnSegment(3.35, 3.2, 0, -7.8, 16, 0xff7b29, 0xffb703, 2.35);
+        // Cute carrot horizontal ridges
+        spawnSegment(-1.9, 1.0, 1.2, 1.0, 5, 0xffe066, 0xff9f1c, 1.9);
+        spawnSegment(-1.3, -1.5, 1.3, -1.5, 5, 0xffe066, 0xff9f1c, 1.9);
+        spawnSegment(-0.8, -4.0, 0.8, -4.0, 4, 0xffe066, 0xff9f1c, 1.85);
+        // 3 lush green leaf fronds sprouting out of the top
+        spawnSegment(0, 4.5, 0, 9.2, 9, 0x52e596, 0x9ef0b8, 2.25);
+        spawnSegment(-0.4, 4.4, -3.8, 8.2, 9, 0x38d39f, 0xb8f7d4, 2.2);
+        spawnSegment(0.4, 4.4, 3.8, 8.2, 9, 0x38d39f, 0xb8f7d4, 2.2);
+      } else if (pattern === 'star') {
+        // 星星型煙花 (⭐): crisp 5-pointed golden star + sparkling inner star & twinkling stardust!
+        this.spawnFlash(pos, 0.9, 10.0, 0xffe066);
+        const outerR = 8.4;
+        const innerR = 3.55;
+        const pts: Array<[number, number]> = [];
+        for (let i = 0; i < 10; i++) {
+          const ang = Math.PI / 2 + (i * Math.PI) / 5;
+          const r = i % 2 === 0 ? outerR : innerR;
+          pts.push([Math.cos(ang) * r, Math.sin(ang) * r]);
+        }
+        for (let i = 0; i < 10; i++) {
+          const [x0, y0] = pts[i];
+          const [x1, y1] = pts[(i + 1) % 10];
+          spawnSegment(x0, y0, x1, y1, 7, 0xffe066, 0xffffff, 2.35);
+        }
+        // Inner glowing mini-star ring
+        for (let i = 0; i < 15; i++) {
+          const ang = (i / 15) * Math.PI * 2;
+          spawnShapeSpark(
+            Math.cos(ang) * 2.1,
+            Math.sin(ang) * 2.1,
+            i % 2 === 0 ? 0xfff8cc : 0xffb703,
+            1.95
+          );
+        }
+      } else if (pattern === 'crown') {
+        // 皇冠型煙花 (👑): Rabbit Kingdom royal golden crown with 3 peaks & colorful jewels!
+        this.spawnFlash(pos, 0.9, 9.8, 0xffd166);
+        // Base band
+        spawnSegment(-6.4, -3.6, 6.4, -3.6, 16, 0xffd166, 0xfff6b8, 2.35);
+        spawnSegment(-6.1, -2.0, 6.1, -2.0, 14, 0xffb703, 0xffe680, 2.15);
+        // Left & right slanted edges
+        spawnSegment(-6.4, -3.6, -7.4, 3.8, 10, 0xffd166, 0xffffff, 2.3);
+        spawnSegment(6.4, -3.6, 7.4, 3.8, 10, 0xffd166, 0xffffff, 2.3);
+        // 3 royal peaks (left, tall center, right)
+        spawnSegment(-7.4, 3.8, -3.2, -0.2, 8, 0xffe066, 0xffffff, 2.3);
+        spawnSegment(-3.2, -0.2, 0, 5.8, 10, 0xffe066, 0xffffff, 2.4);
+        spawnSegment(0, 5.8, 3.2, -0.2, 10, 0xffe066, 0xffffff, 2.4);
+        spawnSegment(3.2, -0.2, 7.4, 3.8, 8, 0xffe066, 0xffffff, 2.3);
+        // Sparkling pearls atop the 3 peaks & colorful gems along the crown band
+        spawnShapeSpark(-7.4, 4.7, 0xffffff, 2.7);
+        spawnShapeSpark(0, 6.8, 0xffffff, 2.95);
+        spawnShapeSpark(7.4, 4.7, 0xffffff, 2.7);
+        spawnShapeSpark(0, -2.8, 0xff4d8d, 2.75);
+        spawnShapeSpark(-3.3, -2.8, 0x38bdf8, 2.55);
+        spawnShapeSpark(3.3, -2.8, 0x52e596, 2.55);
+      } else if (pattern === 'crescent') {
+        // 月亮星星型煙花 (🌙✨): luminous golden crescent moon with sparkling stars!
+        this.spawnFlash(pos, 0.9, 9.6, 0xffe680);
+        // Outer crescent arc
+        const outerCount = 34;
+        for (let i = 0; i <= outerCount; i++) {
+          const ang = 0.28 * Math.PI + (i / outerCount) * (1.44 * Math.PI);
+          spawnShapeSpark(
+            -1.2 + Math.cos(ang) * 7.2,
+            Math.sin(ang) * 7.2,
+            i % 3 === 0 ? 0xffffff : 0xffe066,
+            2.4
+          );
+        }
+        // Inner crescent arc carving out the moon curve
+        const innerCount = 26;
+        for (let i = 1; i < innerCount; i++) {
+          const ang = 0.42 * Math.PI + (i / innerCount) * (1.16 * Math.PI);
+          spawnShapeSpark(
+            1.7 + Math.cos(ang) * 5.6,
+            Math.sin(ang) * 5.6,
+            i % 2 === 0 ? 0xfff8cc : 0xffc845,
+            2.25
+          );
+        }
+        // 3 twinkling sky-cyan & white star bursts nestled beside the crescent
+        const miniStars: Array<[number, number, number]> = [
+          [4.2, 2.4, 1.5],
+          [6.8, -1.2, 1.15],
+          [2.8, -3.5, 1.0],
+        ];
+        for (const [sx, sy, r] of miniStars) {
+          spawnShapeSpark(sx, sy, 0xffffff, 2.6);
+          for (let k = 0; k < 4; k++) {
+            const ang = (k * Math.PI) / 2;
+            spawnShapeSpark(sx + Math.cos(ang) * r, sy + Math.sin(ang) * r, 0x7dd3fc, 1.9);
+          }
+        }
+      } else if (pattern === 'butterfly') {
+        // 蝴蝶型煙花 (🦋): symmetrical pastel lavender-pink & cyan wings with glowing body & antennae!
+        this.spawnFlash(pos, 0.9, 9.8, 0xc77dff);
+        const wingSteps = 68;
+        for (let i = 0; i < wingSteps; i++) {
+          const th = (i / wingSteps) * Math.PI * 2;
+          // Classic polar butterfly curve rotated upright
+          const r =
+            Math.exp(Math.cos(th)) - 2 * Math.cos(4 * th) + Math.pow(Math.sin(th / 12), 5);
+          const bx = Math.sin(th) * r * 2.55;
+          const by = Math.cos(th) * r * 2.45;
+          const col = i % 4 === 0 ? 0x72efdd : i % 2 === 0 ? 0xff85b3 : 0xc77dff;
+          spawnShapeSpark(bx, by, col, 2.25);
+        }
+        // Glowing butterfly body & twin curled antennae
+        spawnSegment(0, -3.4, 0, 3.4, 9, 0xfff8cc, 0xffe066, 2.3);
+        spawnSegment(-0.2, 3.4, -2.0, 6.2, 5, 0xffffff, 0xffe066, 1.95);
+        spawnSegment(0.2, 3.4, 2.0, 6.2, 5, 0xffffff, 0xffe066, 1.95);
+      } else if (pattern === 'flower') {
+        // 櫻花／花花型煙花 (🌸): 5 lush sakura petals in rose-pink & white + golden stamen core!
+        this.spawnFlash(pos, 0.9, 9.8, 0xff85b3);
+        const petals = 5;
+        const totalSteps = 80;
+        for (let i = 0; i < totalSteps; i++) {
+          const th = (i / totalSteps) * Math.PI * 2;
+          const r = 3.2 + Math.pow(Math.abs(Math.sin((petals * th) / 2)), 0.72) * 5.2;
+          const fx = Math.cos(th) * r;
+          const fy = Math.sin(th) * r;
+          const col = i % 4 === 0 ? 0xffffff : i % 2 === 0 ? 0xff7aa8 : 0xffc8dd;
+          spawnShapeSpark(fx, fy, col, 2.3);
+        }
+        // Golden stamen ring + warm bright center
+        spawnShapeSpark(0, 0, 0xfff8cc, 2.8);
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2;
+          spawnShapeSpark(
+            Math.cos(ang) * 1.9,
+            Math.sin(ang) * 1.9,
+            i % 2 === 0 ? 0xffe066 : 0xffb703,
+            2.15
+          );
+        }
+      } else if (pattern === 'smiley') {
+        // 笑哈哈型煙花 (😊): bright cheerful golden smiley face with rosy cheeks & happy smile!
+        this.spawnFlash(pos, 0.9, 9.6, 0xffe066);
+        const ringCount = 44;
+        for (let i = 0; i < ringCount; i++) {
+          const th = (i / ringCount) * Math.PI * 2;
+          spawnShapeSpark(
+            Math.cos(th) * 6.8,
+            Math.sin(th) * 6.8,
+            i % 3 === 0 ? 0xffffff : 0xffe066,
+            2.35
+          );
+        }
+        // Happy arched eyes
+        for (const side of [-1, 1] as const) {
+          for (let i = 0; i <= 6; i++) {
+            const ang = (i / 6) * Math.PI;
+            spawnShapeSpark(
+              side * 2.5 + Math.cos(ang) * 1.15,
+              1.6 + Math.sin(ang) * 0.95,
+              0xffffff,
+              2.35
+            );
+          }
+          // Rosy pink cheeks
+          spawnShapeSpark(side * 4.2, -0.5, 0xff6b9d, 2.55);
+        }
+        // Big cheerful smile curve
+        for (let i = 0; i <= 14; i++) {
+          const ang = Math.PI + 0.18 * Math.PI + (i / 14) * (0.64 * Math.PI);
+          spawnShapeSpark(
+            Math.cos(ang) * 3.8,
+            -0.4 + Math.sin(ang) * 3.2,
+            i % 2 === 0 ? 0xffffff : 0xff99c8,
+            2.35
           );
         }
       } else {
@@ -1718,13 +2083,33 @@ export class BalloonFireworkEvent {
           if (this.signatureQueue.length > 0) {
             const nextShape = this.signatureQueue.shift()!;
             this.spawnRocket(ctx.playLaunchSfx, nextShape);
-            // Full solo showcase window (~0.9s climb + ~3.2s glow & couple reaction) before the next shape
+            // Full solo showcase window (~0.9s climb + ~3.2s glow & reaction) before the next shape
             this.shapedShowcaseTimer = 4.1;
           } else {
-            // Grand Night Finale: launch the final "I ❤️ U" firework!
-            this.spawnRocket(ctx.playLaunchSfx, 'iLoveU');
-            this.phase = 'celebrating';
-            this.phaseTimer = 7.6;
+            // ONLY launch the "I ❤️ U" finale when 王柏然 & 梁敏嬋 are riding together on the balloon!
+            if (ctx.isCoupleOnBalloon && this.showAllowsILoveU) {
+              this.spawnRocket(ctx.playLaunchSfx, 'iLoveU');
+              this.phase = 'celebrating';
+              this.phaseTimer = 7.6;
+            } else {
+              // Varied festive non-romantic grand finale salvo for bunny rides!
+              const finaleKind = this.activeShowTheme.nonCoupleFinale;
+              if (finaleKind === 'rainbowSalvo') {
+                this.spawnRocket(ctx.playLaunchSfx, 'rainbow');
+                this.spawnRocket(ctx.playLaunchSfx, 'chrysanthemum');
+                this.spawnRocket(ctx.playLaunchSfx, 'rainbow');
+              } else if (finaleKind === 'goldenWillowFan') {
+                this.spawnRocket(ctx.playLaunchSfx, 'willow');
+                this.spawnRocket(ctx.playLaunchSfx, 'ring');
+                this.spawnRocket(ctx.playLaunchSfx, 'willow');
+              } else {
+                this.spawnRocket(ctx.playLaunchSfx, 'ring');
+                this.spawnRocket(ctx.playLaunchSfx, 'rainbow');
+                this.spawnRocket(ctx.playLaunchSfx, 'chrysanthemum');
+              }
+              this.phase = 'celebrating';
+              this.phaseTimer = 4.8;
+            }
           }
         }
       }

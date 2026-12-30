@@ -8,23 +8,35 @@ export type SeatedSpotKind =
   | 'spinner'
   | 'ferris'
   | 'hotAirBalloon'
+  | 'hotAirBalloonDocked'
+  | 'hotAirBalloonNight'
   | 'bus'
   | 'cottageSofa'
   | 'cottageDining'
   | 'lobbySofa';
 
 /**
- * Each exchange is a 2- or 3-turn back-and-forth conversation between seated bunnies:
+ * Each exchange is a 2- to 4-turn back-and-forth conversation between seated bunnies:
  * - Turn 0: Bunny A starts (with `{other}` = Bunny B's name)
  * - Turn 1: Bunny B replies (with `{other}` = Bunny A's name)
- * - Turn 2 (optional): Bunny C chimes in (if 3+ bunnies sit together) or Bunny A wraps up!
+ * - Turn 2 (optional): Bunny C chimes in (if 3+ bunnies sit together) or Bunny A replies!
+ * - Turn 3 (optional): Bunny B (or A) wraps up!
  */
 export type SeatedChatExchange = readonly string[];
+
+export interface CharacterScopedExchange {
+  /** Required rabbit IDs that must be present in the group (1 ID = solo lead + any companion, 2 IDs = specific pair). */
+  readonly requiredIds: readonly [string] | readonly [string, string];
+  /** Turns where index 0 is spoken by requiredIds[0], index 1 by requiredIds[1] (or companion), etc. */
+  readonly lines: SeatedChatExchange;
+}
 
 export interface SeatedChatPack {
   spots: Record<SeatedSpotKind, readonly SeatedChatExchange[]>;
   /** Cozy general village chatter mixed into any sitting spot to keep chats fresh. */
   shared: readonly SeatedChatExchange[];
+  /** Optional character/pair-specific exchanges for hot air balloon flights. */
+  balloonSpecials?: readonly CharacterScopedExchange[];
 }
 
 export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
@@ -188,6 +200,37 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
           '真係想同{other}再多轉多一個圈！ ✨',
         ],
       ],
+      hotAirBalloonDocked: [
+        [
+          '{other}快啲企穩呀！個大氣球準備點火升空啦！ 🎈🔥',
+          '好期待呀！喺個藤籃入面望上去，個七彩氣球大到好誇張！ 🌈',
+          '我企呢個角落位視野最正，一陣一齊睇全村風景！ 👀✨',
+        ],
+        [
+          '嘩{other}，呢個藤籃原來咁寬敞，企幾隻兔仔都唔會迫喎！ 🐰🎈',
+          '係呀，仲好穩陣！唔知一陣會飛得高唔高過摩天輪呢？ 🎡',
+          '肯定高過啦！準備好就隨時起飛囉～ 🚀💛',
+        ],
+        [
+          '{other}你坐過熱氣球未呀？我心口卜卜跳好興奮呀！ 💓🎈',
+          '唔使緊張呀，等陣慢慢升上天吹住微風就會超舒服！ 🌬️✨',
+          '有{other}同大家一齊坐，緊張都變晒開心啦～ 🐰💛',
+        ],
+        [
+          '頭先爬入個藤籃差啲勾到隻長耳仔 😂🎈',
+          '哈哈{other}你跳入嚟嗰下仲轉咗個圈添，超搞笑！ 😆',
+          '坐穩啦坐穩啦，一陣點火就會「呼」一聲升起！ 🔥✨',
+        ],
+        [
+          '{other}，你估我哋一陣飛過廣場，下面啲兔仔會唔會抬頭望我哋？ 👀',
+          '一定會呀！到時我哋喺上面大力向佢哋揮手打招呼～ 👋🎈',
+          '仲可以順便睇下邊隻兔仔又喺度偷懶！ 😂',
+        ],
+        [
+          '哇～隔離個熱氣球已經飄緊喺天上面啦！ 🎈☁️',
+          '快啲輪到我哋升空啦{other}！我要喺雲朵隔離打卡～ 📸✨',
+        ],
+      ],
       hotAirBalloon: [
         [
           '嘩{other}！熱氣球升到咁高，下面啲兔仔細粒到好似芝麻咁！ 🎈👀',
@@ -235,7 +278,7 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
           '哈哈我哋唔係坐觀光熱氣球咩，點解變咗空中賽車㗎！ 😂',
         ],
         [
-          '如果而家手上面有杯暖笠笠肉桂熱紅酒或者珍珠奶茶就無敵啦 ☕🧋',
+          '如果而家手上面有杯暖笠笠珍珠奶茶或者蛋糕就無敵啦 🧋🍰',
           '{other}你真係去到半空都掛住食嘢喎！ 😆',
           '一邊吹住高空微風一邊嘆茶，諗起都開心呀～ 🎈💛',
         ],
@@ -250,14 +293,66 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
           '哈哈{other}你學得超似呀！希望訓覺兔唔好喺藤籃瞓著～ 💤🎈',
         ],
         [
-          '夜晚或者黃昏搭熱氣球應該仲靚，成個氣球發光仲見到街燈同星星！ 🌙✨',
-          '係呀，喺半空望住全村點晒暖黃色街燈，仲有北極光喺頭頂飄～ 🌌🎈',
-          '下次我哋一定要約埋夜晚再一齊升空呀{other}！ 💛',
+          '咦{other}！你睇下面公路架車仔行得好慢好可愛呀！ 🚗👀',
+          '喺廿幾米高望落去，成條環村路好似玩具賽道咁！ ✨',
+          '坐熱氣球環遊全村，比坐觀光巴士仲正添呀！ 🎈💛',
         ],
         [
           '個藤籃郁下郁下好似空中搖籃咁舒服～ 🎈',
           '同{other}同埋大家一齊迫喺同一個籃度升空先最熱鬧！ 🐰🐰✨',
           '落返地面之前要再好好記住今日呢片天空呀！ 🌤️💛',
+        ],
+        [
+          '{other}，你覺得我哋飛過教堂屋頂嗰陣，婚B結B見唔見到我哋？ ⛪👀',
+          '哈哈好彩佢哋飛唔上嚟問我哋攞人情！ 🧧😂',
+          '喺高空先係全村最安全嘅避人情勝地呀！ 🎈✨',
+        ],
+        [
+          '哇～頭先陣風吹過，好似聞到 BBQ 營火嘅香味飄上嚟喎！ 🔥🌽',
+          '{other}你個鼻咁靈㗎？飛咁高都聞到燒棉花糖！ 🍡😆',
+          '落返地之後不如我哋一齊去營火燒嘢食啦！ 💛',
+        ],
+      ],
+      hotAirBalloonNight: [
+        [
+          '嘩{other}！夜晚搭熱氣球原來咁夢幻，成個氣球發晒暖光呀！ 🌙🎈✨',
+          '低頭望落去全村啲暖黃色街燈閃令令，似足童話小鎮！ 💡🏡',
+          '抬頭仲見到滿天星星同北極光，真係靚到唔捨得眨眼～ 🌌💛',
+        ],
+        [
+          '{other}你睇頭頂片北極光！好似綠色同紫色絲帶喺氣球上面飄呀！ 🌌✨',
+          '喺半空睇極光比喺地面睇仲近仲壯觀呀！ 🎈💚',
+          '呢一刻真係全兔仔王國最浪漫嘅夜景～ 🌙💕',
+        ],
+        [
+          '夜晚個藤籃底仲著晒暖黃色小燈，照到大家毛茸茸好可愛呀！ 💡🐰',
+          '係呀{other}，仲有頭頂個火爐一噴火，成個氣球似盞空中大燈籠！ 🔥🏮',
+          '下面啲兔仔抬頭望上嚟一定覺得我哋超閃耀！ ✨🎈',
+        ],
+        [
+          '{other}你望向大湖嗰邊！啲極光玻璃屋著晒燈好似水晶球咁呀！ ❄️🌊',
+          '係喎！倒影喺湖面閃下閃下，好似兩片星空連埋一齊～ 🌟',
+          '一陣落返地不如一齊去湖邊散下步啦！ 🌙💛',
+        ],
+        [
+          '夜晚高空陣晚風涼浸浸，吹落塊面度好舒服呀～ 🌙🌬️',
+          '有火爐喺頭頂暖住，完全唔會凍親呀{other}！ 🔥✨',
+          '一邊吹晚風一邊同你哋喺天上面傾計，好幸福！ 🎈💕',
+        ],
+        [
+          '嘩！夜晚嘅摩天輪著晒彩燈轉緊，同我哋個發光熱氣球絕配呀！ 🎡✨',
+          '{other}快啲擺個 pose，趁背景有發光摩天輪同星空影相！ 📸🌙',
+          '影好啦！今晚呢張星空合照一定要貼喺客廳牆上面～ 💛',
+        ],
+        [
+          '唔知一陣飛過市中心嗰陣，下面會唔會突然放煙花呢？ 🎆👀',
+          '如果喺熱氣球上面近距離睇煙花，肯定震撼到嘩嘩聲呀{other}！ ✨🎈',
+          '我哋一齊許個願，希望今晚睇到最燦爛嘅煙花！ 🌠💛',
+        ],
+        [
+          '夜晚成條村靜靜地，淨係聽到風聲同火爐「呼呼」聲好治癒～ 🌙🔥',
+          '係呀，同{other}喺星星下面慢慢飄，咩煩惱都唔記得晒！ ⭐🎈',
+          '下次夜晚一定要再約埋大家一齊升空呀！ 🐰💕',
         ],
       ],
       bus: [
@@ -399,6 +494,80 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
         '唔知婚B同結B今日又問咗幾多隻兔攞人情呢 🧧',
         '哈哈，我頭先行過教堂差啲又被佢哋截住！ 😂',
       ],
+    ],
+    balloonSpecials: [
+      {
+        requiredIds: ['heartie', 'willow'],
+        lines: [
+          '蠢蠢！熱氣球升到咁高，仲浪漫過摩天輪最頂喎～ 🎈💕',
+          '嘻嘻係呀大B！不過今次你求婚嘅話我實記得㗎～ 💍✨',
+          '真㗎？！咁我而家喺白雲隔離再講多一次我鍾意你！ 💖☁️',
+        ],
+      },
+      {
+        requiredIds: ['bride', 'groom'],
+        lines: [
+          '結B你睇下面咁多隻兔仔，如果喺熱氣球撒喜帖係咪超有氣派？ 💌🎈',
+          '好提議呀婚B！順便喺天空派利是封叫大家記住封人情～ 🧧😂',
+          '哈哈喺雲層上面辦空中婚禮一定全村轟動！ 💍✨',
+        ],
+      },
+      {
+        requiredIds: ['barnaby'],
+        lines: [
+          '喂{other}，我企喺藤籃入面會唔會太高頂到頭頂條繩呀？ 🐰🎈',
+          '哈哈巨B你對長耳仔差少少就掂到火爐架啦，縮低少少呀！ 😂🔥',
+          '好彩呢個藤籃夠闊落，巨B都可以舒舒服服睇高空風景～ ✨',
+        ],
+      },
+      {
+        requiredIds: ['bluebell'],
+        lines: [
+          '呼哈～個熱氣球搖下搖下好似天空大床咁，搞到我好眼瞓呀{other}⋯⋯ 💤🎈',
+          '訓覺兔唔好喺廿米高空瞓著呀！！起碼睇埋下面啲風景先～ 😆👀',
+          '唔怕啦⋯⋯我合埋眼感受下高空微風啫⋯⋯呼～ ☁️😴',
+        ],
+      },
+      {
+        requiredIds: ['bean'],
+        lines: [
+          '身為村長，喺熱氣球上面高空巡視兔仔王國特別有效率！ 👑🎈',
+          '吊頸兔村長企近啲籃邊先望到下面呀，需唔需要我抱高你少少？ 😂👀',
+          '哼！我踮起腳尖就一眼望晒全村啦！全村秩序良好！ 👑✨',
+        ],
+      },
+      {
+        requiredIds: ['maple', 'velvet'],
+        lines: [
+          '黑裙兔，喺熱氣球高空配埋藍天白雲影時尚大片係咪無敵？ 🌺📸',
+          '梗係啦花裙兔！我哋兩個造型企喺藤籃邊直頭似雜誌封面！ 🖤✨',
+          '快啲趁個陽光角度最靚連拍十張先！ 🎈💃',
+        ],
+      },
+      {
+        requiredIds: ['ribbonWhite', 'ribbonTan'],
+        lines: [
+          '啡色粗腳兔！我哋兩個一齊坐熱氣球個藤籃依然好穩陣喎～ 🎈🐰',
+          '係呀白色粗腳兔！粗腳站得特別實，吹大風都唔怕搖！ 💪✨',
+          '一齊舉高隻手感受下高空陣風啦！ 🌬️💛',
+        ],
+      },
+      {
+        requiredIds: ['noel'],
+        lines: [
+          '哈哈{other}！坐熱氣球飛喺屋頂上面，令我諗起聖誕夜派禮物呀！ 🎄🎈',
+          '聖誕兔你唔好突然想由熱氣球跳落煙囪呀！ 😂',
+          '放心啦，今日純粹同大家嘆下高空靚景，禮物留返聖誕派～ 🎁✨',
+        ],
+      },
+      {
+        requiredIds: ['aiba'],
+        lines: [
+          '{other}你聽唔聽到？喺高空唱歌啲歌聲好似飄晒去成條村呀！ 🎤🎈',
+          '相葉雅兔喺熱氣球開空中演唱會，下面啲兔仔一定拍爛手掌！ 👏✨',
+          '好呀！等我唱首輕快嘅歌送畀白雲同大家聽～ 🎶☁️',
+        ],
+      },
     ],
   },
   en: {
@@ -560,6 +729,37 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
           'I wouldn’t mind going around one more time with {other}! ✨',
         ],
       ],
+      hotAirBalloonDocked: [
+        [
+          'Hold on tight, {other}! The burner’s about to fire up for takeoff! 🎈🔥',
+          'So excited!! Looking straight up at this giant colorful balloon is unreal! 🌈',
+          'I’ve got the best corner view—let’s take in the whole kingdom together! 👀✨',
+        ],
+        [
+          'Whoa {other}, this wicker basket is way roomier than it looked from outside! 🐰🎈',
+          'Right? And super sturdy too! Think we’ll float higher than the Ferris wheel? 🎡',
+          'For sure! Ready for liftoff whenever the flame roars~ 🚀💛',
+        ],
+        [
+          'First balloon ride, {other}? My bunny heart is thumping with excitement! 💓🎈',
+          'Don’t worry—once we drift up into the breeze it feels super peaceful! 🌬️✨',
+          'Having {other} and everyone in the basket makes it pure fun~ 🐰💛',
+        ],
+        [
+          'Haha I nearly snagged my ear hopping over the wicker rim 😂🎈',
+          'That mid-air twirl you did jumping in was iconic though, {other}! 😆',
+          'All aboard—get ready for that cozy warm whoosh up into the sky! 🔥✨',
+        ],
+        [
+          'Think everyone in the plaza will look up when we float past, {other}? 👀',
+          'Definitely! Let’s wave like royalty from up in the clouds~ 👋🎈',
+          'Plus we’ll spot whoever’s sneaking naps down below! 😂',
+        ],
+        [
+          'Look—the balloon next to us is already drifting across the sky! 🎈☁️',
+          'Our turn next, {other}! Save me a spot for sky photos~ 📸✨',
+        ],
+      ],
       hotAirBalloon: [
         [
           'Whoa {other}! We’re so high up—everyone down in the village looks tiny! 🎈👀',
@@ -607,9 +807,9 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
           'Haha how did a relaxing balloon cruise turn into a sky race?! 😂',
         ],
         [
-          'Imagine sipping warm mulled wine or boba right here in the wicker basket ☕🧋',
+          'Imagine sipping boba or eating carrot cake right here in the wicker basket 🧋🍰',
           'Leave it to {other} to dream about snacks even 25 meters in the air! 😆',
-          'Sky views plus tasty drinks sounds like bunny paradise to me~ 🎈💛',
+          'Sky views plus tasty treats sounds like bunny paradise to me~ 🎈💛',
         ],
         [
           'Drifting quietly in the sky makes the whole world feel peaceful and slow ✨🎈',
@@ -617,19 +817,71 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
           'Wish we could stay floating up in this dreamy sky forever! ☁️💕',
         ],
         [
-          'What do you bet Chief Bean says if he looks up and spots us right now? 👑👀',
+          'What do you bet Mini B says if he looks up and spots us right now? 👑👀',
           'Probably “Hold onto the basket up there, no sky mischief!” 😂',
-          'Spot-on impression, {other}! Just make sure Bluebell doesn’t nap over the rim~ 💤🎈',
+          'Spot-on impression, {other}! Just make sure Sleepy doesn’t nap over the rim~ 💤🎈',
         ],
         [
-          'Night flights are pure magic too—glowing balloons, village street lamps, and stars! 🌙✨',
-          'Seeing all those warm golden street lamps below and the aurora overhead is unforgettable~ 🌌🎈',
-          'Promise we’ll come back for a night flight together soon, {other}! 💛',
+          'Look down at the ring road, {other}—the cars look like tiny wind-up toys! 🚗👀',
+          'From twenty meters up, the whole loop looks like a miniature race track! ✨',
+          'A hot air balloon tour beats even the open-top tour bus! 🎈💛',
         ],
         [
           'This wicker basket sways like a cozy cradle in the clouds~ 🎈',
           'Sharing a hot air balloon basket with {other} and friends is the best! 🐰🐰✨',
           'Let’s soak in every second of this view before we float back down! 🌤️💛',
+        ],
+        [
+          'Think Bride B and Groom B can spot us drifting over the chapel roof, {other}? ⛪👀',
+          'Haha good thing they can’t float up here asking for red packets! 🧧😂',
+          'Safest red-packet-free zone in all of Rabbit Kingdom! 🎈✨',
+        ],
+        [
+          'Wait—did a whiff of campfire BBQ just float all the way up here?! 🔥🌽',
+          'How sharp is your bunny nose, {other}? Smelling toasted marshmallows in the clouds! 🍡😆',
+          'Let’s head straight to the campfire after we touch down! 💛',
+        ],
+      ],
+      hotAirBalloonNight: [
+        [
+          'Whoa {other}! Night balloon flights are pure magic—the whole envelope glows! 🌙🎈✨',
+          'Look at all those warm golden street lamps sparkling across the village! 💡🏡',
+          'And stars plus the Northern Lights right overhead—I never want to land~ 🌌💛',
+        ],
+        [
+          'Look up at the aurora, {other}! Glowing ribbons dancing right above our balloon! 🌌✨',
+          'Seeing the Northern Lights from mid-air feels like we could touch them! 🎈💚',
+          'Most romantic night view in all of Rabbit Kingdom~ 🌙💕',
+        ],
+        [
+          'The warm floor lights in our basket make everyone’s fur glow so cozy! 💡🐰',
+          'And every burner puff turns our balloon into a giant floating lantern, {other}! 🔥🏮',
+          'Bet we look like shooting stars to everyone watching down below! ✨🎈',
+        ],
+        [
+          'Look over toward the Big Lake, {other}—the Aurora Igloos glow like snow globes! ❄️🌊',
+          'And their reflection shimmers on the water like a second starry sky~ 🌟',
+          'Let’s stroll by the lake together once we land! 🌙💛',
+        ],
+        [
+          'The night breeze up here feels so crisp and refreshing~ 🌙🌬️',
+          'And the overhead burner keeps us nice and toasty, {other}! 🔥✨',
+          'Floating under the stars chatting with friends is pure bliss! 🎈💕',
+        ],
+        [
+          'Look at the lit-up Ferris wheel spinning next to our glowing balloon! 🎡✨',
+          'Strike a pose, {other}! Starry sky plus glowing Ferris wheel photo time! 📸🌙',
+          'Perfection! This starry snapshot belongs on the cottage wall~ 💛',
+        ],
+        [
+          'Think anyone down in town center will launch fireworks as we drift over? 🎆👀',
+          'Watching fireworks burst right beside our basket would be epic, {other}! ✨🎈',
+          'Fingers crossed for a surprise sky firework show tonight! 🌠💛',
+        ],
+        [
+          'Everything’s so quiet at night—just the breeze and the warm burner whoosh~ 🌙🔥',
+          'Drifting under the stars with {other} melts every worry away! ⭐🎈',
+          'Let’s promise to take another night flight together soon! 🐰💕',
         ],
       ],
       bus: [
@@ -771,6 +1023,80 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
         'Wonder how many bunnies Bride & Groom asked for red packets today 🧧',
         'Haha, they nearly ambushed me near the chapel earlier! 😂',
       ],
+    ],
+    balloonSpecials: [
+      {
+        requiredIds: ['heartie', 'willow'],
+        lines: [
+          'Silly! Floating this high in a balloon is even dreamier than the Ferris wheel~ 🎈💕',
+          'Hehe right, Big B? And this time I promise I’ll remember if you propose~ 💍✨',
+          'Really?! Then let me say it again right here among the clouds—I adore you! 💖☁️',
+        ],
+      },
+      {
+        requiredIds: ['bride', 'groom'],
+        lines: [
+          'Groom B, imagine dropping wedding invitations from up here over the whole village! 💌🎈',
+          'Genius, Bride B! Plus empty red envelopes floating down as a gentle reminder~ 🧧😂',
+          'Haha a sky wedding in the clouds would be the talk of Rabbit Kingdom! 💍✨',
+        ],
+      },
+      {
+        requiredIds: ['barnaby'],
+        lines: [
+          'Hey {other}, are my tall ears getting close to the ropes up here? 🐰🎈',
+          'Haha duck a tiny bit, Giant B—your ear tips almost tickled the burner frame! 😂🔥',
+          'Good thing this basket is extra spacious so even Giant B gets a comfy view~ ✨',
+        ],
+      },
+      {
+        requiredIds: ['bluebell'],
+        lines: [
+          'Yaaawn~ This swaying basket feels like a floating bed in the clouds, {other}… 💤🎈',
+          'Hey Sleepy, don’t fall asleep twenty meters in the air!! Enjoy the view first~ 😆👀',
+          'Relax… I’m just closing my eyes to listen to the sky breeze… zzz~ ☁️😴',
+        ],
+      },
+      {
+        requiredIds: ['bean'],
+        lines: [
+          'Aerial village patrol from a hot air balloon is peak Chief efficiency! 👑🎈',
+          'Mini B, want a tiny boost so you can see right over the wicker rim? 😂👀',
+          'Hmph! One tiptoe and I can inspect the whole kingdom—everything’s in order! 👑✨',
+        ],
+      },
+      {
+        requiredIds: ['maple', 'velvet'],
+        lines: [
+          'Velvet, blue sky plus fluffy clouds—ultimate fashion photoshoot backdrop, right? 🌺📸',
+          'Totally, Floral! Our outfits beside this wicker rim are pure magazine cover vibes! 🖤✨',
+          'Quick, snap ten angles while the sunlight is glowing! 🎈💃',
+        ],
+      },
+      {
+        requiredIds: ['ribbonWhite', 'ribbonTan'],
+        lines: [
+          'Brown Chubby-Legs! Even with both of us aboard, this basket barely tilts~ 🎈🐰',
+          'Right, White Chubby-Legs! Sturdy paws mean rock-solid balance in the sky breeze! 💪✨',
+          'Paws up—let’s soak in the wind together! 🌬️💛',
+        ],
+      },
+      {
+        requiredIds: ['noel'],
+        lines: [
+          'Haha {other}! Drifting over all the rooftops feels just like Christmas Eve delivery! 🎄🎈',
+          'Noel, please don’t try jumping down a chimney from a hot air balloon! 😂',
+          'Don’t worry—today’s purely sightseeing, presents can wait for Christmas~ 🎁✨',
+        ],
+      },
+      {
+        requiredIds: ['aiba'],
+        lines: [
+          'Hear that, {other}? Singing up here carries all the way across Rabbit Kingdom! 🎤🎈',
+          'A sky concert by Aiba-tu! Everyone down below is going to cheer! 👏✨',
+          'Alright, dedicating this breezy tune to the clouds and our basket crew~ 🎶☁️',
+        ],
+      },
     ],
   },
 };

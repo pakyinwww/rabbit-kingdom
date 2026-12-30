@@ -17,14 +17,29 @@ export interface SeatedGroup {
   paused?: boolean;
   /** When true, only picks spot-specific exchanges instead of mixing general shared village lines. */
   spotOnly?: boolean;
+  /** When true, may mix in matching character/pair balloon specials when applicable. */
+  allowBalloonSpecials?: boolean;
+  /** Optional custom [min, max] initial delay (seconds) before the first exchange begins. */
+  initialDelayRange?: readonly [number, number];
+  /** Optional custom [min, max] pause (seconds) between completed exchanges. */
+  idleGapRange?: readonly [number, number];
+}
+
+export interface ActiveConversationTurn {
+  speaker: RabbitActor;
+  listener: RabbitActor;
 }
 
 interface ActiveExchange {
-  source: 'spot' | 'shared';
+  source: 'spot' | 'shared' | 'balloonSpecial';
+  exchangeKind: SeatedSpotKind;
   index: number;
   participants: [RabbitActor, RabbitActor] | [RabbitActor, RabbitActor, RabbitActor];
   turnIndex: number;
   turnTimer: number;
+  activeSpeaker: RabbitActor;
+  activeListener: RabbitActor;
+  lookHoldTimer: number;
 }
 
 interface GroupChatState {
@@ -61,6 +76,19 @@ export class SeatedChatterSystem {
   /** True if this rabbit is currently part of any 2+ seated group (suppresses solo monologues). */
   public isInSeatedGroup(actor: RabbitActor): boolean {
     return this.activeMembersSet.has(actor);
+  }
+
+  /**
+   * Returns the current speaker and listener for an active group conversation while a line
+   * is visibly being spoken, or null between exchanges.
+   */
+  public getActiveConversationTurn(groupId: string): ActiveConversationTurn | null {
+    const st = this.groups.get(groupId);
+    if (!st?.active || st.active.lookHoldTimer <= 0) return null;
+    return {
+      speaker: st.active.activeSpeaker,
+      listener: st.active.activeListener,
+    };
   }
 
   /** Clears all active seated conversations (e.g. when entering/exiting interiors or cinematics). */
@@ -108,10 +136,11 @@ export class SeatedChatterSystem {
 
       let state = this.groups.get(group.groupId);
       if (!state) {
+        const [minInit, maxInit] = group.initialDelayRange ?? [1.0, 2.3];
         state = {
           kind: group.kind,
           // Start chatting quickly after bunnies sit together so it feels lively right away!
-          idleTimer: 1.0 + Math.random() * 1.3,
+          idleTimer: minInit + Math.random() * Math.max(0.1, maxInit - minInit),
           active: null,
           lastExchangeKey: '',
           lastSpeakerId: '',
@@ -137,13 +166,18 @@ export class SeatedChatterSystem {
           continue;
         }
 
+        if (ex.lookHoldTimer > 0) {
+          ex.lookHoldTimer = Math.max(0, ex.lookHoldTimer - dt);
+        }
+
         ex.turnTimer -= dt;
         if (ex.turnTimer <= 0) {
-          const exchange = this.resolveExchange(state.kind, ex.source, ex.index);
+          const exchange = this.resolveExchange(ex.exchangeKind, ex.source, ex.index);
           ex.turnIndex++;
           if (!exchange || ex.turnIndex >= exchange.length) {
             state.active = null;
-            state.idleTimer = 2.6 + Math.random() * 3.0;
+            const [minGap, maxGap] = group.idleGapRange ?? [2.6, 5.6];
+            state.idleTimer = minGap + Math.random() * Math.max(0.1, maxGap - minGap);
           } else {
             this.speakTurn(ex, exchange[ex.turnIndex], group.members, playerActor);
             ex.turnTimer = TURN_GAP_SECONDS;
@@ -172,10 +206,15 @@ export class SeatedChatterSystem {
 
   private resolveExchange(
     kind: SeatedSpotKind,
-    source: 'spot' | 'shared',
+    source: 'spot' | 'shared' | 'balloonSpecial',
     index: number
   ): SeatedChatExchange | null {
     const pack = SEATED_CHAT_DIALOGUES[getLocale()];
+    if (source === 'balloonSpecial') {
+      const specials = pack.balloonSpecials;
+      if (!specials || specials.length === 0) return null;
+      return specials[index % specials.length]?.lines ?? null;
+    }
     const pool = source === 'spot' ? pack.spots[kind] : pack.shared;
     if (!pool || pool.length === 0) return null;
     return pool[index % pool.length] ?? null;
@@ -190,6 +229,54 @@ export class SeatedChatterSystem {
     if (members.length < 2) return;
 
     const pack = SEATED_CHAT_DIALOGUES[getLocale()];
+
+    // Check matching character/pair-specific balloon banter when riding hot air balloons!
+    if (group.allowBalloonSpecials && pack.balloonSpecials && pack.balloonSpecials.length > 0) {
+      const matchingSpecialIndices: number[] = [];
+      for (let i = 0; i < pack.balloonSpecials.length; i++) {
+        const spec = pack.balloonSpecials[i];
+        const allPresent = spec.requiredIds.every((reqId) =>
+          members.some((m) => m.doll.config.id === reqId)
+        );
+        if (allPresent && `balloonSpecial:${i}` !== state.lastExchangeKey) {
+          matchingSpecialIndices.push(i);
+        }
+      }
+      if (matchingSpecialIndices.length > 0 && Math.random() < 0.38) {
+        const chosenIdx =
+          matchingSpecialIndices[Math.floor(Math.random() * matchingSpecialIndices.length)];
+        const spec = pack.balloonSpecials[chosenIdx];
+        const p0 = members.find((m) => m.doll.config.id === spec.requiredIds[0]);
+        const p1 =
+          spec.requiredIds.length === 2
+            ? members.find((m) => m.doll.config.id === spec.requiredIds[1])
+            : members.find((m) => m !== p0 && m === playerActor) ??
+              members.find((m) => m !== p0);
+        if (p0 && p1 && p0 !== p1) {
+          const third = members.find((m) => m !== p0 && m !== p1);
+          const participants: ActiveExchange['participants'] = third
+            ? [p0, p1, third]
+            : [p0, p1];
+          state.lastExchangeKey = `balloonSpecial:${chosenIdx}`;
+          state.lastSpeakerId = p0.doll.config.id;
+          const ex: ActiveExchange = {
+            source: 'balloonSpecial',
+            exchangeKind: group.kind,
+            index: chosenIdx,
+            participants,
+            turnIndex: 0,
+            turnTimer: TURN_GAP_SECONDS,
+            activeSpeaker: p0,
+            activeListener: p1,
+            lookHoldTimer: LINE_DISPLAY_SECONDS,
+          };
+          state.active = ex;
+          this.speakTurn(ex, spec.lines[0], members, playerActor);
+          return;
+        }
+      }
+    }
+
     const spotPool = pack.spots[group.kind];
     const sharedPool = pack.shared;
 
@@ -241,10 +328,14 @@ export class SeatedChatterSystem {
 
     const ex: ActiveExchange = {
       source,
+      exchangeKind: group.kind,
       index: chosenIdx,
       participants,
       turnIndex: 0,
       turnTimer: TURN_GAP_SECONDS,
+      activeSpeaker: first,
+      activeListener: second,
+      lookHoldTimer: LINE_DISPLAY_SECONDS,
     };
     state.active = ex;
 
@@ -259,6 +350,7 @@ export class SeatedChatterSystem {
     playerActor: RabbitActor
   ): void {
     const [p0, p1, p2] = ex.participants;
+    const hasThird = p2 !== undefined && groupMembers.includes(p2);
     let speaker: RabbitActor;
     let listener: RabbitActor;
 
@@ -268,16 +360,24 @@ export class SeatedChatterSystem {
     } else if (ex.turnIndex === 1) {
       speaker = p1;
       listener = p0;
-    } else {
-      // Turn 2: 3rd seated companion chimes in if still seated, otherwise p0 wraps up!
-      if (p2 && groupMembers.includes(p2)) {
+    } else if (ex.turnIndex === 2) {
+      // Turn 2: 3rd seated companion chimes in if still seated (except pair-specific specials where p0 wraps up!)
+      if (hasThird && ex.source !== 'balloonSpecial') {
         speaker = p2;
         listener = p1;
       } else {
         speaker = p0;
         listener = p1;
       }
+    } else {
+      // Turn 3+: alternate back cleanly so the same rabbit never speaks twice in a row
+      speaker = ex.activeSpeaker === p1 ? p0 : p1;
+      listener = speaker === p0 ? p1 : p0;
     }
+
+    ex.activeSpeaker = speaker;
+    ex.activeListener = listener;
+    ex.lookHoldTimer = LINE_DISPLAY_SECONDS + 0.15;
 
     const line = template.replace(/\{other\}/g, getDisplayName(listener));
     speaker.dialogueCloud.showTemporaryLine(line, LINE_DISPLAY_SECONDS);

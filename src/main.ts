@@ -1,5 +1,6 @@
 import './style.css';
 import * as THREE from 'three';
+import { lerpYaw } from './utils/angles';
 import {
   buildCottageVillage,
   CHRISTMAS_STALL,
@@ -92,7 +93,10 @@ import {
   type BalloonCoupleEventMode,
 } from './entities/BalloonCoupleManager';
 import { LeungShopKickEvent } from './entities/LeungShopKickEvent';
-import { BalloonFireworkEvent } from './entities/BalloonFireworkEvent';
+import {
+  BalloonFireworkEvent,
+  type ShapedFireworkPattern,
+} from './entities/BalloonFireworkEvent';
 import { FounderIndoorManager, type FounderIndoorSpot } from './entities/FounderIndoorManager';
 import { BathroomShowerManager, type BathroomActivity } from './entities/BathroomShowerManager';
 import { ChiefLectureEvent } from './entities/ChiefLectureEvent';
@@ -8619,6 +8623,7 @@ function init(): void {
   const balloonSeatEuler = new THREE.Euler(0, 0, 0, 'YXZ');
   const balloonAudioTmpPos = new THREE.Vector3();
   const balloonQueueSpotTmp = new THREE.Vector3();
+  const balloonChatTargetTmp = new THREE.Vector3();
   const champagnePourTargetTmp = new THREE.Vector3();
   const champagnePourStepOffset = new THREE.Vector3();
   let nearBalloonField = false;
@@ -8813,14 +8818,18 @@ function init(): void {
     for (let i = 0; i < village.balloonField.balloons.length; i++) {
       let count = 0;
       let hasPlayer = false;
+      let hasPendingBoarders = false;
       for (const [actor, st] of balloonRiders.entries()) {
-        if (st.balloonIndex === i && (st.phase === 'riding' || st.phase === 'boarding')) {
+        if (st.balloonIndex !== i) continue;
+        if (st.phase === 'riding' || st.phase === 'boarding') {
           count++;
           if (actor === activeActor) hasPlayer = true;
+        } else if (st.phase === 'walking') {
+          hasPendingBoarders = true;
         }
       }
       count += balloonCouple.getRiderCountOnBalloon(i);
-      village.balloonField.balloons[i].setOccupancy(count, hasPlayer);
+      village.balloonField.balloons[i].setOccupancy(count, hasPlayer, hasPendingBoarders);
     }
   }
 
@@ -9227,6 +9236,7 @@ function init(): void {
       });
       actor.dialogueCloud.showTemporaryLine(pickBalloonLine(t().balloon.callLines), 3.0);
     }
+    syncBalloonOccupancies();
     updateBalloonHudText();
   }
 
@@ -9255,60 +9265,76 @@ function init(): void {
       }
     }
 
-    // Occasional autonomous NPC visitor taking a scenic balloon ride (max 4 auto riders)
+    // Occasional autonomous NPC visitor group (2-3 buddies together!) taking a scenic balloon ride & chatting
     balloonAutoRiderCooldown -= dt;
     if (balloonAutoRiderCooldown <= 0) {
-      balloonAutoRiderCooldown = 18 + Math.random() * 14;
+      balloonAutoRiderCooldown = 16 + Math.random() * 14;
       let autoCount = 0;
       for (const st of balloonRiders.values()) {
         if (st.isAuto) autoCount++;
       }
-      if (autoCount < 4) {
+      const maxAutoRiders = 6;
+      if (autoCount < maxAutoRiders) {
         const boardableIdx = village.balloonField.findNearestBoardableBalloon(
           village.balloonField.center,
           (idx) => findFreeSeatInBalloon(idx) >= 0
         );
         if (boardableIdx >= 0) {
-          const seatIdx = findFreeSeatInBalloon(boardableIdx);
-          const candidate = rabbits.find(
-            (r) =>
-              r !== activeActor &&
-              !balloonRiders.has(r) &&
-              !ferrisRiders.has(r) &&
-              !r.isOnOutdoorRide &&
-              !r.staysAtHome &&
-              r.indoorRoom === null &&
-              !r.isWalkingToIndoorDoor &&
-              r.homeRoutine === 'out' &&
-              !r.chapelDutyActive &&
-              !r.talkingToPlayer &&
-              !r.giftingWithPlayer &&
-              r.giftReactionTimer <= 0 &&
-              !r.photoPoseActive &&
-              !r.isOnBus &&
-              !r.isNpcDriving &&
-              !r.isNpcBiking &&
-              !r.isRepairingLamp &&
-              !r.isReplacingBbqFood &&
-              !r.isLaunchingFireworks &&
-              !r.isInStallEvent &&
-              !r.isInCatwalkEvent &&
-              !r.isInFounderPatrolEvent &&
-              !r.isInDojoRaidEvent &&
-              !r.clothingStallServingPlayer &&
-              !r.vehicleTransition &&
-              !r.inRingMatch &&
-              r.bbqState === 'none' &&
-              r.parkState === 'none' &&
-              r.pondState === 'none' &&
-              r.mulledWineState === 'none' &&
-              r.clothingStallState === 'none' &&
-              r.plazaBenchState === 'none' &&
-              r.interactionMode === 'none' &&
-              r.knockedDownTimer <= 0 &&
-              r.doll.root.position.distanceToSquared(village.balloonField.center) < 52 * 52
+          const eligible = rabbits
+            .filter(
+              (r) =>
+                r !== activeActor &&
+                !balloonRiders.has(r) &&
+                !ferrisRiders.has(r) &&
+                !r.isOnOutdoorRide &&
+                !r.staysAtHome &&
+                r.indoorRoom === null &&
+                !r.isWalkingToIndoorDoor &&
+                r.homeRoutine === 'out' &&
+                !r.chapelDutyActive &&
+                !r.talkingToPlayer &&
+                !r.giftingWithPlayer &&
+                r.giftReactionTimer <= 0 &&
+                !r.photoPoseActive &&
+                !r.isOnBus &&
+                !r.isNpcDriving &&
+                !r.isNpcBiking &&
+                !r.isRepairingLamp &&
+                !r.isReplacingBbqFood &&
+                !r.isLaunchingFireworks &&
+                !r.isInStallEvent &&
+                !r.isInCatwalkEvent &&
+                !r.isInFounderPatrolEvent &&
+                !r.isInDojoRaidEvent &&
+                !r.clothingStallServingPlayer &&
+                !r.vehicleTransition &&
+                !r.inRingMatch &&
+                r.bbqState === 'none' &&
+                r.parkState === 'none' &&
+                r.pondState === 'none' &&
+                r.mulledWineState === 'none' &&
+                r.clothingStallState === 'none' &&
+                r.plazaBenchState === 'none' &&
+                r.interactionMode === 'none' &&
+                r.knockedDownTimer <= 0 &&
+                r.doll.root.position.distanceToSquared(village.balloonField.center) < 62 * 62
+            )
+            .sort(
+              (a, b) =>
+                a.doll.root.position.distanceToSquared(village.balloonField.center) -
+                b.doll.root.position.distanceToSquared(village.balloonField.center)
+            );
+          // Invite 2-3 bunnies together onto the same balloon so they ride & chat with each other!
+          const desiredGroupSize = Math.min(
+            maxAutoRiders - autoCount,
+            eligible.length,
+            Math.random() < 0.45 ? 3 : 2
           );
-          if (candidate && seatIdx >= 0) {
+          let assignedAny = false;
+          for (let k = 0; k < desiredGroupSize; k++) {
+            const seatIdx = findFreeSeatInBalloon(boardableIdx);
+            if (seatIdx < 0) break;
+            const candidate = eligible[k];
             candidate.pauseTimer = 0;
             candidate.flyTimer = 0;
             candidate.velocity.set(0, 0, 0);
@@ -9324,6 +9350,10 @@ function init(): void {
               walkElapsed: 0,
               stuckTimer: 0,
             });
+            assignedAny = true;
+          }
+          if (assignedAny) {
+            syncBalloonOccupancies();
           }
         }
       }
@@ -9345,6 +9375,7 @@ function init(): void {
           st.seatIndex = alt.seatIndex;
           st.walkElapsed = 0;
           st.stuckTimer = 0;
+          syncBalloonOccupancies();
         }
       }
     }
@@ -9837,9 +9868,31 @@ function init(): void {
                     : 'sip'
                   : 'none';
 
+      const chatTurn =
+        !isTakingCouplePhoto && !wavingAtFerris
+          ? seatedChatter.getActiveConversationTurn(`balloon-${st.balloonIndex}`)
+          : null;
+      let chattingInBasket = false;
+
       let faceYaw = waveTarget
         ? Math.atan2(waveTarget.x - balloonSeatWorldPos.x, waveTarget.z - balloonSeatWorldPos.z)
         : balloonSeatEuler.y;
+      if (chatTurn) {
+        const partner = actor === chatTurn.speaker ? chatTurn.listener : chatTurn.speaker;
+        const partnerSt = balloonRiders.get(partner);
+        if (partner !== actor && partnerSt && partnerSt.balloonIndex === st.balloonIndex) {
+          const partnerSeat = b.seats[partnerSt.seatIndex];
+          if (partnerSeat) {
+            partnerSeat.getWorldPosition(balloonChatTargetTmp);
+            const cdx = balloonChatTargetTmp.x - balloonSeatWorldPos.x;
+            const cdz = balloonChatTargetTmp.z - balloonSeatWorldPos.z;
+            if (Math.hypot(cdx, cdz) > 0.05) {
+              faceYaw = Math.atan2(cdx, cdz);
+              chattingInBasket = true;
+            }
+          }
+        }
+      }
       let pourTargetForAnim: THREE.Vector3 | undefined;
       let desiredStepX = 0;
       let desiredStepZ = 0;
@@ -9933,7 +9986,9 @@ function init(): void {
         actor.doll.root.position.copy(balloonSeatWorldPos);
       }
 
-      actor.doll.root.rotation.set(0, faceYaw, 0);
+      actor.doll.root.rotation.x = 0;
+      actor.doll.root.rotation.z = 0;
+      lerpYaw(actor.doll.root, faceYaw, isTakingCouplePhoto ? 14 : 6.5, dt);
       actor.velocity.set(0, 0, 0);
       actor.verticalVelocity = 0;
       actor.isGrounded = true;
@@ -9949,7 +10004,8 @@ function init(): void {
         takingPhoto: holdingCoupleCamera,
         champagneMode: playerChampagneMode,
         champagnePourTarget: pourTargetForAnim,
-        expression: isTakingCouplePhoto || wavingAtFerris ? 'happy' : undefined,
+        expression:
+          isTakingCouplePhoto || wavingAtFerris || chattingInBasket ? 'happy' : undefined,
       });
 
       // Keep balloon riders on scene-fitting sky dialogue instead of unrelated ground chatter
@@ -17801,15 +17857,25 @@ function init(): void {
       const coupleBalloonIdx = balloonCouple.getRidingBalloonIndex();
       for (const [bIdx, members] of balloonByIdx.entries()) {
         if (members.length < 2) continue;
+        const b = village.balloonField.balloons[bIdx];
+        const isDocked = b !== undefined && b.getPhase() === 'docked' && b.getAltitude() < 2.0;
+        const balloonChatKind = isDocked
+          ? 'hotAirBalloonDocked'
+          : isNight
+            ? 'hotAirBalloonNight'
+            : 'hotAirBalloon';
         const couplePhotoActive =
           coupleBalloonIdx === bIdx &&
           (balloonCouplePhoto.stage !== 'idle' || balloonCinemaCamEnabled);
         outdoorSeatedGroups.push({
           groupId: `balloon-${bIdx}`,
-          kind: 'hotAirBalloon',
+          kind: balloonChatKind,
           members,
           paused: couplePhotoActive,
           spotOnly: true,
+          allowBalloonSpecials: !isDocked,
+          initialDelayRange: [0.65, 1.35],
+          idleGapRange: [1.3, 2.3],
         });
       }
     }
@@ -17957,7 +18023,14 @@ function init(): void {
           : actor.isNpcBiking
             ? bike.root.position
             : actor.doll.root.position;
-      const distToPlayer = isPlayer ? 0 : actorWorldPos.distanceTo(activePos);
+      let distToPlayer = isPlayer ? 0 : actorWorldPos.distanceTo(activePos);
+      // Allow players watching airborne hot air balloons from below/nearby to see basket chatter clouds
+      if (!isPlayer && actor.isOnHotAirBalloon && balloonRiders.get(actor)?.phase === 'riding') {
+        const dx = actorWorldPos.x - activePos.x;
+        const dy = Math.max(0, Math.abs(actorWorldPos.y - activePos.y) - 22);
+        const dz = actorWorldPos.z - activePos.z;
+        distToPlayer = Math.min(distToPlayer, Math.hypot(dx, dy, dz));
+      }
       // Keep dialogue cloud visible for player during Thor Shawl chant, wedding photo, dojo raid, seated chats, or spinner dizziness!
       const hideCloud =
         (isPlayer &&
@@ -18153,11 +18226,62 @@ function init(): void {
       }
     }
     if (balloonFireworks.consumeILoveUBurst()) {
-      balloonCouple.reactToILoveUFirework();
+      if (balloonCouple.getRidingBalloonIndex() >= 0) {
+        balloonCouple.reactToILoveUFirework();
+      }
     }
     const shapedFireworkBurst = balloonFireworks.consumeShapedBurst();
     if (shapedFireworkBurst) {
-      balloonCouple.reactToShapedFirework(shapedFireworkBurst);
+      const playerStForFw = balloonRiders.get(activeActor);
+      const coupleRidingIdxNow = balloonCouple.getRidingBalloonIndex();
+      const coupleWithPlayerNow =
+        playerStForFw !== undefined &&
+        playerStForFw.phase === 'riding' &&
+        coupleRidingIdxNow >= 0 &&
+        coupleRidingIdxNow === playerStForFw.balloonIndex;
+      if (coupleWithPlayerNow) {
+        balloonCouple.reactToShapedFirework(shapedFireworkBurst);
+      } else if (playerStForFw !== undefined && playerStForFw.phase === 'riding') {
+        const isEn = getLocale() === 'en';
+        const shapeLineMap: Record<ShapedFireworkPattern, readonly string[]> = isEn
+          ? {
+              bunny: ['Whoa! A giant bunny-shaped firework in the sky!! 🐰🎆', 'Look at those glowing bunny ears—so cute! 🐰✨'],
+              carrot: ['Haha a glowing orange carrot firework!! 🥕🎆', 'A giant carrot in the night sky—pure Rabbit Kingdom! 🥕✨'],
+              star: ['Whoa, a giant sparkling golden star!! ⭐✨', 'Quick, make a wish on that shooting star firework! ⭐💛'],
+              crown: ['A royal golden crown firework in the sky!! 👑🎆', 'Whoa, look at the colorful jewels on that crown! 👑✨'],
+              crescent: ['A golden crescent moon and stars—so dreamy! 🌙✨', 'Look at that glowing crescent moon firework! 🌙💛'],
+              butterfly: ['A shimmering pastel butterfly firework!! 🦋✨', 'Whoa, a giant butterfly fluttering in the night sky! 🦋💖'],
+              flower: ['A blooming pink sakura flower firework!! 🌸🎆', 'Look at that giant blossom lighting up the sky! 🌸✨'],
+              smiley: ['Haha a giant smiley face firework!! 😊🎆', 'That glowing smiley face is adorable! 😊✨'],
+              money: ['Whoa, a giant golden $ firework!! 🤑🎆', 'Haha a shiny dollar-sign firework in the sky! 💰✨'],
+              zzz: ['A Zzz firework?! Sleepy definitely helped with this! 😴🎆', 'Haha even the fireworks are sleepy—Zzz! 💤✨'],
+            }
+          : {
+              bunny: ['嘩！天空開咗隻大兔兔型煙花呀，超得意！！🐰🎆', '快睇快睇！係發光長耳仔兔兔煙花呀！🐰✨'],
+              carrot: ['哈哈哈竟然係發光紅蘿蔔型煙花！！🥕🎆', '天空開咗條大紅蘿蔔，兔仔王國限定呀！🥕✨'],
+              star: ['嘩～好大粒閃令令五角星煙花呀！！⭐✨', '快啲趁呢粒金色星星煙花許個願先！⭐💛'],
+              crown: ['哇！係閃閃發光嘅金皇冠煙花呀！！👑🎆', '皇冠煙花上面仲有彩色寶石，好有氣派呀！👑✨'],
+              crescent: ['嘩！係彎彎金月亮配星星煙花呀，好夢幻！🌙✨', '呢個月亮星星煙花靚到似童話繪本一樣～ 🌙💛'],
+              butterfly: ['哇！粉紫色大蝴蝶煙花喺夜空展翅呀！！🦋✨', '好仙氣嘅蝴蝶煙花，喺氣球上面睇超清楚！🦋💖'],
+              flower: ['嘩！好大朵粉紅櫻花煙花喺面前綻放呀！！🌸🎆', '天空開咗朵發光花花，靚到唔捨得眨眼！🌸✨'],
+              smiley: ['哈哈！天空出現個大笑哈哈煙花呀！！😊🎆', '個笑哈哈煙花紅卜卜腮紅好搞笑好治癒！😊✨'],
+              money: ['嘩！巨型金色 $ 字煙花，發達啦哈哈！！🤑🎆', '天空開咗個閃令令錢符號煙花，好兆頭呀！💰✨'],
+              zzz: ['竟然有 Zzz 煙花？！肯定係訓覺兔偷偷加料啦！😴🎆', '哈哈連煙花都恰眼瞓出 Zzz，超搞笑！💤✨'],
+            };
+        const pool = shapeLineMap[shapedFireworkBurst];
+        const line = pool[Math.floor(Math.random() * pool.length)];
+        // Pick a basket companion (or player) to cheer about the shaped firework!
+        const basketBuddies: RabbitActor[] = [];
+        for (const [r, st] of balloonRiders.entries()) {
+          if (st.balloonIndex === playerStForFw.balloonIndex && st.phase === 'riding') {
+            basketBuddies.push(r);
+          }
+        }
+        const speaker =
+          basketBuddies.find((r) => r !== activeActor && !r.dialogueCloud.isVisiblyShowing()) ??
+          activeActor;
+        showBalloonRiderLine(speaker, line, 3.8);
+      }
     }
     const aibaActor = rabbits.find((r) => r.doll.config.id === 'aiba');
     if (aibaActor && aibaActor.doll.root.visible && aibaActor.indoorRoom === null) {
@@ -18386,6 +18510,12 @@ function init(): void {
     const playerBalloonSt = balloonRiders.get(activeActor);
     const playerRidingBalloon =
       playerBalloonSt !== undefined && playerBalloonSt.phase === 'riding';
+    const coupleBalloonIdx = balloonCouple.getRidingBalloonIndex();
+    const playerWithCoupleOnBalloon =
+      playerRidingBalloon &&
+      playerBalloonSt !== undefined &&
+      coupleBalloonIdx >= 0 &&
+      coupleBalloonIdx === playerBalloonSt.balloonIndex;
     let playerBalloonAlt = 0;
     if (playerRidingBalloon && playerBalloonSt) {
       const pb = village.balloonField.balloons[playerBalloonSt.balloonIndex];
@@ -18399,6 +18529,7 @@ function init(): void {
     balloonFireworks.update(dt, elapsed, {
       isNight,
       playerOnBalloon: playerRidingBalloon,
+      isCoupleOnBalloon: playerWithCoupleOnBalloon,
       balloonWorldPos: balloonFireworkPosTmp,
       balloonAltitude: playerBalloonAlt,
       activeActor,
@@ -18479,9 +18610,13 @@ function init(): void {
           balloonCaptionTagEl.textContent = isEn
             ? '🎆 Narrator · Town Center Plaza'
             : '🎆 旁白 · 市中心廣場';
-          captionText = isEn
-            ? `Huh? ${launcherName} is hurrying to the town center plaza... Turns out Pak Yin asked ${launcherName} for a secret favor much earlier! 🤔✨`
-            : `咦？${launcherName} 匆匆忙忙跑去市中心廣場……原來係王柏然很早就秘密拜託咗佢幫手！🤔✨`;
+          captionText = playerWithCoupleOnBalloon
+            ? isEn
+              ? `Huh? ${launcherName} is hurrying to the town center plaza... Turns out Pak Yin asked ${launcherName} for a secret favor much earlier! 🤔✨`
+              : `咦？${launcherName} 匆匆忙忙跑去市中心廣場……原來係王柏然很早就秘密拜託咗佢幫手！🤔✨`
+            : isEn
+              ? `Huh? ${launcherName} is hurrying to the town center plaza with a red firework crate! 🤔✨`
+              : `咦？${launcherName} 抱住個紅噹噹煙花盒匆匆忙忙跑去市中心廣場喎！🤔✨`;
         } else if (fwPhaseNow === 'throwing') {
           balloonCaptionTagEl.textContent = isEn
             ? '🎇 Narrator · Emergency Firework Toss!'
@@ -18493,16 +18628,28 @@ function init(): void {
           balloonCaptionTagEl.textContent = isEn
             ? '🌬️ Narrator · Secret Preparation'
             : '🌬️ 旁白 · 預備驚喜煙花';
-          captionText = isEn
-            ? `A gentle breeze sweeps the clouds out of the Ring Road... ${launcherName}, whom Pak Yin asked much earlier, is secretly preparing the fireworks in the plaza! 🌬️☁️🎆`
-            : `上空飄起一陣風，把環形馬路內的雲都吹離了……王柏然很早就拜託咗 ${launcherName}，此刻佢正喺市中心偷偷預備煙花！🌬️☁️🎆`;
+          captionText = playerWithCoupleOnBalloon
+            ? isEn
+              ? `A gentle breeze sweeps the clouds out of the Ring Road... ${launcherName}, whom Pak Yin asked much earlier, is secretly preparing the fireworks in the plaza! 🌬️☁️🎆`
+              : `上空飄起一陣風，把環形馬路內的雲都吹離了……王柏然很早就拜託咗 ${launcherName}，此刻佢正喺市中心偷偷預備煙花！🌬️☁️🎆`
+            : isEn
+              ? `A gentle breeze sweeps the clouds out of the Ring Road... ${launcherName} is secretly preparing a surprise firework show in the plaza! 🌬️☁️🎆`
+              : `上空飄起一陣風，把環形馬路內的雲都吹離了……${launcherName} 此刻正喺市中心偷偷預備驚喜煙花！🌬️☁️🎆`;
         } else {
-          balloonCaptionTagEl.textContent = isEn
-            ? '🎆 Narrator · Pak Yin’s Surprise Fireworks!'
-            : '🎆 旁白 · 王柏然嘅秘密煙花！';
-          captionText = isEn
-            ? `BOOM!! The surprise fireworks Pak Yin asked ${launcherName} to prepare earlier burst across the Rabbit Kingdom night sky! 🎆🎇💕`
-            : `砰！！王柏然很早拜託 ${launcherName} 預備嘅秘密煙花正式升空，照亮成個兔兔王國夜空！🎆🎇💕`;
+          balloonCaptionTagEl.textContent = playerWithCoupleOnBalloon
+            ? isEn
+              ? '🎆 Narrator · Pak Yin’s Surprise Fireworks!'
+              : '🎆 旁白 · 王柏然嘅秘密煙花！'
+            : isEn
+              ? '🎆 Narrator · Rabbit Kingdom Sky Fireworks!'
+              : '🎆 旁白 · 兔兔王國夜空煙花！';
+          captionText = playerWithCoupleOnBalloon
+            ? isEn
+              ? `BOOM!! The surprise fireworks Pak Yin asked ${launcherName} to prepare earlier burst across the Rabbit Kingdom night sky! 🎆🎇💕`
+              : `砰！！王柏然很早拜託 ${launcherName} 預備嘅秘密煙花正式升空，照亮成個兔兔王國夜空！🎆🎇💕`
+            : isEn
+              ? `BOOM!! The surprise fireworks ${launcherName} prepared burst across the Rabbit Kingdom night sky! 🎆🎇✨`
+              : `砰！！${launcherName} 準備嘅驚喜煙花正式升空，照亮成個兔兔王國夜空！🎆🎇✨`;
         }
         balloonCaptionTextEl.textContent = captionText;
         if (fwPhaseChanged && captionText) {
@@ -18522,12 +18669,6 @@ function init(): void {
     if (balloonCouplePhoto.playerCloudTimer > 0) {
       balloonCouplePhoto.playerCloudTimer = Math.max(0, balloonCouplePhoto.playerCloudTimer - dt);
     }
-    const coupleBalloonIdx = balloonCouple.getRidingBalloonIndex();
-    const playerWithCoupleOnBalloon =
-      playerRidingBalloon &&
-      playerBalloonSt !== undefined &&
-      coupleBalloonIdx >= 0 &&
-      coupleBalloonIdx === playerBalloonSt.balloonIndex;
 
     const fwPhaseForPhoto = balloonFireworks.getPhase();
     if (!playerWithCoupleOnBalloon) {

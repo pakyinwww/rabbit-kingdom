@@ -29,6 +29,7 @@ import { CozyLamborghini } from './CozyLamborghini';
 import { FounderLeungDoll, type FounderLeungPose } from './FounderLeungDoll';
 import { FounderWangDoll, type FounderWangPose } from './FounderWangDoll';
 import type { DialogueCloud } from './DialogueCloud';
+import type { ShapedFireworkPattern } from './BalloonFireworkEvent';
 import { FounderAgent } from './FounderAgent';
 import { FounderDirector } from './FounderDirector';
 
@@ -944,10 +945,10 @@ export class BalloonCoupleManager {
   }
 
   /**
-   * Called on the frame a special shaped firework (bunny / $ / Zzz) bursts in the night sky!
+   * Called on the frame a special shaped firework bursts in the night sky!
    * 梁敏嬋 reacts with playful random lines matching the firework shape.
    */
-  public reactToShapedFirework(shape: 'bunny' | 'money' | 'zzz'): void {
+  public reactToShapedFirework(shape: ShapedFireworkPattern): void {
     if (!this.leung.root.visible) return;
     this.clearPendingReply();
     this.scoldAnimTimer = 0;
@@ -989,6 +990,76 @@ export class BalloonCoupleManager {
             '邊個連放煙花都要放 Zzz 呀～ 一定係訓覺兔嘅傑作！😴✨',
             '睇個 Zzz 字就知，訓覺兔肯定有份整煙花，實係佢搞鬼！🤣💤',
             '連煙花都恰眼瞓出 Zzz～ 訓覺兔有份整，實走唔甩係佢嘅好事！😴🎆',
+          ];
+    } else if (shape === 'carrot') {
+      lines = isEn
+        ? [
+            'Hahaha a giant glowing carrot firework—so Rabbit Kingdom!! 🥕🎆',
+            'Look at that bright orange carrot in the night sky—adorable! 🥕✨',
+          ]
+        : [
+            '哈哈哈竟然係巨型紅蘿蔔煙花！超有兔仔王國特色呀！🥕🎆',
+            '柏然快睇，天空開咗條發光紅蘿蔔呀，好可愛！🥕✨💕',
+          ];
+    } else if (shape === 'star') {
+      lines = isEn
+        ? [
+            'A giant golden shooting star burst—quick, make a wish with me! ⭐✨',
+            'Whoa, that sparkling golden star firework is dazzling!! ⭐💛',
+          ]
+        : [
+            '嘩～好大粒閃令令金星星煙花呀，柏然快啲一齊許願！⭐✨',
+            '呢個五角星煙花閃到好似真係有流星飛過咁靚！⭐💛',
+          ];
+    } else if (shape === 'crown') {
+      lines = isEn
+        ? [
+            'A golden royal crown firework—fitting for the Queen of Rabbit Kingdom! 👑✨',
+            'Ooh a sparkling crown in the sky! Pak Yin, you definitely know how to spoil me~ 👑💖',
+          ]
+        : [
+            '哇！係發光金皇冠煙花呀，好似專登加冕俾我咁喎～ 👑✨',
+            '鑲晒彩寶石嘅皇冠煙花！王柏然今次真係識做啦～ 👑💖',
+          ];
+    } else if (shape === 'crescent') {
+      lines = isEn
+        ? [
+            'A glowing crescent moon and stars—so dreamy and romantic!! 🌙✨',
+            'Look how pretty that golden crescent moon firework is against the night sky~ 🌙💕',
+          ]
+        : [
+            '嘩！係彎彎金月亮配閃星星煙花呀，夢幻到好似童話咁！🌙✨',
+            '喺熱氣球睇月亮星星煙花，浪漫到唔捨得移開視線～ 🌙💕',
+          ];
+    } else if (shape === 'butterfly') {
+      lines = isEn
+        ? [
+            'A shimmering pastel butterfly fluttering across the night sky!! 🦋✨',
+            'Whoa, that lavender-pink butterfly firework is gorgeous! 🦋💖',
+          ]
+        : [
+            '哇！係粉紫色大蝴蝶煙花呀，好似喺夜空展翅飛緊咁靚！🦋✨',
+            '好仙氣嘅蝴蝶煙花呀柏然！呢個造型我俾一百分！🦋💖',
+          ];
+    } else if (shape === 'flower') {
+      lines = isEn
+        ? [
+            'A blooming sakura blossom right in front of our balloon!! 🌸✨',
+            'Pink flower fireworks in the starry sky—way too pretty! 🌸💖',
+          ]
+        : [
+            '嘩！粉紅色櫻花煙花喺我哋面前綻放呀，靚到心心眼！🌸✨',
+            '天空開咗朵超巨型花花煙花！浪漫到不得了～ 🌸💖',
+          ];
+    } else if (shape === 'smiley') {
+      lines = isEn
+        ? [
+            'Haha a big glowing smiley face in the sky—now I can’t stop smiling too! 😊🎆',
+            'Look at that cheerful smiley firework, it’s totally contagious! 😊✨',
+          ]
+        : [
+            '哈哈！天空出現個大笑哈哈煙花，睇到個人即刻開心晒！😊🎆',
+            '個笑哈哈煙花仲有紅卜卜腮紅，得意到我都跟住笑埋一份！😊✨',
           ];
     } else {
       lines = isEn
