@@ -2845,6 +2845,8 @@ function init(): void {
   let isSleepingRes256 = false;
   let nearRes256Sofa = false;
   let nearRes256Bed = false;
+  let nearRes256Feature = false;
+  let res256FeatureCloudTimer = 0;
 
   function getActiveRes256Floor(): Apartment256ResidentialFloorInterior | null {
     if (currentIndoorKind === 'floor5') return floor5Interior;
@@ -3000,6 +3002,9 @@ function init(): void {
     isSittingFloor7 = false;
     isSittingFloor6 = false;
     isSittingRes256 = false;
+    nearRes256Feature = false;
+    res256FeatureCloudTimer = 0;
+    seatedChatter.resetAll();
     if (isSleepingRes256) {
       isSleepingRes256 = false;
       isSleeping = false;
@@ -3297,6 +3302,9 @@ function init(): void {
     const resFloor = getActiveRes256Floor();
     if (!isSittingRes256 || !resFloor) return;
     isSittingRes256 = false;
+    nearRes256Feature = false;
+    res256FeatureCloudTimer = 0;
+    seatedChatter.resetAll();
     const actor = rabbits[activeIndex];
     actor.doll.root.position.copy(resFloor.sofaSpot);
     actor.doll.root.rotation.set(0, 0, 0);
@@ -3330,6 +3338,17 @@ function init(): void {
     actor.doll.root.position.copy(resFloor.bedSpot);
     actor.doll.root.rotation.set(0, Math.PI, 0);
     actor.doll.setSelected(true);
+    updateCottageHudText();
+  }
+
+  function triggerRes256Feature(): void {
+    const resFloor = getActiveRes256Floor();
+    if (!isIndoors || !resFloor || isSittingRes256 || isSleepingRes256) return;
+    sfxSystem.playUiChime();
+    const msg = resFloor.triggerFeature();
+    const actor = rabbits[activeIndex];
+    actor.dialogueCloud.showTemporaryLine(msg, 4.6);
+    res256FeatureCloudTimer = 4.7;
     updateCottageHudText();
   }
   let isUsingToilet = false;
@@ -3491,6 +3510,9 @@ function init(): void {
     isSittingFloor7 = false;
     isSittingFloor6 = false;
     isSittingRes256 = false;
+    nearRes256Feature = false;
+    res256FeatureCloudTimer = 0;
+    seatedChatter.resetAll();
     isSleepingRes256 = false;
     lobbyNpcSleeping = false;
     closeElevator256Modal();
@@ -4299,6 +4321,9 @@ function init(): void {
     isSittingFloor7 = false;
     isSittingFloor6 = false;
     isSittingRes256 = false;
+    nearRes256Feature = false;
+    res256FeatureCloudTimer = 0;
+    seatedChatter.resetAll();
     isSleepingRes256 = false;
     nearRes256Sofa = false;
     nearRes256Bed = false;
@@ -4760,6 +4785,9 @@ function init(): void {
     isSittingFloor7 = false;
     isSittingFloor6 = false;
     isSittingRes256 = false;
+    nearRes256Feature = false;
+    res256FeatureCloudTimer = 0;
+    seatedChatter.resetAll();
     if (isSleepingRes256) {
       isSleepingRes256 = false;
       isSleeping = false;
@@ -4936,6 +4964,8 @@ function init(): void {
           sleepRes256Bed();
         } else if (nearRes256Sofa) {
           sitRes256Sofa();
+        } else if (nearRes256Feature) {
+          triggerRes256Feature();
         }
       } else if (currentIndoorKind === 'office') {
         if (isSittingInChiefChair) {
@@ -5201,6 +5231,10 @@ function init(): void {
           cottageStatusEl.textContent = '';
         } else if (nearRes256Sofa) {
           cottageActionBtn.textContent = tr.cottage.sitRes256SofaPrompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearRes256Feature) {
+          const resFloor = getActiveRes256Floor();
+          cottageActionBtn.textContent = resFloor ? resFloor.getFeaturePrompt() : '';
           cottageStatusEl.textContent = '';
         }
       } else if (currentIndoorKind === 'office') {
@@ -15828,9 +15862,13 @@ function init(): void {
       ) {
         const resFloor = getActiveRes256Floor();
         if (resFloor) {
+          if (res256FeatureCloudTimer > 0) {
+            res256FeatureCloudTimer = Math.max(0, res256FeatureCloudTimer - dt);
+          }
           const prevNearElev = nearLobbyElevator;
           const prevNearSofa = nearRes256Sofa;
           const prevNearBed = nearRes256Bed;
+          const prevNearFeature = nearRes256Feature;
           nearLobbyElevator =
             !isSittingRes256 &&
             !isSleepingRes256 &&
@@ -15846,10 +15884,18 @@ function init(): void {
             !nearLobbyElevator &&
             !nearRes256Bed &&
             p.distanceTo(resFloor.sofaSpot) < 2.05;
+          nearRes256Feature =
+            !isSittingRes256 &&
+            !isSleepingRes256 &&
+            !nearLobbyElevator &&
+            !nearRes256Bed &&
+            !nearRes256Sofa &&
+            p.distanceTo(resFloor.featureSpot) < 2.05;
           if (
             prevNearElev !== nearLobbyElevator ||
             prevNearSofa !== nearRes256Sofa ||
-            prevNearBed !== nearRes256Bed
+            prevNearBed !== nearRes256Bed ||
+            prevNearFeature !== nearRes256Feature
           ) {
             updateCottageHudText();
           }
@@ -15861,11 +15907,41 @@ function init(): void {
                 isSleepingRes256 ||
                 nearLobbyElevator ||
                 nearRes256Sofa ||
-                nearRes256Bed
+                nearRes256Bed ||
+                nearRes256Feature
               )
           );
-          activeActor.dialogueCloud.update(dt, elapsed, !isSleepingRes256, 0, false, false);
-          resFloor.update(dt, elapsed, isSleepingRes256, camera.position);
+          const resGroups: SeatedGroup[] = [];
+          const sofaBuddy = resFloor.getSofaResident();
+          if (isSittingRes256 && sofaBuddy) {
+            resGroups.push({
+              groupId: `res256-${resFloor.floorId}`,
+              kind: resFloor.floorId === 'floor4' ? 'res256Japandi' : 'res256Nordic',
+              members: [activeActor, sofaBuddy],
+            });
+          }
+          seatedChatter.update(dt, resGroups, activeActor, isIndoorTalking);
+          const showPlayerResCloud =
+            seatedChatter.isPlayerSpeaking(activeActor) || res256FeatureCloudTimer > 0;
+          if (showPlayerResCloud) {
+            activeActor.dialogueCloud.deferRandomLine(2.5, true);
+          }
+          activeActor.dialogueCloud.update(
+            dt,
+            elapsed,
+            !showPlayerResCloud,
+            0,
+            false,
+            false,
+            showPlayerResCloud
+          );
+          resFloor.update(
+            dt,
+            elapsed,
+            isSleepingRes256,
+            camera.position,
+            (actor) => seatedChatter.isInSeatedGroup(actor)
+          );
         }
       } else if (currentIndoorKind === 'office') {
         const prevNearDesk = nearChiefDesk;

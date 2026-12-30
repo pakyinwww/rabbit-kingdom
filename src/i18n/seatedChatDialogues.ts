@@ -14,6 +14,8 @@ export type SeatedSpotKind =
   | 'cottageSofa'
   | 'cottageDining'
   | 'lobbySofa'
+  | 'res256Japandi'
+  | 'res256Nordic'
   | 'picnic';
 
 /**
@@ -466,6 +468,44 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
         [
           '{other}，喺外面逛完返嚟坐低唞下好寫意～ 🌿',
           '係呀，同你坐喺大堂傾計時間過得特別快！ ✨',
+        ],
+      ],
+      res256Japandi: [
+        [
+          '{other}，聽住隔離部黑膠機播 Lo-Fi 音樂，個人即刻放鬆晒～ 💿🌿',
+          '係呀！仲聞到對面榻榻米陣宇治抹茶香添～ 🍵✨',
+          '喺 4/F 呢度坐成個下晝都唔會悶！ 💛',
+        ],
+        [
+          '{other}，你覺得和室個盆景同風鈴係咪好有京都 feel？ 🎋🎐',
+          '超治癒！連張原木低床都好似日式溫泉旅館咁舒服～ 🛏️☁️',
+        ],
+        [
+          '一陣我哋去榻榻米嗰邊親手點多碗抹茶配櫻餅好唔好，{other}？ 🍵🌸',
+          '好呀！飲完茶順便借書架本書坐喺度慢慢睇～ 📖✨',
+        ],
+        [
+          '{other}，住喺 256 四樓又靜又暖，真係世外桃源咁～ 🌿',
+          '同你坐喺張麻布梳化吹水，時間好似慢咗落嚟咁！ 🛋️💛',
+        ],
+      ],
+      res256Nordic: [
+        [
+          '{other}！快啲拎起手掣，我哋雙打 Super Bunny 衝爆高分榜！ 🎮🔥',
+          '嚟呀嚟呀！輸咗嗰個負責落 8/F 買楊枝甘露請客！ 🍮😆',
+          '成交！睇我呢招連跳食晒啲金紅蘿蔔！ 🥕✨',
+        ],
+        [
+          '哈哈 {other}，你聽到隔離部滾筒洗衣機轉到嗡嗡聲未？ 🧺😂',
+          '聽到呀！邊個合租室友成日洗完衫唔記得晾㗎～ 🐰💨',
+        ],
+        [
+          '{other}，前面部復古兔仔街機勁好玩，你破到我紀錄未呀？ 🕹️🌟',
+          '一陣打完呢局電視遊戲就去挑戰你個 3/F 街機王寶座！ 🏆🔥',
+        ],
+        [
+          '張芥末黃梳化配薄餅同汽水真係無敵，{other}！ 🍕🛋️',
+          '仲有隔離張掛滿小燈泡嘅雙層碌架床，今晚開通宵派對都得呀！ ✨🎉',
         ],
       ],
       picnic: [
@@ -1058,6 +1098,44 @@ export const SEATED_CHAT_DIALOGUES: Record<Locale, SeatedChatPack> = {
         [
           'Nice to take a quiet lounge break after exploring outside~ 🌿',
           'Time flies whenever I’m chatting with you here! ✨',
+        ],
+      ],
+      res256Japandi: [
+        [
+          'Listen to that vinyl turntable spinning warm lo-fi beats, {other}~ 💿🌿',
+          'Pure zen! Plus you can smell fresh Uji matcha from the Tatami room~ 🍵✨',
+          'I could lounge on this 4/F linen sofa all afternoon! 💛',
+        ],
+        [
+          'Doesn’t the bonsai bench and glass wind chime feel just like Kyoto, {other}? 🎋🎐',
+          'So calming! Even that low cedar platform bed feels like a cozy ryokan~ 🛏️☁️',
+        ],
+        [
+          'Want to whisk a fresh bowl of matcha and share sakura mochi on the Tatami, {other}? 🍵🌸',
+          'Yes please! Then let’s pick a book off the MUJI oak shelf and chill~ 📖✨',
+        ],
+        [
+          '4/F is so peaceful and sunlit—like a hidden bunny sanctuary, {other}~ 🌿',
+          'Sitting beside you here makes time slow right down! 🛋️💛',
+        ],
+      ],
+      res256Nordic: [
+        [
+          'Grab controller two, {other}! Let’s crush Super Bunny Co-Op together! 🎮🔥',
+          'You’re on! Loser takes the lift to 8/F for mango pomelo sago! 🍮😆',
+          'Deal! Watch me grab every single golden carrot coin! 🥕✨',
+        ],
+        [
+          'Haha {other}, hear the front-load washer spinning away over there? 🧺😂',
+          'Totally! Whose laundry has been tumbling since this morning?! 🐰💨',
+        ],
+        [
+          'Have you tried beating my high score on the 3/F Mini Arcade yet, {other}? 🕹️🌟',
+          'Right after this match, I’m claiming that arcade crown! 🏆🔥',
+        ],
+        [
+          'Mustard sofa plus pizza and soda is peak roommate life, {other}! 🍕🛋️',
+          'And those fairy lights on the pine bunk bed? Best loft in 256! ✨🎉',
         ],
       ],
       picnic: [
