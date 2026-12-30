@@ -81,8 +81,10 @@ import {
   startRabbitSnackEat,
   startRabbitWalkTreat,
   setOnBluebellHit,
+  setOnIceCreamSplat,
   stepRabbitTowardTarget,
   triggerBunnyShove,
+  triggerIceCreamFaceSplat,
   updateAutonomousRabbit,
   updateRabbitInteractions,
   type IndoorRoomId,
@@ -468,6 +470,13 @@ function init(): void {
   setOnBluebellHit((actor) => {
     if (inventory.getEquipped(actor.doll.config.id).neckFace === 'neck_red_scarf') {
       thorScarf.trigger(actor);
+    }
+  });
+  let playerIceCreamSplatCloudTimer = 0;
+  setOnIceCreamSplat((prankster, victim) => {
+    sfxSystem.playShove();
+    if (prankster === rabbits[activeIndex] || victim === rabbits[activeIndex]) {
+      playerIceCreamSplatCloudTimer = 4.6;
     }
   });
   const activityLeases = new ActivityLeaseManager();
@@ -1153,8 +1162,12 @@ function init(): void {
       }
     }
     if (target) {
-      triggerBunnyShove(player, target);
-      sfxSystem.playShove();
+      if (player.walkTreatKind === 'iceCream') {
+        triggerIceCreamFaceSplat(player, target);
+      } else {
+        triggerBunnyShove(player, target);
+        sfxSystem.playShove();
+      }
     } else {
       tryBotherFounderWithHands();
     }
@@ -18846,6 +18859,10 @@ function init(): void {
         actor.dialogueCloud.deferRandomLine(2.6, true);
       }
 
+      if (isPlayer && playerIceCreamSplatCloudTimer > 0) {
+        playerIceCreamSplatCloudTimer = Math.max(0, playerIceCreamSplatCloudTimer - dt);
+      }
+
       // Keep dialogue cloud visible for player during Thor Shawl chant, wedding photo, dojo raid, seated chats, or spinner dizziness!
       const hideCloud =
         (isPlayer &&
@@ -18858,6 +18875,7 @@ function init(): void {
           playerBenchCloudTimer <= 0 &&
           playerBalloonCloudTimer <= 0 &&
           playerFounderGreetCloudTimer <= 0 &&
+          playerIceCreamSplatCloudTimer <= 0 &&
           !balloonFireworks.isShowingPlayerCloud() &&
           balloonCouplePhoto.playerCloudTimer <= 0 &&
           !seatedChatter.isPlayerSpeaking(actor)) ||

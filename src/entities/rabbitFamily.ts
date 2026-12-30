@@ -463,6 +463,12 @@ export interface RabbitActor {
   walkTreatTimer: number;
   walkTreatDuration: number;
   walkTreatFlavorIdx: number;
+  // Naughty ice-cream face-splat prank state (prankster & splatted victim!)
+  iceCreamFaceTimer: number;
+  iceCreamFaceFlavorIdx: number;
+  iceCreamPrankTarget: RabbitActor | null;
+  iceCreamPrankTimer: number;
+  iceCreamPrankCooldown: number;
   // Autonomous visit to Taiwanese night market boba stall or Ice Cream Truck
   treatShopState: 'none' | 'walkingToBoba' | 'buyingBoba' | 'walkingToIceCream' | 'buyingIceCream';
   treatShopTarget: THREE.Vector3;
@@ -697,6 +703,11 @@ export function createRabbitFamily(scene: THREE.Scene): RabbitActor[] {
       walkTreatTimer: 0,
       walkTreatDuration: 0,
       walkTreatFlavorIdx: idx % 3,
+      iceCreamFaceTimer: 0,
+      iceCreamFaceFlavorIdx: 0,
+      iceCreamPrankTarget: null,
+      iceCreamPrankTimer: 0,
+      iceCreamPrankCooldown: 8 + Math.random() * 14,
       treatShopState: 'none',
       treatShopTarget: new THREE.Vector3(),
       treatShopYaw: 0,
@@ -1112,6 +1123,8 @@ export function startRabbitWalkTreat(
 }
 
 export function cancelRabbitWalkTreat(actor: RabbitActor): void {
+  actor.iceCreamPrankTarget = null;
+  actor.iceCreamPrankTimer = 0;
   if (actor.walkTreatKind === null && actor.walkTreatTimer <= 0) return;
   actor.walkTreatKind = null;
   actor.walkTreatTimer = 0;
@@ -1458,9 +1471,104 @@ export function clearInteraction(actor: RabbitActor, gracefulRingExit = true): v
 }
 
 let onBluebellHitCallback: ((actor: RabbitActor) => void) | null = null;
+let onIceCreamSplatCallback: ((prankster: RabbitActor, victim: RabbitActor) => void) | null = null;
 
 export function setOnBluebellHit(cb: (actor: RabbitActor) => void): void {
   onBluebellHitCallback = cb;
+}
+
+export function setOnIceCreamSplat(cb: (prankster: RabbitActor, victim: RabbitActor) => void): void {
+  onIceCreamSplatCallback = cb;
+}
+
+/** Naughty / mischievous village rabbits who occasionally smash their ice cream onto another bunny's face! */
+const NAUGHTY_ICE_CREAM_PRANKSTERS = new Set([
+  'bluebell', // 訓覺兔
+  'gege', // 哥哥兔
+  'willow', // 蠢蠢
+  'barnaby', // 巨B
+  'ribbonWhite', // 白色粗腳兔
+  'ribbonTan', // 啡色粗腳兔
+  'peachy', // 大B 2 號
+]);
+
+const ICE_CREAM_SPLAT_LINES: Record<'zh-TW' | 'en', Array<[string, string]>> = {
+  'zh-TW': [
+    ['嘿嘿～免費請你敷個「雪糕面膜」！拍！！🍦😈', '哇！！邊個將支雪糕拍落我塊面度呀！！🍦😭'],
+    ['睇招！特大號軟雪糕直擊塊面！哈哈～ 🍦😂', '喂呀！！連個脆筒都倒轉黐喺我塊面度啦！！😤🍦'],
+    ['幫你降下溫～雪糕拍面大作戰成功！快閃～ 🍦💨😈', '好凍好黐立立呀！！你企喺度唔好走！！🤬🍦'],
+    ['嘻嘻！你塊面爭啲朱古力針同櫻桃呀～拍！🍒🍦', '救命呀！我成臉都係軟雪糕睇唔到路啦！！😵🍦'],
+    ['雪糕突襲！！嘿嘿中正紅心！😈🍦', '哎呀我剛洗完面㗎！！啲忌廉滴緊落嚟啦！！😱🍦'],
+  ],
+  en: [
+    ['Hehe~ Free soft-serve facial! SPLAT!! 🍦😈', 'WHOA!! Who just smashed an ice cream cone on my face?! 🍦😭'],
+    ['Incoming!! Deluxe swirl right to the snout! Haha~ 🍦😂', 'HEY!! The waffle cone is literally stuck upside-down on my face!! 😤🍦'],
+    ['Cool down~ Ice-cream face-splat mission accomplished! Run!! 🍦💨😈', 'Brrr it’s freezing and sticky!! Get back here!! 🤬🍦'],
+    ['Teehee! Your face needed sprinkles and a cherry—SPLAT! 🍒🍦', 'Help!! My whole face is covered in soft-serve, I can’t see!! 😵🍦'],
+    ['Surprise ice-cream ambush!! Bullseye!! 😈🍦', 'Ack!! I just washed my fur and now cream is dripping everywhere!! 😱🍦'],
+  ],
+};
+
+let iceCreamPrankGlobalCooldown = 10;
+
+/**
+ * Triggers a hilarious ice-cream face splat: `prankster` smashes their held soft-serve cone
+ * straight onto `victim`'s face, leaving melting cream, sprinkles & an upside-down cone stuck on them!
+ */
+export function triggerIceCreamFaceSplat(prankster: RabbitActor, victim: RabbitActor): boolean {
+  if (prankster.walkTreatKind !== 'iceCream') return false;
+  if (victim.clothingStallServingPlayer || victim.clothingStallServingLeung) return false;
+  if (victim.homeRoutine !== 'out' || victim.indoorRoom !== null) return false;
+
+  const flavorIdx = prankster.walkTreatFlavorIdx;
+  cancelRabbitWalkTreat(prankster);
+
+  cancelNpcBbq(victim);
+  cancelNpcPond(victim);
+  cancelNpcMulledWine(victim);
+  cancelNpcClothingStall(victim);
+  if (victim.interactionMode !== 'none') clearInteraction(victim);
+
+  const dx = victim.doll.root.position.x - prankster.doll.root.position.x;
+  const dz = victim.doll.root.position.z - prankster.doll.root.position.z;
+  const dist = Math.max(0.01, Math.hypot(dx, dz));
+  const nx = dx / dist;
+  const nz = dz / dist;
+
+  // Prankster lunges arm forward, laughs, then mischievously bolts away!
+  prankster.doll.root.rotation.y = Math.atan2(nx, nz);
+  prankster.pushTimer = 0.72;
+  prankster.iceCreamPrankTarget = null;
+  prankster.iceCreamPrankTimer = 0;
+  prankster.iceCreamPrankCooldown = 34 + Math.random() * 24;
+  prankster.interactionCooldown = 7 + Math.random() * 4;
+  prankster.wanderTarget.set(
+    prankster.doll.root.position.x - nx * 7.5 + (Math.random() - 0.5) * 4,
+    0,
+    prankster.doll.root.position.z - nz * 7.5 + (Math.random() - 0.5) * 4
+  );
+  prankster.pauseTimer = 0;
+
+  // Victim gets an upside-down cone + splatted soft-serve stuck to their face & hops back in shock!
+  victim.doll.root.rotation.y = Math.atan2(-nx, -nz);
+  victim.iceCreamFaceFlavorIdx = flavorIdx;
+  victim.iceCreamFaceTimer = 9.0;
+  victim.doll.setIceCreamFaceSplat(flavorIdx, 1);
+  victim.velocity.set(nx * 2.2, 0, nz * 2.2);
+  if (victim.isGrounded) {
+    victim.verticalVelocity = 3.1;
+    victim.isGrounded = false;
+  }
+  victim.interactionCooldown = 9 + Math.random() * 4;
+
+  const lines = ICE_CREAM_SPLAT_LINES[getLocale()];
+  const [prankLine, victimLine] = lines[Math.floor(Math.random() * lines.length)];
+  prankster.dialogueCloud.showTemporaryLine(prankLine, 3.6);
+  victim.dialogueCloud.showTemporaryLine(victimLine, 4.4);
+
+  iceCreamPrankGlobalCooldown = 18 + Math.random() * 12;
+  onIceCreamSplatCallback?.(prankster, victim);
+  return true;
 }
 
 /** Triggers a playful shove from `pusher` knocking `victim` flat onto the grass! */
@@ -1663,6 +1771,10 @@ export function updateRabbitInteractions(
     }
     if (activeActor.treatShopState !== 'none') {
       cancelNpcTreatShop(activeActor);
+    }
+    if (activeActor.iceCreamPrankTarget !== null) {
+      activeActor.iceCreamPrankTarget = null;
+      activeActor.iceCreamPrankTimer = 0;
     }
     if (activeActor.clothingShoppingBagTimer > 0) {
       activeActor.clothingShoppingBagTimer = 0;
@@ -3151,6 +3263,95 @@ export function updateRabbitInteractions(
             tr.laiseeReplyLines[Math.floor(Math.random() * tr.laiseeReplyLines.length)];
           nearestTarget.dialogueCloud.showTemporaryLine(replyLine, 3.6);
         }
+      }
+    }
+  }
+
+  // Naughty rabbits holding soft-serve ice cream occasionally sneak up and SPLAT it onto another bunny's face!
+  if (iceCreamPrankGlobalCooldown > 0) {
+    iceCreamPrankGlobalCooldown = Math.max(0, iceCreamPrankGlobalCooldown - dt);
+  }
+  if (iceCreamPrankGlobalCooldown <= 0) {
+    for (let i = 0; i < rabbits.length; i++) {
+      if (i === activeIndex) continue;
+      const prankster = rabbits[i];
+      if (
+        !NAUGHTY_ICE_CREAM_PRANKSTERS.has(prankster.doll.config.id) ||
+        prankster.walkTreatKind !== 'iceCream' ||
+        prankster.walkTreatTimer < 4.5 ||
+        prankster.iceCreamPrankTarget !== null ||
+        prankster.iceCreamPrankCooldown > 0 ||
+        prankster.staysAtHome ||
+        prankster.talkingToPlayer ||
+        prankster.giftingWithPlayer ||
+        prankster.photoPoseActive ||
+        prankster.isNpcDriving ||
+        prankster.isNpcBiking ||
+        prankster.isOnBus ||
+        prankster.isOnOutdoorRide ||
+        prankster.indoorRoom !== null ||
+        prankster.homeRoutine !== 'out' ||
+        prankster.plazaBenchState !== 'none' ||
+        prankster.bbqState !== 'none' ||
+        prankster.parkState !== 'none' ||
+        prankster.pondState !== 'none' ||
+        prankster.knockedDownTimer > 0 ||
+        prankster.pushTimer > 0 ||
+        prankster.interactionMode !== 'none' ||
+        prankster.isInStallEvent ||
+        prankster.isInCatwalkEvent ||
+        prankster.isInFounderPatrolEvent ||
+        prankster.isInLeungKickEvent
+      ) {
+        continue;
+      }
+
+      let bestVictim: RabbitActor | null = null;
+      let bestDist = 6.2;
+      for (let j = 0; j < rabbits.length; j++) {
+        if (j === i) continue;
+        const cand = rabbits[j];
+        if (
+          cand.iceCreamFaceTimer > 0 ||
+          cand.staysAtHome ||
+          cand.talkingToPlayer ||
+          cand.giftingWithPlayer ||
+          cand.photoPoseActive ||
+          cand.isNpcDriving ||
+          cand.isNpcBiking ||
+          cand.isOnBus ||
+          cand.isOnOutdoorRide ||
+          cand.indoorRoom !== null ||
+          cand.homeRoutine !== 'out' ||
+          cand.vehicleTransition !== null ||
+          cand.inRingMatch ||
+          cand.plazaBenchState !== 'none' ||
+          cand.parkState !== 'none' ||
+          cand.knockedDownTimer > 0 ||
+          cand.clothingStallServingPlayer ||
+          cand.clothingStallServingLeung ||
+          cand.isInStallEvent ||
+          cand.isInCatwalkEvent ||
+          cand.isInFounderPatrolEvent ||
+          cand.isInLeungKickEvent
+        ) {
+          continue;
+        }
+        const d = prankster.doll.root.position.distanceTo(cand.doll.root.position);
+        if (d < bestDist) {
+          bestDist = d;
+          bestVictim = cand;
+        }
+      }
+      if (bestVictim && Math.random() < 0.48) {
+        prankster.iceCreamPrankTarget = bestVictim;
+        prankster.iceCreamPrankTimer = 4.6;
+        prankster.dialogueCloud.showTemporaryLine(
+          getLocale() === 'zh-TW' ? '嘿嘿… 睇我整蠱你先！😈🍦' : 'Hehe… watch this sneaky trick! 😈🍦',
+          2.2
+        );
+        iceCreamPrankGlobalCooldown = 12;
+        break;
       }
     }
   }
@@ -5152,6 +5353,44 @@ export function updateAutonomousRabbit(
         cancelNpcClothingStall(actor);
       }
     }
+  } else if (actor.iceCreamPrankTarget !== null) {
+    const target = actor.iceCreamPrankTarget;
+    actor.iceCreamPrankTimer -= dt;
+    const targetInvalid =
+      actor.walkTreatKind !== 'iceCream' ||
+      actor.iceCreamPrankTimer <= 0 ||
+      target.indoorRoom !== null ||
+      target.homeRoutine !== 'out' ||
+      target.isNpcDriving ||
+      target.isNpcBiking ||
+      target.isOnBus ||
+      target.isOnOutdoorRide ||
+      target.knockedDownTimer > 0 ||
+      target.iceCreamFaceTimer > 0;
+    if (targetInvalid) {
+      actor.iceCreamPrankTarget = null;
+      actor.iceCreamPrankTimer = 0;
+    } else {
+      const dx = target.doll.root.position.x - pos.x;
+      const dz = target.doll.root.position.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      const avgScale = ((actor.doll.config.scale ?? 1) + (target.doll.config.scale ?? 1)) * 0.5;
+      if (dist <= 1.25 * avgScale) {
+        triggerIceCreamFaceSplat(actor, target);
+      } else {
+        const dashSpeed = 4.5;
+        horizontalSpeed = dashSpeed;
+        stepRabbitTowardTarget(
+          actor,
+          target.doll.root.position.x,
+          target.doll.root.position.z,
+          dashSpeed,
+          dt,
+          9,
+          colliders
+        );
+      }
+    }
   } else if (actor.interactionMode !== 'none' && actor.partner) {
     // Face partner and keep cozy hug distance or playful spar distance
     const partnerPos = actor.partner.doll.root.position;
@@ -5442,6 +5681,21 @@ export function updateAutonomousRabbit(
     cancelRabbitSnackEat(actor);
   }
 
+  if (actor.iceCreamPrankCooldown > 0) {
+    actor.iceCreamPrankCooldown = Math.max(0, actor.iceCreamPrankCooldown - dt);
+  }
+  if (actor.iceCreamFaceTimer > 0) {
+    actor.iceCreamFaceTimer = Math.max(0, actor.iceCreamFaceTimer - dt);
+    if (actor.iceCreamFaceTimer <= 0) {
+      actor.doll.setIceCreamFaceSplat(null);
+    } else if (actor.iceCreamFaceTimer < 1.5) {
+      actor.doll.setIceCreamFaceSplat(
+        actor.iceCreamFaceFlavorIdx,
+        actor.iceCreamFaceTimer / 1.5
+      );
+    }
+  }
+
   if (actor.walkTreatTimer > 0 && actor.walkTreatKind !== null) {
     if (
       actor.bbqState !== 'none' ||
@@ -5490,21 +5744,27 @@ export function updateAutonomousRabbit(
     justLanded,
     interaction: actor.interactionMode,
     expression:
-      (actor.parkState === 'walking' && actor.parkInvited) ||
-      (actor.mulledWineState === 'walking' && actor.mulledWineInvited) ||
-      (actor.plazaBenchState === 'walking' && actor.plazaBenchInvited) ||
-      actor.mulledWineState === 'waiting' ||
-      actor.treatShopState === 'buyingBoba' ||
-      actor.treatShopState === 'buyingIceCream' ||
-      (actor.clothingStallState === 'selling' && actor.doll.config.id !== 'velvet') ||
-      actor.clothingStallState === 'browsing' ||
-      isBbqEating ||
-      isSnackEating ||
-      isSnackDrinking ||
-      actor.walkTreatKind !== null ||
-      (actor.bbqState === 'walking' && actor.bbqFood === 'fish')
-        ? 'happy'
-        : undefined,
+      actor.iceCreamFaceTimer > 7.4
+        ? 'surprised'
+        : actor.iceCreamFaceTimer > 0
+          ? 'angry'
+          : actor.iceCreamPrankTarget !== null
+            ? 'angry'
+            : (actor.parkState === 'walking' && actor.parkInvited) ||
+                (actor.mulledWineState === 'walking' && actor.mulledWineInvited) ||
+                (actor.plazaBenchState === 'walking' && actor.plazaBenchInvited) ||
+                actor.mulledWineState === 'waiting' ||
+                actor.treatShopState === 'buyingBoba' ||
+                actor.treatShopState === 'buyingIceCream' ||
+                (actor.clothingStallState === 'selling' && actor.doll.config.id !== 'velvet') ||
+                actor.clothingStallState === 'browsing' ||
+                isBbqEating ||
+                isSnackEating ||
+                isSnackDrinking ||
+                actor.walkTreatKind !== null ||
+                (actor.bbqState === 'walking' && actor.bbqFood === 'fish')
+              ? 'happy'
+              : undefined,
     roasting: actor.bbqState === 'roasting' || isBbqEating,
     eating: isBbqEating || isSnackEating,
     eatProgress: npcEatProgress,
@@ -5517,6 +5777,7 @@ export function updateAutonomousRabbit(
     drinkingMulledWine: actor.mulledWineState === 'drinking' || isSnackDrinking,
     walkTreat: actor.walkTreatKind,
     walkTreatProgress: npcWalkTreatProgress,
+    iceCreamSplatted: actor.iceCreamFaceTimer > 0,
     helicopter: isFlying,
     kungfu: actor.kungfuPose,
     laisee: actor.laiseeTimer > 0,

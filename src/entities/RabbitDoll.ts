@@ -182,6 +182,8 @@ export interface RabbitAnimationInput {
   champagnePourTarget?: THREE.Vector3;
   /** True when happily eating food (at BBQ, dining table, or munching a snack from the backpack)! */
   eating?: boolean;
+  /** True when another naughty rabbit just smashed an ice cream cone onto this bunny's face! */
+  iceCreamSplatted?: boolean;
   /** 0..1 progress through an eating animation so the 3D food visibly shrinks bite by bite. */
   eatProgress?: number;
   /** True when standing at the kitchen stove stirring & cooking! */
@@ -368,6 +370,10 @@ export class RabbitDoll {
   private walkTreatBobaGroup: THREE.Group | null = null;
   private walkTreatBobaTeaMesh: THREE.Mesh | null = null;
   private walkTreatBobaStrawMat: THREE.MeshStandardMaterial | null = null;
+  // Lazily created 3D splatted ice cream + upside-down cone stuck onto the victim's face!
+  private iceCreamSplatGroup: THREE.Group | null = null;
+  private iceCreamSplatMatA: THREE.MeshStandardMaterial | null = null;
+  private iceCreamSplatMatB: THREE.MeshStandardMaterial | null = null;
   // Lazily created cute handheld retro camera with working flash for catwalk photography (大B 2 號)
   private handheldCameraGroup: THREE.Group | null = null;
   private handheldCameraFlashMat: THREE.MeshStandardMaterial | null = null;
@@ -4382,9 +4388,11 @@ export class RabbitDoll {
 
       if (!this.walkTreatIceCreamGroup) {
         const coneGroup = new THREE.Group();
-        coneGroup.position.set(-0.02, -0.51, 0.16);
-        coneGroup.rotation.set(Math.PI * 0.34, 0, 0.12);
-        coneGroup.scale.setScalar(1.36);
+        // Held more upright & tucked slightly inward so lifting the arm brings the soft-serve
+        // directly to the bunny's mouth (y=0.79) instead of poking up into the nose (y=0.94)!
+        coneGroup.position.set(-0.02, -0.5, 0.12);
+        coneGroup.rotation.set(Math.PI * 0.22, 0, 0.2);
+        coneGroup.scale.setScalar(1.34);
 
         const waffleMat = new THREE.MeshStandardMaterial({ color: '#d89b52', roughness: 0.7 });
         const wrapperMat = new THREE.MeshStandardMaterial({ color: '#fff6eb', roughness: 0.55 });
@@ -4547,6 +4555,125 @@ export class RabbitDoll {
       this.walkTreatBobaTeaMesh.position.y = 0.103;
     }
     this.walkTreatBobaGroup.visible = true;
+  }
+
+  /**
+   * Shows or hides a comical 3D splatted soft-serve ice cream + upside-down waffle cone
+   * smashed right onto this rabbit's face after a naughty bunny prank!
+   */
+  public setIceCreamFaceSplat(flavorIdx: number | null, fadeScale = 1): void {
+    if (flavorIdx === null || fadeScale <= 0.01) {
+      if (this.iceCreamSplatGroup) this.iceCreamSplatGroup.visible = false;
+      return;
+    }
+    const flavorPalettes: Array<[string, string]> = [
+      ['#fff8ec', '#ff9eb5'], // Vanilla-strawberry swirl
+      ['#95d99c', '#fff8ec'], // Matcha-cream swirl
+      ['#ffd166', '#fff8ec'], // Mango-vanilla swirl
+    ];
+    const [colA, colB] = flavorPalettes[Math.abs(flavorIdx) % flavorPalettes.length];
+
+    if (!this.iceCreamSplatGroup) {
+      const splat = new THREE.Group();
+      // Right across the snout / nose / cheeks on the front of headGroup!
+      splat.position.set(0, 0.285, 0.338);
+
+      const matA = new THREE.MeshStandardMaterial({ color: colA, roughness: 0.26 });
+      const matB = new THREE.MeshStandardMaterial({ color: colB, roughness: 0.26 });
+      this.iceCreamSplatMatA = matA;
+      this.iceCreamSplatMatB = matB;
+
+      // Messy flattened central cream splat + side blobs
+      const mainBlob = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), matA);
+      mainBlob.scale.set(1.22, 0.95, 0.42);
+      splat.add(mainBlob);
+
+      const blobOffsets: Array<[number, number, number, number, boolean]> = [
+        [-0.11, 0.04, 0.01, 0.075, false],
+        [0.11, 0.03, 0.01, 0.072, false],
+        [-0.07, -0.09, 0.015, 0.062, true],
+        [0.08, -0.08, 0.015, 0.058, false],
+        [0.0, 0.1, 0.01, 0.065, false],
+      ];
+      for (const [bx, by, bz, br, useA] of blobOffsets) {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(br, 10, 8), useA ? matA : matB);
+        b.scale.set(1.05, 0.92, 0.45);
+        b.position.set(bx, by, bz);
+        splat.add(b);
+      }
+
+      // Cute melting cream drips running down the lower cheeks!
+      for (const [dx, dy, len, useA] of [
+        [-0.09, -0.14, 0.09, true],
+        [0.03, -0.16, 0.11, false],
+        [0.11, -0.12, 0.075, true],
+      ] as Array<[number, number, number, boolean]>) {
+        const drip = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.02, len, 4, 8),
+          useA ? matA : matB
+        );
+        drip.position.set(dx, dy, 0.015);
+        splat.add(drip);
+      }
+
+      // Colorful sprinkles stuck all over the cream splat
+      const sprinkleColors = ['#ff5c8a', '#ffd166', '#4cc9f0', '#70e000', '#ff9f1c'];
+      const spGeo = new THREE.SphereGeometry(0.014, 6, 6);
+      const spCoords: Array<[number, number, number]> = [
+        [-0.12, 0.05, 0.048],
+        [0.11, 0.06, 0.048],
+        [-0.05, -0.08, 0.052],
+        [0.06, -0.07, 0.052],
+        [0.02, 0.1, 0.045],
+        [-0.09, -0.02, 0.056],
+      ];
+      spCoords.forEach(([sx, sy, sz], i) => {
+        const sp = new THREE.Mesh(
+          spGeo,
+          new THREE.MeshStandardMaterial({
+            color: sprinkleColors[i % sprinkleColors.length],
+            roughness: 0.3,
+          })
+        );
+        sp.position.set(sx, sy, sz);
+        splat.add(sp);
+      });
+
+      // Glossy red cherry perched comically on the cheek splat!
+      const cherry = new THREE.Mesh(
+        new THREE.SphereGeometry(0.028, 10, 8),
+        new THREE.MeshStandardMaterial({ color: '#e62246', roughness: 0.18, metalness: 0.08 })
+      );
+      cherry.position.set(-0.08, 0.08, 0.062);
+      splat.add(cherry);
+
+      // Upside-down waffle cone jammed onto their face sticking outward at a cartoon angle!
+      const coneHolder = new THREE.Group();
+      coneHolder.position.set(0.02, 0.03, 0.07);
+      coneHolder.rotation.set(Math.PI * 0.44, 0.12, -0.22);
+      const waffleMat = new THREE.MeshStandardMaterial({ color: '#d89b52', roughness: 0.72 });
+      const wrapperMat = new THREE.MeshStandardMaterial({ color: '#fff6eb', roughness: 0.55 });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: '#e64c65', roughness: 0.45 });
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.26, 12), waffleMat);
+      cone.position.y = 0.11;
+      cone.castShadow = true;
+      const wrapper = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.145, 12), wrapperMat);
+      wrapper.position.y = 0.15;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.009, 6, 14), stripeMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.08;
+      coneHolder.add(cone, wrapper, rim);
+      splat.add(coneHolder);
+
+      this.headGroup.add(splat);
+      this.iceCreamSplatGroup = splat;
+    } else {
+      this.iceCreamSplatMatA?.color.set(colA);
+      this.iceCreamSplatMatB?.color.set(colB);
+    }
+
+    this.iceCreamSplatGroup.visible = true;
+    this.iceCreamSplatGroup.scale.setScalar(THREE.MathUtils.clamp(fadeScale, 0.05, 1));
   }
 
   /** Shows or hides a festive 3D champagne bottle held in the right paw (lazily built). */
@@ -5828,6 +5955,7 @@ export class RabbitDoll {
       fireworkAction = 'none',
       walkTreat = null,
       walkTreatProgress = 0,
+      iceCreamSplatted = false,
     } = input;
     const moveFactor = THREE.MathUtils.clamp(speed / Math.max(maxSpeed, 0.01), 0, 3.5);
     const sprintBoost = THREE.MathUtils.clamp((moveFactor - 1.15) / 1.5, 0, 1);
@@ -6336,13 +6464,21 @@ export class RabbitDoll {
           cycle > 0.48 && cycle < 0.86
             ? Math.sin(((cycle - 0.48) / 0.38) * Math.PI)
             : 0;
-        const lickBob = walkTreat === 'iceCream' ? Math.sin(elapsed * 14 + this.idleOffset) * 0.045 * action : 0;
-        rightArmX = THREE.MathUtils.lerp(-1.06, walkTreat === 'iceCream' ? -1.66 : -1.62, action) + lickBob;
-        rightArmZ = THREE.MathUtils.lerp(-0.16, -0.45, action);
+        const lickBob =
+          walkTreat === 'iceCream' ? Math.sin(elapsed * 14 + this.idleOffset) * 0.035 * action : 0;
+        const baseArmX = walkTreat === 'iceCream' ? -0.78 : -1.06;
+        const liftArmX = walkTreat === 'iceCream' ? -0.96 : -1.62;
+        rightArmX = THREE.MathUtils.lerp(baseArmX, liftArmX, action) + lickBob;
+        rightArmZ = THREE.MathUtils.lerp(
+          walkTreat === 'iceCream' ? -0.12 : -0.16,
+          walkTreat === 'iceCream' ? -0.52 : -0.45,
+          action
+        );
         leftArmX = -0.82;
         leftArmZ = -0.18;
         bodyPitch = 0.04;
-        headPitch = 0.02 + action * 0.07 + lickBob;
+        headPitch =
+          0.02 + action * (walkTreat === 'iceCream' ? 0.12 : 0.07) + lickBob * 0.6;
         headRoll = 0.05 + Math.sin(elapsed * 2.2 + this.idleOffset) * 0.05;
       } else {
         leftArmX = -1.15;
@@ -6652,18 +6788,37 @@ export class RabbitDoll {
         ? Math.sin(this.walkPhase * 2) * 0.045
         : Math.sin(elapsed * 2.4 + this.idleOffset) * 0.025;
       const lickWiggle =
-        walkTreat === 'iceCream' ? Math.sin(elapsed * 14 + this.idleOffset) * 0.045 * action : 0;
-      const baseArmX = (walkTreat === 'iceCream' ? -1.12 : -1.08) + holdBob;
-      const liftArmX = walkTreat === 'iceCream' ? -1.68 : -1.64;
+        walkTreat === 'iceCream' ? Math.sin(elapsed * 14 + this.idleOffset) * 0.035 * action : 0;
+      const baseArmX = (walkTreat === 'iceCream' ? -0.80 : -1.08) + holdBob;
+      const liftArmX = walkTreat === 'iceCream' ? -0.96 : -1.64;
       rightArmX = THREE.MathUtils.lerp(baseArmX, liftArmX, action) + lickWiggle;
-      rightArmZ = THREE.MathUtils.lerp(-0.1, -0.45, action);
-      headPitch += action * 0.07 + lickWiggle;
+      rightArmZ = THREE.MathUtils.lerp(
+        -0.1,
+        walkTreat === 'iceCream' ? -0.52 : -0.45,
+        action
+      );
+      headPitch += action * (walkTreat === 'iceCream' ? 0.12 : 0.07) + lickWiggle * 0.6;
       headRoll += Math.sin(elapsed * 3.8 + this.idleOffset) * 0.06 * action;
       if (!isMoving) {
         leftArmX = -0.34 + Math.sin(elapsed * 2.1 + this.idleOffset) * 0.04;
         leftArmZ = -0.22;
         bodyRoll = Math.sin(elapsed * 1.8 + this.idleOffset) * 0.03;
       }
+    } else if (iceCreamSplatted) {
+      // Indignantly shaking head & pawing near cheeks to wipe off the splatted ice cream!
+      const shakeWave = Math.sin(elapsed * 14 + this.idleOffset);
+      const wipeCycle = (elapsed * 0.55 + this.idleOffset * 0.3) % 1;
+      const wiping = wipeCycle > 0.35 && wipeCycle < 0.85;
+      if (wiping) {
+        const wipe = Math.sin(elapsed * 15 + this.idleOffset);
+        leftArmX = -1.65 + wipe * 0.16;
+        rightArmX = -1.65 - wipe * 0.16;
+        leftArmZ = 0.48;
+        rightArmZ = -0.48;
+      }
+      headYaw += shakeWave * 0.28;
+      headRoll += Math.cos(elapsed * 11 + this.idleOffset) * 0.1;
+      headPitch -= 0.08;
     } else if (sneaking) {
       // Cheeky crouched burglar walk while stealing gifts (sweeps flashlight ahead at night!)
       const peek = Math.sin(elapsed * 2.6 + this.idleOffset);
@@ -7840,7 +7995,7 @@ export class RabbitDoll {
         this.mouthOpen.visible = chompOpen;
         this.mouthOpen.scale.set(1.06, 0.92 + Math.max(0, chompWave) * 0.48, 0.55);
       } else if (walkTreat !== null && !sleeping && !knockedDown) {
-        const treatCycle = (elapsed * 0.36 + this.idleOffset * 0.19) % 1;
+        const treatCycle = (elapsed * (sitting ? 0.30 : 0.36) + this.idleOffset * 0.19) % 1;
         const activeSipOrLick = treatCycle > 0.50 && treatCycle < 0.82;
         if (activeSipOrLick && walkTreat === 'boba') {
           this.mouthDash.visible = false;

@@ -446,6 +446,18 @@ export class PlayerController {
       }
     }
 
+    if (actor.iceCreamFaceTimer > 0) {
+      actor.iceCreamFaceTimer = Math.max(0, actor.iceCreamFaceTimer - dt);
+      if (actor.iceCreamFaceTimer <= 0) {
+        actor.doll.setIceCreamFaceSplat(null);
+      } else if (actor.iceCreamFaceTimer < 1.5) {
+        actor.doll.setIceCreamFaceSplat(
+          actor.iceCreamFaceFlavorIdx,
+          actor.iceCreamFaceTimer / 1.5
+        );
+      }
+    }
+
     const isSnackEating = actor.snackEatTimer > 0 && !actor.snackEatIsDrink;
     const isSnackDrinking = actor.snackEatTimer > 0 && actor.snackEatIsDrink;
     const snackEatProgress =
@@ -478,6 +490,13 @@ export class PlayerController {
       drinkingMulledWine: drinkingMulledWine || isSnackDrinking,
       walkTreat: actor.walkTreatKind,
       walkTreatProgress,
+      iceCreamSplatted: actor.iceCreamFaceTimer > 0,
+      expression:
+        actor.iceCreamFaceTimer > 7.4
+          ? 'surprised'
+          : actor.iceCreamFaceTimer > 0
+            ? 'angry'
+            : undefined,
       dizzy: actor.dizzy,
     });
   }
