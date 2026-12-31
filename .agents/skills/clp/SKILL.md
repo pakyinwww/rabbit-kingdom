@@ -18,7 +18,7 @@ Pull all remote updates, commit local changes, push to the remote branch, and de
    - If `git pull --all` fails (for example, due to merge conflicts, uncommitted local changes conflicting with upstream, or auth/network issues), stop and report the error—do not proceed to committing or deploying.
    - Inspect `git status`, `git diff`, `git diff --staged`, and `git log -n 5 --oneline`.
    - Ensure no secrets or local-only files (such as `deploy.env.local`, `.env*`, or credentials) will be committed.
-   - If there are uncommitted changes, stage them and commit with a clear, concise commit message (matching the repo's style or using a message provided by the user).
+   - If there are uncommitted changes, stage them and commit with a clear, concise commit message (matching the repo's style or using a message provided by the user) with `[skip ci]` appended at the end of the commit message (for example, `feat: update homepage [skip ci]`).
    - Push the current branch to its upstream remote (`git push`, or `git push -u origin <current-branch>` if no upstream is set).
    - If committing or pushing fails, stop and report the error—do not proceed to deployment with a failed push.
 

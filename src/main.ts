@@ -15,6 +15,8 @@ import { buildCottageInterior } from './world/CottageInterior';
 import { buildChapelInterior } from './world/ChapelInterior';
 import { buildBoxingGymInterior } from './world/BoxingGymInterior';
 import { buildChiefOfficeInterior } from './world/ChiefOfficeInterior';
+import { buildMathAcademyInterior } from './world/MathAcademyInterior';
+import { MathAcademyQuizModal } from './ui/MathAcademyQuizModal';
 import {
   buildApartment256LobbyInterior,
   HAOHAO_SUMMER_OUTFIT,
@@ -316,6 +318,24 @@ function init(): void {
   const gymInterior = gymInteriorLazy.proxy;
   const officeInteriorLazy = interiorRegistry.register('office', buildChiefOfficeInterior);
   const officeInterior = officeInteriorLazy.proxy;
+  const mathAcademyInteriorLazy = interiorRegistry.register(
+    'mathAcademy',
+    buildMathAcademyInterior
+  );
+  const mathAcademyInterior = mathAcademyInteriorLazy.proxy;
+  const mathQuizModal = new MathAcademyQuizModal({
+    onOpenChange: (isOpen) => {
+      if (isOpen) {
+        sfxSystem.playUiOpen();
+      }
+    },
+    onClickOption: () => {
+      sfxSystem.playUiClick();
+    },
+    onComplete: () => {
+      sfxSystem.playApplause();
+    },
+  });
   const lobby256InteriorLazy = interiorRegistry.register(
     'lobby256',
     buildApartment256LobbyInterior,
@@ -2795,6 +2815,7 @@ function init(): void {
     | 'chapel'
     | 'gym'
     | 'office'
+    | 'mathAcademy'
     | 'lobby256'
     | 'floor11'
     | 'floor10'
@@ -2816,6 +2837,12 @@ function init(): void {
   let nearRabbitHomeHobbyIndex = -1;
   let nearRabbitHomeHostIndex = -1;
   let nearRabbitHomeGathering = false;
+  let nearMathQuiz = false;
+  let nearMathSeatIndex = -1;
+  let playerMathSeatIndex = -1;
+  let mathDeanIndex = -1;
+  let mathDeanLineTimer = 0;
+  let mathDeanLineIndex = 0;
   interface RabbitHomeHostEntry {
     rabbitIndex: number;
     slotIndex: number;
@@ -4310,11 +4337,13 @@ function init(): void {
           ? 'gym'
           : door.kind === 'office'
             ? 'office'
-            : door.kind === 'lobby256'
-              ? 'lobby256'
-              : door.kind === 'rabbitHome'
-                ? 'rabbitHome'
-                : 'cottage';
+            : door.kind === 'mathAcademy'
+              ? 'mathAcademy'
+              : door.kind === 'lobby256'
+                ? 'lobby256'
+                : door.kind === 'rabbitHome'
+                  ? 'rabbitHome'
+                  : 'cottage';
     currentRabbitHomeId =
       currentIndoorKind === 'rabbitHome'
         ? (door.homeId ??
@@ -4372,6 +4401,10 @@ function init(): void {
     nearTv = false;
     nearMacbook = false;
     nearChiefDesk = false;
+    nearMathQuiz = false;
+    nearMathSeatIndex = -1;
+    playerMathSeatIndex = -1;
+    mathDeanIndex = -1;
     nearLobbyReception = false;
     nearLobbySofa = false;
     nearAngelStatue = false;
@@ -4408,6 +4441,7 @@ function init(): void {
     const isChapel = currentIndoorKind === 'chapel';
     const isGym = currentIndoorKind === 'gym';
     const isOffice = currentIndoorKind === 'office';
+    const isMathAcademy = currentIndoorKind === 'mathAcademy';
     const isLobby256 = currentIndoorKind === 'lobby256';
     const isRabbitHome = currentIndoorKind === 'rabbitHome';
     if (isRabbitHome) {
@@ -4424,9 +4458,11 @@ function init(): void {
           ? 'gym'
           : isOffice
             ? 'office'
-            : isLobby256
-              ? 'lobby256'
-              : 'cottage';
+            : isMathAcademy
+              ? 'mathAcademy'
+              : isLobby256
+                ? 'lobby256'
+                : 'cottage';
       interiorRegistry.showOnly(targetInteriorId);
       rabbitHomeInteriors.hideAll();
     }
@@ -4529,6 +4565,18 @@ function init(): void {
       // 皓皓兔 is always stationed at the 256 Residence reception desk!
       // 梁敏嬋 sometimes visits reception for her parcel, and rabbits sit / 訓覺兔 naps on the sofa!
       populateLobby256Visitors(roomOccupants);
+    } else if (isMathAcademy) {
+      // Chun Chun (willow) lectures behind the podium unless the player is already playing as Chun Chun!
+      const willowIdx = rabbits.findIndex((r) => r.doll.config.id === 'willow');
+      if (willowIdx >= 0 && willowIdx !== activeIndex) {
+        mathDeanIndex = willowIdx;
+        const dean = rabbits[willowIdx];
+        dean.doll.root.visible = true;
+        dean.doll.root.position.copy(mathAcademyInterior.teacherSpot);
+        dean.doll.root.rotation.set(0, 0, 0);
+        dean.doll.setSelected(false);
+        mathDeanLineTimer = 1.2;
+      }
     } else if (isOffice) {
       // Check if Village Chief 吊頸兔 is currently lecturing naughty 訓覺兔 inside the office!
       const lectureInOffice = chiefLecture.onEnterOffice(
@@ -4702,18 +4750,26 @@ function init(): void {
             ? gymInterior.spawnPos
             : isOffice
               ? officeInterior.spawnPos
-              : isLobby256
-                ? lobby256Interior.spawnPos
-                : interior.spawnPos
+              : isMathAcademy
+                ? mathAcademyInterior.spawnPos
+                : isLobby256
+                  ? lobby256Interior.spawnPos
+                  : interior.spawnPos
     );
     actor.doll.root.rotation.set(0, Math.PI, 0);
     followCamera.yaw =
       isOffice && chiefLecture.isPlayerInOfficeWithLecture()
         ? 0.34
-        : isChapel || isGym || isOffice || isLobby256 || isRabbitHome
+        : isChapel || isGym || isOffice || isMathAcademy || isLobby256 || isRabbitHome
           ? 0
           : 0.25;
-    followCamera.pitch = isChapel ? 0.32 : isGym ? 0.34 : isOffice || isLobby256 || isRabbitHome ? 0.28 : 0.42;
+    followCamera.pitch = isChapel
+      ? 0.32
+      : isGym
+        ? 0.34
+        : isOffice || isMathAcademy || isLobby256 || isRabbitHome
+          ? 0.28
+          : 0.42;
     updateCottageHudText();
   }
 
@@ -4729,6 +4785,11 @@ function init(): void {
     exitBathtub();
     standFromChiefChair();
     standFromLobbySofa();
+    mathQuizModal.close();
+    playerMathSeatIndex = -1;
+    nearMathSeatIndex = -1;
+    nearMathQuiz = false;
+    mathDeanIndex = -1;
     stopGymTraining();
     stopRabbitHomeRest();
     stopRabbitHomeHobby();
@@ -4799,6 +4860,10 @@ function init(): void {
     nearTv = false;
     nearMacbook = false;
     nearChiefDesk = false;
+    nearMathQuiz = false;
+    nearMathSeatIndex = -1;
+    playerMathSeatIndex = -1;
+    mathDeanIndex = -1;
     nearLobbyReception = false;
     nearLobbySofa = false;
     nearAngelStatue = false;
@@ -4998,6 +5063,23 @@ function init(): void {
           sitRes256Sofa();
         } else if (nearRes256Feature) {
           triggerRes256Feature();
+        }
+      } else if (currentIndoorKind === 'mathAcademy') {
+        if (playerMathSeatIndex >= 0) {
+          const seat = mathAcademyInterior.studentSeats[playerMathSeatIndex];
+          playerMathSeatIndex = -1;
+          if (seat) {
+            rabbits[activeIndex].doll.root.position.copy(seat.standPos);
+          }
+          updateCottageHudText();
+        } else if (nearMathQuiz) {
+          mathQuizModal.openQuiz();
+        } else if (nearMathSeatIndex >= 0) {
+          playerMathSeatIndex = nearMathSeatIndex;
+          sfxSystem.playUiClick();
+          updateCottageHudText();
+        } else if (nearIndoorExit) {
+          exitCottage();
         }
       } else if (currentIndoorKind === 'office') {
         if (isSittingInChiefChair) {
@@ -5269,6 +5351,20 @@ function init(): void {
           cottageActionBtn.textContent = resFloor ? resFloor.getFeaturePrompt() : '';
           cottageStatusEl.textContent = '';
         }
+      } else if (currentIndoorKind === 'mathAcademy') {
+        if (playerMathSeatIndex >= 0) {
+          cottageActionBtn.textContent = tr.cottage.standMathDeskPrompt;
+          cottageStatusEl.textContent = tr.cottage.mathDeskStatus;
+        } else if (nearMathQuiz) {
+          cottageActionBtn.textContent = tr.cottage.startMathQuizPrompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearMathSeatIndex >= 0) {
+          cottageActionBtn.textContent = tr.cottage.sitMathDeskPrompt;
+          cottageStatusEl.textContent = '';
+        } else if (nearIndoorExit) {
+          cottageActionBtn.textContent = tr.cottage.exitMathAcademyPrompt;
+          cottageStatusEl.textContent = '';
+        }
       } else if (currentIndoorKind === 'office') {
         if (isSittingInChiefChair) {
           cottageActionBtn.textContent = tr.cottage.standChiefChairPrompt;
@@ -5418,7 +5514,9 @@ function init(): void {
               ? tr.cottage.enterGymPrompt
               : nearDoor.kind === 'office'
                 ? tr.cottage.enterOfficePrompt
-                : nearDoor.kind === 'lobby256'
+                : nearDoor.kind === 'mathAcademy'
+                  ? tr.cottage.enterMathAcademyPrompt
+                  : nearDoor.kind === 'lobby256'
                   ? tr.cottage.enterLobby256Prompt
                   : tr.cottage.enterPrompt;
         const doorStyle = nearDoor.interiorStyle;
@@ -14276,6 +14374,14 @@ function init(): void {
       return;
     }
 
+    if (mathQuizModal.isOpen()) {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        mathQuizModal.close();
+      }
+      return;
+    }
+
     if (clothingShopModal.isOpen()) {
       if (e.code === 'Escape') {
         e.preventDefault();
@@ -15120,6 +15226,37 @@ function init(): void {
             resFloor.colliders,
             false,
             { halfW: resFloor.roomHalfW, halfD: resFloor.roomHalfD }
+          );
+        }
+      } else if (currentIndoorKind === 'mathAcademy') {
+        if (playerMathSeatIndex >= 0) {
+          const seat = mathAcademyInterior.studentSeats[playerMathSeatIndex];
+          if (seat) {
+            activeActor.doll.root.position.copy(seat.seatPos);
+            activeActor.doll.root.rotation.set(0, seat.faceYaw, 0);
+            activeActor.doll.updateAnimation({
+              dt,
+              elapsed,
+              speed: 0,
+              maxSpeed: 4.5,
+              verticalVelocity: 0,
+              isGrounded: true,
+              justLanded: false,
+              sitting: true,
+            });
+          }
+        } else if (!mathQuizModal.isOpen()) {
+          playerController.update(
+            activeActor,
+            followCamera.yaw,
+            dt,
+            elapsed,
+            mathAcademyInterior.colliders,
+            false,
+            {
+              halfW: mathAcademyInterior.roomHalfW,
+              halfD: mathAcademyInterior.roomHalfD,
+            }
           );
         }
       } else if (currentIndoorKind === 'office') {
@@ -15982,6 +16119,92 @@ function init(): void {
             (actor) => seatedChatter.isInSeatedGroup(actor)
           );
         }
+      } else if (currentIndoorKind === 'mathAcademy') {
+        const prevNearQuiz = nearMathQuiz;
+        const prevNearSeat = nearMathSeatIndex;
+        const prevNearExit = nearIndoorExit;
+        nearBed = false;
+        nearAngelStatue = false;
+        nearMathQuiz =
+          playerMathSeatIndex < 0 &&
+          p.distanceTo(mathAcademyInterior.quizSpot) < 1.95;
+
+        let closestSeat = -1;
+        let closestSeatDist = 1.45;
+        if (playerMathSeatIndex < 0 && !nearMathQuiz) {
+          for (const s of mathAcademyInterior.studentSeats) {
+            const dist = Math.hypot(p.x - s.seatPos.x, p.z - s.seatPos.z);
+            if (dist < closestSeatDist) {
+              closestSeatDist = dist;
+              closestSeat = s.index;
+            }
+          }
+        }
+        nearMathSeatIndex = closestSeat;
+        nearIndoorExit =
+          playerMathSeatIndex < 0 &&
+          !nearMathQuiz &&
+          nearMathSeatIndex < 0 &&
+          mathAcademyInterior.isOnExitMat(p);
+
+        if (
+          prevNearQuiz !== nearMathQuiz ||
+          prevNearSeat !== nearMathSeatIndex ||
+          prevNearExit !== nearIndoorExit
+        ) {
+          updateCottageHudText();
+        }
+        cottagePromptEl.classList.toggle(
+          'hidden',
+          isIndoorTalking ||
+            mathQuizModal.isOpen() ||
+            !(
+              playerMathSeatIndex >= 0 ||
+              nearMathQuiz ||
+              nearMathSeatIndex >= 0 ||
+              nearIndoorExit
+            )
+        );
+
+        if (mathDeanIndex >= 0) {
+          const dean = rabbits[mathDeanIndex];
+          dean.doll.root.position.copy(mathAcademyInterior.teacherSpot);
+          dean.doll.root.rotation.set(0, Math.sin(elapsed * 0.7) * 0.14, 0);
+          dean.doll.updateAnimation({
+            dt,
+            elapsed,
+            speed: 0,
+            maxSpeed: 4.5,
+            verticalVelocity: 0,
+            isGrounded: true,
+            justLanded: false,
+            sitting: false,
+          });
+          if (!mathQuizModal.isOpen()) {
+            mathDeanLineTimer -= dt;
+            if (mathDeanLineTimer <= 0) {
+              const deanLines = t().cottage.mathDeanLines;
+              dean.dialogueCloud.showTemporaryLine(
+                deanLines[mathDeanLineIndex % deanLines.length],
+                5.0
+              );
+              mathDeanLineIndex = (mathDeanLineIndex + 1) % deanLines.length;
+              mathDeanLineTimer = 6.8 + Math.random() * 2.5;
+            }
+          }
+          dean.dialogueCloud.deferRandomLine(2.5, true);
+          dean.dialogueCloud.update(dt, elapsed, false, 0, false, false);
+        }
+
+        activeActor.dialogueCloud.update(
+          dt,
+          elapsed,
+          playerMathSeatIndex < 0,
+          0,
+          false,
+          false
+        );
+        mathAcademyInterior.update(dt, elapsed, camera.position);
       } else if (currentIndoorKind === 'office') {
         const prevNearDesk = nearChiefDesk;
         const prevNearExit = nearIndoorExit;

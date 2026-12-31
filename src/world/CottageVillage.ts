@@ -67,6 +67,7 @@ import {
   buildHotAirBalloonField,
   type HotAirBalloonFieldController,
 } from './HotAirBalloonField';
+import { buildMathAcademyExterior } from './MathAcademyExterior';
 import { freezeStaticMatrices, IS_MOBILE } from '../config/performance';
 
 export { PARKING_LOT_CENTER, LONDON_EYE_CENTER, BALLOON_FIELD_CENTER };
@@ -239,7 +240,7 @@ export interface CottageDoorSpot {
   rotY: number;
   hasBed: boolean;
   interiorStyle?: CottageInteriorStyle;
-  kind?: 'cottage' | 'chapel' | 'gym' | 'office' | 'lobby256' | 'rabbitHome';
+  kind?: 'cottage' | 'chapel' | 'gym' | 'office' | 'lobby256' | 'rabbitHome' | 'mathAcademy';
   homeId?: string;
   ownerRabbitId?: string;
   ownerRabbitIds?: string[];
@@ -1239,6 +1240,15 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
     lampHaloMats,
     sharedLampGlowTexture
   );
+  // 12f. Chun Chun's Math Academy (蠢蠢數學學院) north behind the Playground Park across the Ring Road!
+  const mathAcademy = buildMathAcademyExterior(
+    root,
+    colliders,
+    cottageDoors,
+    lampGlowMats,
+    lampHaloMats,
+    sharedLampGlowTexture
+  );
 
   // 13. Storybook Wrought-Iron Village Street Lamps (along plaza, lanes, cottages & landmarks)
   buildVillageStreetLamps(
@@ -1643,6 +1653,7 @@ export function buildCottageVillage(scene: THREE.Scene): VillageWorld {
       riverAndLake.update(dt, elapsed);
       auroraIgloos.update(dt, elapsed, snowPianoCtx);
       nightMarket.update(dt, elapsed);
+      mathAcademy.update(dt, elapsed);
       // Gentle shimmering pond water, bobbing lily pads & swimming duckies
       if (pondWaterMesh) {
         pondWaterMesh.position.y = -0.14 + Math.sin(elapsed * 1.8) * 0.018;

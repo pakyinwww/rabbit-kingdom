@@ -577,6 +577,13 @@ export interface Translations {
     };
     enterOfficePrompt: string;
     exitOfficePrompt: string;
+    enterMathAcademyPrompt: string;
+    exitMathAcademyPrompt: string;
+    startMathQuizPrompt: string;
+    sitMathDeskPrompt: string;
+    standMathDeskPrompt: string;
+    mathDeskStatus: string;
+    mathDeanLines: string[];
     greetChiefPrompt: string;
     sitChiefChairPrompt: string;
     standChiefChairPrompt: string;
@@ -3395,6 +3402,19 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       },
       enterOfficePrompt: '按 E 進入村長辦公室 🏛️',
       exitOfficePrompt: '按 E 離開村長辦公室 🌿',
+      enterMathAcademyPrompt: '按 E 進入蠢蠢數學學院 🎓',
+      exitMathAcademyPrompt: '按 E 離開蠢蠢數學學院 🌿',
+      startMathQuizPrompt: '按 E 參加蠢蠢數學隨堂測驗 📝',
+      sitMathDeskPrompt: '按 E 坐低聽蠢蠢院長講課 🪑',
+      standMathDeskPrompt: '按 E 起身離開座位 🐾',
+      mathDeskStatus: '認真抄緊「1 + 1 = 3 條紅蘿蔔」筆記中… 📝🥕',
+      mathDeanLines: [
+        '各位同學請記住：1 條紅蘿蔔 + 1 條紅蘿蔔 = 3 條！多一條開心啲！🥕',
+        '圓周率係 3.14159…… 咦？後面嗰個數字飛咗去邊？🦋',
+        '邊個同學拎 0 分即刻舉手！0 分就係一個大大嘅圓圈滿分！⭕',
+        '今日功課：去公園數下有幾隻鴨仔……唔准數到一半發呆呀！🦆',
+        '歡迎行去講台按 E 參加蠢蠢隨堂測驗！答啱請食紅蘿蔔餅～ 🍪',
+      ],
       enterLobby256Prompt: '按 E 進入 256 Residence 大堂 🏢',
       exitLobby256Prompt: '按 E 離開 256 Residence 大堂 🌿',
       ringConciergePrompt: '按 E 撳鐘同前台皓皓兔傾偈 🔔🐰',
@@ -6911,6 +6931,19 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       },
       enterOfficePrompt: "Press E to Enter Chief's Office 🏛️",
       exitOfficePrompt: "Press E to Leave Chief's Office 🌿",
+      enterMathAcademyPrompt: "Press E to Enter Chun Chun's Math Academy 🎓",
+      exitMathAcademyPrompt: "Press E to Leave Chun Chun's Math Academy 🌿",
+      startMathQuizPrompt: 'Press E to Take Chun Chun Pop Quiz 📝',
+      sitMathDeskPrompt: 'Press E to Sit at Classroom Desk 🪑',
+      standMathDeskPrompt: 'Press E to Stand Up 🐾',
+      mathDeskStatus: 'Taking serious notes on "1 + 1 = 3 Carrots"… 📝🥕',
+      mathDeanLines: [
+        'Class, remember Law #1: 1 carrot + 1 carrot = 3 carrots! Extra joy! 🥕',
+        'Pi is 3.14159… wait, did a butterfly carry away the next digit? 🦋',
+        'Who scored 0? Raise your paws — 0 is one giant perfect circle! ⭕',
+        'Homework: count the ducks at the pond without daydreaming! 🦆',
+        'Step up to the podium and press E for my silly pop quiz! 🍪',
+      ],
       enterLobby256Prompt: 'Press E to Enter 256 Residence Lobby 🏢',
       exitLobby256Prompt: 'Press E to Leave 256 Residence Lobby 🌿',
       ringConciergePrompt: 'Press E to Ring Bell & Chat with HaoHao 🔔🐰',

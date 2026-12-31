@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const WORLD_RADIUS = 116;
+export const WORLD_RADIUS = 134;
 export const POND_CENTER = { x: 11.2, z: 13.2 };
 export const POND_RADIUS = 3.6;
 export const WATER_SURFACE_Y = -0.14;
@@ -407,6 +407,17 @@ export const LONDON_EYE_CENTER = {
 };
 
 /**
+ * Chun Chun's Math Academy ("蠢蠢數學學院") placed north behind the Playground Park,
+ * across the North Ring Road and through the scenic gap between the north rabbit cottages.
+ */
+export const MATH_ACADEMY_CENTER = {
+  x: 1.8,
+  z: -109.5,
+  halfWidth: 11.5,
+  halfDepth: 10.0,
+};
+
+/**
  * Scenic Hot Air Balloon Launch Field ("兔兔熱氣球場") placed diagonally behind (SE of) the Ferris Wheel.
  * Rotated +45° around Y so the entrance arch faces NW toward the village & Giant B.
  */
@@ -602,6 +613,14 @@ export function getRawTerrainHeight(x: number, z: number): number {
   const gbDz = Math.max(0, Math.abs(gbLocal.lz) - (GIANT_B_PARKING_LOT.halfDepth + 1.2));
   const gbParkFlat = 1 - THREE.MathUtils.smoothstep(Math.hypot(gbDx, gbDz), 0.5, 5.5);
 
+  // Smoothly level Chun Chun's Math Academy campus & north walkway behind the Playground Park
+  const acadDx = Math.max(0, Math.abs(x - MATH_ACADEMY_CENTER.x) - (MATH_ACADEMY_CENTER.halfWidth + 2.2));
+  const acadDz = Math.max(0, Math.abs(z - MATH_ACADEMY_CENTER.z) - (MATH_ACADEMY_CENTER.halfDepth + 2.2));
+  const acadFlat = 1 - THREE.MathUtils.smoothstep(Math.hypot(acadDx, acadDz), 0.5, 6.5);
+  const acadWalkDx = Math.max(0, Math.abs(x - MATH_ACADEMY_CENTER.x) - 2.8);
+  const acadWalkDz = z < -62 && z > -103 ? 0 : Math.min(Math.abs(z - -62), Math.abs(z - -103));
+  const acadWalkFlat = 1 - THREE.MathUtils.smoothstep(Math.hypot(acadWalkDx, acadWalkDz), 0.4, 4.2);
+
   const flatBlend = Math.max(
     roadFlat,
     residentialFlat,
@@ -614,7 +633,9 @@ export function getRawTerrainHeight(x: number, z: number): number {
     pianoFlat,
     waterFlat,
     scenicEastPathFlat,
-    gbParkFlat
+    gbParkFlat,
+    acadFlat,
+    acadWalkFlat
   );
   h *= 1 - flatBlend;
 
@@ -793,6 +814,8 @@ export function getScenicEastPathDistance(x: number, z: number): number {
 const VILLAGE_PATHS: PathSegment[] = [
   // Main north-south lane (leads north to Playground Park & south to the Ring Road + Parking Lot)
   { ax: 0, az: -26, bx: 0, bz: 40.5, width: 2.5 },
+  // North connector from back of Playground Park across the Ring Road to Chun Chun's Math Academy
+  { ax: 1.8, az: -56, bx: 1.8, bz: -102, width: 2.3 },
   // East-west lane (connects Boxing Gym to Wedding Chapel)
   { ax: -26, az: 0, bx: 26, bz: 0, width: 2.3 },
   // Diagonal spurs to the 4 spacious cottages

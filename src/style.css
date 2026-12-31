@@ -5401,3 +5401,182 @@ body,
   background: rgba(216, 180, 100, 0.26);
   color: #ffe7ad;
 }
+
+/* ===== Chun Chun's Math Academy Pop Quiz Modal ===== */
+.math-quiz-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(24, 42, 48, 0.56);
+  backdrop-filter: blur(5px);
+  padding: 16px;
+}
+
+.math-quiz-overlay.hidden {
+  display: none;
+}
+
+.math-quiz-card {
+  width: min(520px, 94vw);
+  background: linear-gradient(160deg, #254d42 0%, #1d3c34 100%);
+  border: 6px solid #d4a66a;
+  border-radius: 20px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42), inset 0 0 0 2px rgba(255, 248, 224, 0.25);
+  color: #fffaf0;
+  padding: 20px 22px 22px;
+  font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+.math-quiz-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px dashed rgba(255, 232, 163, 0.4);
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+
+.math-quiz-title {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #ffe596;
+}
+
+.math-quiz-close {
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fffaf0;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.math-quiz-close:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.math-quiz-progress {
+  font-size: 0.85rem;
+  color: #a8e6cf;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.math-quiz-prompt {
+  font-size: 1.08rem;
+  line-height: 1.55;
+  font-weight: 700;
+  margin-bottom: 14px;
+  color: #fffdf7;
+}
+
+.math-quiz-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.math-quiz-option {
+  text-align: left;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 245, 214, 0.35);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fffaf0;
+  font-size: 0.96rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.math-quiz-option:hover:not(:disabled) {
+  background: rgba(255, 229, 150, 0.22);
+  border-color: #ffe596;
+  transform: translateY(-1px);
+}
+
+.math-quiz-option:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.math-quiz-feedback {
+  margin-top: 14px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(255, 244, 212, 0.14);
+  border-left: 4px solid #ffd3b6;
+  font-size: 0.95rem;
+  line-height: 1.48;
+}
+
+.math-quiz-feedback.perfect {
+  background: rgba(168, 230, 207, 0.18);
+  border-left-color: #a8e6cf;
+  color: #e6fff5;
+}
+
+.math-quiz-result {
+  text-align: center;
+  padding: 8px 4px;
+}
+
+.math-quiz-score {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #ffe596;
+  margin-bottom: 8px;
+}
+
+.math-quiz-badge {
+  display: inline-block;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 229, 150, 0.2);
+  border: 2px solid #ffe596;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #fffaf0;
+  margin-bottom: 12px;
+}
+
+.math-quiz-comment {
+  font-size: 0.96rem;
+  line-height: 1.55;
+  color: #eaf7f2;
+  margin: 0 0 18px;
+}
+
+.math-quiz-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.math-quiz-btn {
+  padding: 9px 18px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fffaf0;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.math-quiz-btn.primary {
+  background: #e8b35a;
+  border-color: #ffe596;
+  color: #2b2114;
+}
+
+.math-quiz-btn:hover {
+  filter: brightness(1.08);
+}
